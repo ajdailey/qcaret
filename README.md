@@ -174,8 +174,9 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qcaret-ui-s
 CI builds and tests every push, pull request and `v*` tag on all six targets,
 then runs each archive, installer and package on its own target. A push to
 `main` or a `v*` tag signs the Windows executables and setups; a pushed `v*`
-tag drafts a GitHub Release. Jobs, signing, releases and dependency checks are
-in [docs/ci.md](docs/ci.md).
+tag drafts a GitHub Release, and publishing it adds the Linux packages to the
+package repository. Jobs, signing, releases, the package repository and
+dependency checks are in [docs/ci.md](docs/ci.md).
 
 ## Targets
 
@@ -219,6 +220,23 @@ in [docs/ci.md](docs/ci.md).
 
 The installers and packages hold the same tree as the target's bundle.
 
+On Debian and Ubuntu, or Fedora and RHEL, install from the signed package
+repository, amd64 or arm64, and upgrade with the system's updates:
+
+```sh
+sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey.sources && sudo apt update && sudo apt install qcaret
+```
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/ajdailey.repo https://ajdailey.github.io/packages/ajdailey.repo && sudo dnf install qcaret
+```
+
+Release candidates come from `ajdailey-testing.sources` or
+`ajdailey-testing.repo`, saved under the same local name; the testing file
+also lists the final releases. To remove the repository, remove `qcaret`, then
+delete `/etc/apt/sources.list.d/ajdailey.sources` or
+`/etc/yum.repos.d/ajdailey.repo`.
+
 | Download | Installs |
 |---|---|
 | `.deb` (Debian, Ubuntu), `.rpm` (Fedora, RHEL) | `/opt/qcaret`, `/usr/bin/qcaret`, a desktop entry with the icon at every size, and Open With for the text and source types its `MimeType` lists. Needs GTK 3: `libgtk-3-0t64` or `libgtk-3-0`, or `gtk3`. Removing the package removes them and keeps the settings in `~/.config/qcaret` |
@@ -259,12 +277,12 @@ before `0.2.0`.
 The releases and the `continuous` build sign `qcaret.exe`, the uninstaller and
 the setup with Authenticode, publisher Adam Dailey. A local or container build
 signs nothing. `QCaret.app` is ad-hoc signed and not notarized. A downloaded
-copy needs one approval:
+copy shows these prompts:
 
 | Platform | First launch |
 |---|---|
-| Windows, signed | `qcaret.exe` and the setup: until the signing certificate has reputation, SmartScreen shows "Windows protected your PC" with publisher Adam Dailey under More info; choose Run anyway. Not yet measured on a signed build. `qcaret.cmd` carries no signature: "Open File - Security Warning", "The publisher could not be verified"; choose Run. |
-| Windows, local build | `qcaret.exe` and the setup: SmartScreen shows "Windows protected your PC"; choose More info, then Run anyway. `qcaret.cmd` as above. |
+| Windows, signed | `qcaret.exe` and the setup open with no SmartScreen prompt (measured on QLogg's signed build, one host, Windows 11 build 26300; not yet measured on QCaret's). `qcaret.cmd` carries no signature: "Open File - Security Warning", "The publisher could not be verified"; choose Run. |
+| Windows, local build | `qcaret.exe` and the setup: SmartScreen shows "Windows protected your PC" with Unknown publisher (measured on QLogg); choose More info, then Run anyway. `qcaret.cmd` as above. |
 | macOS | macOS refuses the first open. Open System Settings > Privacy & Security and choose Open Anyway for QCaret, or run `xattr -dr com.apple.quarantine QCaret.app` before the first launch. |
 
 On Windows, unblock the downloaded zip before extracting it (Properties,
