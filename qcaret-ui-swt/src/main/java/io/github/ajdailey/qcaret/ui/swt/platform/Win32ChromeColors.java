@@ -58,6 +58,11 @@ import org.eclipse.swt.widgets.Tree;
  * start draws its selected row in the palette's selection colors ({@link #selection}) on {@link
  * SWT#EraseItem}; the native expander keeps the native setting's colors.
  *
+ * <p>In a window built under the light native setting, a {@link Text} colored under the dark
+ * setting, which happens while the window waits for its rebuild, takes the dark theme from SWT;
+ * when the window returns to light before the rebuild, {@link Win32FieldTheme#clear} removes it,
+ * since the themed field draws {@code #212121} under light colors.
+ *
  * <p>Push and arrow buttons, editable combos, lists, spinners, progress bars, a {@link StyledText},
  * a {@link Browser}, a {@link CTabFolder} and a control with {@link #PALETTE_COLORED} keep their
  * colors, and the walk does not descend into them. A control created later under a surface takes
@@ -83,6 +88,9 @@ final class Win32ChromeColors implements ChromeColors {
 
   /** Control data key: set on a field once it follows {@code SWT.Modify}. */
   private static final String FOLLOWED = Win32ChromeColors.class.getName() + ".followed";
+
+  /** Control data key: set on a light-built window's text field colored under the dark setting. */
+  private static final String THEMED = Win32ChromeColors.class.getName() + ".themed";
 
   /** Control data key: set on a tree once it draws its own selection. */
   private static final String SELECTION = Win32ChromeColors.class.getName() + ".selection";
@@ -314,6 +322,14 @@ final class Win32ChromeColors implements ChromeColors {
     Color lightText = nativeDark ? display.getSystemColor(SWT.COLOR_LIST_FOREGROUND) : null;
     field.setBackground(darkField ? FIELD : light);
     field.setForeground(darkField ? TEXT : lightText);
+    if (!nativeDark) {
+      if (darkField && DialogColors.nativeDark(display)) {
+        field.setData(THEMED, Boolean.TRUE);
+      } else if (!darkField && !DialogColors.nativeDark(display) && field.getData(THEMED) != null) {
+        field.setData(THEMED, null);
+        Win32FieldTheme.clear(field);
+      }
+    }
     if (field.getData(FOLLOWED) != null) {
       return;
     }

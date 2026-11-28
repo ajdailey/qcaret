@@ -187,6 +187,15 @@ window created before the theme service records it follows the rule too, and a
 window waiting for its rebuild keeps the setting its controls were created
 under.
 
+The same Explorer theme reaches a field in a window built under the light
+setting when it is colored under the dark one, while the window waits for its
+rebuild behind a modal dialog; the themed field draws `#212121` under light
+colors (measured in QLogg FIX7e on OBERON; not reproduced in QCaret on OBERON,
+G1 T2). `Win32ChromeColors` marks each such field and, when the window returns
+to light before the rebuild, `Win32FieldTheme.clear` removes the theme
+(`AllowDarkModeForWindow` false and `SetWindowTheme` with no theme, through
+`Win32ListBox`'s members) and redraws the field.
+
 A tree whose side differs from the native setting (light under the dark one,
 dark under the light one) keeps the native selection of that setting:
 black on `#333333` (1.66:1) and black on `#17273a` (1.39:1), measured. On

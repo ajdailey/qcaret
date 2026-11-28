@@ -449,6 +449,25 @@ class ChromeColorsTest {
     assertEquals(systemField, fieldColors());
   }
 
+  /**
+   * A text field holding text, as the find field does, in a window built light and waiting for its
+   * rebuild through six alternating switches, takes {@link #FIELD} and {@link #TEXT} under dark and
+   * the system colors under light; {@code Win32FindFieldTest} reads the drawn field.
+   */
+  @Test
+  void aTextFieldInAWaitingLightWindowFollowsAlternatingSwitches() {
+    field.setText("0");
+    List<RGB> system = fieldColors();
+    ChromeColors chrome = chrome(WIN32, false);
+    chrome.apply(false);
+    for (int i = 0; i < 6; i++) {
+      boolean dark = i % 2 == 0;
+      display.setData(DialogColors.NATIVE_DARK, dark);
+      chrome.apply(dark);
+      assertEquals(dark ? List.of(FIELD, TEXT) : system, fieldColors(), "" + i);
+    }
+  }
+
   @Test
   void aLightThemeAndOtherPlatformsChangeNothing() {
     List<RGB> system = colors(painted());

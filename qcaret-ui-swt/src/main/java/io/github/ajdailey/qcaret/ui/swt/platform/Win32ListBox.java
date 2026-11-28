@@ -18,8 +18,8 @@ import org.slf4j.LoggerFactory;
  * Win32ComboListSelection} and {@link Win32ListSelection} share. {@link #resolve} finds SWT's
  * {@code Control.handle}, {@code internal.Callback} and the {@code internal.win32.OS} calls and
  * structs in the running SWT; a {@link Hook} subclasses one ListBox window through them and paints
- * its selected row over the native drawing while {@link Hook#dark} holds. Confined to the UI
- * thread.
+ * its selected row over the native drawing while {@link Hook#dark} holds. {@link Win32FieldTheme}
+ * clears a text field's theme through the same members. Confined to the UI thread.
  */
 final class Win32ListBox {
   static final int WM_PAINT = 0x000f;
@@ -73,9 +73,7 @@ final class Win32ListBox {
     /** Stops every later call and logs the cause. */
     void failed(Throwable cause) {
       members = cause;
-      log.warn(
-          "Dark lists keep the native selection: a reflective call into SWT internals failed",
-          cause);
+      log.warn("The native drawing stays: a reflective call into SWT internals failed", cause);
     }
   }
 
@@ -166,6 +164,15 @@ final class Win32ListBox {
     Method post;
     Method allowDark;
     Method setTheme;
+
+    /**
+     * Removes the {@code DarkMode_Explorer} theme SWT gives a window under the dark native setting:
+     * {@code AllowDarkModeForWindow} false and {@code SetWindowTheme} with no theme.
+     */
+    void clearTheme(long hwnd) throws ReflectiveOperationException {
+      os(allowDark, hwnd, false);
+      os(setTheme, hwnd, null, null);
+    }
 
     long os(Method method, Object... args) throws ReflectiveOperationException {
       return number(method.invoke(null, args));
@@ -278,15 +285,6 @@ final class Win32ListBox {
     private void stop(Exception cause) {
       broken = true;
       LOG.warn("Dark list selection painting stopped: a reflective call failed", cause);
-    }
-
-    /**
-     * Removes the dark theme SWT gives the window at a drop-down under the dark native setting:
-     * {@code AllowDarkModeForWindow} false and {@code SetWindowTheme} with no theme.
-     */
-    final void clearTheme(long hwnd) throws ReflectiveOperationException {
-      os.os(os.allowDark, hwnd, false);
-      os.os(os.setTheme, hwnd, null, null);
     }
 
     /**

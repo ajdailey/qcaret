@@ -133,7 +133,7 @@ final class Win32ComboListSelection implements ComboListSelection {
         themed = true;
       } else if (themed) {
         themed = false;
-        clearTheme(hwnd);
+        os.clearTheme(hwnd);
       }
     }
 

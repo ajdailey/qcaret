@@ -173,7 +173,8 @@ class ArchitectureTest {
     ROOT + ".ui.swt.platform.CocoaPrintJobNaming",
     ROOT + ".ui.swt.platform.Gtk3NativeNames",
     ROOT + ".ui.swt.platform.Win32BrowserBehavior",
-    ROOT + ".ui.swt.platform.Win32ListBox"
+    ROOT + ".ui.swt.platform.Win32ListBox",
+    ROOT + ".ui.swt.platform.Win32FieldTheme"
   };
 
   /** The view class excepted to link the Java 21 foreign-function API by reflection. */
@@ -214,6 +215,8 @@ class ArchitectureTest {
         .doNotHaveFullyQualifiedName(SWT_REFLECTION[6])
         .and()
         .doNotHaveFullyQualifiedName(SWT_REFLECTION[7])
+        .and()
+        .doNotHaveFullyQualifiedName(SWT_REFLECTION[8])
         .and()
         .doNotHaveFullyQualifiedName(VIEW_FOREIGN)
         .and()
