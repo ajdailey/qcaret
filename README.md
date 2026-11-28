@@ -149,7 +149,9 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qcaret-ui-s
 - Windows uses `scripts\container.bat` with the same arguments, from cmd or
   PowerShell; commas, `=` and quoted arguments reach the image as typed. WSL
   uses the Linux script. `container.bat` turns `%Q` inside an argument into
-  `1` and drops a `!` from an `--out` path.
+  `1` and drops a `!` from an `--out` path. A double-clicked `container.bat`
+  waits for a key before its window closes; a run from cmd or PowerShell never
+  waits.
 - `QCARET_CONTAINER_DRYRUN=1` prints the output directory and the
   `docker compose run` line, and runs nothing.
 - The output directory is bind-mounted over `dist/`, so `clean` empties it and

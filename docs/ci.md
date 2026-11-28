@@ -45,7 +45,9 @@ macOS it also runs `codesign --verify --deep --strict` on `QCaret.app`.
 Windows runners and `linux-x86_64` then run `check-container-args.ps1`: under
 `QCARET_CONTAINER_DRYRUN=1`, `container.bat` or `container.sh` must print the
 `docker compose run` line with commas, `=`, quoted spaces, `%`, `!` and `^`
-unchanged, and the `--out` directory with a space.
+unchanged, and the `--out` directory with a space. On Windows, `container.bat`
+run from PowerShell with output redirected, with and without arguments, or
+through `cmd /c` must exit without pausing, and a double-click run must pause.
 
 Linux runners then install the `.deb` with `apt`, check its files, desktop
 entry and icons, run the same launch against `/opt/qcaret` through
