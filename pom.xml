@@ -57,6 +57,7 @@
         <google-java-format.version>1.36.1</google-java-format.version>
         <launch4j-maven-plugin.version>2.7.0</launch4j-maven-plugin.version>
         <maven-antrun-plugin.version>3.2.0</maven-antrun-plugin.version>
+        <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
         <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
@@ -93,6 +94,9 @@
         <qcaret.excludedGroups></qcaret.excludedGroups>
         <!-- Extra test JVM options; the macos profile sets them. -->
         <qcaret.test.jvmArgs></qcaret.test.jvmArgs>
+        <!-- The JaCoCo agent; the coverage profile's prepare-agent sets it
+             before the tests run, so argLines read it as @{...}. -->
+        <qcaret.test.agent></qcaret.test.agent>
         <!-- The test JVM's user.home under target; the gtk4 profile gives
              GTK 4 its own, since SWT caches shell trims per home. -->
         <qcaret.test.home>test-home</qcaret.test.home>
@@ -302,6 +306,11 @@
                 <!-- Every plugin is pinned, including the ones Maven binds by
                      default, so every host resolves the same versions. -->
                 <plugin>
+                    <groupId>org.jacoco</groupId>
+                    <artifactId>jacoco-maven-plugin</artifactId>
+                    <version>${jacoco-maven-plugin.version}</version>
+                </plugin>
+                <plugin>
                     <groupId>com.akathist.maven.plugins.launch4j</groupId>
                     <artifactId>launch4j-maven-plugin</artifactId>
                     <version>${launch4j-maven-plugin.version}</version>
@@ -459,7 +468,7 @@
                         <excludedGroups>${qcaret.excludedGroups}</excludedGroups>
                         <!-- SWT writes ~/.swt/trims.prefs; keep it out of the
                              user's home. -->
-                        <argLine>-Duser.home=${project.build.directory}/${qcaret.test.home} --enable-native-access=ALL-UNNAMED ${qcaret.test.jvmArgs}</argLine>
+                        <argLine>-Duser.home=${project.build.directory}/${qcaret.test.home} --enable-native-access=ALL-UNNAMED ${qcaret.test.jvmArgs} @{qcaret.test.agent}</argLine>
                         <!-- GTK prefers Wayland when WAYLAND_DISPLAY is set, which
                              puts test windows on the desktop session instead of
                              the X server DISPLAY names (Xvfb). -->
@@ -682,6 +691,34 @@
             <properties>
                 <qcaret.test.home>test-home-gtk4</qcaret.test.home>
             </properties>
+        </profile>
+
+        <!-- Line and branch coverage. Each module's tests append to its
+             target/jacoco.exec; qcaret-dist writes the aggregate report. -->
+        <profile>
+            <id>coverage</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>jacoco-agent</id>
+                                <goals>
+                                    <goal>prepare-agent</goal>
+                                </goals>
+                                <configuration>
+                                    <propertyName>qcaret.test.agent</propertyName>
+                                    <includes>
+                                        <include>io.github.ajdailey.*</include>
+                                    </includes>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
         </profile>
 
         <!-- Fragment selection. A host profile applies when qcaret.target is

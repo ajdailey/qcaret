@@ -56,7 +56,9 @@ missing theme and skips in the first. `TableFitSurfaceTest` and `BoxDriftSurface
 first and a third execution with `-Dswt.autoScale=150`, which rounds between
 points and pixels on win32 at any monitor scale; GTK places widgets unscaled.
 `PseudoLocaleSurfaceTest` runs in a fourth execution with `-Duser.language=en
--Duser.country=XA` and skips in the first.
+-Duser.country=XA` and skips in the first. Every execution keeps
+`@{qcaret.test.agent}` in its `argLine`, so `-Pcoverage` measures it (root
+README, "Coverage").
 
 ### GTK 4
 

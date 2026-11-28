@@ -1,7 +1,8 @@
 # Runs scripts/container.bat (Windows, from cmd.exe as typed at a prompt) or scripts/container.sh
 # (Linux) with QCARET_CONTAINER_DRYRUN=1, and fails unless each case prints the expected output
-# directory and docker compose run line: named commands, --out with a space, the README's GTK 4
-# route with its commas, -Dx=a,b, a quoted path with a space, and % ! ^ in arguments.
+# directory and docker compose run line: named commands, check -Pcoverage, --out with a space,
+# the README's GTK 4 route with its commas, -Dx=a,b, a quoted path with a space, and % ! ^ in
+# arguments.
 $ErrorActionPreference = 'Stop'
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -30,6 +31,7 @@ if ($IsWindows -or $env:OS -eq 'Windows_NT') {
   $cases = @(
     @("--out `"$out`" $tail", @("QCARET_OUT=$out", "$run $tail")),
     @('check', @("QCARET_OUT=$dist", "$run $check")),
+    @('check -Pcoverage', @("QCARET_OUT=$dist", "$run $check -Pcoverage")),
     @("--rebuild --out=`"$out`" build", @("QCARET_OUT=$out", $run)),
     @('', @("QCARET_OUT=$dist", $run))
   )
@@ -59,6 +61,7 @@ if ($IsWindows -or $env:OS -eq 'Windows_NT') {
   $cases = @(
     @((@('--out', $out) + $tailArgs), @("QCARET_OUT=$out", "$run $tail")),
     @(@('check'), @("QCARET_OUT=$dist", "$run $check")),
+    @(@('check', '-Pcoverage'), @("QCARET_OUT=$dist", "$run $check -Pcoverage")),
     @(@('--rebuild', "--out=$out", 'build'), @("QCARET_OUT=$out", $run)),
     @(@(), @("QCARET_OUT=$dist", $run))
   )

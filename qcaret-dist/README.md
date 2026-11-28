@@ -280,6 +280,17 @@ the two installers, the four packages, `SHA256SUMS` and the SBOM, a pre-release 
 (`v0.2.0-rc1`); the maintainer reviews and publishes it. Steps and
 recovery are in the root [README](../README.md#releases).
 
+## Coverage report
+
+With `-Pcoverage` this module's `verify` runs JaCoCo's `report-aggregate`
+over the shipped modules' `target/jacoco.exec` files and writes
+`target/site/jacoco-aggregate/` (HTML and `jacoco.xml`). The goal reads only
+direct dependencies, so the `coverage` profile here declares `qcaret-core`,
+`qcaret-app` and `qcaret-ui-swt`, which `qcaret-launcher` already brings in; the
+resolved set and the archives are unchanged. A module missing from that list
+drops out of the report without an error. Running the profile is in the root
+[README](../README.md#coverage).
+
 ## Launchers
 
 | Launcher | Behavior |

@@ -6,6 +6,7 @@ height="96"> </picture>
 # QCaret
 
 [![CI](https://github.com/ajdailey/qcaret/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ajdailey/qcaret/actions/workflows/ci.yml)
+[![Coverage](https://raw.githubusercontent.com/ajdailey/qcaret/badges/coverage.svg)](https://github.com/ajdailey/qcaret/actions/workflows/ci.yml?query=branch%3Amain)
 [![Release](https://img.shields.io/github/v/release/ajdailey/qcaret)](https://github.com/ajdailey/qcaret/releases/latest)
 [![License](https://img.shields.io/github/license/ajdailey/qcaret)](LICENSE)
 [![Continuous build](https://img.shields.io/github/release-date-pre/ajdailey/qcaret?label=continuous)](https://github.com/ajdailey/qcaret/releases/tag/continuous)
@@ -87,6 +88,23 @@ Tests tagged `swt` open windows.
 | Windows | Always run |
 | macOS | Always run, with `-XstartOnFirstThread` |
 
+### Coverage
+
+`-Pcoverage` runs every test under the JaCoCo agent and writes the line and
+branch coverage of the shipped modules (`qcaret-core`, `qcaret-app`,
+`qcaret-ui-swt`, `qcaret-launcher`, `qcaret-bootstrap`) to
+`qcaret-dist/target/site/jacoco-aggregate/` (`index.html`, `jacoco.xml`).
+`qcaret-bench` is left out.
+
+```sh
+xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw clean verify -Pcoverage
+```
+
+A run on Linux leaves the Windows and macOS classes partly uncovered. The
+profile's `prepare-agent` sets `qcaret.test.agent`, which every surefire
+`argLine` reads as `@{qcaret.test.agent}`; an execution whose `argLine` drops it
+runs unmeasured.
+
 ### Archives
 
 Archives, installers and packages are written to `dist/`, which no build step
@@ -117,6 +135,7 @@ and runs the same `./mvnw`. The default command runs CI's `package` job, and
 ```sh
 scripts/container.sh               # clean package -Pall-targets,sbom: archives, installers, packages, SBOM into dist/
 scripts/container.sh check         # xvfb-run ./mvnw clean verify at 1280x1024, SWT and Browser tests included
+scripts/container.sh check -Pcoverage  # the same, plus the coverage report
 scripts/container.sh clean         # ./mvnw clean, and empty dist/
 scripts/container.sh shell         # a shell in the build image
 scripts/container.sh --rebuild     # rebuild the build image first
@@ -141,6 +160,9 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qcaret-ui-s
   GTK 4 backend. Its tests use `target/test-home-gtk4` as `user.home`, apart
   from GTK 3's `target/test-home`: SWT caches shell trims there, and GTK 3's
   values misplace GTK 4 shells.
+- `check` passes its arguments to `mvnw`. The container builds the coverage
+  report but publishes no badge: publishing needs the workflow's
+  `contents: write` token.
 - On Linux the container runs as the calling user, so files in `dist/` and
   `target/` belong to that user.
 - The service is `linux/amd64`, because packaging runs launch4j's x86-64
@@ -156,9 +178,10 @@ utilities from the Ubuntu archive when the runner image lacks them.
 
 | Job | Runners | Does |
 |---|---|---|
-| `test` | `ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-2025`, `windows-11-arm`, `macos-15-intel`, `macos-15` | `./mvnw -B verify` on each target natively, SWT tests included (Linux under `xvfb-run`); Linux installs `libwebkit2gtk-4.1-0` for the Browser preview tests |
+| `test` | `ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-2025`, `windows-11-arm`, `macos-15-intel`, `macos-15` | `./mvnw -B verify` on each target natively, SWT tests included (Linux under `xvfb-run`); Linux installs `libwebkit2gtk-4.1-0` for the Browser preview tests; `linux-x86_64` adds `-Pcoverage` and uploads the report as `coverage-report` |
 | `test-gtk4` | `ubuntu-24.04` | `verify` of `qcaret-ui-swt`, `qcaret-launcher`, `qcaret-dist` (the distribution tests) and the modules they need, with `SWT_GTK4=1`; gating, with a test that hits a known SWT GTK 4 defect skipped there and the issue named |
 | `test-ibus` | `ubuntu-24.04` | `IBusCompositionTest` with `-Dqcaret.ibus.required=true`: a real IBus engine through GTK 3 ([qcaret-ui-swt testing](qcaret-ui-swt/TESTING.md#ibus-test)); `continue-on-error`, outside `release` |
+| `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` and `test-gtk4` job passes: `publish-badge.sh` runs `scripts/coverage-badge.py` over `coverage-report`'s `jacoco.xml` and commits `coverage.svg`, the line coverage rounded down to one decimal, as the only file on the `badges` branch, creating it as an orphan when missing; it skips a commit older than the one the branch measured unless it is the `main` head |
 | `package` | `ubuntu-24.04` | `./mvnw -B package -Pall-targets,sbom -DskipTests org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -Drevision=<version>`, then `sbom-components.sh`; uploads the seven archives, two Windows installers, four Linux packages and the SBOM as `qcaret-archives`, kept 90 days for a tag and 14 otherwise |
 | `bundle` | the six `test` runners | Unpacks the target's bundle, checks that a Linux or Windows archive holds `portable.txt` and no `qcaret.conf`, checks the runtime's `os.arch`, and starts the bundle's launcher until the main window opens; then starts the universal zip's launcher, which has no runtime, with setup-java's JDK. Linux and Windows runners then check the target's packages or setup |
 | `release` | `ubuntu-24.04` | `v*` tags only, after every `test`, `test-gtk4` and `bundle` job passes: fails unless the tag is `v` plus `<revision>` without `-SNAPSHOT`, optionally followed by `-rc<N>`, runs `check-reproducible.sh` with the tag's `-Drevision`, writes `SHA256SUMS` over the `package` job's 13 archives, installers and packages, checks the rebuild against it, and creates a draft GitHub Release, marked pre-release when the tag has a suffix (`v0.2.0-rc1`) |
@@ -218,8 +241,8 @@ Central.
 The draft Release carries the archives, installers and packages the `bundle`
 jobs ran, `SHA256SUMS` and `qcaret-<version>-sbom.cdx.json`, with GitHub's generated
 release notes. A tag with a suffix (`v0.2.0-rc1`) drafts a pre-release, which
-never becomes the repository's latest release. Only the `release` and
-`continuous` jobs have `contents: write`.
+never becomes the repository's latest release. Only the `release`,
+`continuous` and `coverage-badge` jobs have `contents: write`.
 
 The [`continuous`](https://github.com/ajdailey/qcaret/releases/tag/continuous)
 pre-release holds the build of the newest `main` commit whose CI run passed,
