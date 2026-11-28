@@ -210,10 +210,11 @@ then all users (the current user for `/S`).
   bitmap's, so a smaller one leaves a margin of the same color. Each extracts
   only the chosen bitmap to `$PLUGINSDIR`. The scales add 110 to 120 KB to
   setup.
-- Signing: `qcaret.exe` is in the bundle tree before the macro runs, so a
-  signing step goes between `exe` and the bundles. `-DSIGN_UNINSTALLER=<cmd>`
-  and `-DSIGN_INSTALLER=<cmd>` turn on `!uninstfinalize` and `!finalize`,
-  which run the command on the file; dist.xml passes neither.
+- Signing: with `-Dqcaret.sign=<cmd>`, dist.xml passes the command as
+  `-DSIGN_UNINSTALLER` and `-DSIGN_INSTALLER`, which turn on
+  `!uninstfinalize` and `!finalize`: makensis runs it on the uninstaller
+  before storing it in the setup, then on the finished setup. Without the
+  property neither is defined and the setup is unsigned.
 
 ### Linux packages
 
@@ -246,7 +247,10 @@ the version changes):
   run, the `date-tree` macro dates the bundle tree, the packaged desktop entry
   and the installer bitmaps `project.build.outputTimestamp`; `nfpm.yaml` sets
   that time and umask 022 for the files outside the tree. `NsisFiles` sorts the
-  installer's file list, and `nfpm` sorts its own.
+  installer's file list, and `nfpm` sorts its own. `nfpm.yaml` gives the
+  `/usr/bin/qcaret` symlink mode `0777`: without it the `.deb` entry takes the
+  mode of `/opt/qcaret/bin/qcaret` on the build host, so a host with QCaret
+  installed writes a different `.deb`.
 - launch4j's `ld` stamps `qcaret.exe` with the link time. `PeTimestamp.java`
   rewrites the COFF time stamp and the PE checksum to the values `ld` writes
   with `SOURCE_DATE_EPOCH` set, which cannot reach `ld` inside the Maven JVM.
@@ -259,8 +263,8 @@ carry a `SourceFile` attribute, and the Temurin container image's `classes.jsa`
 differs from the release archive's. `.github/scripts/check-reproducible.sh`
 builds twice, the second time under another time zone, umask and locale, and
 compares the SHA-256 of every archive, installer, package, `qcaret.exe` and
-module jar. The container build (root `README.md`) writes CI's bytes for the
-same `-Drevision`.
+module jar. The container build (root `README.md`) writes the bytes of
+CI's unsigned build for the same `-Drevision`.
 
 ## Release artifacts
 
@@ -278,7 +282,7 @@ releases `dist.xml` downloads, launch4j's header and NSIS.
 A pushed `v*` tag ends in a draft GitHub Release holding the seven archives,
 the two installers, the four packages, `SHA256SUMS` and the SBOM, a pre-release when the tag has a suffix
 (`v0.2.0-rc1`); the maintainer reviews and publishes it. Steps and
-recovery are in the root [README](../README.md#releases).
+recovery are in [docs/ci.md](../docs/ci.md).
 
 ## Coverage report
 
@@ -316,6 +320,19 @@ space; "Open with" quotes it.
 QCaret cannot recognize a look-alike, since `javaw` never receives the
 original name. Through `java -jar` the Java launcher converts without
 look-alikes, so U+FF41 arrives as `?`.
+
+### Signing
+
+`-Dqcaret.sign=<command>` signs the Windows executables: the `exe` target runs
+the command on `qcaret.exe` after `PeTimestamp` and before any archive or setup
+takes it, and makensis runs it on each uninstaller and setup. The command
+takes the file as its only argument and signs it in place. CI passes
+`.github/scripts/sign.sh`, which signs with Authenticode through Azure
+Artifact Signing with an RFC 3161 timestamp, on a push to `main` or a `v*` tag
+only ([docs/ci.md](../docs/ci.md#signing)). Without the property nothing is
+signed, so local and container builds match the CI build's unsigned hashes.
+`qcaret.cmd` cannot carry a signature. The runtime keeps Temurin's signatures
+([docs/ci.md](../docs/ci.md#signing)).
 
 `rcodesign` 0.29.0 ad-hoc signs each `QCaret.app` on Linux with
 `src/macos/qcaret.entitlements` (`allow-jit`,
@@ -383,5 +400,6 @@ The same job then checks the installers and packages on that runner:
 | Script | Checks |
 |---|---|
 | `check-linux-packages.sh` | Installs the `.deb` with `apt`: version, `/usr/bin/qcaret` link, no `qcaret.conf` or `portable.txt`, `desktop-file-validate`, `StartupWMClass=QCaret`, every icon. Runs `check-bundle.sh` with `QCARET_HOME=/opt/qcaret` through `/usr/bin/qcaret`, which also requires a main window with `WM_CLASS` `"QCaret", "QCaret"`. Removes the package and checks the files are gone. Then, in `fedora:44` pinned by digest: `dnf install` of the `.rpm`, `rpm -V`, `qcaret -v`, no `qcaret.conf` or `portable.txt`, `dnf remove` |
+| `check-signatures.ps1` | The setup and the `qcaret.exe` of the portable and universal zips: on a push to `main` or a `v*` tag Valid, signer `CN=Adam Dailey`, timestamped; otherwise `NotSigned`. Lists the signatures of the runtime's `bin` files without failing |
 | `installer-screenshots.ps1` | Walks the setup's pages by window message (all-users install with the desktop shortcut ticked, its uninstaller, a portable install) and saves each with `PrintWindow` to `installer-screenshots\`, uploaded as `installer-screenshots-<target>`. After each install an `explorer.exe` must have started `qcaret.exe`, and QCaret must have the shell's token elevation (0 for an unelevated shell; the hosted runners' shell is elevated); the all-users walk must write the common desktop shortcut and the `HKLM` `QCaret.Edit` verb and its uninstaller remove both, and the portable walk writes no shortcut. A fourth walk starts `/MACHINE /ELEVATED /NOEXPLORERMENU`, which must open on the components page with Back disabled and write no verb. Every page must show a bitmap control, each with `SS_CENTERIMAGE`; the log gives each control's client size and the window DPI |
-| `check-installer.ps1` | 7-Zip extracts `welcome-<scale>.bmp` and `header-<scale>.bmp` from the setup: one of each per scale, with the sizes `InstallerArt` renders. The setup and each installed `uninstall.exe` request `asInvoker`. For `/MACHINE` and then `/USER`: the Installed apps entry, the shortcut target, no desktop shortcut, `QCaret.File` in the `OpenWithProgids` of every extension `register-associations.cmd` lists with each default handler unchanged, a `.cmd` that ShellExecute still runs, no `qcaret.conf` or `portable.txt`, no QCaret process from the folder 5 s after setup exits; `check-bundle.ps1` with `QCARET_HOME` set to the installed folder; an install over it with `/DESKTOP` removes a stale runtime file, adds no `qcaret.conf`, and writes the shortcut to that scope's desktop only; a silent uninstall removes the folder, shortcuts and keys and keeps `%APPDATA%\QCaret`. Each entry has its scope's key and DisplayName and no other scope's key. Then both scopes side by side, the per-user install over a seeded `HKCU` `QCaret` key: that key is deleted, `HKLM` `QCaret` and `HKCU` `QCaret.User` hold their names and folders, and each uninstaller removes only its own folder and key. A standard local user then runs `/S /USER` with the caller's profile variables, which must exit 3 with its message and write no entry or `\Programs\QCaret`; `/S /USER` with its own, which must run at medium integrity unelevated and install, `/S /MACHINE`, which must exit 5 with its message on standard error and write nothing to Program Files, and the uninstaller. Then `/PORTABLE /DESKTOP`: a one-line `portable.txt` and no `qcaret.conf`, no registry entry, no Start menu or desktop shortcut, no QCaret started, QCaret writes its `-l` log in the folder, and an install over it keeps `portable.txt`, `qcaret.conf` and `logs\`. Exit 2 for `/USER` into the portable folder, into a folder holding only `qcaret.conf`, and for `/PORTABLE` under Program Files. Each regular install and uninstall checks the `QCaret.Edit` key, its `Icon` and `command`, and that each listed extension's default verb (`AssocQueryString` `ASSOCSTR_COMMAND`) is the one read before any install. While installed it may also be `OpenWith.exe`, and QCaret's command where the type had no command or `OpenWith.exe` before: with no user choice, a type whose `OpenWithProgids` gains `QCaret.File` resolves to the Windows app picker when it has a program of its own and to `QCaret.File` when it has none (measured on both Windows runners). `/NOEXPLORERMENU` over a per-user install removes the key, keeps Open With, and leaves the default verbs as they read with the key. Then `register-associations.cmd` from the portable zip, unpacked into `Q & Caret (zip)`: its keys under `HKCU` only, default verbs unchanged, a `.cmd` still runs, Edit in QCaret in the context menu of a `.log`, the verb on a two-file selection (`FolderItems.InvokeVerbEx`) hands both files to the running QCaret, and `/u` removes every key. No uninstall, `/NOEXPLORERMENU` install or `/u` leaves a `Software\Classes\*` or `*\shell` key absent before the first install |
+| `check-installer.ps1` | 7-Zip extracts `welcome-<scale>.bmp` and `header-<scale>.bmp` from the setup: one of each per scale, with the sizes `InstallerArt` renders. The setup and each installed `uninstall.exe` request `asInvoker`, and each installed `uninstall.exe` is signed as `check-signatures.ps1` expects of the setup. For `/MACHINE` and then `/USER`: the Installed apps entry, the shortcut target, no desktop shortcut, `QCaret.File` in the `OpenWithProgids` of every extension `register-associations.cmd` lists with each default handler unchanged, a `.cmd` that ShellExecute still runs, no `qcaret.conf` or `portable.txt`, no QCaret process from the folder 5 s after setup exits; `check-bundle.ps1` with `QCARET_HOME` set to the installed folder; an install over it with `/DESKTOP` removes a stale runtime file, adds no `qcaret.conf`, and writes the shortcut to that scope's desktop only; a silent uninstall removes the folder, shortcuts and keys and keeps `%APPDATA%\QCaret`. Each entry has its scope's key and DisplayName and no other scope's key. Then both scopes side by side, the per-user install over a seeded `HKCU` `QCaret` key: that key is deleted, `HKLM` `QCaret` and `HKCU` `QCaret.User` hold their names and folders, and each uninstaller removes only its own folder and key. A standard local user then runs `/S /USER` with the caller's profile variables, which must exit 3 with its message and write no entry or `\Programs\QCaret`; `/S /USER` with its own, which must run at medium integrity unelevated and install, `/S /MACHINE`, which must exit 5 with its message on standard error and write nothing to Program Files, and the uninstaller. Then `/PORTABLE /DESKTOP`: a one-line `portable.txt` and no `qcaret.conf`, no registry entry, no Start menu or desktop shortcut, no QCaret started, QCaret writes its `-l` log in the folder, and an install over it keeps `portable.txt`, `qcaret.conf` and `logs\`. Exit 2 for `/USER` into the portable folder, into a folder holding only `qcaret.conf`, and for `/PORTABLE` under Program Files. Each regular install and uninstall checks the `QCaret.Edit` key, its `Icon` and `command`, and that each listed extension's default verb (`AssocQueryString` `ASSOCSTR_COMMAND`) is the one read before any install. While installed it may also be `OpenWith.exe`, and QCaret's command where the type had no command or `OpenWith.exe` before: with no user choice, a type whose `OpenWithProgids` gains `QCaret.File` resolves to the Windows app picker when it has a program of its own and to `QCaret.File` when it has none (measured on both Windows runners). `/NOEXPLORERMENU` over a per-user install removes the key, keeps Open With, and leaves the default verbs as they read with the key. Then `register-associations.cmd` from the portable zip, unpacked into `Q & Caret (zip)`: its keys under `HKCU` only, default verbs unchanged, a `.cmd` still runs, Edit in QCaret in the context menu of a `.log`, the verb on a two-file selection (`FolderItems.InvokeVerbEx`) hands both files to the running QCaret, and `/u` removes every key. No uninstall, `/NOEXPLORERMENU` install or `/u` leaves a `Software\Classes\*` or `*\shell` key absent before the first install |

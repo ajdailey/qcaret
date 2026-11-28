@@ -28,6 +28,9 @@
              and smoke-test qcaret.jar only. -->
         <qcaret.archives>false</qcaret.archives>
         <qcaret.archives.skip>true</qcaret.archives.skip>
+        <!-- -Dqcaret.sign=<command> signs qcaret.exe, each uninstaller and each
+             setup in place, the command taking the file as its argument.
+             Unset, nothing is signed. -->
     </properties>
 
     <dependencies>

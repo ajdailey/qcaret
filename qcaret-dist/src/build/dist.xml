@@ -142,12 +142,17 @@ natives.macos-aarch64=${natives.macos-aarch64}
 
   <!-- launch4j's ld stamps qcaret.exe with the link time and runs inside
        Maven, where SOURCE_DATE_EPOCH cannot be set; PeTimestamp writes the
-       build instant and checksum that ld writes with it set. -->
+       build instant and checksum that ld writes with it set. With
+       qcaret.sign set, that command then signs it, before any archive or
+       setup takes it. -->
   <target name="exe" depends="archives" if="archives">
     <exec executable="${java.home}/bin/java" failonerror="true">
       <arg file="${basedir}/src/build/PeTimestamp.java"/>
       <arg file="${build}/qcaret.exe"/>
       <arg value="${project.build.outputTimestamp}"/>
+    </exec>
+    <exec if:set="qcaret.sign" executable="${qcaret.sign}" failonerror="true">
+      <arg file="${build}/qcaret.exe"/>
     </exec>
   </target>
 
@@ -498,8 +503,8 @@ natives.macos-aarch64=${natives.macos-aarch64}
   </macrodef>
 
   <!-- qcaret-<version>-<target>-setup.exe from the Windows bundle tree, its
-       files listed by NsisFiles in name order. A signed qcaret.exe goes into
-       the tree before this macro. -->
+       files listed by NsisFiles in name order. With qcaret.sign set, makensis
+       runs that command on the uninstaller and then on the setup. -->
   <macrodef name="windows-installer">
     <attribute name="target"/>
     <sequential>
@@ -551,6 +556,8 @@ natives.macos-aarch64=${natives.macos-aarch64}
         <arg value="-DLICENSE=${work}/LICENSE.txt"/>
         <arg value="-DPORTABLE=${build}/windows/portable.txt"/>
         <arg value="-DOUTFILE=${out}/qcaret-${project.version}-@{target}-setup.exe"/>
+        <arg if:set="qcaret.sign" value="-DSIGN_UNINSTALLER=${qcaret.sign}"/>
+        <arg if:set="qcaret.sign" value="-DSIGN_INSTALLER=${qcaret.sign}"/>
         <arg file="${basedir}/src/windows/qcaret.nsi"/>
       </exec>
     </sequential>

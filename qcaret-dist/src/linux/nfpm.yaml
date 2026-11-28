@@ -35,9 +35,13 @@ contents:
   - src: "@HOME@"
     dst: /opt/qcaret
     type: tree
+  # Without a mode the .deb entry takes the mode of /opt/qcaret/bin/qcaret on
+  # the build host, 0 where it is absent.
   - src: /opt/qcaret/bin/qcaret
     dst: /usr/bin/qcaret
     type: symlink
+    file_info:
+      mode: 0o777
   - src: "@SRC@/qcaret.desktop"
     dst: /usr/share/applications/qcaret.desktop
   - src: "@ICONS@/qcaret.svg"
