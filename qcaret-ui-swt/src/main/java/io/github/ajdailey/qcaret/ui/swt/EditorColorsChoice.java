@@ -1,10 +1,8 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.theme.EditorSchemes;
-import io.github.ajdailey.qcaret.ui.swt.platform.ComboListSelection;
 import java.util.ArrayList;
 import java.util.List;
-import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 
@@ -17,8 +15,7 @@ final class EditorColorsChoice {
   private final List<String> values = new ArrayList<String>();
 
   EditorColorsChoice(Composite page) {
-    combo = new Combo(page, SWT.DROP_DOWN | SWT.READ_ONLY);
-    ComboListSelection.PLATFORM.draw(combo);
+    combo = Dialogs.combo(page, false);
     for (String scheme : EditorSchemes.names()) {
       combo.add(EditorSchemes.label(scheme));
       values.add(scheme);

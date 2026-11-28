@@ -2,7 +2,6 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.RunMacroForm;
-import io.github.ajdailey.qcaret.ui.swt.platform.ComboListSelection;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import org.eclipse.swt.SWT;
@@ -51,8 +50,7 @@ final class RunMacroDialog {
     form.setLayout(layout);
     form.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
     new Label(form, SWT.NONE).setText(UiText.RUN_MACRO_MACRO.text());
-    macro = new Combo(form, SWT.READ_ONLY);
-    ComboListSelection.PLATFORM.draw(macro);
+    macro = Dialogs.combo(form, false);
     for (String name : initial.macros()) {
       macro.add(name.replace("&", "&&"));
     }

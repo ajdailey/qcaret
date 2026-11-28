@@ -125,6 +125,8 @@ final class Win32ListBox {
     found.focus = os.getMethod("GetFocus");
     found.invalidate = os.getMethod("InvalidateRect", long.class, found.rect, boolean.class);
     found.post = os.getMethod("PostMessage", long.class, int.class, long.class, long.class);
+    found.allowDark = os.getMethod("AllowDarkModeForWindow", long.class, boolean.class);
+    found.setTheme = os.getMethod("SetWindowTheme", long.class, char[].class, char[].class);
     return found;
   }
 
@@ -162,6 +164,8 @@ final class Win32ListBox {
     Method focus;
     Method invalidate;
     Method post;
+    Method allowDark;
+    Method setTheme;
 
     long os(Method method, Object... args) throws ReflectiveOperationException {
       return number(method.invoke(null, args));
@@ -236,12 +240,19 @@ final class Win32ListBox {
     }
 
     /**
-     * The window procedure: {@link #consume}, else the native one followed by {@link #after} while
-     * {@link #dark} holds. SWT's callback passes every argument as a long.
+     * The window procedure: {@link #consume}, else {@link #before}, the native one, and {@link
+     * #after} while {@link #dark} holds. SWT's callback passes every argument as a long.
      */
     final long windowProc(long hwnd, long msg, long wParam, long lParam) {
       if (consume(msg)) {
         return 0;
+      }
+      if (!broken) {
+        try {
+          before(hwnd);
+        } catch (ReflectiveOperationException | IllegalArgumentException e) {
+          stop(e);
+        }
       }
       long result;
       try {
@@ -270,6 +281,15 @@ final class Win32ListBox {
     }
 
     /**
+     * Removes the dark theme SWT gives the window at a drop-down under the dark native setting:
+     * {@code AllowDarkModeForWindow} false and {@code SetWindowTheme} with no theme.
+     */
+    final void clearTheme(long hwnd) throws ReflectiveOperationException {
+      os.os(os.allowDark, hwnd, false);
+      os.os(os.setTheme, hwnd, null, null);
+    }
+
+    /**
      * Reports whether the window draws the dark selection, checked after each native message.
      *
      * @return true to run {@link #after}
@@ -282,6 +302,13 @@ final class Win32ListBox {
      * @return true when the message is consumed
      */
     abstract boolean consume(long msg);
+
+    /**
+     * Runs before the native procedure handles each message.
+     *
+     * @param hwnd the window
+     */
+    abstract void before(long hwnd) throws ReflectiveOperationException;
 
     /**
      * Runs after the native procedure handled a message while {@link #dark} holds.

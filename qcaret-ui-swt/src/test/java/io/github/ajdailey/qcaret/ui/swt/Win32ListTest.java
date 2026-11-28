@@ -103,33 +103,24 @@ class Win32ListTest {
   }
 
   @Test
-  void theFocusedSelectedRowOfADarkListStaysDarkAfterASwitchToLight() {
+  void aDarkCreatedListStaysDarkAfterASwitchToLight() {
     open(ThemeMode.DARK);
     focus(list);
-    assertEquals(FOCUSED, read(1, true, "switch-focused-dark"));
     switchTo(false);
-    assertEquals(FOCUSED, read(1, true, "switch-focused-light"));
-  }
-
-  @Test
-  void theUnfocusedSelectedRowOfADarkListStaysDarkAfterASwitchToLight() {
-    open(ThemeMode.DARK);
+    assertEquals(FOCUSED, read(1, true, "dark-created-focused-light"));
     focus(other);
-    assertEquals(UNFOCUSED, read(1, true, "switch-unfocused-dark"));
-    switchTo(false);
-    assertEquals(UNFOCUSED, read(1, true, "switch-unfocused-light"));
+    assertEquals(UNFOCUSED, read(1, true, "dark-created-unfocused-light"));
   }
 
   /** Pins against a light dialog's list painted dark after a switch to dark (OBERON, on QLogg). */
   @Test
-  void aLightListStaysNativeAfterASwitchToDark() {
+  void aLightCreatedListStaysNativeAfterASwitchToDark() {
     open(ThemeMode.LIGHT);
     focus(list);
-    assertNative(read(1, false, "switch-light-focused"));
     switchTo(true);
-    assertNative(read(1, false, "switch-light-focused-dark"));
+    assertNative(read(1, false, "light-created-focused-dark"));
     focus(other);
-    assertNative(read(1, false, "switch-light-unfocused-dark"));
+    assertNative(read(1, false, "light-created-unfocused-dark"));
   }
 
   private static void assertNative(RGB fill) {

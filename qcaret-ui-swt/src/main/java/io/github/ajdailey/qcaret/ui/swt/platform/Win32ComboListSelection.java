@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.ui.swt.platform;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.widgets.Combo;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
 import org.slf4j.LoggerFactory;
@@ -21,9 +22,21 @@ import org.slf4j.LoggerFactory;
  * WM_PRINTCLIENT} DC: the opening slide renders the list through {@code WM_PRINTCLIENT} and shows
  * it without a {@code WM_PAINT} (measured on build 26300 at 150%). When the list shows, the hook
  * posts itself {@code SHOWN} and invalidates the list when it arrives, after the slide; a combo
- * {@code SWT.Selection} on the open list (a keyboard move) invalidates it too. Under the light
- * setting the native selection stays. A member that does not resolve logs one WARN and leaves the
- * native selection. Confined to the UI thread.
+ * {@code SWT.Selection} on the open list (a keyboard move) invalidates it too.
+ *
+ * <p>A dialog combo's side is fixed when {@link #draw} runs, as its dialog's colors are: in a
+ * dialog {@link Win32DialogColors} colored it draws the row for its life; in a dialog created light
+ * it draws the row in the system list selection colors ({@code SWT.COLOR_LIST_SELECTION}, {@code
+ * #0078d7} with white text on Windows 11) while the native setting is dark, because the native list
+ * takes the dark white-on-white row at a live switch (OBERON, on QLogg). A main window combo
+ * follows the dark native setting live. Under the light setting a combo outside a colored dialog
+ * keeps the native drawing.
+ *
+ * <p>SWT gives the list the {@code DarkMode_Explorer} theme at each drop-down under the dark native
+ * setting and never removes it, and the themed list draws its selected row white on white under
+ * either setting (measured on QLogg, OBERON). Outside a colored dialog the hook clears that theme
+ * at the list's first message after a switch to light, so the native light row shows. A member that
+ * does not resolve logs one WARN and leaves the native selection. Confined to the UI thread.
  */
 final class Win32ComboListSelection implements ComboListSelection {
   /** Posted to the list when it shows; the hook repaints on it and keeps it from the list. */
@@ -37,26 +50,47 @@ final class Win32ComboListSelection implements ComboListSelection {
     if ((combo.getStyle() & SWT.SIMPLE) != 0) {
       return;
     }
+    Side side = Side.LIVE;
+    if (Win32DialogColors.INSTANCE.dialog(combo)) {
+      side = Win32DialogColors.INSTANCE.colored(combo) ? Side.DARK : Side.LIGHT;
+    }
     Win32ListBox.Members found = members.get();
     if (found == null) {
       return;
     }
     try {
-      new ListHook(combo, found).install();
+      new ListHook(combo, found, side).install();
     } catch (ReflectiveOperationException | IllegalArgumentException e) {
       members.failed(e);
     }
   }
 
+  /** The side a combo's list draws its selected row on. */
+  private enum Side {
+    /** Created in a colored dialog: the dark selection for life. */
+    DARK,
+    /** Created in a light dialog: the system list selection under the dark native setting. */
+    LIGHT,
+    /** In the main window: the dark selection under the dark native setting. */
+    LIVE
+  }
+
   /** One combo's subclassed list window. */
   private static final class ListHook extends Win32ListBox.Hook {
     private final Combo combo;
+
+    private final Side side;
+
     private long painted = -1;
     private boolean shown;
 
-    ListHook(Combo combo, Win32ListBox.Members os) {
+    /** True once the list took a message under the dark native setting. */
+    private boolean themed;
+
+    ListHook(Combo combo, Win32ListBox.Members os, Side side) {
       super(combo, os);
       this.combo = combo;
+      this.side = side;
     }
 
     void install() throws ReflectiveOperationException {
@@ -80,10 +114,27 @@ final class Win32ComboListSelection implements ComboListSelection {
           });
     }
 
-    /** Reads {@link DialogColors#nativeDark} per message, so a live switch applies at once. */
+    /** True for a colored dialog's combo; otherwise the native setting, read live. */
     @Override
     boolean dark() {
-      return DialogColors.nativeDark(owner.getDisplay());
+      return side == Side.DARK || DialogColors.nativeDark(combo.getDisplay());
+    }
+
+    /**
+     * Outside a colored dialog, clears the list's dark theme at its first message under the light
+     * native setting after a dark one.
+     */
+    @Override
+    void before(long hwnd) throws ReflectiveOperationException {
+      if (side == Side.DARK) {
+        return;
+      }
+      if (DialogColors.nativeDark(combo.getDisplay())) {
+        themed = true;
+      } else if (themed) {
+        themed = false;
+        clearTheme(hwnd);
+      }
     }
 
     @Override
@@ -113,8 +164,19 @@ final class Win32ComboListSelection implements ComboListSelection {
       painted = selected;
     }
 
+    /**
+     * Returns the system list selection colors for a light dialog's combo, otherwise {@link
+     * Win32ChromeColors#selection}'s dark colors.
+     */
     @Override
     RGB[] colors(long hwnd) {
+      if (side == Side.LIGHT) {
+        Display display = combo.getDisplay();
+        return new RGB[] {
+          display.getSystemColor(SWT.COLOR_LIST_SELECTION).getRGB(),
+          display.getSystemColor(SWT.COLOR_LIST_SELECTION_TEXT).getRGB()
+        };
+      }
       return Win32ChromeColors.selection(true);
     }
   }

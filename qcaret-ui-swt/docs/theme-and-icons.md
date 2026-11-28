@@ -76,13 +76,13 @@ dialogs.
 Under the dark native setting Windows 11 build 26300 draws the selected and
 hover row of a drop-down combo's open list white on white, read-only or
 editable, at 100 % and 150 %, whatever the combo's colors and under a light or
-dark system setting; `windows-2025` draws it `#0078d4` with white text. Neither
-`SetWindowTheme` on the list nor the `WM_CTLCOLORLISTBOX` answer changes that
-row (`Win32ComboLeverProbe`, measured on both). Every combo is created with
-`ComboListSelection.draw`: `Win32ComboListSelection` subclasses the
+dark system setting; `windows-2025` draws it `#0078d4` with white text. No dark
+`SetWindowTheme` theme on the list and no `WM_CTLCOLORLISTBOX` answer changes
+that row (`Win32ComboLeverProbe`, measured on both). Every combo is created with
+`Dialogs.combo`, which calls `ComboListSelection.draw`: `Win32ComboListSelection` subclasses the
 list window through `Win32ListBox` (SWT's `internal.Callback` and
-`internal.win32.OS`, a listed `ArchitectureTest` exception) and, while the dark
-native setting is on, paints
+`internal.win32.OS`, a listed `ArchitectureTest` exception) and, while
+`Hook.dark()` holds, paints
 the selected row in `Palette.DARK`'s selection with white text after each
 `WM_PAINT` and `WM_TIMER`, after each selection move, which the list draws
 without one, and into the `WM_PRINTCLIENT` DC. The opening slide renders the
@@ -90,13 +90,29 @@ list through `WM_PRINT`/`WM_PRINTCLIENT` and shows it before any `WM_PAINT`
 (traced at 150% on build 26300), so the hook also posts the list a private
 message (`WM_APP + 0xf42`) when it shows and invalidates the list when that
 arrives; a combo `SWT.Selection` on the open list (a keyboard move) invalidates
-it too. The setting is read per message, so a live switch applies at the next
-paint; under the light setting the native selection stays. After a live switch
-without a window rebuild (a dialog open during the switch), the list keeps its
-light ground and text and only the selected row is dark, as other native
-controls keep their creation theme ([theme
-rebuild](main-window.md#theme-rebuild)). Disposing the combo restores the
-window procedure and frees the callback. If an SWT upgrade drops a member, one
+it too. A dialog combo's side is fixed when it is created, as its dialog's
+colors are and as a `List`'s is: in a dialog `DialogColors.apply` colored,
+`dark()` is true for the combo's life, so the row stays dark after a live switch
+to light. A combo in a dialog created light stays native under light and,
+while `DialogColors.nativeDark` holds, paints the row in
+`SWT.COLOR_LIST_SELECTION` and `COLOR_LIST_SELECTION_TEXT`, the selection the
+light list draws (`#0078d7` with white text on Windows 11, `#0078d4` on
+`windows-2025`): the native list takes the dark selection live and draws that
+row solid `#ffffff` under white text (measured on QLogg, OBERON, at 150% and
+100%). `ListHook.dark()` and `colors()` choose the side. A
+combo in a shell `apply` never ran on (a main window) paints the dark row while
+`DialogColors.nativeDark` holds, read per message, so a live switch applies at
+the next paint; QCaret's main window has no combo. `Win32DialogColors.dialog`
+tells the two apart: `apply` marks every shell it runs on. SWT gives the list
+`DarkMode_Explorer` at each drop-down under the dark native setting
+(`Combo.updateDropDownTheme`) and never removes it, and the themed list draws
+the white-on-white row under light too: after Light -> Dark -> Light a
+light-created Preferences combo opened under dark shows no selected row
+(OBERON). Outside a colored dialog, `ListHook.before` clears the theme at the
+list's first message under light after a dark one (`AllowDarkModeForWindow`
+false and `SetWindowTheme` with no theme, which drew `#0078d7` with white text
+in the DEF4 probe on OBERON). Disposing the combo
+restores the window procedure and frees the callback. If an SWT upgrade drops a member, one
 WARN is logged, the native selection stays, and `Win32ListSelectionTest`
 fails on win32.
 
@@ -105,16 +121,16 @@ solid `#ffffff` below white text, focused or not (measured on QLogg, OBERON, at
 150% and 100%); `windows-2025` draws it `#0078d4` with white text. Every `List` is created with `Dialogs.list`, which calls
 `ListSelection.PLATFORM.draw`; `ArchitectureTest.listsOnlyThroughDialogs`
 rejects `new List` elsewhere. `Win32ListSelection` subclasses the ListBox
-window through `Win32ListBox` and, when `Win32DialogColors` colored the list's
-dialog dark, paints the selected row `#626262` with focus and
+window through `Win32ListBox` only when `Win32DialogColors` colored the list's
+dialog dark, and paints the selected row `#626262` with focus and
 `Win32UnfocusedSelection.BACKGROUND` (`#747474`) without, white text, as a dark
 dialog tree draws its rows. It paints after each `WM_PAINT`, into the
 `WM_PRINTCLIENT` DC, and after any message that moves the selection or the
 focus. The side is taken once, when `Dialogs.list` creates the list: a dialog
 keeps the colors it was created with across a live switch, so a list in a dark
-dialog stays painted and one in a light dialog stays native. A combo list reads
-`DialogColors.nativeDark` per message instead, since main-window combos follow
-a live switch. The painted row covers
+dialog stays painted and one in a light dialog is never subclassed: unlike the
+combo list, a native `List` keeps its light selection after a switch to dark
+(measured on QLogg, OBERON). The painted row covers
 the native focus outline. Disposing the list restores the window procedure; a
 `SWT.MULTI` list is left native. If an SWT upgrade drops a member, one WARN is
 logged, the native selection stays and `Win32ListSelectionTest` fails on win32.

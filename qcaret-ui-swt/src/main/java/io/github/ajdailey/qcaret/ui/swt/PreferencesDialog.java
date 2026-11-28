@@ -16,7 +16,6 @@ import io.github.ajdailey.qcaret.app.view.PreferencesInput;
 import io.github.ajdailey.qcaret.core.hex.HexRows;
 import io.github.ajdailey.qcaret.core.text.TextEncoding;
 import io.github.ajdailey.qcaret.ui.swt.editor.SwtKeys;
-import io.github.ajdailey.qcaret.ui.swt.platform.ComboListSelection;
 import io.github.ajdailey.qcaret.ui.swt.platform.DialogTabs;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import java.util.ArrayList;
@@ -256,8 +255,7 @@ final class PreferencesDialog {
 
   private void appearance(Composite page) {
     new Label(page, SWT.NONE).setText(UiText.PREFERENCES_THEME.text());
-    theme = new Combo(page, SWT.DROP_DOWN | SWT.READ_ONLY);
-    ComboListSelection.PLATFORM.draw(theme);
+    theme = Dialogs.combo(page, false);
     theme.add(UiText.PREFERENCES_THEME_LIGHT.text());
     theme.add(UiText.PREFERENCES_THEME_DARK.text());
     theme.add(UiText.PREFERENCES_THEME_SYSTEM.text());
@@ -280,8 +278,7 @@ final class PreferencesDialog {
 
   private static Combo list(Composite page, UiText label) {
     new Label(page, SWT.NONE).setText(label.text());
-    Combo combo = new Combo(page, SWT.DROP_DOWN | SWT.READ_ONLY);
-    ComboListSelection.PLATFORM.draw(combo);
+    Combo combo = Dialogs.combo(page, false);
     combo.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
     return combo;
   }
@@ -289,8 +286,7 @@ final class PreferencesDialog {
   /** Adds a list whose first entry stands for an empty value; a worker's list fills the rest. */
   private static Combo choice(Composite page, UiText label, UiText first) {
     new Label(page, SWT.NONE).setText(label.text());
-    Combo combo = new Combo(page, SWT.DROP_DOWN | SWT.READ_ONLY);
-    ComboListSelection.PLATFORM.draw(combo);
+    Combo combo = Dialogs.combo(page, false);
     combo.add(first.text());
     combo.select(0);
     combo.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
