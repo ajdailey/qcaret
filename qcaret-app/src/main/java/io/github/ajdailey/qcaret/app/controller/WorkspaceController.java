@@ -258,7 +258,7 @@ public final class WorkspaceController implements WorkspaceInput {
     return listings.shown();
   }
 
-  /** Shows the browser, or hides it. */
+  /** Shows the browser, listing its idle directories again, or hides it. */
   void toggle() {
     setShown(!listings.shown());
   }
@@ -269,6 +269,9 @@ public final class WorkspaceController implements WorkspaceInput {
     }
     listings.setShown(value);
     view.showWorkspace(this, value);
+    if (value) {
+      listings.relisted(listings.idleDirectories());
+    }
     listings.listRoot();
     view.documentStateChanged();
     documents.sessionChanged();

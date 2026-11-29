@@ -1111,8 +1111,8 @@ dragging it onto the editor, the tabs or anywhere on a QCaret window; a drag to
 another program copies the file. Hover over a row for its full path, size and
 modified date and time. The icons above the tree show their names when you
 hover over them. Tab reaches each icon and Space runs it. Refresh lists the folder
-again; switching to a QCaret window also lists it again,
-so files other programs created or removed show. Both keep the selected row,
+again; switching to a QCaret window, or showing a hidden browser, also lists it
+again, so files other programs created or removed show. Both keep the selected row,
 the expanded folders and the scroll position; a selected file that went leaves
 the selection on the row in its place. Reveal Active File selects the current document's file, and Hide Browser
 hides the browser. A row's menu offers Open, Open in Default Application, Open

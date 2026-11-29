@@ -222,11 +222,11 @@ the dialog cancels a running match.
   selection stay, a row that went is disposed and a new one inserted at its
   place. A selected row that went leaves the selection on the row with its path,
   else the row at its place, else the last row of its level, else its parent.
-  A remaining top row the change moved is scrolled back to the top: the tree
-  keeps its scroll offset, so a row added above moves the top row. GTK 3
-  measures a new row after the change's turn, so there a row added above the
-  top row still moves the rows down one row (measured). A change that alters no row touches no item and holds no
-  redraw. Do not rebuild a level with `removeAll`: it clears the selection on
+  A remaining top row the change moved is scrolled back to the top: win32
+  keeps its scroll offset, so a row added above moves the top row. GTK
+  measures a new row after the change's turn and then keeps the top row
+  itself; until then `getBounds` reads the old place (measured on GTK 3 and
+  GTK 4). A change that alters no row touches no item and holds no redraw. Do not rebuild a level with `removeAll`: it clears the selection on
   cocoa and win32 and scrolls win32 to the top. `reveal` expands the chain's directories but not its last row: a
   renamed or new folder it selects is not listed, and a refill would leave the
   row no child and so no expand arrow.

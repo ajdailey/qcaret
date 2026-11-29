@@ -38,8 +38,9 @@ The index and the browser leave out hidden entries and
 - Activating a window lists its shown browser's directories again the same way,
   without the index build or the other windows (`BrowserActivation`, from
   `ApplicationController.windowActivated`). A directory whose read still runs
-  keeps it, so repeated activations run one read per directory. The browser
-  registers no folder watch.
+  keeps it, so repeated activations run one read per directory. A hidden
+  browser lists nothing on activation; showing it lists its idle directories
+  again (`WorkspaceController.toggle`). The browser registers no folder watch.
 - Reveal Active File lists each directory down to the selected document's file,
   shows enough entries to hold it and selects it.
 - A drop on a window, from the browser or another program, goes to

@@ -19,8 +19,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * {@link BrowserActivation}: window activation lists the browser's directories again, an activation
- * while a read runs starts none, and one with no file change reports no change.
+ * {@link BrowserActivation}: window activation lists the browser's directories again, a hidden
+ * browser lists them when it shows, an activation while a read runs starts none, and one with no
+ * file change reports no change.
  */
 class BrowserActivationTest {
   @TempDir Path temp;
@@ -62,6 +63,20 @@ class BrowserActivationTest {
     Files.writeString(root.resolve("top.txt"), "top\n");
     harness.application.windowActivated();
     WorkspaceNode src = child(workspace.children(workspace.rootNode()), "src");
+    assertEquals(List.of("Added.java", "Main.java"), names(listed(src, 2)));
+    assertEquals(List.of("src", "top.txt"), names(listed(workspace.rootNode(), 2)));
+  }
+
+  @Test
+  void aHiddenBrowserListsNothingOnActivationAndListsAgainWhenShown() throws Exception {
+    harness.application.execute(CommandId.WORKSPACE_BROWSER);
+    Files.writeString(root.resolve("src").resolve("Added.java"), "class Added {}\n");
+    Files.writeString(root.resolve("top.txt"), "top\n");
+    harness.application.windowActivated();
+    assertEquals(2, workspace.listings().idleDirectories().size(), "no read while hidden");
+    WorkspaceNode src = child(workspace.children(workspace.rootNode()), "src");
+    assertEquals(List.of("Main.java"), names(workspace.children(src)));
+    harness.application.execute(CommandId.WORKSPACE_BROWSER);
     assertEquals(List.of("Added.java", "Main.java"), names(listed(src, 2)));
     assertEquals(List.of("src", "top.txt"), names(listed(workspace.rootNode(), 2)));
   }

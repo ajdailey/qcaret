@@ -187,6 +187,28 @@ class HexCanvasSurfaceTest {
     assertEquals(HexGrid.PAD, pane.columnX(0));
   }
 
+  /** G2 H3: Left back to offset 0 left the offset column scrolled out. */
+  @Test
+  void aCaretBackAtTheRowStartScrollsTheOffsetColumnIn() {
+    HexPane pane = pane(false);
+    Slider across = pane.horizontalBar();
+    pane.control().setBounds(0, 0, pane.preferredWidth() / 4, 300);
+    pane.control().layout(true, true);
+    assertTrue(across.getVisible());
+    HexRows rows = pane.rows();
+    pane.showSelection(new HexSelection(15, 15, false));
+    assertTrue(pane.columnX(rows.hexColumn(0)) < 0);
+    pane.showSelection(new HexSelection(0, 0, false));
+    assertEquals(0, across.getSelection());
+    assertEquals(HexGrid.PAD, pane.columnX(0));
+    pane.showSelection(new HexSelection(15, 15, false));
+    pane.showSelection(new HexSelection(8, 8, false));
+    int width = pane.canvas().getClientArea().width;
+    int x = pane.columnX(rows.hexColumn(8));
+    assertTrue(across.getSelection() > 0, "a cell that does not fit from the left edge");
+    assertTrue(x >= 0 && pane.columnX(rows.hexColumn(8) + 2) <= width, x + " in " + width);
+  }
+
   @Test
   void keysMoveTheCaretAndRunTheViewCommands() {
     HexPane pane = pane(false);

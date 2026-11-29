@@ -71,8 +71,9 @@ final class BrowserTreeSync {
     }
     // After the hold: cocoa applies held item changes to the outline view when redraw resumes.
     keepSelection(selected);
-    // The tree keeps its scroll offset, so a row added or removed above moves the top row. GTK 3
-    // measures a new row after this turn: the top row reads at its old place here and moves later.
+    // win32 keeps the scroll offset, so a row added or removed above moves the top row.
+    // GTK measures a new row after this turn and then keeps the top row itself: the bounds read
+    // unchanged here, and a setTopItem would move the rows a row the other way.
     if (top != null && !top.isDisposed() && top.getBounds().y != topY) {
       tree.setTopItem(top);
     }

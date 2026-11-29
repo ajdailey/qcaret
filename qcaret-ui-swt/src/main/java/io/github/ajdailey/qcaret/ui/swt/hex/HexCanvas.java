@@ -338,7 +338,10 @@ final class HexCanvas {
     }
   }
 
-  /** Scrolls the caret's cell into view horizontally. */
+  /**
+   * Scrolls the caret's cell into view horizontally. A cell left of the view scrolls back to the
+   * left edge, offset column included, where it fits from there.
+   */
   private void reveal() {
     int width = canvas.getClientArea().width;
     if (across.isDisposed() || !across.getVisible() || width <= 0) {
@@ -359,7 +362,7 @@ final class HexCanvas {
     int right = grid.x(end);
     int left = grid.left();
     if (x < 0) {
-      left += x;
+      left = left + right <= width ? 0 : left + x;
     } else if (right > width) {
       left += Math.min(x, right - width);
     }

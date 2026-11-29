@@ -98,5 +98,7 @@ has no minimum of its own, so there the field narrows.
 While the canvas is narrower than a full row, `HexCanvas` shows a horizontal
 `Slider` under it, and `HexGrid` takes the scroll as `left`: every x it returns
 or hit-tests is shifted by it, so painting and clicks need no other change. A
-selection change scrolls the caret's cell in its column into view. Widening
+selection change scrolls the caret's cell in its column into view; a cell left
+of the view that fits from the left edge scrolls back to it, offset column
+included. Widening
 the canvas past a row hides the slider and scrolls back to the left edge.

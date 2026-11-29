@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.command.Keymap;
@@ -189,9 +188,6 @@ class WorkspaceRelistSurfaceTest {
 
   @Test
   void aNewFileAboveTheTopRowKeepsTheTopRow() throws Exception {
-    assumeFalse(
-        "gtk".equals(SWT.getPlatform()),
-        "GTK 3 measures a new row after the listing's turn, and the rows move down one row then");
     write("mock-05a.txt");
     activate();
     await(listed("mock-05a.txt"), "the new file listed");
