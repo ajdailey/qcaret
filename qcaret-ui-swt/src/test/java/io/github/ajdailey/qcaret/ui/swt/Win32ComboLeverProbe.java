@@ -88,8 +88,11 @@ class Win32ComboLeverProbe {
   void close() {
     removeHooks();
     if (display != null) {
-      display.setDarkThemePreferred(false);
-      display.dispose();
+      try {
+        display.setDarkThemePreferred(false);
+      } finally {
+        display.dispose();
+      }
     }
   }
 

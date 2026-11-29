@@ -83,9 +83,12 @@ class AboutFitTest {
   void close() {
     try {
       if (display != null) {
-        display.setDarkThemePreferred(false);
-        workers.close();
-        display.dispose();
+        try {
+          display.setDarkThemePreferred(false);
+          workers.close();
+        } finally {
+          display.dispose();
+        }
       }
     } finally {
       assertNull(failure.get());

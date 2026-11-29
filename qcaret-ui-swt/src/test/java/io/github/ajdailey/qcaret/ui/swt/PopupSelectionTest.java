@@ -56,8 +56,11 @@ class PopupSelectionTest {
 
   @AfterEach
   void close() {
-    field.hide();
-    display.dispose();
+    try {
+      field.hide();
+    } finally {
+      display.dispose();
+    }
   }
 
   @Test

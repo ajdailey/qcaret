@@ -54,9 +54,12 @@ class LightOnlyThemeTest {
   @AfterEach
   void close() {
     if (display != null) {
-      display.setDarkThemePreferred(false);
-      workers.close();
-      display.dispose();
+      try {
+        display.setDarkThemePreferred(false);
+        workers.close();
+      } finally {
+        display.dispose();
+      }
     }
     assertTrue(failures.isEmpty(), failures.toString());
   }

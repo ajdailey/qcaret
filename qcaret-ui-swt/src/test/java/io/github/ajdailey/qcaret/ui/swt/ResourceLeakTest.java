@@ -122,15 +122,18 @@ class ResourceLeakTest {
 
   @AfterEach
   void close() {
-    controller.quit();
-    runUntil(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return window.shell().isDisposed();
-          }
-        });
-    display.dispose();
+    try {
+      controller.quit();
+      runUntil(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return window.shell().isDisposed();
+            }
+          });
+    } finally {
+      display.dispose();
+    }
     assertEquals(0, workers.liveThreads());
     assertTrue(failures.isEmpty(), failures.toString());
   }

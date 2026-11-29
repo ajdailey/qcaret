@@ -37,8 +37,11 @@ class Win32MenuInkTest {
 
   @AfterEach
   void close() {
-    display.setDarkThemePreferred(false);
-    display.dispose();
+    try {
+      display.setDarkThemePreferred(false);
+    } finally {
+      display.dispose();
+    }
   }
 
   private List<String> inks(boolean start) {

@@ -37,8 +37,11 @@ class MainWindowSlotTest {
 
   @AfterEach
   void close() {
-    window.dispose();
-    display.dispose();
+    try {
+      window.dispose();
+    } finally {
+      display.dispose();
+    }
   }
 
   @Test

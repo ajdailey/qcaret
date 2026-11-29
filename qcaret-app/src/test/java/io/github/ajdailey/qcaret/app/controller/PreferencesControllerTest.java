@@ -36,6 +36,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -524,13 +525,16 @@ class PreferencesControllerTest {
                 seen.set(choices);
               }
             });
-    harness.await(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return seen.get() != null;
-          }
-        },
+    // The choices wait on a scan of the host's real font folders.
+    assertTrue(
+        harness.ui.runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return seen.get() != null;
+              }
+            },
+            Duration.ofSeconds(120)),
         "choices");
     assertEquals(List.of("a", "b"), seen.get().themeFiles());
   }

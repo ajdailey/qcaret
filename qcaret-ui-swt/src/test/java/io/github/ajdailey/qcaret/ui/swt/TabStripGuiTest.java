@@ -117,20 +117,23 @@ class TabStripGuiTest {
 
   @AfterEach
   void close() {
-    set.quit();
-    runUntil(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            for (MainWindow each : windows) {
-              if (!each.shell().isDisposed()) {
-                return false;
+    try {
+      set.quit();
+      runUntil(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              for (MainWindow each : windows) {
+                if (!each.shell().isDisposed()) {
+                  return false;
+                }
               }
+              return true;
             }
-            return true;
-          }
-        });
-    display.dispose();
+          });
+    } finally {
+      display.dispose();
+    }
     assertTrue(failures.isEmpty(), failures.toString());
   }
 

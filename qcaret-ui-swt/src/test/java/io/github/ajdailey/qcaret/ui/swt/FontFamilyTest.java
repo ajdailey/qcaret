@@ -101,8 +101,8 @@ class FontFamilyTest {
   void close() {
     try {
       workers.close();
-      display.dispose();
     } finally {
+      display.dispose();
       assertNull(failure.get());
     }
   }

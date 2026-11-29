@@ -134,8 +134,8 @@ class PseudoLocaleSurfaceTest {
     try {
       controller.documents().dispose();
       workers.close();
-      display.dispose();
     } finally {
+      display.dispose();
       assertEquals(null, failure.get());
     }
   }

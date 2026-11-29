@@ -29,8 +29,11 @@ class Win32MenuThemesTest {
 
   @AfterEach
   void close() {
-    display.setDarkThemePreferred(false);
-    display.dispose();
+    try {
+      display.setDarkThemePreferred(false);
+    } finally {
+      display.dispose();
+    }
   }
 
   @Test

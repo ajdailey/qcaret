@@ -40,11 +40,14 @@ class BoxDriftSurfaceTest {
 
   @AfterEach
   void close() {
-    shell.dispose();
-    if (font != null) {
-      font.dispose();
+    try {
+      shell.dispose();
+      if (font != null) {
+        font.dispose();
+      }
+    } finally {
+      display.dispose();
     }
-    display.dispose();
   }
 
   @Test

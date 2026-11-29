@@ -112,8 +112,8 @@ class SearchDialogHistoryTest {
             },
             "quit");
       }
-      display.dispose();
     } finally {
+      display.dispose();
       assertNull(failure.get());
     }
   }

@@ -160,21 +160,24 @@ class LiveThemeGuiTest {
 
   @AfterEach
   void close() {
-    set.quit();
-    runUntil(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            for (MainWindowSlot slot : slots) {
-              if (!slot.window().shell().isDisposed()) {
-                return false;
+    try {
+      set.quit();
+      runUntil(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              for (MainWindowSlot slot : slots) {
+                if (!slot.window().shell().isDisposed()) {
+                  return false;
+                }
               }
+              return true;
             }
-            return true;
-          }
-        });
-    display.setDarkThemePreferred(false);
-    display.dispose();
+          });
+      display.setDarkThemePreferred(false);
+    } finally {
+      display.dispose();
+    }
     workers.close();
     assertTrue(failures.isEmpty(), failures.toString());
   }

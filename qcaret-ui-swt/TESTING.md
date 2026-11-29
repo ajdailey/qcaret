@@ -13,9 +13,10 @@ run.
   holds the calling thread's stack.
 - `EventLoop.runUntil` dispatches events until a condition holds, with no fixed
   sleep.
-- A surface test's teardown disposes the Display in `finally`: an exception
-  from the quit's event loop otherwise leaves it open, and every later class in
-  the JVM fails with `Not implemented [multiple displays]`.
+- A test's teardown disposes the Display in `finally` (or as the first
+  statement): an exception from any earlier teardown call, such as the quit's
+  event loop, otherwise leaves it open, and every later class in the JVM fails
+  with `Not implemented [multiple displays]`.
 - No test opens a popup under a pump: a win32 popup would block.
 - `ControlPrint.of` retries a failed `Control.print` for up to 5 s while
   dispatching events: GTK 4 prints the widget's last drawn frame and fails while
@@ -25,7 +26,8 @@ run.
   print succeeds.
 - A test that reads screen pixels calls `ScreenProbe.assumeShows` first: a
   probe child of a known color must read back through `GC.copyArea`, or the
-  test aborts with the platform in the reason. A covering window (the
+  test aborts with the platform, the color read at the probe point, the
+  shell's bounds and whether it is active in the reason. A covering window (the
   `windows-11-arm` runner's first-run screen) and GTK 4 fail the read. A print
   read checks a known color in the image with `ScreenProbe.assumeDrawn`.
   `ScreenProbeTest` opens a covering shell on GTK 3 only: on win32 the probe

@@ -52,8 +52,11 @@ class ShownContentTest {
 
   @AfterEach
   void close() {
-    clipboard.dispose();
-    display.dispose();
+    try {
+      clipboard.dispose();
+    } finally {
+      display.dispose();
+    }
   }
 
   /** Sends the widget its copy key. */

@@ -83,8 +83,11 @@ class Win32ComboListTest {
   @AfterEach
   void close() {
     if (display != null) {
-      display.setDarkThemePreferred(false);
-      display.dispose();
+      try {
+        display.setDarkThemePreferred(false);
+      } finally {
+        display.dispose();
+      }
     }
   }
 

@@ -34,6 +34,23 @@ final class ScreenProbe {
 
   /** Returns whether a screen read shows the shell, polling while the probe paints. */
   static boolean shows(Shell shell) {
+    return shows(shell, 100, 100);
+  }
+
+  /**
+   * Returns whether a screen read shows the shell at a point, polling while the probe paints.
+   *
+   * @param shell the shell
+   * @param x the probe's left edge, in the shell's client coordinates
+   * @param y the probe's top edge
+   * @return true when the probe color reads back
+   */
+  static boolean shows(Shell shell, int x, int y) {
+    return read(shell, x, y, new RGB[1]);
+  }
+
+  /** As {@link #shows(Shell, int, int)}; leaves the last color read in {@code seen[0]}. */
+  private static boolean read(final Shell shell, int x, int y, final RGB[] seen) {
     final Display display = shell.getDisplay();
     Composite probe = new Composite(shell, SWT.NONE);
     if (shell.getLayout() instanceof GridLayout) {
@@ -43,7 +60,7 @@ final class ScreenProbe {
     }
     try {
       probe.setBackground(new Color(PROBE));
-      probe.setBounds(100, 100, SIZE, SIZE);
+      probe.setBounds(x, y, SIZE, SIZE);
       probe.moveAbove(null);
       final Point center = probe.toDisplay(SIZE / 2, SIZE / 2);
       return EventLoop.runUntil(
@@ -52,7 +69,8 @@ final class ScreenProbe {
             @Override
             public boolean getAsBoolean() {
               display.update();
-              return near(pixel(shell, center.x, center.y), PROBE, TOLERANCE);
+              seen[0] = pixel(shell, center.x, center.y);
+              return near(seen[0], PROBE, TOLERANCE);
             }
           },
           BOUND);
@@ -79,8 +97,18 @@ final class ScreenProbe {
 
   /** Aborts the running test unless a screen read shows the shell. */
   static void assumeShows(Shell shell) {
-    if (!shows(shell)) {
-      abort("the screen does not show the test window");
+    RGB[] seen = new RGB[1];
+    if (!read(shell, 100, 100, seen)) {
+      Shell active = shell.getDisplay().getActiveShell();
+      String focus = active == shell ? "active" : active == null ? "no shell active" : "inactive";
+      abort(
+          "the screen does not show the test window (probe point reads "
+              + hex(seen[0])
+              + ", shell "
+              + shell.getBounds()
+              + " "
+              + focus
+              + ")");
     }
   }
 
@@ -108,6 +136,10 @@ final class ScreenProbe {
       gc.dispose();
       image.dispose();
     }
+  }
+
+  private static String hex(RGB rgb) {
+    return rgb == null ? "nothing" : String.format("#%02x%02x%02x", rgb.red, rgb.green, rgb.blue);
   }
 
   private static boolean near(RGB a, RGB b, int tolerance) {

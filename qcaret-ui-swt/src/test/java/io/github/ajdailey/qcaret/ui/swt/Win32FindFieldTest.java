@@ -74,21 +74,24 @@ class Win32FindFieldTest {
     if (display == null) {
       return;
     }
-    if (slot != null && slot.window().preferencesDialog() != null) {
-      slot.window().preferencesDialog().shell().close();
+    try {
+      if (slot != null && slot.window().preferencesDialog() != null) {
+        slot.window().preferencesDialog().shell().close();
+      }
+      set.quit();
+      EventLoop.runUntil(
+          display,
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return slot == null || slot.window().shell().isDisposed();
+            }
+          },
+          BOUND);
+      display.setDarkThemePreferred(false);
+    } finally {
+      display.dispose();
     }
-    set.quit();
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return slot == null || slot.window().shell().isDisposed();
-          }
-        },
-        BOUND);
-    display.setDarkThemePreferred(false);
-    display.dispose();
     workers.close();
     assertTrue(failures.isEmpty(), failures.toString());
   }

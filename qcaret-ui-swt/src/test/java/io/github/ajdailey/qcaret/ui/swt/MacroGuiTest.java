@@ -123,15 +123,18 @@ class MacroGuiTest {
 
   @AfterEach
   void close() {
-    set.quit();
-    runUntil(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return window.shell().isDisposed();
-          }
-        });
-    display.dispose();
+    try {
+      set.quit();
+      runUntil(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return window.shell().isDisposed();
+            }
+          });
+    } finally {
+      display.dispose();
+    }
     assertTrue(failures.isEmpty(), failures.toString());
   }
 

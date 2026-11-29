@@ -120,8 +120,8 @@ class Win32DarkInkTest {
     try {
       display.setDarkThemePreferred(false);
       workers.close();
-      display.dispose();
     } finally {
+      display.dispose();
       assertNull(failure.get());
     }
   }

@@ -60,9 +60,12 @@ class HexViewerWidthTest {
 
   @AfterEach
   void close() {
-    owner.dispose();
-    font.dispose();
-    display.dispose();
+    try {
+      owner.dispose();
+      font.dispose();
+    } finally {
+      display.dispose();
+    }
   }
 
   @Test

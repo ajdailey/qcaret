@@ -49,9 +49,12 @@ class CaretPlacementTest {
 
   @AfterEach
   void close() {
-    shell.dispose();
-    font.dispose();
-    display.dispose();
+    try {
+      shell.dispose();
+      font.dispose();
+    } finally {
+      display.dispose();
+    }
   }
 
   @Test
