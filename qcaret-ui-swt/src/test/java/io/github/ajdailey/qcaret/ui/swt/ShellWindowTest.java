@@ -176,7 +176,7 @@ class ShellWindowTest {
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return other.getEnabled();
+            return other.getEnabled() && window.menuBar().otherEncodings(false).getEnabled();
           }
         },
         "charsets listed");

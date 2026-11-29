@@ -17,33 +17,39 @@ import org.eclipse.swt.widgets.Shell;
 
 /**
  * One of the Encoding menu's cascades, Reopen with Encoding or Save with Encoding: {@link
- * EncodingChoices#commonCharsets()}, then an Other cascade, disabled and empty until {@link #fill}.
- * Reopen with Encoding starts with Automatic Detection and its charsets are push items; Save with
- * Encoding's are radio items that run on selection only.
+ * EncodingChoices#commonCharsets()}, then an Other cascade, disabled and empty until {@link #fill}
+ * completes. Reopen with Encoding starts with Automatic Detection and its charsets are push items;
+ * Save with Encoding's are radio items that run on selection only.
  */
 final class EncodingCascade {
+  /** Items {@link #fill} adds to Other per UI turn: 23 to 34 ms on GTK 4, measured. */
+  static final int SLICE = 5;
+
   private final MainMenuBar bar;
   private final Shell shell;
   private final ApplicationController controller;
   private final boolean reopens;
+  private final SwtUiDispatcher ui;
   private final Map<String, MenuItem> byName = new HashMap<String, MenuItem>();
   private final List<MenuItem> radios = new ArrayList<MenuItem>();
   private MenuItem holder;
   private MenuItem other;
-  private boolean loaded;
+  private boolean filling;
+  private String checked = "";
 
   EncodingCascade(MainMenuBar bar, Shell shell, ApplicationController controller, boolean reopens) {
     this.bar = bar;
     this.shell = shell;
     this.controller = controller;
     this.reopens = reopens;
+    this.ui = new SwtUiDispatcher(shell.getDisplay());
   }
 
   /** Adds the cascade to a menu, with the common charsets and an empty, disabled Other. */
   void build(Menu menu, UiText label) {
     byName.clear();
     radios.clear();
-    loaded = false;
+    filling = false;
     holder = new MenuItem(menu, SWT.CASCADE);
     holder.setText(label.text());
     Menu cascade = new Menu(shell, SWT.DROP_DOWN);
@@ -71,19 +77,53 @@ final class EncodingCascade {
     other.setMenu(new Menu(shell, SWT.DROP_DOWN));
   }
 
-  /** Fills Other with the charsets not listed above it, once per build, and enables it. */
+  /**
+   * Fills Other with the charsets not listed above it, in order, {@link #SLICE} items per posted
+   * task so no UI turn blocks, then enables it. Runs once per build; a later build or a disposed
+   * Other stops the fill.
+   */
   void fill(EncodingChoices choices) {
-    if (loaded || other == null || other.isDisposed()) {
+    if (filling || other == null || other.isDisposed()) {
       return;
     }
-    Menu all = other.getMenu();
+    filling = true;
+    List<Charset> pending = new ArrayList<Charset>();
     for (Charset charset : choices.other()) {
       if (!byName.containsKey(charset.name())) {
-        item(all, charset);
+        pending.add(charset);
       }
     }
-    loaded = true;
-    other.setEnabled(true);
+    ui.asyncExec(new Slice(other, pending));
+  }
+
+  /** Adds the next {@link #SLICE} charsets to Other and posts itself for the rest. */
+  private final class Slice implements Runnable {
+    private final MenuItem target;
+    private final List<Charset> pending;
+    private int next;
+
+    Slice(MenuItem target, List<Charset> pending) {
+      this.target = target;
+      this.pending = pending;
+    }
+
+    @Override
+    public void run() {
+      if (target != other || target.isDisposed() || target.getMenu().isDisposed()) {
+        return;
+      }
+      Menu menu = target.getMenu();
+      int end = Math.min(next + SLICE, pending.size());
+      while (next < end) {
+        item(menu, pending.get(next));
+        next++;
+      }
+      if (next < pending.size()) {
+        ui.asyncExec(this);
+      } else {
+        target.setEnabled(true);
+      }
+    }
   }
 
   private void item(Menu menu, final Charset charset) {
@@ -104,6 +144,7 @@ final class EncodingCascade {
     byName.put(charset.name(), item);
     if (!reopens) {
       radios.add(item);
+      item.setSelection(charset.name().equals(checked));
     }
   }
 
@@ -113,6 +154,7 @@ final class EncodingCascade {
       return;
     }
     bar.setEnabled(holder, enabled);
+    this.checked = checked;
     for (MenuItem item : radios) {
       if (!item.isDisposed()) {
         boolean selected = item == byName.get(checked);

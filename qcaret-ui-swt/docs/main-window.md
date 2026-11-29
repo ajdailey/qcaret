@@ -172,7 +172,11 @@ scroll.
 - The Encoding menu holds Reopen with Encoding and Save with Encoding cascades
   (`EncodingCascade`): the common charsets from the start, and an Other
   cascade disabled until `EncodingChoices` arrives from a worker, filled again
-  when a keymap change rebuilds the menus. Reopen with Encoding starts with
+  when a keymap change rebuilds the menus. `EncodingCascade.fill` adds
+  `SLICE` charsets per posted task and enables Other after the last: on GTK 4
+  each `MenuItem` walks SWT's nested popover models, and one fill of every
+  charset blocked the UI thread 1.4 to 2 s after startup. A disposed Other or
+  a later `build` stops a running fill. Reopen with Encoding starts with
   Automatic Detection, which calls `ApplicationController.reopenWithDetection`.
 - The Macros menu lists the saved macros after a separator (`SavedMacroItems`),
   each with its key as the item's accelerator, built with the menu bar rather

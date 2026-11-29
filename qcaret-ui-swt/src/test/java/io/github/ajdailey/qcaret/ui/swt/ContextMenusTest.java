@@ -332,8 +332,15 @@ class ContextMenusTest {
     encodings.setVisible(false);
     assertEquals(UiText.MENU_REOPEN_ENCODING.text(), encodings.getItem(0).getText());
     assertEquals(UiText.MENU_SAVE_ENCODING.text(), encodings.getItem(1).getText());
-    MenuItem other = item(encodings.getItem(0).getMenu(), UiText.MENU_ENCODING_OTHER.text());
-    assertTrue(other.getEnabled());
+    final MenuItem other = item(encodings.getItem(0).getMenu(), UiText.MENU_ENCODING_OTHER.text());
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return other.getEnabled();
+          }
+        },
+        "popup charsets listed");
     assertTrue(other.getMenu().getItemCount() > 0);
     select(item(encodings.getItem(0).getMenu(), "UTF-16BE"));
     await(

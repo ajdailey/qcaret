@@ -61,9 +61,6 @@ class GuideWindowTest {
   /** Covers both bounds of a real window, the first WebView2 start on a CI runner included. */
   private static final Duration BOUND = Duration.ofSeconds(90);
 
-  /** Time the posted result of a written copy gets to reach the window. */
-  private static final long SETTLE_NANOS = 2_000_000_000L;
-
   @TempDir Path temp;
 
   private final AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
@@ -163,7 +160,17 @@ class GuideWindowTest {
                 return Files.isRegularFile(copy);
               }
             }));
-    settle(SETTLE_NANOS);
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return window.guideWindow() != null
+                    || !launched.isEmpty()
+                    || window.noticeText().contains(copy.toString());
+              }
+            }),
+        "no window, launch or notice");
     final GuideWindow guide = window.guideWindow();
     if ("1".equals(System.getenv("SWT_GTK4"))) {
       // WebKitGTK 6.0 aborts the JVM, so GTK 4 names the file and creates no browser.
