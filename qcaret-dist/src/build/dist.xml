@@ -565,8 +565,9 @@ natives.macos-aarch64=${natives.macos-aarch64}
 
   <!-- QCaret.app: the jpackage launcher from the target JDK's jdk.jpackage
        module reads Contents/app/QCaret.cfg and runs Contents/runtime. The
-       bundle is ad-hoc signed with rcodesign. It carries no lib/swt: signing
-       would rewrite the jnilibs and break their digests, so the bootstrap
+       bundle is ad-hoc signed with rcodesign; with qcaret.macsign set, that
+       command then runs on it, before the zip and disk image take it. It
+       carries no lib/swt: signing would rewrite the jnilibs and break their digests, so the bootstrap
        extracts them from the jar into the user cache. -->
   <macrodef name="macos-bundle">
     <attribute name="target"/>
@@ -613,6 +614,9 @@ natives.macos-aarch64=${natives.macos-aarch64}
       <copy file="${basedir}/src/icons/QCaret.icns" todir="${contents}/Resources"/>
       <copy todir="${contents}/Resources"><fileset refid="notices"/></copy>
       <copy file="${basedir}/src/dist/THIRD-PARTY.txt" todir="${contents}/Resources"/>
+      <!-- The zip sets its own modes; DmgImage takes them from the tree. -->
+      <chmod perm="755" type="dir"><dirset dir="${app}"/></chmod>
+      <chmod perm="644" type="file"><fileset dir="${app}"/></chmod>
       <chmod perm="755" type="file">
         <fileset dir="${contents}" includes="MacOS/QCaret,runtime/Contents/Home/bin/*,runtime/Contents/Home/lib/jspawnhelper"/>
       </chmod>
@@ -634,6 +638,9 @@ natives.macos-aarch64=${natives.macos-aarch64}
         <arg file="${basedir}/src/macos/qcaret.entitlements"/>
         <arg file="${app}"/>
       </exec>
+      <exec if:set="qcaret.macsign" executable="${qcaret.macsign}" failonerror="true">
+        <arg file="${app}"/>
+      </exec>
 
       <mkdir dir="${out}"/>
       <zip destfile="${out}/qcaret-${project.version}-@{target}.zip"
@@ -643,6 +650,47 @@ natives.macos-aarch64=${natives.macos-aarch64}
         <zipfileset dir="${build}/bundles/@{target}"
             excludes="QCaret.app/Contents/MacOS/QCaret,QCaret.app/Contents/runtime/Contents/Home/bin/*,QCaret.app/Contents/runtime/Contents/Home/lib/jspawnhelper"/>
       </zip>
+      <macos-dmg target="@{target}"/>
+    </sequential>
+  </macrodef>
+
+  <!-- qcaret-<version>-<target>.dmg: the bundle tree's QCaret.app, an
+       Applications link to /Applications and QCaret.icns as the volume icon in
+       an HFS+ volume named QCaret, which DmgImage (src/build/java, compiled
+       once per build) writes with every date at
+       project.build.outputTimestamp. With qcaret.macsign set, that command
+       then runs on the image. -->
+  <macrodef name="macos-dmg">
+    <attribute name="target"/>
+    <sequential>
+      <local name="dmg"/>
+      <property name="dmg" location="${out}/qcaret-${project.version}-@{target}.dmg"/>
+      <local name="classes"/>
+      <property name="classes" location="${build}/dmg-classes"/>
+      <exec unless:set="dmg.compiled" executable="${java.home}/bin/javac" failonerror="true">
+        <arg value="-d"/>
+        <arg file="${classes}"/>
+        <arg value="-sourcepath"/>
+        <arg file="${basedir}/src/build/java"/>
+        <arg file="${basedir}/src/build/java/io/github/ajdailey/qcaret/dist/dmg/DmgImage.java"/>
+      </exec>
+      <property name="dmg.compiled" value="true"/>
+      <exec executable="${java.home}/bin/java" failonerror="true">
+        <arg value="-cp"/>
+        <arg file="${classes}"/>
+        <arg value="io.github.ajdailey.qcaret.dist.dmg.DmgImage"/>
+        <arg value="--link"/>
+        <arg value="Applications=/Applications"/>
+        <arg value="--volume-icon"/>
+        <arg file="${basedir}/src/icons/QCaret.icns"/>
+        <arg value="QCaret"/>
+        <arg value="${project.build.outputTimestamp}"/>
+        <arg file="${build}/bundles/@{target}"/>
+        <arg file="${dmg}"/>
+      </exec>
+      <exec if:set="qcaret.macsign" executable="${qcaret.macsign}" failonerror="true">
+        <arg file="${dmg}"/>
+      </exec>
     </sequential>
   </macrodef>
 </project>

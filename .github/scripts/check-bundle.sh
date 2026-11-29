@@ -9,10 +9,11 @@
 # universal zip's bin/qcaret, which has no runtime, on $JAVA_HOME. Linux uses a
 # private Xvfb display.
 #
-# With QCARET_HOME set (an installed /opt/qcaret), the checks run against that
-# tree through the launcher $QCARET_LAUNCHER instead, the main window's
-# WM_CLASS must be QCaret (the desktop entry's StartupWMClass), and the
-# universal zip is skipped.
+# With QCARET_HOME set, the checks run against that tree instead and the
+# universal zip is skipped: on Linux an installed /opt/qcaret through the
+# launcher $QCARET_LAUNCHER, whose main window's WM_CLASS must be QCaret (the
+# desktop entry's StartupWMClass); on macOS a QCaret.app, such as the one on a
+# mounted disk image.
 set -euo pipefail
 
 work="$PWD/bundle-run"
@@ -23,6 +24,11 @@ case "${QCARET_HOME:+installed-}$TARGET" in
     launcher="$QCARET_LAUNCHER"
     runtime="$QCARET_HOME/runtime"
     ;;
+  installed-macos-*)
+    app="$QCARET_HOME"
+    launcher="$app/Contents/MacOS/QCaret"
+    runtime="$app/Contents/runtime/Contents/Home"
+    ;;
   linux-*)
     tar -xzf dist/qcaret-*-"$TARGET"-portable.tar.gz -C "$work"
     [ -f "$work/qcaret/portable.txt" ] && [ ! -e "$work/qcaret/qcaret.conf" ] \
@@ -32,8 +38,9 @@ case "${QCARET_HOME:+installed-}$TARGET" in
     ;;
   macos-*)
     unzip -q dist/qcaret-*-"$TARGET".zip -d "$work"
-    launcher="$work/QCaret.app/Contents/MacOS/QCaret"
-    runtime="$work/QCaret.app/Contents/runtime/Contents/Home"
+    app="$work/QCaret.app"
+    launcher="$app/Contents/MacOS/QCaret"
+    runtime="$app/Contents/runtime/Contents/Home"
     ;;
   *)
     echo "unsupported target $TARGET" >&2
@@ -43,8 +50,8 @@ esac
 runtime="$(cd "$runtime" && pwd -P)"
 
 if [ "$(uname -s)" = Darwin ]; then
-  codesign --verify --deep --strict "$work/QCaret.app"
-  echo "codesign: QCaret.app matches its seal"
+  codesign --verify --deep --strict "$app"
+  echo "codesign: $app matches its seal"
 fi
 "$runtime/bin/java" --list-modules | grep '^jdk\.charsets@' >/dev/null \
   || { echo "FAIL: runtime lacks jdk.charsets" >&2; exit 1; }
@@ -104,7 +111,7 @@ check_launcher() {
   local app=$!
   await_line "$out" 'Main window open' "$app"
   await_line "$out" 'Grammars read' "$app"
-  if [ -n "${QCARET_HOME:-}" ]; then
+  if [ -n "${QCARET_HOME:-}" ] && [ "$(uname -s)" = Linux ]; then
     check_wm_class
   fi
 

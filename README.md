@@ -121,8 +121,8 @@ runs unmeasured.
 
 ### Archives
 
-Archives, installers and packages are written to `dist/`, which no build step
-deletes. They are built on Linux x86_64 only, because packaging runs `tar`,
+Archives, disk images, installers and packages are written to `dist/`, which
+no build step deletes. They are built on Linux x86_64 only, because packaging runs `tar`,
 `jlink`, `jmod`, launch4j's x86-64 Linux linker, `rcodesign`, `nfpm`, and
 `makensis` unpacked from Ubuntu's `nsis` packages with `dpkg-deb`. On any other
 host `qcaret-dist` builds and smoke-tests `qcaret.jar` and writes no archive.
@@ -132,11 +132,11 @@ downloaded once into `~/.cache/qcaret-build/` (`-Dqcaret.cache.dir` overrides
 it) and checked against pinned SHA-256 digests.
 
 Builds are reproducible: with the same JDK (CI's Temurin 21.0.13.1+2), two
-builds of one commit write byte-identical jars, `qcaret.exe`, archives,
-installers and packages, every entry dated `project.build.outputTimestamp`
-from the parent POM. The container build writes the same 13 archives,
-installers and packages as CI's unsigned `package` build for the same
-`-Drevision`. `.github/scripts/check-reproducible.sh` builds twice and
+builds of one commit write byte-identical jars, `qcaret.exe`, archives, disk
+images, installers and packages, every entry dated
+`project.build.outputTimestamp` from the parent POM. The container build writes
+the same 15 archives, disk images, installers and packages as CI's unsigned
+`package` build for the same `-Drevision`. `.github/scripts/check-reproducible.sh` builds twice and
 compares SHA-256.
 
 ### Container build
@@ -198,14 +198,14 @@ are in [docs/ci.md](docs/ci.md).
 
 ## Targets
 
-| Target | SWT fragment | Bundle | Installer or package |
+| Target | SWT fragment | Bundle | Installer, package or disk image |
 |---|---|---|---|
 | linux-x86_64 | `gtk.linux.x86_64` | `qcaret-<version>-linux-x86_64-portable.tar.gz` | `qcaret-<version>-linux-x86_64.deb`, `.rpm` |
 | linux-aarch64 | `gtk.linux.aarch64` | `qcaret-<version>-linux-aarch64-portable.tar.gz` | `qcaret-<version>-linux-aarch64.deb`, `.rpm` |
 | windows-x86_64 | `win32.win32.x86_64` | `qcaret-<version>-windows-x86_64-portable.zip` | `qcaret-<version>-windows-x86_64-setup.exe` |
 | windows-aarch64 | `win32.win32.aarch64` | `qcaret-<version>-windows-aarch64-portable.zip` | `qcaret-<version>-windows-aarch64-setup.exe` |
-| macos-x86_64 | `cocoa.macosx.x86_64` | `qcaret-<version>-macos-x86_64.zip` (`QCaret.app`) | None |
-| macos-aarch64 | `cocoa.macosx.aarch64` | `qcaret-<version>-macos-aarch64.zip` (`QCaret.app`) | None |
+| macos-x86_64 | `cocoa.macosx.x86_64` | `qcaret-<version>-macos-x86_64.zip` (`QCaret.app`) | `qcaret-<version>-macos-x86_64.dmg` |
+| macos-aarch64 | `cocoa.macosx.aarch64` | `qcaret-<version>-macos-aarch64.zip` (`QCaret.app`) | `qcaret-<version>-macos-aarch64.dmg` |
 
 - `qcaret-<version>.zip` holds the universal `lib/qcaret.jar`, which runs on
   all six targets under an installed Java 21, with `bin/qcaret`, `qcaret.exe`
@@ -236,7 +236,8 @@ are in [docs/ci.md](docs/ci.md).
 
 ### Installing
 
-The installers and packages hold the same tree as the target's bundle.
+The installers, packages and disk images hold the same tree as the target's
+bundle.
 
 On Debian and Ubuntu, or Fedora and RHEL, install from the signed package
 repository, amd64 or arm64, and upgrade with the system's updates:
@@ -261,6 +262,7 @@ delete `/etc/apt/sources.list.d/ajdailey.sources` or
 | `-setup.exe`, for all users | `C:\Program Files\QCaret`; Windows asks for administrator approval when Next leaves the type page |
 | `-setup.exe`, for me only | `%LOCALAPPDATA%\Programs\QCaret` |
 | `-setup.exe`, portable | A folder you choose and can write to, outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows; delete the folder to remove it |
+| `.dmg` (macOS) | Open it and drag `QCaret.app` onto the `Applications` link beside it. Delete `/Applications/QCaret.app` to remove it; the settings stay in `~/Library/Application Support/QCaret` |
 
 The all-users and current-user installs add a Start menu shortcut, Open With
 for the extensions `register-associations.cmd` lists (never the default
@@ -301,7 +303,7 @@ copy shows these prompts:
 |---|---|
 | Windows, signed | `qcaret.exe` and the setup open with no SmartScreen prompt (measured on one host, Windows 11 build 26300, downloaded through Edge). `qcaret.cmd` carries no signature: "Open File - Security Warning", "The publisher could not be verified"; choose Run. |
 | Windows, local build | `qcaret.exe` and the setup: SmartScreen shows "Windows protected your PC" with Unknown publisher (measured on QLogg); choose More info, then Run anyway. `qcaret.cmd` as above. |
-| macOS | macOS refuses the first open. Open System Settings > Privacy & Security and choose Open Anyway for QCaret, or run `xattr -dr com.apple.quarantine QCaret.app` before the first launch. |
+| macOS | macOS refuses the first open. Open System Settings > Privacy & Security and choose Open Anyway for QCaret, or run `xattr -dr com.apple.quarantine /Applications/QCaret.app` (or the extracted `QCaret.app`) before the first launch. A `QCaret.app` copied from the disk image keeps the disk image's download mark. |
 
 On Windows, unblock the downloaded zip before extracting it (Properties,
 Unblock, or `Unblock-File`): nothing extracted from it then carries the
