@@ -310,8 +310,10 @@ that budget and the `-Xmx` hint.
 View > Command Palette opens the view's palette over `CommandPalette`: every
 menu command with its menu, keys and enabled state, filtered with `Fuzzy` on
 its title, then on its menu and title. `Fuzzy` scores the query's chars in
-order, ignoring case, more for runs and word starts. Choosing an enabled row
-runs the command.
+order, ignoring case, more for runs and word starts. Rows sort by score, then
+enabled before disabled, then menu order, so a disabled command with a
+strictly better score still ranks first. Choosing an enabled row runs the
+command.
 
 The palette, Keyboard Shortcuts and the Preferences Keys tab show
 `CommandId.qualifiedTitle`: the cascade title, a colon and the item title

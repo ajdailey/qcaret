@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -56,9 +57,10 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The workspace browser's multiple selection: Shift and Ctrl clicks posted through XTest, the row
- * menu over several rows, Open, Copy Path, Enter on the focused row, Delete of several after one
- * prompt, and a drag of several files; with {@code -Dqcaret.screenshots=<dir>}, the menu over
- * several rows and their delete prompt as PNG in the light and the dark theme.
+ * menu over several rows and from the keyboard below the focused row, Open, Copy Path, Enter on the
+ * focused row, Delete of several after one prompt, and a drag of several files; with {@code
+ * -Dqcaret.screenshots=<dir>}, the menu over several rows and their delete prompt as PNG in the
+ * light and the dark theme.
  */
 @Tag("swt")
 class WorkspaceMultiSelectTest {
@@ -303,6 +305,23 @@ class WorkspaceMultiSelectTest {
     assertTrue(item(menu, UiText.WORKSPACE_NEW_FOLDER).getEnabled(), "focused folder");
     assertTrue(item(menu, UiText.WORKSPACE_SET_FOLDER).getEnabled(), "focused folder");
     assertFalse(item(menu, UiText.WORKSPACE_SEARCH_FOLDER).getEnabled());
+  }
+
+  @Test
+  void aKeyboardMenuShowsBelowTheFocusedRowAndActsOnTheSelection() {
+    WorkspaceDock dock = browser();
+    select(dock, "notes.txt", "alpha/");
+    Tree tree = dock.tree();
+    Point pointer = tree.toDisplay(0, 0);
+    Event event = new Event();
+    event.x = pointer.x;
+    event.y = pointer.y;
+    event.detail = SWT.MENU_KEYBOARD;
+    tree.notifyListeners(SWT.MenuDetect, event);
+    Point at = tree.toControl(event.x, event.y);
+    assertSame(row(dock, "alpha/"), tree.getItem(new Point(at.x + 1, at.y - 1)), "menu at " + at);
+    assertEquals(List.of("alpha/", "notes.txt"), selectedTexts(tree));
+    assertTrue(item(tree.getMenu(), UiText.WORKSPACE_SET_FOLDER).getEnabled(), "focused folder");
   }
 
   @Test

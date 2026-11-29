@@ -23,4 +23,7 @@ final class Win32KeyBehavior implements KeyBehavior {
         ? keymap.macros().windowBindingTarget(stroke)
         : keymap.macros().windowTarget(stroke);
   }
+
+  @Override
+  public void hookMenuKey(Control control) {}
 }

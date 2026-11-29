@@ -5,6 +5,8 @@ import io.github.ajdailey.qcaret.app.view.WorkspaceBrowseInput;
 import io.github.ajdailey.qcaret.app.view.WorkspaceInput;
 import io.github.ajdailey.qcaret.app.view.WorkspaceNode;
 import io.github.ajdailey.qcaret.app.view.WorkspaceSelectionInput;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyboardMenu;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -134,10 +136,13 @@ final class WorkspaceDock {
                 tree.deselectAll();
               }
               selection.focus(item);
+            } else {
+              KeyboardMenu.place(event, KeyboardMenu.below(tree, selection.item()));
             }
             showMenu();
           }
         });
+    KeyBehavior.PLATFORM.hookMenuKey(tree);
     tree.addListener(
         SWT.KeyDown,
         new Listener() {

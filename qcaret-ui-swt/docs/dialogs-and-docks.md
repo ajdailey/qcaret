@@ -125,10 +125,13 @@ shows its own color only while focus is in the folder.
 - The Keys tab lists every command, then each saved macro under Macros; the key
   field records one stroke and Clear empties it. The key field, and each
   `KeyField`, takes every key stroke while it has focus (`KeyCapture`): every
-  menu item of the display's menu bars holds no accelerator from its focus in
-  to its focus out, and a traversal key other than Tab and Shift+Tab reaches it
+  menu item of the display's menu bars and of `MenuBehavior.keyMenus` holds no
+  accelerator from its focus in to its focus out, and a traversal key other than Tab and Shift+Tab reaches it
   as a key. On macOS the menu bar takes a key equivalent such as Cmd+S before
-  the focused control sees the key. A macro's row has no command,
+  the focused control sees the key. `keyMenus` is the macOS application menu:
+  SWT sets its Preferences, Hide, Hide Others and Quit keys natively, so
+  `getAccelerator` reads 0, and `CocoaMenuBehavior` sets the same keys
+  through SWT first. A macro's row has no command,
   so the key buttons leave it alone and the tab names Manage Macros. Add
   (`ShortcutAdd` in qcaret-app) changes nothing and shows why when no command
   is selected, the key field is empty, the stroke types, another command or a
@@ -232,6 +235,7 @@ the dialog cancels a running match.
   the focused row to `WorkspaceSelectionInput`, which enables and runs the row
   menu and keys; the focused row is the one the last selection event named, or
   the selected row a right click opened the menu on, else the first selected.
+  A keyboard menu request opens below the focused row.
 - Enter or a double click acts on the focused row: it opens a file, shows more
   entries on a "more" row and toggles a directory.
 - `BrowserDrag` makes the tree a `FileTransfer` `DragSource` offering Copy
@@ -325,7 +329,8 @@ a refresh, and GTK 4 can request a row's data after it.
   at a time (seconds for 100,000, against about 0.1 s for a new table).
 - `ResultsMenu` is the table's context menu (`ResultsInput.MENU`), built on
   the first `MenuDetect` and disposed with its table. A pointer request first
-  selects the row under the pointer, or clears the selection over empty space.
+  selects the row under the pointer, or clears the selection over empty space;
+  a keyboard request opens below the selected row (`KeyboardMenu.below`).
   Open opens a match,
   or a group's first match; Copy copies the selected row's matches; Copy All
   Results every set; Rerun, Pin (a check item) and Remove Set (Clear) act as

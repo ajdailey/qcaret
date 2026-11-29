@@ -76,6 +76,19 @@ final class BrowserSelection {
     return nodes.isEmpty() ? null : nodes.get(0);
   }
 
+  /**
+   * Returns the focused row's item.
+   *
+   * @return the first selected item when the focused row is not selected, or null
+   */
+  TreeItem item() {
+    if (focus != null && !focus.isDisposed() && selected(focus)) {
+      return focus;
+    }
+    TreeItem[] items = tree.getSelection();
+    return items.length == 0 ? null : items[0];
+  }
+
   private boolean selected(TreeItem item) {
     for (TreeItem selected : tree.getSelection()) {
       if (selected == item) {

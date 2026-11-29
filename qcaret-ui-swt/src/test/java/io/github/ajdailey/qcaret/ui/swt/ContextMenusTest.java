@@ -55,9 +55,9 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * The editor menu's Format, Encode/Decode and Convert Case cascades and Toggle Line Comment, the
  * status bar's encoding and line-ending popups, and the results and bookmarks docks' context menus
- * in a real window: each opens on its control, a right click selects the row under the pointer, and
- * each item runs. Popups are hidden before the next drain, as a win32 popup would hold the test in
- * its loop.
+ * in a real window: each opens on its control, a right click selects the row under the pointer, a
+ * keyboard request opens below the selected row, and each item runs. Popups are hidden before the
+ * next drain, as a win32 popup would hold the test in its loop.
  */
 @Tag("swt")
 class ContextMenusTest {
@@ -364,10 +364,9 @@ class ContextMenusTest {
     assertTrue(item(save, "UTF-16LE").getSelection());
   }
 
-  @Test
-  void theResultsMenuSelectsTheRowAndRunsItsItems() throws Exception {
-    Path tree = Files.createDirectories(temp.resolve("tree"));
-    Path a = Files.writeString(tree.resolve("a b.txt"), "key one\nkey two\n");
+  /** Searches a folder of two files for "key"; returns the results. */
+  private ResultsInput searchKey(Path tree) throws Exception {
+    Files.writeString(tree.resolve("a b.txt"), "key one\nkey two\n");
     Files.writeString(tree.resolve("c.txt"), "key\n");
     final ResultsInput results = controller.search();
     controller
@@ -396,16 +395,49 @@ class ContextMenusTest {
         },
         "search ends");
     drain();
+    return results;
+  }
+
+  /** Returns the result file index of "a b.txt". */
+  private static int fileAb(ResultsInput results) {
+    for (int f = 0; f < results.fileCount(0); f++) {
+      if (results.file(0, f).text().startsWith("a b.txt")) {
+        return f;
+      }
+    }
+    throw new AssertionError("a b.txt");
+  }
+
+  /**
+   * Sends a keyboard menu request whose point is the control's top left, where SWT reports the
+   * pointer; returns the event as the listeners left it.
+   */
+  private static Event fromKeys(Control control) {
+    Point pointer = control.toDisplay(0, 0);
+    Event event = new Event();
+    event.x = pointer.x;
+    event.y = pointer.y;
+    event.detail = SWT.MENU_KEYBOARD;
+    control.notifyListeners(SWT.MenuDetect, event);
+    return event;
+  }
+
+  /** Asserts that a menu event's point lies on a row's bottom edge. */
+  private static void assertBelow(Table table, int row, Event event) {
+    Point at = table.toControl(event.x, event.y);
+    assertSame(table.getItem(row), table.getItem(new Point(at.x + 1, at.y - 1)), "menu at " + at);
+  }
+
+  @Test
+  void theResultsMenuSelectsTheRowAndRunsItsItems() throws Exception {
+    Path tree = Files.createDirectories(temp.resolve("tree"));
+    Path a = tree.resolve("a b.txt");
+    ResultsInput results = searchKey(tree);
     ResultsDock dock = window.resultsDock();
     Table table = dock.table();
     assertEquals(3, table.getItemCount());
 
-    int file = -1;
-    for (int f = 0; f < results.fileCount(0); f++) {
-      if (results.file(0, f).text().startsWith("a b.txt")) {
-        file = f;
-      }
-    }
+    int file = fileAb(results);
     Menu menu = rightClick(table, dock.row(0, file));
     assertEquals(dock.row(0, file), table.getSelectionIndex());
     assertEquals(ResultsInput.MENU.size(), menu.getItemCount());
@@ -436,6 +468,21 @@ class ContextMenusTest {
     assertEquals(0, table.getItemCount());
     Menu empty = rightClick(table, -1);
     assertFalse(item(empty, UiText.RESULTS_MENU_COPY_ALL.text()).getEnabled());
+  }
+
+  @Test
+  void aKeyboardResultsMenuShowsBelowTheSelectedRowAndActsOnIt() throws Exception {
+    ResultsInput results = searchKey(Files.createDirectories(temp.resolve("tree")));
+    ResultsDock dock = window.resultsDock();
+    Table table = dock.table();
+    int row = dock.row(0, fileAb(results));
+    table.setSelection(row);
+    table.notifyListeners(SWT.Selection, new Event());
+    Event event = fromKeys(table);
+    assertBelow(table, row, event);
+    assertEquals(row, table.getSelectionIndex());
+    select(item(table.getMenu(), UiText.RESULTS_MENU_COPY.text()));
+    assertTrue(window.clipboardText().contains("a b.txt:1: key one"), window.clipboardText());
   }
 
   @Test
@@ -483,5 +530,38 @@ class ContextMenusTest {
         },
         "cleared");
     assertFalse(item(rightClick(table, -1), UiText.BOOKMARKS_MENU_CLEAR_ALL.text()).getEnabled());
+  }
+
+  @Test
+  void aKeyboardBookmarksMenuShowsBelowTheSelectedRowAndActsOnIt() throws Exception {
+    openFile("marks.txt", "zero\n  one\ttab\ntwo\n");
+    for (int line = 1; line <= 2; line++) {
+      controller
+          .documents()
+          .activeEditor()
+          .selections()
+          .set(
+              SelectionSet.caret(
+                  controller.documents().activeEditor().document().text().offsetOfLine(line)));
+      controller.execute(CommandId.TOGGLE_BOOKMARK);
+    }
+    controller.execute(CommandId.BOOKMARKS_LIST);
+    final BookmarksDock dock = window.bookmarksDock();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return dock.table().getItemCount() == 2;
+          }
+        },
+        "two rows");
+    drain();
+    Table table = dock.table();
+    table.setSelection(1);
+    Event event = fromKeys(table);
+    assertBelow(table, 1, event);
+    assertEquals(1, table.getSelectionIndex());
+    select(item(table.getMenu(), UiText.BOOKMARKS_MENU_COPY_LINE.text()));
+    assertEquals("two", window.clipboardText());
   }
 }

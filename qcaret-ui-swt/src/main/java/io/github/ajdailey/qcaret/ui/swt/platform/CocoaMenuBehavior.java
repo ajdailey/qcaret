@@ -2,6 +2,8 @@ package io.github.ajdailey.qcaret.ui.swt.platform;
 
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.command.MenuTable;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Image;
@@ -21,6 +23,17 @@ final class CocoaMenuBehavior implements MenuBehavior {
   /** The application-menu items QCaret runs: About, Preferences and Quit. */
   private static final Set<Integer> APP_MENU_IDS =
       Set.of(SWT.ID_ABOUT, SWT.ID_PREFERENCES, SWT.ID_QUIT);
+
+  /**
+   * The application-menu keys SWT sets natively, so {@link MenuItem#getAccelerator} reads 0 until
+   * {@link #keyMenus} sets the same key through SWT.
+   */
+  private static final Map<Integer, Integer> APP_MENU_KEYS =
+      Map.of(
+          SWT.ID_PREFERENCES, SWT.MOD1 | ',',
+          SWT.ID_HIDE, SWT.MOD1 | 'h',
+          SWT.ID_HIDE_OTHERS, SWT.MOD1 | SWT.ALT | 'h',
+          SWT.ID_QUIT, SWT.MOD1 | 'q');
 
   @Override
   public void decorate(Menu menu, ItemImages images) {}
@@ -81,6 +94,21 @@ final class CocoaMenuBehavior implements MenuBehavior {
   @Override
   public Set<CommandId> systemCommands(Display display) {
     return display.getSystemMenu() == null ? Set.of() : MenuTable.APP_MENU_COMMANDS;
+  }
+
+  @Override
+  public List<Menu> keyMenus(Display display) {
+    Menu menu = display.getSystemMenu();
+    if (menu == null) {
+      return List.of();
+    }
+    for (MenuItem item : menu.getItems()) {
+      Integer key = APP_MENU_KEYS.get(item.getID());
+      if (key != null && item.getAccelerator() == 0) {
+        item.setAccelerator(key);
+      }
+    }
+    return List.of(menu);
   }
 
   @Override

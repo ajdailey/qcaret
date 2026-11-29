@@ -13,6 +13,7 @@ import io.github.ajdailey.qcaret.app.view.MarkdownPreviewInput;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.ui.swt.platform.AccessibleName;
 import io.github.ajdailey.qcaret.ui.swt.platform.ChromeColors;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
 import java.util.List;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.LineBackgroundEvent;
@@ -283,6 +284,7 @@ public final class MarkdownPane {
           }
         });
     text.setMenu(menu);
+    KeyBehavior.PLATFORM.hookMenuKey(text);
   }
 
   private boolean link(int displayOffset) {

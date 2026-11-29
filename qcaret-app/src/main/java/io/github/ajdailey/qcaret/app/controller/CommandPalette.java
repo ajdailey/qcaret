@@ -13,9 +13,9 @@ import java.util.List;
 
 /**
  * The command palette: every menu command and each saved macro as {@code Macros: <name>}, filtered
- * with {@link Fuzzy} on its title and then on its menu and title, best score first and menu order
- * among equals. A row shows the command's keys and whether {@link CommandStates} enables it; only
- * an enabled command runs. Confined to the UI thread.
+ * with {@link Fuzzy} on its title and then on its menu and title: best score first, then enabled
+ * before disabled, then menu order. A row shows the command's keys and whether {@link
+ * CommandStates} enables it; only an enabled command runs. Confined to the UI thread.
  */
 final class CommandPalette implements PaletteInput {
   private final ApplicationController application;
@@ -48,20 +48,17 @@ final class CommandPalette implements PaletteInput {
         if (score < 0) {
           continue;
         }
+        boolean enabled = states.enabled(command);
         int at = 0;
-        while (at < scores.size() && scores.get(at) >= score) {
+        while (at < entries.size()
+            && before(scores.get(at), entries.get(at).enabled(), score, enabled)) {
           at++;
         }
         scores.add(at, score);
         entries.add(
             at,
             new PaletteEntry(
-                command,
-                title,
-                group.title(),
-                keymap.keysText(command),
-                states.enabled(command),
-                null));
+                command, title, group.title(), keymap.keysText(command), enabled, null));
       }
       if (group == CommandGroup.MACROS) {
         macroRows(query, entries, scores);
@@ -70,7 +67,7 @@ final class CommandPalette implements PaletteInput {
     return entries;
   }
 
-  /** Adds the saved macros that match a query, by score after the commands of equal score. */
+  /** Adds the saved macros that match a query, each after the rows {@link #before} it. */
   private void macroRows(String query, List<PaletteEntry> entries, List<Integer> scores) {
     boolean enabled = states.savedMacroEnabled();
     String group = CommandGroup.MACROS.title();
@@ -81,7 +78,8 @@ final class CommandPalette implements PaletteInput {
         continue;
       }
       int at = 0;
-      while (at < scores.size() && scores.get(at) >= score) {
+      while (at < entries.size()
+          && before(scores.get(at), entries.get(at).enabled(), score, enabled)) {
         at++;
       }
       scores.add(at, score);
@@ -90,6 +88,11 @@ final class CommandPalette implements PaletteInput {
           new PaletteEntry(
               null, title, group, keymap.macros().keyText(macro.name()), enabled, macro.name()));
     }
+  }
+
+  /** True when a listed row with {@code score} and {@code enabled} sorts before a new one. */
+  private static boolean before(int score, boolean enabled, int newScore, boolean newEnabled) {
+    return score > newScore || (score == newScore && (enabled || !newEnabled));
   }
 
   @Override

@@ -17,4 +17,7 @@ final class CocoaKeyBehavior implements KeyBehavior {
   public KeyTarget windowTarget(Keymap keymap, KeyStroke stroke, Control focus) {
     return keymap.macros().windowTarget(stroke);
   }
+
+  @Override
+  public void hookMenuKey(Control control) {}
 }

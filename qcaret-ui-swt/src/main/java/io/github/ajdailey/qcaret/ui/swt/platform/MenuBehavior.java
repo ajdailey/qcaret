@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.ui.swt.platform;
 
 import io.github.ajdailey.qcaret.app.command.CommandId;
+import java.util.List;
 import java.util.Set;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.widgets.Display;
@@ -11,8 +12,8 @@ import org.eclipse.swt.widgets.Shell;
 /**
  * Menu differences, one implementation per platform, from {@link PlatformTraits#menuBehavior}: menu
  * icons and their ink, the image a disabled icon shows on a dark background, the commands the
- * system supplies outside the menu bar, the macOS application menu, the main menus on tool windows,
- * and where a disabled item names its reason. Call on the UI thread.
+ * system supplies outside the menu bar, the macOS application menu and its keys, the main menus on
+ * tool windows, and where a disabled item names its reason. Call on the UI thread.
  *
  * <table>
  *   <caption>Implementation per platform</caption>
@@ -93,6 +94,17 @@ public interface MenuBehavior {
    *     elsewhere {@code MenuTable.TITLE_BAR_COMMANDS}
    */
   Set<CommandId> systemCommands(Display display);
+
+  /**
+   * Returns the menus outside the menu bars whose items act on a key. On cocoa it is the
+   * application menu, its Preferences, Hide, Hide Others and Quit items given their native keys
+   * (Cmd+,, Cmd+H, Cmd+Alt+H, Cmd+Q) as accelerators first, so a caller can clear and restore them
+   * as it does a menu bar's; elsewhere none.
+   *
+   * @param display the Display
+   * @return the menus
+   */
+  List<Menu> keyMenus(Display display);
 
   /**
    * Returns an item's label. SWT drops menu item tool tips on GTK 4, so there a disabled item's

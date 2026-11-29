@@ -44,9 +44,10 @@ by side. Below them are the find bar, the `ProgressRow` rows and a status bar.
 `TabStrip` owns the `CTabFolder` and its listeners; an `EditorTab` per
 document is the item's data and the controller's `TabView`.
 
-`TabMenu` is the one context menu of every tab: each right click disposes its
+`TabMenu` is the one context menu of every tab: each request disposes its
 items and adds `MenuTable.TAB_MENU` for that tab, enabled from
-`CommandStates.tabItems`. Its items act on the tab clicked; File > Close
+`CommandStates.tabItems`. A right click opens it for the tab clicked, a
+keyboard request below the selected tab. Its items act on that tab; File > Close
 Multiple Tabs runs the same closes on the selected tab. A tab's close button
 and a middle click ask the `DocumentController` to close it.
 
@@ -202,6 +203,20 @@ scroll.
   app's `SyntaxMenu`: the recently chosen grammars and a separator, Plain Text,
   then one cascade per category. `MainMenuBar` rebuilds the cascade's entries
   above Reload Grammars on each show, and the popup on each click.
+
+### Keyboard context menus
+
+Shift+F10 and the Menu key send `MenuDetect` with `SWT.MENU_KEYBOARD`. For a
+`Table`, `Tree` or `Canvas`, SWT reports the pointer on GTK 3, and for a
+`Tree` or `Canvas` on win32 (measured on GTK 3, read in the win32 source), so
+each listener sets `event.x` and `event.y` from `KeyboardMenu`: below the
+selected or focused row, the selected tab, or the hex caret; a `StyledText`
+places it below the caret itself. GTK 4 SWT sends no keyboard `MenuDetect`
+and delivers no key for the Menu key (measured), so each site calls
+`KeyBehavior.hookMenuKey`, which on GTK 4 turns Shift+F10 into that event and
+shows the control's menu. cocoa sends one only for a non-mouse
+`menuForEvent`, such as VoiceOver's menu command (read in the source,
+unverified).
 
 ### Editor context menu
 

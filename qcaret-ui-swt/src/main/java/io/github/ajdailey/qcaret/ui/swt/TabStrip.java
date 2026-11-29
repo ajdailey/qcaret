@@ -11,6 +11,8 @@ import io.github.ajdailey.qcaret.app.view.TabView;
 import io.github.ajdailey.qcaret.core.document.SelectionModel;
 import io.github.ajdailey.qcaret.ui.swt.editor.EditorPane;
 import io.github.ajdailey.qcaret.ui.swt.markdown.MarkdownPane;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyboardMenu;
 import java.util.ArrayList;
 import java.util.List;
 import org.eclipse.swt.SWT;
@@ -36,8 +38,9 @@ import org.eclipse.swt.widgets.Shell;
  * strip moves it, and a release off the strip moves it to another window ({@link #dropTab}). A
  * tab's item cannot change position, so a move disposes and recreates it, and the {@code Selection}
  * that {@code CTabFolder} sends for a neighbor while the selected item is disposed is ignored
- * (QLogg UI-14). One {@link TabMenu} serves every tab; each right click replaces its items. Created
- * and used on the UI thread.
+ * (QLogg UI-14). One {@link TabMenu} serves every tab; each request replaces its items. A right
+ * click opens it for the tab under the pointer, a keyboard request for the selected tab, below it.
+ * Created and used on the UI thread.
  */
 final class TabStrip {
   /** Shell data naming the shell's tab strip, for a tab dropped on it. */
@@ -186,13 +189,22 @@ final class TabStrip {
         new Listener() {
           @Override
           public void handleEvent(Event event) {
-            CTabItem item = tabs.getItem(tabs.toControl(event.x, event.y));
+            CTabItem item;
+            if (event.detail == SWT.MENU_KEYBOARD) {
+              item = tabs.getSelection();
+              if (item != null) {
+                KeyboardMenu.place(event, KeyboardMenu.below(tabs, item));
+              }
+            } else {
+              item = tabs.getItem(tabs.toControl(event.x, event.y));
+            }
             if (item != null && item.getData() instanceof EditorTab tab) {
               event.doit = false;
               showTabMenu(tab, event.x, event.y);
             }
           }
         });
+    KeyBehavior.PLATFORM.hookMenuKey(tabs);
     tabs.addListener(
         SWT.MouseUp,
         new Listener() {

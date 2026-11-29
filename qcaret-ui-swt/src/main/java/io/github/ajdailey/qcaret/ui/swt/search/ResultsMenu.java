@@ -1,6 +1,8 @@
 package io.github.ajdailey.qcaret.ui.swt.search;
 
 import io.github.ajdailey.qcaret.app.view.ResultsInput;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyboardMenu;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
@@ -12,10 +14,10 @@ import org.eclipse.swt.widgets.TableItem;
 /**
  * The results table's context menu, {@link ResultsInput#MENU}, built on the first {@code
  * MenuDetect} of each table the dock creates and disposed with it. A pointer request first selects
- * the row under the pointer, or clears the selection over empty space. Each item acts on the
- * selected row, and Rerun, Pin and Remove Set on its set or the newest set, as the dock's buttons
- * do. Expand All and Collapse All change the set and every group in it without checking the groups'
- * files. Call on the UI thread.
+ * the row under the pointer, or clears the selection over empty space; a keyboard request shows the
+ * menu below the selected row. Each item acts on the selected row, and Rerun, Pin and Remove Set on
+ * its set or the newest set, as the dock's buttons do. Expand All and Collapse All change the set
+ * and every group in it without checking the groups' files. Call on the UI thread.
  */
 final class ResultsMenu {
   private final ResultsDock dock;
@@ -49,10 +51,13 @@ final class ResultsMenu {
               int at = item == null ? -1 : table.indexOf(item);
               dock.select(at < 0 ? new int[0] : rows.path(at));
               dock.syncButtons();
+            } else {
+              KeyboardMenu.place(event, KeyboardMenu.below(table));
             }
             show(table);
           }
         });
+    KeyBehavior.PLATFORM.hookMenuKey(table);
   }
 
   /** Builds the menu once per table and enables its items for the selected row. */

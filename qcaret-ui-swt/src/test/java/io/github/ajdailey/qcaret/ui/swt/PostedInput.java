@@ -104,6 +104,22 @@ final class PostedInput {
     xtest(display, "keys", "ffe3", Integer.toHexString(letter));
   }
 
+  /**
+   * Presses Shift and F10 together, then releases them.
+   *
+   * @param display the Display
+   */
+  static void shiftF10(Display display) {
+    if (!gtk4()) {
+      post(display, key(SWT.KeyDown, SWT.SHIFT, 0));
+      post(display, key(SWT.KeyDown, SWT.F10, 0));
+      post(display, key(SWT.KeyUp, SWT.F10, 0));
+      post(display, key(SWT.KeyUp, SWT.SHIFT, 0));
+      return;
+    }
+    xtest(display, "keys", "ffe1", "ffc7");
+  }
+
   private static boolean gtk4() {
     return "1".equals(System.getenv("SWT_GTK4"));
   }

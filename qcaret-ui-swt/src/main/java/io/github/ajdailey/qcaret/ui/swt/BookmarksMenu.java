@@ -1,6 +1,8 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.view.BookmarksInput;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyboardMenu;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
@@ -12,8 +14,9 @@ import org.eclipse.swt.widgets.TableItem;
 /**
  * The Bookmarks list's context menu, {@link BookmarksInput#MENU}, built on the first {@code
  * MenuDetect} of each table the dock creates and disposed with it. A pointer request first selects
- * the row under the pointer, or clears the selection over empty space. Each item acts on the
- * selected row; Clear All is enabled while the list has rows. Call on the UI thread.
+ * the row under the pointer, or clears the selection over empty space; a keyboard request shows the
+ * menu below the selected row. Each item acts on the selected row; Clear All is enabled while the
+ * list has rows. Call on the UI thread.
  */
 final class BookmarksMenu {
   private final BookmarksDock dock;
@@ -47,10 +50,13 @@ final class BookmarksMenu {
                 table.setSelection(item);
               }
               dock.syncButtons();
+            } else {
+              KeyboardMenu.place(event, KeyboardMenu.below(table));
             }
             show(table);
           }
         });
+    KeyBehavior.PLATFORM.hookMenuKey(table);
   }
 
   /** Builds the menu once per table and enables its items for the selected row. */

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.ajdailey.qcaret.app.command.CommandGroup;
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.command.Fuzzy;
+import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.PaletteEntry;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,6 +63,41 @@ class CommandPaletteTest {
     for (PaletteEntry entry : all) {
       assertFalse(entry.command().group() == CommandGroup.EDITOR, entry.title());
     }
+  }
+
+  private static int effectiveScore(String query, PaletteEntry entry) {
+    int score = Fuzzy.score(query, entry.title());
+    return score >= 0 || entry.macro() != null
+        ? score
+        : Fuzzy.score(query, entry.group() + " " + entry.title());
+  }
+
+  /**
+   * Regression: with no document, "o" listed the disabled "Recent Files: Open All" above "Open
+   * Bytes in Hex Viewer". A strictly better score still ranks first: the disabled "Markdown View:
+   * Cycle Markdown View" scores above "Macros: mock-one" for "mock".
+   */
+  @Test
+  void anEnabledCommandRanksAboveADisabledOneWithAnEqualMatch() {
+    harness.application.execute(CommandId.COMMAND_PALETTE);
+    for (String query : List.of("o", "open", "s", "close", "mark", "mock")) {
+      List<PaletteEntry> entries = harness.view.palette.filter(query);
+      for (int i = 1; i < entries.size(); i++) {
+        PaletteEntry above = entries.get(i - 1);
+        PaletteEntry below = entries.get(i);
+        int score = effectiveScore(query, above);
+        int next = effectiveScore(query, below);
+        assertTrue(score >= next, query + ": " + above.title() + " above " + below.title());
+        if (score == next) {
+          assertTrue(
+              above.enabled() || !below.enabled(),
+              query + ": " + above.title() + " above " + below.title());
+        }
+      }
+    }
+    assertTrue(
+        Fuzzy.score("mock", CommandId.MARKDOWN_CYCLE.qualifiedTitle())
+            > Fuzzy.score("mock", UiText.MACRO_ROW.format("mock-one")));
   }
 
   @Test

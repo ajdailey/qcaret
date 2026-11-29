@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt.platform;
 
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.command.MenuTable;
+import java.util.List;
 import java.util.Set;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.widgets.Display;
@@ -38,6 +39,11 @@ class Gtk3MenuBehavior implements MenuBehavior {
   @Override
   public final Set<CommandId> systemCommands(Display display) {
     return MenuTable.TITLE_BAR_COMMANDS;
+  }
+
+  @Override
+  public final List<Menu> keyMenus(Display display) {
+    return List.of();
   }
 
   @Override

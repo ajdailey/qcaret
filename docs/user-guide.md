@@ -369,6 +369,10 @@ apply (measured on Linux, one million lines):
   Format XML and JSON and Encode/Decode Text cascades, Toggle Line Comment and
   the Convert Case cascade for that view. A click in a selection keeps it; a
   click elsewhere moves the caret there first.
+- `Shift+F10` or the Menu key opens a context menu from the keyboard: in text
+  and the hex view below the caret, in a list or the workspace browser below
+  the selected row, on the tab strip below the selected tab, and it acts on
+  that item. On Linux with GTK 4 only `Shift+F10` does; macOS has no such key.
 - The overview strip beside the scroll bar marks find matches, HyperSearch
   matches, bookmarks and an XML or JSON format error across the whole
   document; a click or drag scrolls there.
@@ -432,7 +436,9 @@ apply (measured on Linux, one million lines):
   Dark, the toolbar, find bar, status bar and docks are the gray of the title
   bar under every scheme.
 - View > Command Palette (`Ctrl+Shift+P`) finds and runs any menu command by
-  name, Window > Minimize and Zoom included on every platform.
+  name, Window > Minimize and Zoom included on every platform. Commands that
+  cannot run now are gray and list below the commands that can run with an
+  equally good match.
 
 ## Editing
 
@@ -745,7 +751,8 @@ A name is 1 to 64 letters, digits, spaces, `-` and `_`, with no space at either
 end. Names ignore case, so `Wrap` and `wrap` cannot both exist, and a Windows
 device name such as `CON` or `COM1` is refused. To give a macro a key, click
 the Key field and press the key; while the field has focus it takes every key,
-a menu key such as `Ctrl+S` included. A key needs `Ctrl`, `Alt` or `Cmd`; off macOS it
+a menu key such as `Ctrl+S` included, and on macOS `Cmd+Q`, `Cmd+H` and
+`Cmd+,` too. A key needs `Ctrl`, `Alt` or `Cmd`; off macOS it
 cannot hold both `Ctrl` and `Alt`, which Windows sends for AltGr; and no command
 or other macro may hold it. A macro's key works anywhere in the window. Help >
 Keyboard Shortcuts and Tools > Preferences, Keys list it; Manage Macros changes

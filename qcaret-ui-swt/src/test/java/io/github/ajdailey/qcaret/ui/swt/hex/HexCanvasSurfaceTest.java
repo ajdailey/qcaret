@@ -48,10 +48,11 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A {@link HexPane}'s rows with a recording controller: clicks and drags in both columns and below
- * the last byte, the caret keys, Tab, the editor keys and the window keys a Hex Viewer runs itself;
- * the painted colors (background, offset gutter, selection, caret twin, the {@code .} of a byte
- * that does not print in the {@link ControlBoxes#ink}, a replaced byte in the invalid color); and
- * cells placed from the measured advance, which the pom also runs at {@code -Dswt.autoScale=150}.
+ * the last byte, the caret keys, Tab, the editor keys and the window keys a Hex Viewer runs itself,
+ * a keyboard menu below the caret; the painted colors (background, offset gutter, selection, caret
+ * twin, the {@code .} of a byte that does not print in the {@link ControlBoxes#ink}, a replaced
+ * byte in the invalid color); and cells placed from the measured advance, which the pom also runs
+ * at {@code -Dswt.autoScale=150}.
  */
 @Tag("swt")
 class HexCanvasSurfaceTest {
@@ -414,6 +415,30 @@ class HexCanvasSurfaceTest {
       case "cocoa" -> device == 100 || device == 200 ? device : 0;
       default -> device;
     };
+  }
+
+  @Test
+  void aKeyboardMenuShowsBelowTheCaretsCellInEitherColumn() {
+    HexPane pane = pane(false);
+    Canvas canvas = pane.canvas();
+    HexRows rows = pane.rows();
+    int line = pane.lineHeight();
+    pane.showSelection(new HexSelection(21, 21, false));
+    assertEquals(canvas.toDisplay(pane.columnX(rows.hexColumn(5)), 3 * line), menuFromKeys(canvas));
+    pane.showSelection(new HexSelection(2, 2, true));
+    assertEquals(
+        canvas.toDisplay(pane.columnX(rows.textColumn(2)), 2 * line), menuFromKeys(canvas));
+  }
+
+  /** Sends a keyboard menu request from the canvas's top left; returns where it shows. */
+  private static Point menuFromKeys(Canvas canvas) {
+    Point pointer = canvas.toDisplay(0, 0);
+    Event event = new Event();
+    event.x = pointer.x;
+    event.y = pointer.y;
+    event.detail = SWT.MENU_KEYBOARD;
+    canvas.notifyListeners(SWT.MenuDetect, event);
+    return new Point(event.x, event.y);
   }
 
   /** Reports whether a cell of a row holds a pixel of a color. */

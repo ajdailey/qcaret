@@ -7,9 +7,14 @@ import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.HexCopy;
 import io.github.ajdailey.qcaret.app.view.HexInput;
 import io.github.ajdailey.qcaret.app.view.HexKey;
+import io.github.ajdailey.qcaret.app.view.HexSelection;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
+import io.github.ajdailey.qcaret.core.hex.HexRows;
 import io.github.ajdailey.qcaret.ui.swt.editor.SwtKeys;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyboardMenu;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Canvas;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
@@ -30,7 +35,8 @@ import org.eclipse.swt.widgets.MenuItem;
  *       #command}.
  *   <li>A press selects a byte, Shift+press extends, a drag selects from the pressed byte. A drag
  *       held above or below the rows scrolls a row every {@link #AUTOSCROLL_MILLIS}.
- *   <li>The wheel scrolls; the context menu is built on its first {@code MenuDetect}.
+ *   <li>The wheel scrolls; the context menu is built on its first {@code MenuDetect}, and a
+ *       keyboard request shows it below the caret.
  * </ul>
  */
 final class HexGestures {
@@ -110,6 +116,7 @@ final class HexGestures {
     for (int type : types) {
       canvas.addListener(type, listener);
     }
+    KeyBehavior.PLATFORM.hookMenuKey(canvas);
   }
 
   void setKeymap(Keymap next) {
@@ -322,6 +329,9 @@ final class HexGestures {
   }
 
   private void showMenu(Event event) {
+    if (event.detail == SWT.MENU_KEYBOARD) {
+      KeyboardMenu.place(event, belowCaret());
+    }
     if (menu == null) {
       menu = new Menu(canvas);
       item(UiText.COMMAND_COPY, copy(HexCopy.FOCUSED));
@@ -361,6 +371,19 @@ final class HexGestures {
     for (int i = 0; i < 3; i++) {
       items[i].setEnabled(any);
     }
+  }
+
+  /** Returns the point below the caret's cell, in display coordinates. */
+  private Point belowCaret() {
+    HexGrid grid = view.grid();
+    HexRows rows = grid.rows();
+    HexSelection selection = view.selection();
+    long at = selection.caret();
+    long row = rows.rowOf(at);
+    int index = (int) (at - rows.rowStart(row));
+    int column = selection.textColumn() ? rows.textColumn(index) : rows.hexColumn(index);
+    long shown = Math.max(-1, Math.min(row - view.topRow(), view.visibleRows()));
+    return KeyboardMenu.clamped(canvas, grid.x(column), grid.y((int) shown) + grid.lineHeight());
   }
 
   private Runnable copy(final HexCopy kind) {

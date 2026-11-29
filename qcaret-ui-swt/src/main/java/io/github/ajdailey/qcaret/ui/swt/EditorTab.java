@@ -20,6 +20,7 @@ import io.github.ajdailey.qcaret.core.document.SelectionModel;
 import io.github.ajdailey.qcaret.ui.swt.editor.EditorPane;
 import io.github.ajdailey.qcaret.ui.swt.markdown.MarkdownPane;
 import io.github.ajdailey.qcaret.ui.swt.platform.AccessibleName;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -270,6 +271,7 @@ final class EditorTab implements TabView, SelectionListener {
                 host.showEditorMenu(added, editor, event);
               }
             });
+    KeyBehavior.PLATFORM.hookMenuKey(added.text());
     added
         .text()
         .addListener(

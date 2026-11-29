@@ -77,7 +77,8 @@ the key arrives), and the editor bindings of Copy, Select All and Esc go to the
 controller. A press, Shift+press and drag
 hit-test through `HexGrid.offsetAt`; a drag held above or below the rows
 scrolls a row every 50 ms on a `UiDispatcher` timer, stopped on release and
-focus loss. The context menu is built on its first `MenuDetect`.
+focus loss. The context menu is built on its first `MenuDetect`; a keyboard
+request opens it below the caret's cell.
 
 In a Hex Viewer, the find field's `KeyDown` runs the window keys of Find Next
 and Previous, Go to Line and Close (`HexGestures.findFieldKey`) and cancels the

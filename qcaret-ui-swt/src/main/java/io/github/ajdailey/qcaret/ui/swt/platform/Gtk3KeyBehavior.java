@@ -18,6 +18,9 @@ class Gtk3KeyBehavior implements KeyBehavior {
     return keymap.macros().windowTarget(stroke);
   }
 
+  @Override
+  public void hookMenuKey(Control control) {}
+
   /**
    * Reports whether modifiers are none or Ctrl+Alt (AltGr).
    *

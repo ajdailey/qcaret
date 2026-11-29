@@ -21,6 +21,7 @@ import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.editor.SwtKeys;
+import io.github.ajdailey.qcaret.ui.swt.platform.MenuBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -48,9 +49,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The Preferences key field takes a menu item's key: while it has focus no menu bar item holds an
- * accelerator, and a posted Ctrl+S shows in the field instead of saving. On macOS the menu bar took
- * Cmd+S before the field saw it, so File > Save ran and the key could not be entered.
+ * The Preferences key field takes a menu item's key: while it has focus no menu bar item and no
+ * macOS application menu item holds an accelerator, and a posted Ctrl+S shows in the field instead
+ * of saving. On macOS the menu bar took Cmd+S before the field saw it, so File > Save ran and the
+ * key could not be entered.
  */
 @Tag("swt")
 class KeyCaptureSurfaceTest {
@@ -127,6 +129,34 @@ class KeyCaptureSurfaceTest {
     focusKeyField(dialog);
     dialog.shell().dispose();
     assertEquals(accelerator, save.getAccelerator(), "File > Save's key after the dialog closed");
+  }
+
+  @Test
+  void theFocusedKeyFieldHoldsTheApplicationMenuKeys() {
+    List<Menu> menus = MenuBehavior.PLATFORM.keyMenus(display);
+    if (!"cocoa".equals(SWT.getPlatform())) {
+      assertEquals(List.of(), menus);
+      return;
+    }
+    MenuItem quit = null;
+    for (MenuItem item : items(menus.get(0), new ArrayList<MenuItem>())) {
+      if (item.getID() == SWT.ID_QUIT) {
+        quit = item;
+      }
+    }
+    assertNotNull(quit, "Quit in the application menu");
+    assertEquals(SWT.MOD1 | 'q', quit.getAccelerator());
+    PreferencesDialog dialog = dialog();
+    focusKeyField(dialog);
+    List<String> keyed = new ArrayList<String>();
+    for (MenuItem item : items(menus.get(0), new ArrayList<MenuItem>())) {
+      if (item.getAccelerator() != 0) {
+        keyed.add(item.getText());
+      }
+    }
+    assertEquals(List.of(), keyed, "application menu items with a key while the field has focus");
+    dialog.shell().dispose();
+    assertEquals(SWT.MOD1 | 'q', quit.getAccelerator(), "Quit's key after the dialog closed");
   }
 
   @Test

@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
@@ -41,8 +42,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The tab strip's close button, its context menu request and tab drags released where nothing
- * moves, through events sent to the folder under Xvfb.
+ * The tab strip's close button, its context menu requests from the pointer and the keyboard, and
+ * tab drags released where nothing moves, through events sent to the folder under Xvfb.
  */
 @Tag("swt")
 class TabStripGuiTest {
@@ -208,6 +209,23 @@ class TabStripGuiTest {
     tabs.notifyListeners(SWT.MenuDetect, offTabs);
     assertTrue(offTabs.doit);
     assertEquals(2, tabs.getItemCount());
+  }
+
+  @Test
+  void aKeyboardMenuRequestOpensBelowTheSelectedTabWithThePointerOverAnother() {
+    assumeFalse("cocoa".equals(SWT.getPlatform()), "cocoa runs the tab menu in a modal loop");
+    CTabFolder tabs = window.tabs();
+    tabs.setSelection(1);
+    Rectangle other = tabs.getItem(0).getBounds();
+    Point pointer = tabs.toDisplay(other.x + other.width / 2, other.y + other.height / 2);
+    Event event = new Event();
+    event.x = pointer.x;
+    event.y = pointer.y;
+    event.detail = SWT.MENU_KEYBOARD;
+    tabs.notifyListeners(SWT.MenuDetect, event);
+    assertFalse(event.doit);
+    Point at = tabs.toControl(event.x, event.y);
+    assertSame(tabs.getItem(1), tabs.getItem(new Point(at.x + 1, at.y - 1)), "menu at " + at);
   }
 
   @Test
