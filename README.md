@@ -88,6 +88,19 @@ Tests tagged `swt` open windows.
 | Windows | Always run |
 | macOS | Always run, with `-XstartOnFirstThread` |
 
+### Split gate
+
+`-Dqcaret.gate` splits `verify` into a half that needs no display and a half
+that needs one, so builds sharing one Xvfb host serialize only the second. Run
+the halves in this order in one tree; together they run every test and check
+of a plain `verify` (`-Dqcaret.gate=all`, the default). Any other value fails
+at `validate`.
+
+| Command | Runs |
+|---|---|
+| `./mvnw -B clean verify -Dqcaret.gate=headless` | Spotless, Checkstyle, SpotBugs, the ArchUnit rules and every test not tagged `swt`; builds the jar and bundle |
+| `xvfb-run -a ./mvnw -B verify -Dqcaret.gate=gui` | Only the `swt` tests, including the `qcaret-dist` smoke test, over the headless half's build |
+
 ### Coverage
 
 `-Pcoverage` runs every test under the JaCoCo agent and writes the line and

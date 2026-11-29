@@ -90,7 +90,13 @@
         <slf4j.version>2.0.20</slf4j.version>
         <swt.version>3.135.0</swt.version>
 
-        <!-- JUnit tags surefire skips; the no-display profile adds swt. -->
+        <!-- Test half: all, headless (everything but the swt tests, plus
+             Spotless, Checkstyle and SpotBugs) or gui (only the swt tests). -->
+        <qcaret.gate>all</qcaret.gate>
+        <!-- JUnit tags surefire runs and skips; the gate-gui profile sets the
+             first, and the no-display, gate-headless and target profiles add
+             swt to the second. -->
+        <qcaret.groups></qcaret.groups>
         <qcaret.excludedGroups></qcaret.excludedGroups>
         <!-- Extra test JVM options; the macos profile sets them. -->
         <qcaret.test.jvmArgs></qcaret.test.jvmArgs>
@@ -465,6 +471,7 @@
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>${maven-surefire-plugin.version}</version>
                     <configuration>
+                        <groups>${qcaret.groups}</groups>
                         <excludedGroups>${qcaret.excludedGroups}</excludedGroups>
                         <!-- SWT writes ~/.swt/trims.prefs; keep it out of the
                              user's home. -->
@@ -531,6 +538,11 @@
                                 <requireMavenVersion>
                                     <version>[3.9,)</version>
                                 </requireMavenVersion>
+                                <requireProperty>
+                                    <property>qcaret.gate</property>
+                                    <regex>all|headless|gui</regex>
+                                    <regexMessage>qcaret.gate must be all, headless or gui</regexMessage>
+                                </requireProperty>
                                 <!-- The SWT host artifact's OS profiles add the
                                      build host's fragment, a second SWT on the
                                      class path. -->
@@ -647,6 +659,30 @@
     </build>
 
     <profiles>
+        <!-- The two halves of the local gate. Run headless (clean verify)
+             first, then gui (verify, no clean) in the same tree; together
+             they run the tests and checks of a plain verify. -->
+        <profile>
+            <id>gate-headless</id>
+            <activation>
+                <property><name>qcaret.gate</name><value>headless</value></property>
+            </activation>
+            <properties>
+                <qcaret.excludedGroups>swt</qcaret.excludedGroups>
+            </properties>
+        </profile>
+        <profile>
+            <id>gate-gui</id>
+            <activation>
+                <property><name>qcaret.gate</name><value>gui</value></property>
+            </activation>
+            <properties>
+                <qcaret.groups>swt</qcaret.groups>
+                <spotless.check.skip>true</spotless.check.skip>
+                <checkstyle.skip>true</checkstyle.skip>
+                <spotbugs.skip>true</spotbugs.skip>
+            </properties>
+        </profile>
         <!-- On Linux without DISPLAY SWT cannot create a Display, so SWT tests
              are skipped; run them under a display or xvfb-run. Windows and
              macOS always run them. -->
