@@ -227,13 +227,14 @@ public final class EncodingDetector {
   }
 
   private static TextEncoding utf16Pattern(byte[] b, int sample) {
-    long units = sample / 2;
-    if (units == 0) {
+    int pairs = sample / 2;
+    if (pairs == 0) {
       return null;
     }
+    long units = pairs;
     long evenZeros = 0;
     long oddZeros = 0;
-    for (int i = 0; i < units; i++) {
+    for (int i = 0; i < pairs; i++) {
       if (b[2 * i] == 0) {
         evenZeros++;
       }
