@@ -1,0 +1,9 @@
+name: QCaret CodeQL
+
+queries:
+  - uses: security-extended
+
+# Test and bench code is not shipped.
+paths-ignore:
+  - "**/src/test/**"
+  - "qcaret-bench/**"

@@ -7,6 +7,7 @@ height="96"> </picture>
 
 [![CI](https://github.com/ajdailey/qcaret/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ajdailey/qcaret/actions/workflows/ci.yml)
 [![Coverage](https://raw.githubusercontent.com/ajdailey/qcaret/badges/coverage.svg)](https://github.com/ajdailey/qcaret/actions/workflows/ci.yml?query=branch%3Amain)
+[![CodeQL](https://github.com/ajdailey/qcaret/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/ajdailey/qcaret/security/code-scanning)
 [![Release](https://img.shields.io/github/v/release/ajdailey/qcaret)](https://github.com/ajdailey/qcaret/releases/latest)
 [![License](https://img.shields.io/github/license/ajdailey/qcaret)](LICENSE)
 [![Continuous build](https://img.shields.io/github/release-date-pre/ajdailey/qcaret?label=continuous)](https://github.com/ajdailey/qcaret/releases/tag/continuous)
@@ -190,8 +191,10 @@ CI builds and tests every push, pull request and `v*` tag on all six targets,
 then runs each archive, installer and package on its own target. A push to
 `main` or a `v*` tag signs the Windows executables and setups; a pushed `v*`
 tag drafts a GitHub Release, and publishing it adds the Linux packages to the
-package repository. Jobs, signing, releases, the package repository and
-dependency checks are in [docs/ci.md](docs/ci.md).
+package repository. CodeQL scans the Java sources and the workflows on every
+push to `main`, every pull request and weekly; it runs only in CI. Jobs,
+signing, releases, the package repository, code scanning and dependency checks
+are in [docs/ci.md](docs/ci.md).
 
 ## Targets
 
@@ -406,7 +409,7 @@ The macOS bundle is sealed, so portable use there goes through `--settings`.
 | `qcaret-bench/` | Benchmarks; not shipped |
 | `config/` | Checkstyle, SpotBugs, find-sec-bugs and dependency-check configuration |
 | `docker/`, `compose.yaml`, `scripts/` | Container build |
-| `.github/` | CI workflows, Dependabot and the scripts the CI steps run |
+| `.github/` | CI and CodeQL workflows, the CodeQL configuration, Dependabot and the scripts the CI steps run |
 | `tools/icons.sh` | Renders the application icon from `qcaret-dist/src/icons/*.svg` |
 | `docs/user-guide.md`, `docs/images/guide/` | The user guide; the build converts it to the page Help > User Guide shows |
 | `tools/screenshots.sh`, `docs/images/` | Writes the light and dark screenshots and the user guide's images under Xvfb from generated mock files. `tools/screenshots.sh installer [<run-id>]` runs separately: it needs `gh` and network, and copies the user guide's Windows setup pages from the `installer-screenshots-windows-x86_64` artifact of a CI run, by default the latest successful one on `main` |
