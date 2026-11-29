@@ -7,17 +7,20 @@ import org.eclipse.swt.accessibility.ACC;
 import org.eclipse.swt.accessibility.AccessibleActionAdapter;
 import org.eclipse.swt.accessibility.AccessibleActionEvent;
 import org.eclipse.swt.accessibility.AccessibleActionListener;
+import org.eclipse.swt.accessibility.AccessibleAdapter;
 import org.eclipse.swt.accessibility.AccessibleControlAdapter;
 import org.eclipse.swt.accessibility.AccessibleControlEvent;
 import org.eclipse.swt.accessibility.AccessibleControlListener;
+import org.eclipse.swt.accessibility.AccessibleEvent;
 import org.eclipse.swt.accessibility.AccessibleListener;
 import org.eclipse.swt.custom.CTabFolder;
+import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.widgets.Control;
 
 /**
  * Labels on cocoa: the description listener is added; a control without a role is a group; an
  * {@code AXShowMenu} action opens a menu-only control's menu; a tab folder lists its visible
- * controls after its tabs.
+ * controls after its tabs, each tab's control as a group named by the tab.
  */
 final class CocoaAccessibleLabels implements AccessibleLabels {
   /** Reports {@link ACC#ROLE_GROUP} for the control itself. */
@@ -40,6 +43,9 @@ final class CocoaAccessibleLabels implements AccessibleLabels {
    * the mark keeps the controls out of {@code AXTabs}.
    */
   static final int TABS_MARK = 1 << 20;
+
+  /** Widget data key set on a tab's control once {@link #childControls} labels it. */
+  private static final String GROUP_KEY = "qcaret.tabGroup";
 
   @Override
   public void describe(Control control, AccessibleListener description) {
@@ -99,7 +105,8 @@ final class CocoaAccessibleLabels implements AccessibleLabels {
 
   /**
    * Returns a listener appending a folder's visible child controls to its accessible children,
-   * after the tabs, and leaving them out of {@code AXTabs}.
+   * after the tabs, and leaving them out of {@code AXTabs}. A control that is a tab's control gets
+   * the group role and {@link #tabName} on its first listing.
    */
   static AccessibleControlListener childControls(final CTabFolder folder) {
     return new AccessibleControlAdapter() {
@@ -123,11 +130,53 @@ final class CocoaAccessibleLabels implements AccessibleLabels {
         }
         for (Control child : folder.getChildren()) {
           if (child.getVisible()) {
+            if (child.getData(GROUP_KEY) == null && tabOf(folder, child) != null) {
+              child.setData(GROUP_KEY, Boolean.TRUE);
+              child.getAccessible().addAccessibleListener(tabName(folder, child));
+              child.getAccessible().addAccessibleControlListener(GROUP_ROLE);
+            }
             children.add(child.getAccessible());
           }
         }
         event.children = children.toArray();
       }
     };
+  }
+
+  /**
+   * Returns a listener answering a tab's control's accessible name and description with the tab's
+   * text, {@code &&} read as {@code &}, or nothing once no tab holds the control.
+   */
+  static AccessibleListener tabName(final CTabFolder folder, final Control control) {
+    return new AccessibleAdapter() {
+      @Override
+      public void getName(AccessibleEvent event) {
+        answer(event);
+      }
+
+      @Override
+      public void getDescription(AccessibleEvent event) {
+        answer(event);
+      }
+
+      private void answer(AccessibleEvent event) {
+        CTabItem item = event.childID == ACC.CHILDID_SELF ? tabOf(folder, control) : null;
+        if (item != null) {
+          event.result = item.getText().replace("&&", "&");
+        }
+      }
+    };
+  }
+
+  private static CTabItem tabOf(CTabFolder folder, Control control) {
+    if (folder.isDisposed()) {
+      return null;
+    }
+    for (CTabItem item : folder.getItems()) {
+      if (item.getControl() == control) {
+        return item;
+      }
+    }
+    return null;
   }
 }

@@ -2,16 +2,11 @@ package io.github.ajdailey.qcaret.ui.swt.platform;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.ui.swt.EventLoop;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.lang.reflect.Field;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +17,7 @@ import org.eclipse.swt.accessibility.AccessibleActionEvent;
 import org.eclipse.swt.accessibility.AccessibleActionListener;
 import org.eclipse.swt.accessibility.AccessibleControlEvent;
 import org.eclipse.swt.accessibility.AccessibleControlListener;
+import org.eclipse.swt.accessibility.AccessibleEvent;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.custom.StyledText;
@@ -35,24 +31,23 @@ import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Shell;
-import org.eclipse.swt.widgets.Widget;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * The show-menu action and the tab folder children {@link CocoaAccessibleLabels} adds. The listener
- * cases run on every platform; the cocoa cases send {@code accessibilityPerformAction:} and {@code
- * accessibilityAttributeValue:} to the views, the path VoiceOver and an {@code AXUIElement} client
- * take, and first record what SWT alone answers to {@code target/diagnostics/cocoa-accessible/}.
- * They pin against the Basic preview's {@code AXShowMenu} opening nothing and against pane elements
- * no top-down walk reaches (macOS 27, G2).
+ * The show-menu action, the tab folder children and the tab frames' group role and name {@link
+ * CocoaAccessibleLabels} adds. The listener cases run on every platform; the cocoa cases send
+ * {@code accessibilityPerformAction:} and {@code accessibilityAttributeValue:} to the views, the
+ * path VoiceOver and an {@code AXUIElement} client take, and first record what SWT alone answers to
+ * {@code target/diagnostics/cocoa-accessible/}. They pin against the Basic preview's {@code
+ * AXShowMenu} opening nothing, against pane elements no top-down walk reaches, and against a tab's
+ * frame read as {@code SWTComposite} (macOS 27, G2).
  */
 @Tag("swt")
 class CocoaAccessibleLabelsTest {
   private static final Duration BOUND = Duration.ofSeconds(10);
-  private static final String COCOA = "org.eclipse.swt.internal.cocoa.";
 
   private Display display;
   private Shell shell;
@@ -125,6 +120,24 @@ class CocoaAccessibleLabelsTest {
   }
 
   @Test
+  void aTabsControlIsNamedByTheTabsText() {
+    CTabFolder folder = folder();
+    CTabItem item = folder.getItem(0);
+    item.setText("a && b");
+    Composite other = new Composite(folder, SWT.NONE);
+    AccessibleEvent event = new AccessibleEvent(folder.getAccessible());
+    event.childID = ACC.CHILDID_SELF;
+    CocoaAccessibleLabels.tabName(folder, item.getControl()).getName(event);
+    assertEquals("a & b", event.result);
+    event.result = null;
+    CocoaAccessibleLabels.tabName(folder, item.getControl()).getDescription(event);
+    assertEquals("a & b", event.result);
+    event.result = null;
+    CocoaAccessibleLabels.tabName(folder, other).getName(event);
+    assertNull(event.result, "a control no tab holds keeps its name");
+  }
+
+  @Test
   void axShowMenuOpensASetMenuOnlyControlsMenu() {
     assumeTrue(RunningPlatform.COCOA, "AXShowMenu is a cocoa action");
     StyledText text = text(shell);
@@ -164,19 +177,19 @@ class CocoaAccessibleLabelsTest {
     shell.open();
     text.setFocus();
     settle(1000);
-    long view = viewId(text);
-    report.append("SWT alone: actions ").append(actionNames(view)).append('\n');
-    send(view, "accessibilityPerformAction:", nsString(CocoaAccessibleLabels.SHOW_MENU));
+    long view = CocoaObjc.view(text);
+    report.append("SWT alone: actions ").append(CocoaObjc.actionNames(view)).append('\n');
+    CocoaObjc.perform(view, CocoaAccessibleLabels.SHOW_MENU);
     settle(2000);
     report.append("SWT alone: shown ").append(shown[0]).append('\n');
     shown[0] = 0;
     at[0] = null;
     new CocoaAccessibleLabels().openMenuOnAction(text);
-    report.append("with the action: actions ").append(actionNames(view)).append('\n');
-    send(view, "accessibilityPerformAction:", nsString(CocoaAccessibleLabels.SHOW_MENU));
+    report.append("with the action: actions ").append(CocoaObjc.actionNames(view)).append('\n');
+    CocoaObjc.perform(view, CocoaAccessibleLabels.SHOW_MENU);
     EventLoop.runUntil(display, shownOnce(shown), BOUND);
     report.append("with the action: shown ").append(shown[0]).append(" at ").append(at[0]);
-    save("show-menu");
+    CocoaObjc.save("show-menu", report);
     assertEquals(1, shown[0], report.toString());
     Point caret = text.toDisplay(text.getLocationAtOffset(text.getCaretOffset()));
     assertEquals(caret.y + text.getLineHeight(), at[0].y, report.toString());
@@ -190,21 +203,33 @@ class CocoaAccessibleLabelsTest {
         (StyledText) ((Composite) folder.getSelection().getControl()).getChildren()[0];
     shell.open();
     settle(1000);
-    long view = viewId(folder);
-    long target = viewId(selected);
+    long view = CocoaObjc.view(folder);
+    long target = CocoaObjc.view(selected);
+    long frame = CocoaObjc.view(folder.getSelection().getControl());
     report.append("SWT alone: reached ").append(reaches(view, target, 0)).append('\n');
     new CocoaAccessibleLabels().listChildControls(folder);
     boolean reached = reaches(view, target, 0);
-    long tabs = attribute(view, "AXTabs");
-    long tabCount = tabs == 0 ? 0 : send(tabs, "count", 0);
+    String role = CocoaObjc.stringAttribute(frame, "AXRole");
+    String description = CocoaObjc.stringAttribute(frame, "AXDescription");
+    long tabs = CocoaObjc.attribute(view, "AXTabs");
+    long tabCount = tabs == 0 ? 0 : CocoaObjc.send(tabs, "count", 0);
     report
         .append("with the listing: reached ")
         .append(reached)
         .append(", AXTabs ")
-        .append(tabCount);
-    save("folder-children");
+        .append(tabCount)
+        .append(", frame ")
+        .append(role)
+        .append(" \"")
+        .append(description)
+        .append("\" (")
+        .append(CocoaObjc.stringAttribute(frame, "AXRoleDescription"))
+        .append(')');
+    CocoaObjc.save("folder-children", report);
     assertTrue(reached, report.toString());
     assertEquals(2, tabCount, report.toString());
+    assertEquals("AXGroup", role, report.toString());
+    assertEquals("tab 0", description, report.toString());
   }
 
   private CTabFolder folder() {
@@ -246,24 +271,14 @@ class CocoaAccessibleLabelsTest {
     if (depth > 12) {
       return false;
     }
-    long children = attribute(element, "AXChildren");
-    long count = children == 0 ? 0 : send(children, "count", 0);
+    long children = CocoaObjc.attribute(element, "AXChildren");
+    long count = children == 0 ? 0 : CocoaObjc.send(children, "count", 0);
     for (long i = 0; i < count; i++) {
-      if (reaches(send(children, "objectAtIndex:", i), target, depth + 1)) {
+      if (reaches(CocoaObjc.send(children, "objectAtIndex:", i), target, depth + 1)) {
         return true;
       }
     }
     return false;
-  }
-
-  private String actionNames(long view) {
-    long names = send(view, "accessibilityActionNames", 0);
-    long count = names == 0 ? 0 : send(names, "count", 0);
-    List<String> list = new ArrayList<String>();
-    for (long i = 0; i < count; i++) {
-      list.add(string(send(names, "objectAtIndex:", i)));
-    }
-    return list.toString();
   }
 
   private void settle(long millis) {
@@ -277,68 +292,5 @@ class CocoaAccessibleLabelsTest {
           }
         },
         BOUND);
-  }
-
-  private void save(String name) {
-    try {
-      Path dir = Files.createDirectories(Path.of("target", "diagnostics", "cocoa-accessible"));
-      Files.writeString(dir.resolve(name + ".txt"), report.toString(), StandardCharsets.UTF_8);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
-  }
-
-  private static long attribute(long element, String name) {
-    return send(element, "accessibilityAttributeValue:", nsString(name));
-  }
-
-  private static long viewId(Control control) {
-    try {
-      Field view = Control.class.getDeclaredField("view");
-      view.setAccessible(true);
-      return id(view.get(control));
-    } catch (ReflectiveOperationException e) {
-      throw new AssertionError(e);
-    }
-  }
-
-  private static long nsString(String value) {
-    try {
-      Class<?> type = Class.forName(COCOA + "NSString", false, Widget.class.getClassLoader());
-      return id(type.getMethod("stringWith", String.class).invoke(null, value));
-    } catch (ReflectiveOperationException e) {
-      throw new AssertionError(e);
-    }
-  }
-
-  private static String string(long id) {
-    try {
-      Class<?> type = Class.forName(COCOA + "NSString", false, Widget.class.getClassLoader());
-      Object string = type.getConstructor(long.class).newInstance(id);
-      return (String) type.getMethod("getString").invoke(string);
-    } catch (ReflectiveOperationException e) {
-      throw new AssertionError(e);
-    }
-  }
-
-  private static long id(Object object) throws ReflectiveOperationException {
-    Class<?> id = Class.forName(COCOA + "id", false, Widget.class.getClassLoader());
-    return id.getField("id").getLong(object);
-  }
-
-  /** Sends a selector with no argument, or with one when it ends in a colon. */
-  private static long send(long id, String selector, long arg) {
-    try {
-      Class<?> os = Class.forName(COCOA + "OS", false, Widget.class.getClassLoader());
-      long sel = (long) os.getMethod("sel_registerName", String.class).invoke(null, selector);
-      if (selector.endsWith(":")) {
-        return (long)
-            os.getMethod("objc_msgSend", long.class, long.class, long.class)
-                .invoke(null, id, sel, arg);
-      }
-      return (long) os.getMethod("objc_msgSend", long.class, long.class).invoke(null, id, sel);
-    } catch (ReflectiveOperationException e) {
-      throw new AssertionError(e);
-    }
   }
 }

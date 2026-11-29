@@ -48,8 +48,9 @@ public interface AccessibleLabels {
   /**
    * Lists a tab folder's visible child controls among its accessible children, after the tabs. On
    * cocoa the content's elements report the folder as their parent, but SWT's {@code CTabFolder}
-   * lists only its tabs, so a top-down walk or VoiceOver navigation reaches no pane. Elsewhere
-   * nothing is added.
+   * lists only its tabs, so a top-down walk or VoiceOver navigation reaches no pane. A tab's
+   * control takes the group role and the tab's text as its name and description, as VoiceOver reads
+   * a listed composite without a role as {@code SWTComposite}. Elsewhere nothing is added.
    *
    * @param folder the folder
    */

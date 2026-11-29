@@ -611,6 +611,7 @@ the control's own role.
 | `OverviewStrip` | Overview | group |
 | `MemoryGauge` | Memory and its text, such as `Memory 312/4096 MB` | group |
 | Each view's `StyledText` (`EditorTab`) | The tab title, following each change | text |
+| Each tab's frame, listed by `listChildControls` | The tab's text, following each change | group |
 
 SWT on GTK calls Java accessibility listeners only for the controls it draws,
 not for native widgets such as a tool item or a `Tree`. `ToolBarNames.attach`
@@ -640,11 +641,13 @@ parent, but SWT's `CTabFolder` lists only its tabs as children, so a top-down
 walk and VoiceOver navigation reach no pane (measured on macOS 27).
 `AccessibleLabels.listChildControls`, called by `TabStrip`, appends the
 folder's visible child controls (the selected tab's frame, `TabStripButtons`,
-the chevron) to `AXChildren` after the tabs. SWT's `AXTabs` answer calls the
-same `getChildren` with `getChildCount`'s count, where `AXChildren` passes 0 or
-`ACC.VISIBLE`, so the listener adds `TABS_MARK` to the count and leaves
-`AXTabs` to the tabs; `CocoaAccessibleLabelsTest` fails on the macOS runners if
-an SWT upgrade changes that.
+the chevron) to `AXChildren` after the tabs, and gives a tab's frame on its
+first listing the group role and the tab's text as its name and description,
+as VoiceOver reads a listed composite without a role as `SWTComposite`. SWT's
+`AXTabs` answer calls the same `getChildren` with `getChildCount`'s count,
+where `AXChildren` passes 0 or `ACC.VISIBLE`, so the listener adds `TABS_MARK`
+to the count and leaves `AXTabs` to the tabs; `CocoaAccessibleLabelsTest`
+fails on the macOS runners if an SWT upgrade changes that.
 
 ## Platform traits
 
