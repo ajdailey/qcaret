@@ -187,14 +187,23 @@ window created before the theme service records it follows the rule too, and a
 window waiting for its rebuild keeps the setting its controls were created
 under.
 
-The same Explorer theme reaches a field in a window built under the light
-setting when it is colored under the dark one, while the window waits for its
-rebuild behind a modal dialog; the themed field draws `#212121` under light
-colors (measured in QLogg FIX7e on OBERON; not reproduced in QCaret on OBERON,
-G1 T2). `Win32ChromeColors` marks each such field and, when the window returns
-to light before the rebuild, `Win32FieldTheme.clear` removes the theme
-(`AllowDarkModeForWindow` false and `SetWindowTheme` with no theme, through
-`Win32ListBox`'s members) and redraws the field.
+A window built under the light setting and switched to dark waits for its
+rebuild while modal Preferences is open ([theme
+rebuild](main-window.md#theme-rebuild)). SWT reads the setting when it creates
+a control, so that window's push buttons draw `#fdfdfd` with black text, its
+check boxes white and its field borders light (measured on OBERON, G1
+FIELDTHEME); a bordered `Text` created under the dark setting has `WS_BORDER`,
+under the light one `WS_EX_CLIENTEDGE` (SWT 3.135.0 source). While such a window
+is dark under the dark setting, `Win32ChromeColors` calls `Win32FieldTheme.dark`
+on each `Text`, push button, check box and radio button: `AllowDarkModeForWindow`
+true and `SetWindowTheme` `Explorer`, as SWT does at creation, and for a
+bordered field the `WS_BORDER` frame (`SWP_FRAMECHANGED`), all through
+`Win32ListBox`'s members. When the window returns to light before the rebuild,
+`Win32FieldTheme.clear` removes the theme (`AllowDarkModeForWindow` false and
+`SetWindowTheme` with no theme) and restores `WS_EX_CLIENTEDGE`, since a themed
+field draws `#212121` under light colors (measured in QLogg FIX7e on OBERON).
+`Win32FindRowTest` reads the find row from the screen behind Preferences after
+a light and a dark start (the themed drawing is not yet measured on Windows).
 
 A tree whose side differs from the native setting (light under the dark one,
 dark under the light one) keeps the native selection of that setting:
@@ -206,8 +215,8 @@ the native setting's colors (white on white, `#1b1b1b` on `#1b2e44`): no public
 API reaches it.
 
 The history arrow beside a find field is an owner-drawn `Button` that SWT draws
-with the scroll bar theme of the native setting at its creation
-(`Display.useDarkModeExplorerTheme`, SWT 3.135.0 source), like a push button. The main window has no editable `Combo`, and dialogs use
+with the scroll bar theme of the current native setting at each paint
+(`Display.hScrollBarThemeAuto`, SWT 3.135.0 source). The main window has no editable `Combo`, and dialogs use
 read-only ones only; win32 SWT colors a `Combo` through `WM_CTLCOLOR`, a
 read-only one by forcing the `ExtTextOut` branch (`Combo.wmColorChild`, source,
 unverified on Windows).

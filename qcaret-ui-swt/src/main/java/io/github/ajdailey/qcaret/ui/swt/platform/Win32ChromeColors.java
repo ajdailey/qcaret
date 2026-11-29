@@ -58,10 +58,13 @@ import org.eclipse.swt.widgets.Tree;
  * start draws its selected row in the palette's selection colors ({@link #selection}) on {@link
  * SWT#EraseItem}; the native expander keeps the native setting's colors.
  *
- * <p>In a window built under the light native setting, a {@link Text} colored under the dark
- * setting, which happens while the window waits for its rebuild, takes the dark theme from SWT;
- * when the window returns to light before the rebuild, {@link Win32FieldTheme#clear} removes it,
- * since the themed field draws {@code #212121} under light colors.
+ * <p>A window built under the light native setting and colored dark under the dark one waits for
+ * its rebuild, behind modal Preferences among other holds. SWT drew its push buttons {@code
+ * #fdfdfd} with black text, its check boxes white and its field borders light at creation, so
+ * {@link Win32FieldTheme#dark} gives each {@link Text}, push button, check box and radio button the
+ * dark theme, and a bordered field the dark setting's frame. When the window returns to light
+ * before the rebuild, {@link Win32FieldTheme#clear} removes them, since a themed field draws {@code
+ * #212121} under light colors.
  *
  * <p>Push and arrow buttons, editable combos, lists, spinners, progress bars, a {@link StyledText},
  * a {@link Browser}, a {@link CTabFolder} and a control with {@link #PALETTE_COLORED} keep their
@@ -89,7 +92,7 @@ final class Win32ChromeColors implements ChromeColors {
   /** Control data key: set on a field once it follows {@code SWT.Modify}. */
   private static final String FOLLOWED = Win32ChromeColors.class.getName() + ".followed";
 
-  /** Control data key: set on a light-built window's text field colored under the dark setting. */
+  /** Control data key: set on a light-built window's field or button themed dark. */
   private static final String THEMED = Win32ChromeColors.class.getName() + ".themed";
 
   /** Control data key: set on a tree once it draws its own selection. */
@@ -213,6 +216,9 @@ final class Win32ChromeColors implements ChromeColors {
   }
 
   private void walk(Control control) {
+    if (control instanceof Button && (control.getStyle() & SWT.ARROW) == 0) {
+      followTheme(control);
+    }
     if (keeps(control)) {
       return;
     }
@@ -322,14 +328,7 @@ final class Win32ChromeColors implements ChromeColors {
     Color lightText = nativeDark ? display.getSystemColor(SWT.COLOR_LIST_FOREGROUND) : null;
     field.setBackground(darkField ? FIELD : light);
     field.setForeground(darkField ? TEXT : lightText);
-    if (!nativeDark) {
-      if (darkField && DialogColors.nativeDark(display)) {
-        field.setData(THEMED, Boolean.TRUE);
-      } else if (!darkField && !DialogColors.nativeDark(display) && field.getData(THEMED) != null) {
-        field.setData(THEMED, null);
-        Win32FieldTheme.clear(field);
-      }
-    }
+    followTheme(field);
     if (field.getData(FOLLOWED) != null) {
       return;
     }
@@ -349,6 +348,25 @@ final class Win32ChromeColors implements ChromeColors {
             }
           }
         });
+  }
+
+  /**
+   * In a light-built window, themes a field or button dark while the window is dark under the dark
+   * setting, and clears the theme once both are light again.
+   */
+  private void followTheme(Control control) {
+    if (nativeDark()) {
+      return;
+    }
+    boolean setting = DialogColors.nativeDark(display);
+    if (dark && setting && control.getData(THEMED) == null) {
+      if (Win32FieldTheme.dark(control)) {
+        control.setData(THEMED, Boolean.TRUE);
+      }
+    } else if (!dark && !setting && control.getData(THEMED) != null) {
+      control.setData(THEMED, null);
+      Win32FieldTheme.clear(control);
+    }
   }
 
   /**
