@@ -56,6 +56,100 @@ search results" width="880"> </picture>
 
 Every key binding is listed under Help > Keyboard Shortcuts.
 
+## Installing
+
+The installers, packages and disk images hold the same tree as the target's
+bundle ([Targets](#targets)).
+
+On Debian and Ubuntu, or Fedora and RHEL, install from the signed package
+repository, amd64 or arm64, and upgrade with the system's updates.
+
+Releases, Debian and Ubuntu:
+
+```sh
+sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey.sources && sudo apt update && sudo apt install qcaret
+```
+
+Releases, Fedora and RHEL:
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/ajdailey.repo https://ajdailey.github.io/packages/ajdailey.repo && sudo dnf install qcaret
+```
+
+Release candidates and releases, Debian and Ubuntu:
+
+```sh
+sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey-testing.sources && sudo apt update && sudo apt install qcaret
+```
+
+Release candidates and releases, Fedora and RHEL:
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/ajdailey.repo https://ajdailey.github.io/packages/ajdailey-testing.repo && sudo dnf install qcaret
+```
+
+Each testing file is saved under the release file's local name, so running
+one command replaces the other's repository. After a switch back to
+releases, an installed release candidate stays until the next release
+upgrades it. To remove the repository, remove `qcaret`,
+then delete `/etc/apt/sources.list.d/ajdailey.sources` or
+`/etc/yum.repos.d/ajdailey.repo`.
+
+| Download | Installs |
+|---|---|
+| `.deb` (Debian, Ubuntu), `.rpm` (Fedora, RHEL) | `/opt/qcaret`, `/usr/bin/qcaret`, a desktop entry with the icon at every size, and Open With for the text and source types its `MimeType` lists. Needs GTK 3: `libgtk-3-0t64` or `libgtk-3-0`, or `gtk3`. Removing the package removes them and keeps the settings in `~/.config/qcaret` |
+| `-setup.exe`, for all users | `C:\Program Files\QCaret`; Windows asks for administrator approval when Next leaves the type page |
+| `-setup.exe`, for me only | `%LOCALAPPDATA%\Programs\QCaret` |
+| `-setup.exe`, portable | A folder you choose and can write to, outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows; delete the folder to remove it |
+| `.dmg` (macOS) | Open it and drag `QCaret.app` onto the `Applications` link beside it. Delete `/Applications/QCaret.app` to remove it; the settings stay in `~/Library/Application Support/QCaret` |
+
+The all-users and current-user installs add a Start menu shortcut, Open With
+for the extensions `register-associations.cmd` lists (never the default
+program), an Installed apps entry, Edit in QCaret on the Explorer right-click
+menu of every file unless the components page clears it (on Windows 11 under
+Show more options), and a desktop shortcut when chosen on the finish page.
+Installed apps lists an all-users install as QCaret and a current-user
+install as QCaret (current user). Uninstalling removes them and keeps the
+settings in `%APPDATA%\QCaret`.
+Running setup again upgrades in place, release candidates included; over a
+portable folder it keeps `portable.txt` and the settings. A regular install
+refuses a folder holding `portable.txt` or `qcaret.conf`. Setup starts without
+administrator rights, and per-user and portable installs never ask for them.
+The finish page starts QCaret as the signed-in user, without administrator
+rights. The pages are shown in the [user guide](docs/user-guide.md#installing).
+
+Silent setup takes `/S` with `/MACHINE`, `/USER` or `/PORTABLE`, `/DESKTOP`
+for the desktop shortcut (ignored for portable), `/NOEXPLORERMENU` to leave out
+Edit in QCaret, and `/D=<folder>` last and unquoted; `/S` alone installs for
+the current user. It never starts QCaret. It exits 2 when the folder is
+refused, and 3 for the current user when Windows gives the account no
+`%LOCALAPPDATA%`. `/MACHINE` needs an elevated caller, such as an administrator command
+prompt; otherwise setup exits 5 and writes the reason to standard error,
+without a UAC prompt. `"<folder>\uninstall.exe" /S` uninstalls silently, with
+the same rule for an all-users install.
+
+Package versions replace `-` with `~`, so `0.2.0-rc1` is `0.2.0~rc1` and sorts
+before `0.2.0`.
+
+### First launch
+
+Releases, release candidates and the `continuous` build are signed: the
+Windows executables and setups with Authenticode, the macOS apps and disk
+images with Developer ID and notarized by Apple, and the Linux packages
+through the signed package repository. A downloaded copy opens with at most
+the system's standard prompt:
+
+| Platform | First launch |
+|---|---|
+| Windows | No SmartScreen prompt. `qcaret.cmd` cannot be signed: from a zip extracted without unblocking it first (Properties, Unblock), choose Run at "The publisher could not be verified". |
+| macOS | macOS asks once whether to open an app downloaded from the Internet; choose Open. |
+
+A local or container build is not signed. On Windows, choose More info, then
+Run anyway at SmartScreen; on macOS, choose Open Anyway in System Settings >
+Privacy & Security, or run `xattr -dr com.apple.quarantine QCaret.app` before
+the first launch. Signing detail is in [docs/ci.md](docs/ci.md); each release
+lists the SHA-256 of every archive in `SHA256SUMS`.
+
 ## Building
 
 Build with JDK 21 and the Maven wrapper:
@@ -241,108 +335,6 @@ are in [docs/ci.md](docs/ci.md).
   script and the setup also add Edit in QCaret to the Explorer right-click
   menu. Details are in
   [qcaret-dist](qcaret-dist/README.md#file-associations).
-
-### Installing
-
-The installers, packages and disk images hold the same tree as the target's
-bundle.
-
-On Debian and Ubuntu, or Fedora and RHEL, install from the signed package
-repository, amd64 or arm64, and upgrade with the system's updates.
-
-Releases, Debian and Ubuntu:
-
-```sh
-sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey.sources && sudo apt update && sudo apt install qcaret
-```
-
-Releases, Fedora and RHEL:
-
-```sh
-sudo curl -fsSLo /etc/yum.repos.d/ajdailey.repo https://ajdailey.github.io/packages/ajdailey.repo && sudo dnf install qcaret
-```
-
-Release candidates and releases, Debian and Ubuntu:
-
-```sh
-sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey-testing.sources && sudo apt update && sudo apt install qcaret
-```
-
-Release candidates and releases, Fedora and RHEL:
-
-```sh
-sudo curl -fsSLo /etc/yum.repos.d/ajdailey.repo https://ajdailey.github.io/packages/ajdailey-testing.repo && sudo dnf install qcaret
-```
-
-Each testing file is saved under the release file's local name, so running
-one command replaces the other's repository. After a switch back to
-releases, an installed release candidate stays until the next release
-upgrades it. To remove the repository, remove `qcaret`,
-then delete `/etc/apt/sources.list.d/ajdailey.sources` or
-`/etc/yum.repos.d/ajdailey.repo`.
-
-| Download | Installs |
-|---|---|
-| `.deb` (Debian, Ubuntu), `.rpm` (Fedora, RHEL) | `/opt/qcaret`, `/usr/bin/qcaret`, a desktop entry with the icon at every size, and Open With for the text and source types its `MimeType` lists. Needs GTK 3: `libgtk-3-0t64` or `libgtk-3-0`, or `gtk3`. Removing the package removes them and keeps the settings in `~/.config/qcaret` |
-| `-setup.exe`, for all users | `C:\Program Files\QCaret`; Windows asks for administrator approval when Next leaves the type page |
-| `-setup.exe`, for me only | `%LOCALAPPDATA%\Programs\QCaret` |
-| `-setup.exe`, portable | A folder you choose and can write to, outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows; delete the folder to remove it |
-| `.dmg` (macOS) | Open it and drag `QCaret.app` onto the `Applications` link beside it. Delete `/Applications/QCaret.app` to remove it; the settings stay in `~/Library/Application Support/QCaret` |
-
-The all-users and current-user installs add a Start menu shortcut, Open With
-for the extensions `register-associations.cmd` lists (never the default
-program), an Installed apps entry, Edit in QCaret on the Explorer right-click
-menu of every file unless the components page clears it (on Windows 11 under
-Show more options), and a desktop shortcut when chosen on the finish page.
-Installed apps lists an all-users install as QCaret and a current-user
-install as QCaret (current user). Uninstalling removes them and keeps the
-settings in `%APPDATA%\QCaret`.
-Running setup again upgrades in place, release candidates included; over a
-portable folder it keeps `portable.txt` and the settings. A regular install
-refuses a folder holding `portable.txt` or `qcaret.conf`. Setup starts without
-administrator rights, and per-user and portable installs never ask for them.
-The finish page starts QCaret as the signed-in user, without administrator
-rights. The pages are shown in the [user guide](docs/user-guide.md#installing).
-
-Silent setup takes `/S` with `/MACHINE`, `/USER` or `/PORTABLE`, `/DESKTOP`
-for the desktop shortcut (ignored for portable), `/NOEXPLORERMENU` to leave out
-Edit in QCaret, and `/D=<folder>` last and unquoted; `/S` alone installs for
-the current user. It never starts QCaret. It exits 2 when the folder is
-refused, and 3 for the current user when Windows gives the account no
-`%LOCALAPPDATA%`. `/MACHINE` needs an elevated caller, such as an administrator command
-prompt; otherwise setup exits 5 and writes the reason to standard error,
-without a UAC prompt. `"<folder>\uninstall.exe" /S` uninstalls silently, with
-the same rule for an all-users install.
-
-Package versions replace `-` with `~`, so `0.2.0-rc1` is `0.2.0~rc1` and sorts
-before `0.2.0`.
-
-### First launch
-
-Releases, release candidates and the `continuous` build (every push to
-`main`) sign `qcaret.exe`, the uninstaller and the setup with Authenticode,
-publisher Adam Dailey, and sign `QCaret.app` and the disk image with Developer
-ID (team 66629G7K4U), notarized by Apple with the ticket stapled. A
-local, container or probe-branch build signs no Windows file and ad-hoc signs
-`QCaret.app`. A downloaded copy shows these prompts:
-
-| Platform | First launch |
-|---|---|
-| Windows, signed | `qcaret.exe` and the setup open with no SmartScreen prompt (measured on one host, Windows 11 build 26300, downloaded through Edge). `qcaret.cmd` carries no signature: "Open File - Security Warning", "The publisher could not be verified"; choose Run. |
-| Windows, local build | `qcaret.exe` and the setup: SmartScreen shows "Windows protected your PC" with Unknown publisher (measured on QLogg); choose More info, then Run anyway. `qcaret.cmd` as above. |
-| macOS, local build | macOS refuses the first open. Open System Settings > Privacy & Security and choose Open Anyway for QCaret, or run `xattr -dr com.apple.quarantine /Applications/QCaret.app` (or the extracted `QCaret.app`) before the first launch. A `QCaret.app` copied from the disk image keeps the disk image's download mark. |
-
-On Windows, unblock the downloaded zip before extracting it (Properties,
-Unblock, or `Unblock-File`): nothing extracted from it then carries the
-internet mark, and neither launcher prompts. Neither leaves a console window
-open. Measured on Windows 11 26H2 with SmartScreen at its default and Smart App
-Control off.
-
-The prompt follows the download mark (the Windows Mark of the Web, the macOS
-quarantine attribute), so a copy without it, such as one from removable media,
-shows none. The universal jar needs none: `java -jar lib/qcaret.jar` runs under
-an installed, signed Java 21. Each release lists the SHA-256 of every archive
-in `SHA256SUMS`.
 
 ## Command line
 
