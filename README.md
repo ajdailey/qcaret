@@ -283,7 +283,7 @@ copy shows these prompts:
 
 | Platform | First launch |
 |---|---|
-| Windows, signed | `qcaret.exe` and the setup open with no SmartScreen prompt (measured on QLogg's signed build, one host, Windows 11 build 26300; not yet measured on QCaret's). `qcaret.cmd` carries no signature: "Open File - Security Warning", "The publisher could not be verified"; choose Run. |
+| Windows, signed | `qcaret.exe` and the setup open with no SmartScreen prompt (measured on one host, Windows 11 build 26300, downloaded through Edge). `qcaret.cmd` carries no signature: "Open File - Security Warning", "The publisher could not be verified"; choose Run. |
 | Windows, local build | `qcaret.exe` and the setup: SmartScreen shows "Windows protected your PC" with Unknown publisher (measured on QLogg); choose More info, then Run anyway. `qcaret.cmd` as above. |
 | macOS | macOS refuses the first open. Open System Settings > Privacy & Security and choose Open Anyway for QCaret, or run `xattr -dr com.apple.quarantine QCaret.app` before the first launch. |
 
