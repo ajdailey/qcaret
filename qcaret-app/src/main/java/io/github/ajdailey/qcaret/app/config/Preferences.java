@@ -24,7 +24,10 @@ public record Preferences(
     ShortcutOverrides shortcuts,
     Appearance appearance,
     TipSettings tips) {
-  /** The settings when the file is missing or malformed. */
+  /**
+   * The settings when the file is missing or malformed in portable and explicit mode; {@link
+   * ConfigStore#defaults} gives each mode's.
+   */
   public static final Preferences DEFAULTS =
       new Preferences(
           ThemeMode.LIGHT,

@@ -81,6 +81,17 @@ public final class ConfigStore {
   }
 
   /**
+   * Returns the settings when the file holds none: {@link Preferences#DEFAULTS}, with {@code
+   * session.snapshot} on in per-user mode.
+   *
+   * @return the defaults for this location's mode
+   */
+  public Preferences defaults() {
+    return PreferenceKeys.read(
+        new Properties(), Path.of(SettingsLocation.SETTINGS_FILE), location.mode());
+  }
+
+  /**
    * Reports whether saving is disabled because the directory is read-only.
    *
    * @return true after a load or save found the directory read-only
@@ -109,7 +120,7 @@ public final class ConfigStore {
       Path file = SafePaths.child(dir, SettingsLocation.SETTINGS_FILE);
       Properties properties = read(file);
       if (properties == null) {
-        return Preferences.DEFAULTS;
+        return defaults();
       }
       relativize(file, properties);
       for (String key : properties.stringPropertyNames()) {
@@ -117,14 +128,14 @@ public final class ConfigStore {
           properties.setProperty(key, paths.read(properties.getProperty(key)));
         }
       }
-      return PreferenceKeys.read(properties, file);
+      return PreferenceKeys.read(properties, file, location.mode());
     } catch (IOException e) {
       LOG.warn(
           "Cannot read settings in {}: {}",
           LogText.oneLine(location.directory()),
           LogText.oneLine(e.getMessage()));
       keepInvalid = true;
-      return Preferences.DEFAULTS;
+      return defaults();
     } finally {
       lock.unlock();
     }
@@ -275,7 +286,9 @@ public final class ConfigStore {
         keys.setProperty(entry.getKey(), entry.getValue());
       }
     }
-    return PreferenceKeys.read(keys, Path.of(SettingsLocation.SETTINGS_FILE));
+    // Every key is present, so no mode's default applies.
+    return PreferenceKeys.read(
+        keys, Path.of(SettingsLocation.SETTINGS_FILE), SettingsMode.EXPLICIT);
   }
 
   /** Returns the keys that differ, each with its new value or null when it goes. */

@@ -75,7 +75,7 @@ final class PreferencesController implements PreferencesInput {
 
   @Override
   public PreferencesForm defaults() {
-    return form(Preferences.DEFAULTS);
+    return form(settings.defaults());
   }
 
   private static PreferencesForm form(Preferences p) {

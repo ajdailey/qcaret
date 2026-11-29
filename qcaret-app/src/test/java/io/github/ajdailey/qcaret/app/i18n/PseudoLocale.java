@@ -108,4 +108,20 @@ public final class PseudoLocale {
     }
     return 0;
   }
+
+  /**
+   * Reports whether text holds an accented letter. Every pseudo value holds one, in its padding at
+   * least, so a bracketed text without one lost its non-ASCII characters on the way to the screen.
+   *
+   * @param text shown text
+   * @return true when an accented letter is present
+   */
+  public static boolean hasAccent(String text) {
+    for (int i = 0; i < text.length(); i++) {
+      if (ACCENTED.indexOf(text.charAt(i)) >= 0) {
+        return true;
+      }
+    }
+    return false;
+  }
 }

@@ -264,7 +264,7 @@ class ConfigStoreTest {
   void aPerUserDirectoryIsCreatedOwnerOnlyOnSave() throws IOException {
     Path dir = temp.resolve("config").resolve("qcaret");
     ConfigStore store = new ConfigStore(new SettingsLocation(SettingsMode.PER_USER, dir));
-    assertEquals(Preferences.DEFAULTS, store.load());
+    assertEquals(store.defaults(), store.load());
     assertFalse(Files.exists(dir));
     assertTrue(store.save(Preferences.DEFAULTS, DARK));
     assertTrue(Files.isRegularFile(dir.resolve("qcaret.conf")));

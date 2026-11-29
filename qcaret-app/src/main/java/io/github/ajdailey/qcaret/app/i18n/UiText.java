@@ -831,6 +831,8 @@ public enum UiText {
   TAB_READ_ONLY,
   /** Tab title of a binary file's read-only view. */
   TAB_BINARY,
+  /** A document's name with unsaved changes, in its tab and the window title. */
+  TAB_DIRTY,
   /** Tab menu item. */
   TAB_COPY_PATH,
 

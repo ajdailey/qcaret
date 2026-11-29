@@ -480,7 +480,10 @@ public final class CommandStates {
     if (document == null) {
       return UiText.WINDOW_TITLE.text();
     }
-    String name = (document.isDirty() ? "*" : "") + documents.activeName();
+    String name =
+        document.isDirty()
+            ? UiText.TAB_DIRTY.format(documents.activeName())
+            : documents.activeName();
     Path path = documents.activePath();
     return path == null
         ? UiText.WINDOW_TITLE_DOCUMENT.format(name)

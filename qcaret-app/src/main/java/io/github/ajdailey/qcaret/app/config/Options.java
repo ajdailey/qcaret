@@ -162,7 +162,10 @@ public record Options(
   /** Longest {@code dateFormat}. */
   public static final int MAX_DATE_FORMAT_CHARS = 100;
 
-  /** The settings when the file holds none. */
+  /**
+   * The settings when the file holds none in portable and explicit mode; per-user mode turns {@code
+   * sessionSnapshot} on.
+   */
   public static final Options DEFAULTS =
       new Options(
           0,

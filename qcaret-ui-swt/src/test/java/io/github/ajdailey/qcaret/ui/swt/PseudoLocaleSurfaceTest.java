@@ -41,12 +41,17 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.FontData;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
+import org.eclipse.swt.layout.GridData;
+import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.TabFolder;
+import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.TableColumn;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -242,6 +247,8 @@ class PseudoLocaleSurfaceTest {
           }
         },
         "grammars");
+    // A dirty tab and window title show the dirty mark.
+    controller.documents().activeEditor().type("x");
     texts =
         new PseudoTexts(
             exemptions(),
@@ -296,6 +303,37 @@ class PseudoLocaleSurfaceTest {
       report.add(finding);
     }
     assertEquals(0, texts.findings().size(), report.toString());
+  }
+
+  @Test
+  void theWalkerReportsEachFault() {
+    Shell shell = new Shell(display);
+    shell.setLayout(new GridLayout(1, false));
+    new Label(shell, SWT.NONE).setText("Literal text");
+    new Label(shell, SWT.NONE).setText("[Öñé ļ] [Ţŵö ļ]");
+    Label narrow = new Label(shell, SWT.NONE);
+    narrow.setText("[Å ļàƀéļ ţöö ŵîðé ƒöŕ îţš þļàçé]");
+    GridData data = new GridData();
+    data.widthHint = 20;
+    narrow.setLayoutData(data);
+    new Label(shell, SWT.NONE).setText("[Ŵĥöļé ṽàļûé ļö]");
+    new Label(shell, SWT.NONE).setText("[F??? ??]");
+    Table table = new Table(shell, SWT.BORDER);
+    table.setHeaderVisible(true);
+    TableColumn column = new TableColumn(table, SWT.NONE);
+    column.setText("[Å ŵîðé ĥéàðéŕ ļöŕéɱ]");
+    column.setWidth(10);
+    shell.pack();
+    shell.open();
+    PseudoTexts walker = new PseudoTexts(List.of(), List.of());
+    walker.shell("mock", shell);
+    List<String> found = new ArrayList<String>(walker.findings());
+    assertEquals(5, found.size(), found.toString());
+    assertTrue(found.get(0).contains("unmarked: 'Literal text'"), found.toString());
+    assertTrue(found.get(1).contains("concatenated"), found.toString());
+    assertTrue(found.get(2).contains("clipped"), found.toString());
+    assertTrue(found.get(3).contains("accents lost"), found.toString());
+    assertTrue(found.get(4).contains("column: clipped"), found.toString());
   }
 
   /** Runs a command, checks each window it opens, and closes them. */

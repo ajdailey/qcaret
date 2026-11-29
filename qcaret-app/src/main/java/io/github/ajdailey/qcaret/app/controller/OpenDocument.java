@@ -136,7 +136,7 @@ final class OpenDocument implements DocumentListener {
   void updateTitle() {
     if (!closed) {
       String name = name();
-      String title = (document.isDirty() ? "*" : "") + name;
+      String title = document.isDirty() ? UiText.TAB_DIRTY.format(name) : name;
       if (binary) {
         title = UiText.TAB_BINARY.format(title);
       } else if (document.isReadOnly()) {

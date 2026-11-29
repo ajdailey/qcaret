@@ -83,6 +83,15 @@ public final class Settings {
   }
 
   /**
+   * Returns the settings when the file holds none, for the settings directory's mode.
+   *
+   * @return the defaults
+   */
+  public Preferences defaults() {
+    return config.defaults();
+  }
+
+  /**
    * Adds a listener.
    *
    * @param listener called on the UI thread after each change

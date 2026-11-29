@@ -1291,9 +1291,12 @@ buffers with the state of each original file:
 A recovery file that cannot be read is listed as such and kept, and the other
 buffers are listed as usual.
 
-Recovery files left by a crash are kept for 30 days. With Preferences, Files,
-Quit without asking on, Exit asks nothing and the next start restores unsaved
-and untitled buffers, and closing one of several windows moves its unsaved tabs
+Recovery files left by a crash are kept for 30 days. Preferences, Files, Quit
+without asking is on by default with the per-user settings folder and off in
+portable mode and with `--settings`; a `qcaret.conf` that holds
+`session.snapshot` keeps its value, and the first save writes every setting.
+With Quit without asking on, Exit asks nothing and the next start restores
+unsaved and untitled buffers, and closing one of several windows moves its unsaved tabs
 to another window (see [Windows and the running
 instance](#windows-and-the-running-instance)). Exit during a restore waits for the restore to end; Cancel
 on the load row ends a slow one, and that tab leaves the next session.

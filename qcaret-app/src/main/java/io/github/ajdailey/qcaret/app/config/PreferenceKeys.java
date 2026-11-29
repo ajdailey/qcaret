@@ -216,9 +216,11 @@ final class PreferenceKeys {
    *
    * @param p the file's properties
    * @param file the file, for warnings
+   * @param settingsMode the settings directory's mode, which sets the {@code session.snapshot}
+   *     default
    * @return the settings; defaults for keys that are absent or invalid
    */
-  static Preferences read(Properties p, Path file) {
+  static Preferences read(Properties p, Path file, SettingsMode settingsMode) {
     Preferences result = Preferences.DEFAULTS;
     String theme = p.getProperty(THEME);
     if (theme != null) {
@@ -238,7 +240,7 @@ final class PreferenceKeys {
                 optional(p, WINDOW_WIDTH, 1, MAX_PIXELS, file),
                 optional(p, WINDOW_HEIGHT, 1, MAX_PIXELS, file),
                 flag(p, WINDOW_MAXIMIZED, false, file)))
-        .withOptions(options(p, file))
+        .withOptions(options(p, file, settingsMode))
         .withState(state(p, file))
         .withShortcuts(shortcuts(p, file))
         .withAppearance(appearance(p, file))
@@ -289,7 +291,7 @@ final class PreferenceKeys {
     return true;
   }
 
-  private static Options options(Properties p, Path file) {
+  private static Options options(Properties p, Path file, SettingsMode mode) {
     Options d = Options.DEFAULTS;
     int fontSize = fontPoints(p, FONT_SIZE, d.fontSize(), file);
     int fontZoom = fontPoints(p, FONT_ZOOM, d.fontZoom(), file);
@@ -341,7 +343,7 @@ final class PreferenceKeys {
             Options.MAX_RECOVERY_DAYS,
             d.recoveryKeepDays(),
             file),
-        flag(p, SESSION_SNAPSHOT, d.sessionSnapshot(), file),
+        flag(p, SESSION_SNAPSHOT, mode == SettingsMode.PER_USER, file),
         number(p, TAB_WIDTH, 1, Document.MAX_TAB_WIDTH, d.tabWidth(), file),
         flag(p, INSERT_SPACES, d.insertSpaces(), file),
         number(p, RIGHT_MARGIN, 1, Options.MAX_RIGHT_MARGIN, d.rightMargin(), file),

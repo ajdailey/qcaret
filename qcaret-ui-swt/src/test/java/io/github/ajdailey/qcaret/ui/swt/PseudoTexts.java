@@ -37,9 +37,10 @@ import org.eclipse.swt.widgets.TreeItem;
 
 /**
  * Reads the text a window shows under the {@code en-XA} pseudo locale and records each finding: an
- * unmarked text (a literal outside the bundle), a text joined from fragments, and a control
- * narrower than its text. A text matching an exemption is data, not UI text; a text matching an
- * unfitted exemption is checked but not for fit.
+ * unmarked text (a literal outside the bundle), a text joined from fragments, a bracketed text
+ * whose accented letters were lost, and a control or table column narrower than its text. A text
+ * matching an exemption is data, not UI text; a text matching an unfitted exemption is checked but
+ * not for fit.
  */
 final class PseudoTexts {
   /** Shown text by name, with the reason it is exempt and the whole text it matches. */
@@ -145,9 +146,26 @@ final class PseudoTexts {
   }
 
   private void table(String at, Table table) {
-    for (TableColumn column : table.getColumns()) {
-      text(at + " column", column.getText());
-      text(at + " column tip", column.getToolTipText());
+    GC gc = new GC(table);
+    try {
+      for (TableColumn column : table.getColumns()) {
+        String shown = text(at + " column", column.getText());
+        text(at + " column tip", column.getToolTipText());
+        int needs = shown == null ? 0 : gc.textExtent(column.getText()).x + TableFit.HEADER_PADDING;
+        if (table.isVisible() && column.getWidth() < needs - ScaleSlack.of(table)) {
+          findings.add(
+              at
+                  + " column: clipped, needs "
+                  + needs
+                  + ", has "
+                  + column.getWidth()
+                  + ": '"
+                  + column.getText()
+                  + "'");
+        }
+      }
+    } finally {
+      gc.dispose();
     }
     int columns = Math.max(1, table.getColumnCount());
     for (TableItem item : table.getItems()) {
@@ -207,6 +225,11 @@ final class PseudoTexts {
       }
     }
     String fault = fault(plain);
+    if (fault == null
+        && !PseudoLocale.hasAccent(plain)
+        && (plain.indexOf('?') >= 0 || plain.indexOf('\uFFFD') >= 0)) {
+      fault = "accents lost";
+    }
     if (fault != null) {
       findings.add(at + ": " + fault + ": '" + shown + "'");
       return null;
