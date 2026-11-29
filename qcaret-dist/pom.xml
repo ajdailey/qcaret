@@ -32,7 +32,7 @@
              setup in place, the command taking the file as its argument.
              Unset, nothing is signed. -Dqcaret.macsign=<command> runs on each
              QCaret.app after its ad-hoc signature and on each disk image, the
-             same way. -->
+             same way, with RCODESIGN naming the rcodesign binary. -->
     </properties>
 
     <dependencies>

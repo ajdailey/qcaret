@@ -196,7 +196,8 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qcaret-ui-s
 
 CI builds and tests every push, pull request and `v*` tag on all six targets,
 then runs each archive, installer and package on its own target. A push to
-`main` or a `v*` tag signs the Windows executables and setups; a pushed `v*`
+`main` or a `v*` tag signs the Windows executables and setups and signs,
+notarizes and staples the macOS bundles and disk images; a pushed `v*`
 tag drafts a GitHub Release, and publishing it adds the Linux packages to the
 package repository. CodeQL scans the Java sources and the workflows on every
 push to `main`, every pull request and weekly; it runs only in CI. Jobs,
@@ -231,9 +232,9 @@ are in [docs/ci.md](docs/ci.md).
   Windows code page for non-Unicode programs, which `qcaret.exe` delivers with
   `?` or a look-alike character; limits are in
   [qcaret-dist](qcaret-dist/README.md#launchers).
-- CI builds sign `qcaret.exe` and the setups with publisher Adam Dailey;
-  `qcaret.cmd`, local builds and the macOS bundles carry no publisher
-  signature. See [First launch](#first-launch).
+- Releases, release candidates and `continuous` sign `qcaret.exe` and the
+  setups with publisher Adam Dailey; `qcaret.cmd` and local builds carry no
+  publisher signature. See [First launch](#first-launch).
 - File associations: on Linux run `bin/install-desktop-entry`, on Windows
   `register-associations.cmd`, each per user; the macOS bundle declares its
   document types; the installers and packages register them. On Windows the
@@ -318,16 +319,18 @@ before `0.2.0`.
 
 ### First launch
 
-The releases and the `continuous` build sign `qcaret.exe`, the uninstaller and
-the setup with Authenticode, publisher Adam Dailey. A local or container build
-signs nothing. `QCaret.app` is ad-hoc signed and not notarized. A downloaded
-copy shows these prompts:
+Releases, release candidates and the `continuous` build (every push to
+`main`) sign `qcaret.exe`, the uninstaller and the setup with Authenticode,
+publisher Adam Dailey, and sign `QCaret.app` and the disk image with Developer
+ID (team 66629G7K4U), notarized by Apple with the ticket stapled. A
+local, container or probe-branch build signs no Windows file and ad-hoc signs
+`QCaret.app`. A downloaded copy shows these prompts:
 
 | Platform | First launch |
 |---|---|
 | Windows, signed | `qcaret.exe` and the setup open with no SmartScreen prompt (measured on one host, Windows 11 build 26300, downloaded through Edge). `qcaret.cmd` carries no signature: "Open File - Security Warning", "The publisher could not be verified"; choose Run. |
 | Windows, local build | `qcaret.exe` and the setup: SmartScreen shows "Windows protected your PC" with Unknown publisher (measured on QLogg); choose More info, then Run anyway. `qcaret.cmd` as above. |
-| macOS | macOS refuses the first open. Open System Settings > Privacy & Security and choose Open Anyway for QCaret, or run `xattr -dr com.apple.quarantine /Applications/QCaret.app` (or the extracted `QCaret.app`) before the first launch. A `QCaret.app` copied from the disk image keeps the disk image's download mark. |
+| macOS, local build | macOS refuses the first open. Open System Settings > Privacy & Security and choose Open Anyway for QCaret, or run `xattr -dr com.apple.quarantine /Applications/QCaret.app` (or the extracted `QCaret.app`) before the first launch. A `QCaret.app` copied from the disk image keeps the disk image's download mark. |
 
 On Windows, unblock the downloaded zip before extracting it (Properties,
 Unblock, or `Unblock-File`): nothing extracted from it then carries the

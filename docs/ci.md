@@ -23,7 +23,7 @@ test-ibus                                     no job needs it
 | `test-gtk4` | `ubuntu-24.04` | `verify` of `qcaret-ui-swt`, `qcaret-launcher`, `qcaret-dist` (the distribution tests) and the modules they need, with `SWT_GTK4=1`; gating, with a test that hits a known SWT GTK 4 defect skipped there and the issue named |
 | `test-ibus` | `ubuntu-24.04` | `IBusCompositionTest` with `-Dqcaret.ibus.required=true`: a real IBus engine through GTK 3 ([qcaret-ui-swt testing](../qcaret-ui-swt/TESTING.md#ibus-test)); `continue-on-error`, outside `release` |
 | `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` and `test-gtk4` job passes: `publish-badge.sh` runs `scripts/coverage-badge.py` over `coverage-report`'s `jacoco.xml` and commits `coverage.svg`, the line coverage rounded down to one decimal, as the only file on the `badges` branch, creating it as an orphan when missing; it skips a commit older than the one the branch measured unless it is the `main` head |
-| `package` | `ubuntu-24.04` | `./mvnw -B package -Pall-targets,sbom -DskipTests org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -Drevision=<version>`, unsigned, and uploads the `SHA256SUMS` of its 15 archives, disk images, installers and packages as `qcaret-unsigned-sha256`. A push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)) and checks that every file outside the Windows set kept its hash. Then `sbom-components.sh`; uploads the seven archives, two macOS disk images, two Windows installers, four Linux packages and the SBOM as `qcaret-archives`. Both artifacts are kept 90 days for a tag and 14 otherwise |
+| `package` | `ubuntu-24.04` | `./mvnw -B package -Pall-targets,sbom -DskipTests org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -Drevision=<version>`, unsigned, and uploads the `SHA256SUMS` of its 15 archives, disk images, installers and packages as `qcaret-unsigned-sha256`. A push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)) and checks that every file outside the Windows and macOS sets kept its hash. Then `sbom-components.sh`; uploads the seven archives, two macOS disk images, two Windows installers, four Linux packages and the SBOM as `qcaret-archives`. Both artifacts are kept 90 days for a tag and 14 otherwise |
 | `bundle` | the six `test` runners | Unpacks the target's bundle, checks that a Linux or Windows archive holds `portable.txt` and no `qcaret.conf`, checks the runtime's `os.arch`, and starts the bundle's launcher until the main window opens; then starts the universal zip's launcher, which has no runtime, with setup-java's JDK. Windows runners check the signatures. Linux, macOS and Windows runners then check the target's packages, disk image or setup |
 | `release` | `ubuntu-24.04` | `v*` tags only, after every `test`, `test-gtk4` and `bundle` job passes: fails unless the tag is `v` plus `<revision>` without `-SNAPSHOT`, optionally followed by `-rc<N>`, runs `check-reproducible.sh` with the tag's `-Drevision`, checks the rebuild against `qcaret-unsigned-sha256`, writes `SHA256SUMS` over the `package` job's 15 signed archives, disk images, installers and packages, and creates a draft GitHub Release, marked pre-release when the tag has a suffix (`v0.2.0-rc1`) |
 | `winget` | `windows-2025`, `windows-11-arm` | Calls `winget.yml` with the run's `qcaret-archives`: writes the WinGet manifests, runs `winget validate`, and, when the run signed the setups (push to `main` or a `v*` tag), installs, starts and uninstalls from them in both scopes ([WinGet](#winget)) |
@@ -51,7 +51,10 @@ the volume's name `QCaret`, type `hfs`, `fsck_hfs -n`, its entries
 `QCaret.app`, the `Applications` link to `/Applications` and `.VolumeIcon.icns`
 with the custom-icon flag on the volume, `QCaret.app` against the zip's copy by
 type, mode and SHA-256, and the same launch, `codesign` included, against the
-mounted `QCaret.app`.
+mounted `QCaret.app`. Then `check-notarized.sh`, on a signed run only, checks
+the Developer ID signature, Gatekeeper's `Notarized Developer ID` verdict
+(`spctl -a -vv`) and the stapled ticket (`xcrun stapler validate`) of the zip's
+`QCaret.app` and the disk image; other runs print the skip reason.
 
 Windows runners and `linux-x86_64` then run `check-container-args.ps1`: under
 `QCARET_CONTAINER_DRYRUN=1`, `container.bat` or `container.sh` must print the
@@ -94,10 +97,13 @@ Central.
 ## Signing
 
 A push to `main` or a `v*` tag signs every Windows executable with
-Authenticode through Azure Artifact Signing; pull requests, other branches and
-manual runs stay unsigned. The `package` job's `environment` key is an
+Authenticode through Azure Artifact Signing, and each `QCaret.app` and disk
+image with an Apple Developer ID certificate ([macOS signing](#macos-signing));
+pull requests, other branches and manual runs stay unsigned, with the macOS
+bundles ad-hoc signed. The `package` job's `environment` key is an
 expression that names `signing` only on those refs and is empty, meaning no
-environment, on every other run, so no other run can obtain the Azure token.
+environment, on every other run, so no other run can obtain the Azure token
+or the Apple secrets.
 `.github/scripts/sign.sh login` fetches jsign 7.6, checks its SHA-256 and logs
 in; `sign.sh <file>` signs a file in place. The jar comes from
 `~/.cache/jsign`, restored by `actions/cache` under the key `sign.sh
@@ -112,18 +118,23 @@ cache hit included.
 package job on main or v*
  1. unsigned build ------------------------> qcaret-unsigned-sha256
  2. sign.sh login
- 3. clean build with -Dqcaret.sign=sign.sh
+ 3. macsign.sh setup
+ 4. clean build with -Dqcaret.sign=sign.sh -Dqcaret.macsign=macsign.sh
       launch4j -> PeTimestamp -> sign qcaret.exe
       universal zip, Windows portable zips      take the signed qcaret.exe
       makensis, each Windows target:
         !uninstfinalize -> sign the uninstaller  stored in the setup
         !finalize       -> sign <target>-setup.exe
- 4. files outside the Windows set match step 1
- 5. dist/ ---------------------------------> qcaret-archives
+      each macOS target:
+        ad-hoc sign -> macsign.sh QCaret.app     sign, notarize, staple
+        macOS zip, DmgImage                      take the stapled QCaret.app
+        macsign.sh <target>.dmg                  sign, notarize, staple
+ 5. remove the Apple signing files (always)
+ 6. files outside the Windows and macOS sets match step 1
+ 7. dist/ ---------------------------------> qcaret-archives
 ```
 
-`qcaret.cmd` cannot carry an Authenticode signature. The macOS bundles stay
-ad-hoc signed by rcodesign and are not notarized. The runtime's `java.exe`,
+`qcaret.cmd` cannot carry an Authenticode signature. The runtime's `java.exe`,
 `javaw.exe` and DLLs keep Temurin's signatures (Eclipse Foundation, and
 Microsoft on the Visual C++ runtime DLLs): jlink copies them byte for byte
 from the jmods, and QCaret does not sign them again. `check-signatures.ps1`
@@ -156,11 +167,40 @@ signed file, timestamped by timestamp.acs.microsoft.com
 from the `continuous` Windows x86_64 zip with `sign.sh` and checks the
 signature on a Windows runner; it publishes nothing.
 
+### macOS signing
+
+`.github/scripts/macsign.sh` signs with the Developer ID certificate (team
+66629G7K4U).
+`macsign.sh setup` writes the certificate, its password and the App Store
+Connect API key from the `signing` environment's secrets into
+`$RUNNER_TEMP/macsign`, which an `always()` step deletes. `macsign.sh <path>`
+runs `rcodesign sign --for-notarization` (hardened runtime, Apple timestamp,
+and on a `QCaret.app` the bundle's entitlements), then `rcodesign notary-submit
+--staple`, which uploads the file to Apple's notary service, waits for the
+verdict and staples the ticket; a rejection fails the build. A run makes four
+submissions: each `QCaret.app`, then each disk image.
+
+| Secret | Holds |
+|---|---|
+| `MACOS_SIGNING_P12` | The certificate and its key as a `.p12`, base64 |
+| `MACOS_SIGNING_P12_PASSWORD` | The `.p12` password |
+| `MACOS_NOTARY_KEY` | The App Store Connect API key, the `.p8` PEM text |
+| `MACOS_NOTARY_KEY_ID` | The API key's ID |
+| `MACOS_NOTARY_ISSUER_ID` | The API key's issuer ID |
+
+The certificate is valid to 2027-12-29 and lasts about a year. Renew it, and
+the Apple Developer Program membership, every year before expiry, then
+replace `MACOS_SIGNING_P12` and `MACOS_SIGNING_P12_PASSWORD`. Signatures and
+tickets issued while the certificate was valid stay valid after it expires.
+The API key does not expire; replace the `MACOS_NOTARY_*` secrets if it is
+revoked.
+
 ### Rebuild and compare
 
-Signing changes only `qcaret.exe`, the uninstallers and the setups, so the
-unsigned output of a commit is reproducible anywhere. A local or container
-`package` with the same `-Drevision` must match `qcaret-unsigned-sha256`:
+Signing changes only `qcaret.exe`, the uninstallers, the setups and the macOS
+zips and disk images, so the unsigned output of a commit is reproducible
+anywhere. A local or container `package` with the same `-Drevision` must
+match `qcaret-unsigned-sha256`:
 
 ```sh
 ./mvnw -B clean package -Pall-targets -DskipTests "-Drevision=<revision>+<short commit>"
