@@ -372,7 +372,9 @@ apply (measured on Linux, one million lines):
 - `Shift+F10` or the Menu key opens a context menu from the keyboard: in text
   and the hex view below the caret, in a list or the workspace browser below
   the selected row, on the tab strip below the selected tab, and it acts on
-  that item. On Linux with GTK 4 only `Shift+F10` does; macOS has no such key.
+  that item. On Linux with GTK 4 only `Shift+F10` does; macOS has no such key,
+  and VoiceOver's `VO+Shift+M` opens the same menus. `Ctrl+Shift+Tab` from the
+  editor moves the keyboard focus to the tab strip.
 - The overview strip beside the scroll bar marks find matches, HyperSearch
   matches, bookmarks and an XML or JSON format error across the whole
   document; a click or drag scrolls there.

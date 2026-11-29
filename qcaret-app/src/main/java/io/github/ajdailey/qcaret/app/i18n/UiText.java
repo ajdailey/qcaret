@@ -2249,7 +2249,9 @@ public enum UiText {
   /** Button. */
   BUTTON_SET_KEY,
   /** Preferences Shortcuts page: a saved macro's row is selected. */
-  PREFERENCES_MACRO_KEY;
+  PREFERENCES_MACRO_KEY,
+  /** Accessible description of a context menu's show-menu action, as VoiceOver reads it. */
+  ACCESSIBLE_SHOW_MENU;
 
   private static final String BUNDLE = "io.github.ajdailey.qcaret.app.i18n.messages";
 

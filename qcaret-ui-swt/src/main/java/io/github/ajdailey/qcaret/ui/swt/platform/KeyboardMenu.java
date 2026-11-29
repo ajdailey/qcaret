@@ -7,6 +7,7 @@ import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableItem;
 import org.eclipse.swt.widgets.Tree;
@@ -24,6 +25,30 @@ import org.eclipse.swt.widgets.TreeItem;
  */
 public final class KeyboardMenu {
   private KeyboardMenu() {}
+
+  /**
+   * Opens a control's context menu as a keyboard request: sends {@code MenuDetect} with detail
+   * {@link SWT#MENU_KEYBOARD} at the control's top left and, unless a listener cleared {@code
+   * doit}, shows the control's {@code setMenu} menu at the event's point.
+   *
+   * @param control the control
+   */
+  public static void open(Control control) {
+    Point at = control.toDisplay(0, 0);
+    Event detect = new Event();
+    detect.x = at.x;
+    detect.y = at.y;
+    detect.detail = SWT.MENU_KEYBOARD;
+    control.notifyListeners(SWT.MenuDetect, detect);
+    if (control.isDisposed() || !detect.doit) {
+      return;
+    }
+    Menu menu = control.getMenu();
+    if (menu != null && !menu.isDisposed()) {
+      menu.setLocation(detect.x, detect.y);
+      menu.setVisible(true);
+    }
+  }
 
   /**
    * Places a keyboard menu event at a point.

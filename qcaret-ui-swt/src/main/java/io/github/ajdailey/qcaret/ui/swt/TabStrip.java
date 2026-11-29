@@ -11,6 +11,7 @@ import io.github.ajdailey.qcaret.app.view.TabView;
 import io.github.ajdailey.qcaret.core.document.SelectionModel;
 import io.github.ajdailey.qcaret.ui.swt.editor.EditorPane;
 import io.github.ajdailey.qcaret.ui.swt.markdown.MarkdownPane;
+import io.github.ajdailey.qcaret.ui.swt.platform.AccessibleLabels;
 import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.KeyboardMenu;
 import java.util.ArrayList;
@@ -205,6 +206,7 @@ final class TabStrip {
           }
         });
     KeyBehavior.PLATFORM.hookMenuKey(tabs);
+    AccessibleLabels.PLATFORM.listChildControls(tabs);
     tabs.addListener(
         SWT.MouseUp,
         new Listener() {

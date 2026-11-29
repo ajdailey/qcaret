@@ -11,6 +11,7 @@ import io.github.ajdailey.qcaret.app.view.MarkdownImageRequest;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewContent;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewInput;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
+import io.github.ajdailey.qcaret.ui.swt.platform.AccessibleLabels;
 import io.github.ajdailey.qcaret.ui.swt.platform.AccessibleName;
 import io.github.ajdailey.qcaret.ui.swt.platform.ChromeColors;
 import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
@@ -285,6 +286,7 @@ public final class MarkdownPane {
         });
     text.setMenu(menu);
     KeyBehavior.PLATFORM.hookMenuKey(text);
+    AccessibleLabels.PLATFORM.openMenuOnAction(text);
   }
 
   private boolean link(int displayOffset) {

@@ -195,7 +195,10 @@ spacing](#block-spacing)), so it adds no line and moves no line index.
 
 The `StyledText` binds `SWT.MOD1 | 'a'` (Ctrl+A, Cmd+A on macOS) to
 `ST.SELECT_ALL`, and its `VerifyKey` listener runs `MarkdownPane.copy` for
-each key bound to `ST.COPY`. The context menu holds Copy and Select All. The
+each key bound to `ST.COPY`. The context menu holds Copy and Select All; on
+macOS VoiceOver's VO+Shift+M opens it below the caret
+(`AccessibleLabels.openMenuOnAction`, see
+[Keyboard context menus](main-window.md#keyboard-context-menus)). The
 editor's Select All is an editor-scope `Keymap` binding, not a menu
 accelerator or window key, so in Split the key selects only the focused side.
 

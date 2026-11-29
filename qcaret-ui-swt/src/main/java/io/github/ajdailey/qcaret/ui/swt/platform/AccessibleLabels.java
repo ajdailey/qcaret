@@ -1,10 +1,11 @@
 package io.github.ajdailey.qcaret.ui.swt.platform;
 
 import org.eclipse.swt.accessibility.AccessibleListener;
+import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.widgets.Control;
 
 /**
- * Labels a control a screen reader reads, one implementation per platform from {@link
+ * Labels and structure a screen reader reads, one implementation per platform from {@link
  * PlatformTraits#accessibleLabels}. On cocoa ({@link CocoaAccessibleLabels}) the description
  * listener answers the accessible description, and a control without a role of its own reports the
  * group role: VoiceOver reads a {@code Canvas} without a role as {@code SWTComposite} with a blank
@@ -32,4 +33,25 @@ public interface AccessibleLabels {
    * @param description answers the accessible description
    */
   void describeKeepingRole(Control control, AccessibleListener description);
+
+  /**
+   * Makes a screen reader's show-menu action open the menu of a control that has a {@code setMenu}
+   * menu and no {@code MenuDetect} listener of its own, as a keyboard request through {@link
+   * KeyboardMenu#open}. On cocoa an accessible action answers {@code AXShowMenu} (VoiceOver's
+   * VO+Shift+M), which SWT lists for such a control but opens nothing for. Elsewhere nothing is
+   * added.
+   *
+   * @param control the control
+   */
+  void openMenuOnAction(Control control);
+
+  /**
+   * Lists a tab folder's visible child controls among its accessible children, after the tabs. On
+   * cocoa the content's elements report the folder as their parent, but SWT's {@code CTabFolder}
+   * lists only its tabs, so a top-down walk or VoiceOver navigation reaches no pane. Elsewhere
+   * nothing is added.
+   *
+   * @param folder the folder
+   */
+  void listChildControls(CTabFolder folder);
 }

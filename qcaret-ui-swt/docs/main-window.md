@@ -215,8 +215,22 @@ places it below the caret itself. GTK 4 SWT sends no keyboard `MenuDetect`
 and delivers no key for the Menu key (measured), so each site calls
 `KeyBehavior.hookMenuKey`, which on GTK 4 turns Shift+F10 into that event and
 shows the control's menu. cocoa sends one only for a non-mouse
-`menuForEvent`, such as VoiceOver's menu command (read in the source,
-unverified).
+`menuForEvent`, such as VoiceOver's menu command (read in the source). The tab
+strip takes keyboard focus through Ctrl+Shift+Tab from the editor (measured on
+win32); a click or Ctrl+Tab leaves focus in the editor, and selecting a tab
+focuses its editor.
+
+On cocoa SWT lists `AXShowMenu` (VO+Shift+M) for every control with a menu or a
+`MenuDetect` listener, and it opens the menu for each listener site but nothing
+for the Basic preview's `setMenu`-only `StyledText` (measured on macOS 27;
+cause unverified, as the SWT 3.135 source runs both through
+`Control.menuForEvent`). `AccessibleLabels.openMenuOnAction`
+gives that control an accessible action answering `AXShowMenu` through
+`KeyboardMenu.open`, a keyboard `MenuDetect` and the control's menu at the
+event's point, which `StyledText` places below the caret. SWT adds its own
+`AXShowMenu` after the action's, so the action list names it twice. The
+preview is the only `setMenu`-only control; every other menu site has a
+`MenuDetect` listener.
 
 ### Editor context menu
 
@@ -616,6 +630,17 @@ The gutter is painted in the `StyledText` left margin and is no separate
 control. A `ToolIcons.item` tool item reads its tool tip as its title on
 cocoa (`ToolItem`), and the read-only `StyledText` views of Compare and Replace
 in Results take the `Label` before them (`StyledText.getAssociatedLabel`).
+
+On cocoa the panes' elements report the tab strip's `AXTabGroup` as their
+parent, but SWT's `CTabFolder` lists only its tabs as children, so a top-down
+walk and VoiceOver navigation reach no pane (measured on macOS 27).
+`AccessibleLabels.listChildControls`, called by `TabStrip`, appends the
+folder's visible child controls (the selected tab's frame, `TabStripButtons`,
+the chevron) to `AXChildren` after the tabs. SWT's `AXTabs` answer calls the
+same `getChildren` with `getChildCount`'s count, where `AXChildren` passes 0 or
+`ACC.VISIBLE`, so the listener adds `TABS_MARK` to the count and leaves
+`AXTabs` to the tabs; `CocoaAccessibleLabelsTest` fails on the macOS runners if
+an SWT upgrade changes that.
 
 ## Platform traits
 
