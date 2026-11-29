@@ -18,6 +18,7 @@ import io.github.ajdailey.qcaret.app.view.SearchForm;
 import io.github.ajdailey.qcaret.app.view.SequenceForm;
 import io.github.ajdailey.qcaret.app.view.TipDisplay;
 import io.github.ajdailey.qcaret.app.view.TipInput;
+import io.github.ajdailey.qcaret.ui.swt.platform.DialogColors;
 import io.github.ajdailey.qcaret.ui.swt.search.ReplaceDialog;
 import io.github.ajdailey.qcaret.ui.swt.search.ReportWindow;
 import io.github.ajdailey.qcaret.ui.swt.search.RunChooser;
@@ -72,6 +73,8 @@ final class WindowDialogs {
   private final Sizes sizes;
   private TipDialog tipDialog;
   private PreferencesDialog preferencesDialog;
+  private PreferencesInput preferencesInput;
+  private boolean replacingPreferences;
   private ShortcutsWindow shortcuts;
   private CommandPaletteWindow commandPalette;
   private QuickOpenWindow quickOpen;
@@ -160,10 +163,56 @@ final class WindowDialogs {
       return;
     }
     preferencesDialog = new PreferencesDialog(shell, input);
+    preferencesInput = input;
     WindowViews.holdWhile(preferencesDialog.shell(), WindowViews.WHILE_OPEN);
     preferencesDialog.open();
     rememberSize(preferencesDialog.shell(), "preferences");
+    followSwitch(preferencesDialog);
   }
+
+  /** Has a live theme switch its colors cannot follow replace Preferences. */
+  private void followSwitch(PreferencesDialog dialog) {
+    DialogColors.platform()
+        .replaceOnSwitch(
+            dialog.shell(),
+            new Runnable() {
+              @Override
+              public void run() {
+                if (!replacingPreferences) {
+                  replacingPreferences = true;
+                  dispatcher.asyncExec(replacePreferences);
+                }
+              }
+            });
+  }
+
+  /**
+   * Opens a new Preferences over the old one with its fields, tab and bounds, then disposes the old
+   * one. Waits while a native or modal dialog runs over it, whose answer the disposal would drop.
+   */
+  private final Runnable replacePreferences =
+      new Runnable() {
+        @Override
+        public void run() {
+          PreferencesDialog old = preferencesDialog;
+          if (shell.isDisposed() || old == null || old.shell().isDisposed()) {
+            replacingPreferences = false;
+            return;
+          }
+          if (NativeDialogs.openOver(shell) || old.shell().getShells().length > 0) {
+            dispatcher.timerExec(WindowViews.RECHECK_MILLIS, this);
+            return;
+          }
+          replacingPreferences = false;
+          PreferencesDialog next = new PreferencesDialog(shell, preferencesInput);
+          WindowViews.holdWhile(next.shell(), WindowViews.WHILE_OPEN);
+          next.openOver(old);
+          keepSize(next.shell(), "preferences");
+          followSwitch(next);
+          preferencesDialog = next;
+          old.shell().dispose();
+        }
+      };
 
   /**
    * Shows a changed theme setting in an open Preferences dialog.
@@ -188,6 +237,11 @@ final class WindowDialogs {
     Point own = dialog.getSize();
     Dialogs.center(
         dialog, size != null ? size.width() : own.x, size != null ? size.height() : own.y);
+    keepSize(dialog, name);
+  }
+
+  /** Keeps a dialog's size at close when it differs from the size now. */
+  private void keepSize(final Shell dialog, final String name) {
     final Point opened = dialog.getSize();
     dialog.addListener(
         SWT.Dispose,

@@ -426,8 +426,11 @@ apply (measured on Linux, one million lines):
   while windows it owns, such as Show Log, Statistics or a comparison, close,
   and a running Statistics count or Checksums run stops.
   A window with an open dialog, Preferences included, or an open menu changes
-  once it closes. Under dark, dialogs are dark, fields included. On macOS menus from
-  the menu bar keep the system appearance. Under System the theme follows a
+  once it closes; on Windows its editor and dock scroll bars change at once,
+  open dialogs change in place, Preferences reopening in place with its fields
+  and tab, and the menu bar changes once Preferences closes. Under dark, dialogs are
+  dark, fields included. On macOS menus from the menu bar keep the system
+  appearance. Under System the theme follows a
   change of the system setting while QCaret runs, on Windows and macOS. On Linux
   a GTK theme with no dark variant keeps native controls light; the editor and
   tabs still change.

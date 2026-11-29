@@ -21,7 +21,7 @@ at the event.
 | Platform | Native controls | A switch at runtime |
 |---|---|---|
 | GTK | `setDarkThemePreferred` before the first Shell for light and dark, and at every switch; under System the GTK theme's own setting | Applies at once. The system setting is read once at Display creation, so a desktop change applies at the next start |
-| win32 | `setDarkThemePreferred` before the first Shell, under System from `Display.isSystemDarkTheme` at start (`Win32ThemeFollow.start`); controls read it only when created | `Win32ThemeFollow.showOnWindows` sets it again and rebuilds every main window ([theme rebuild](main-window.md#theme-rebuild)). Under the dark setting only the title bar, menu bar, push buttons and read-only combos draw dark, and `DialogColors` colors dialogs; `ChromeColors` colors the main window's own surfaces at once; see [win32](#win32) |
+| win32 | `setDarkThemePreferred` before the first Shell, under System from `Display.isSystemDarkTheme` at start (`Win32ThemeFollow.start`); controls read it only when created | `Win32ThemeFollow.showOnWindows` sets it again, themes the main windows' trees, tables and scroll bars, recolors open dialogs (Preferences replaced) and rebuilds every main window ([live switch](#live-switch), [theme rebuild](main-window.md#theme-rebuild)). Under the dark setting only the title bar, menu bar, push buttons and read-only combos draw dark, and `DialogColors` colors dialogs; `ChromeColors` colors the main window's own surfaces at once; see [win32](#win32) |
 | cocoa | `setDarkThemePreferred` pins the application appearance to the side `ui.theme` resolves to, before the first Shell and at each change, System included (`CocoaThemeFollow`) | Applies at once: `CocoaChrome` recolors every shell from the pinned side. Under System the pin follows a system change on the next 500 ms poll |
 
 PIN THE COCOA APPEARANCE ONLY TOGETHER WITH `CocoaChrome`. Cocoa SWT reads its
@@ -90,11 +90,10 @@ list through `WM_PRINT`/`WM_PRINTCLIENT` and shows it before any `WM_PAINT`
 (traced at 150% on build 26300), so the hook also posts the list a private
 message (`WM_APP + 0xf42`) when it shows and invalidates the list when that
 arrives; a combo `SWT.Selection` on the open list (a keyboard move) invalidates
-it too. A dialog combo's side is fixed when it is created, as its dialog's
-colors are and as a `List`'s is: in a dialog `DialogColors.apply` colored,
-`dark()` is true for the combo's life, so the row stays dark after a live switch
-to light. A combo in a dialog created light stays native under light and,
-while `DialogColors.nativeDark` holds, paints the row in
+it too. A dialog combo reads its side at each message, so it follows a dialog
+recolored at a live switch ([live switch](#live-switch)): while the dialog is
+colored, `dark()` is true. A combo in a dialog not colored stays native under
+light and, while `DialogColors.nativeDark` holds, paints the row in
 `SWT.COLOR_LIST_SELECTION` and `COLOR_LIST_SELECTION_TEXT`, the selection the
 light list draws (`#0078d7` with white text on Windows 11, `#0078d4` on
 `windows-2025`): the native list takes the dark selection live and draws that
@@ -109,7 +108,7 @@ tells the two apart: `apply` marks every shell it runs on. SWT gives the list
 the white-on-white row under light too: after Light -> Dark -> Light a
 light-created Preferences combo opened under dark shows no selected row
 (OBERON). Outside a colored dialog, `ListHook.before` clears the theme at the
-list's first message under light after a dark one (`AllowDarkModeForWindow`
+list's first message under light after one under dark (`AllowDarkModeForWindow`
 false and `SetWindowTheme` with no theme, which drew `#0078d7` with white text
 in the DEF4 probe on OBERON). Disposing the combo
 restores the window procedure and frees the callback. If an SWT upgrade drops a member, one
@@ -121,16 +120,15 @@ solid `#ffffff` below white text, focused or not (measured on QLogg, OBERON, at
 150% and 100%); `windows-2025` draws it `#0078d4` with white text. Every `List` is created with `Dialogs.list`, which calls
 `ListSelection.PLATFORM.draw`; `ArchitectureTest.listsOnlyThroughDialogs`
 rejects `new List` elsewhere. `Win32ListSelection` subclasses the ListBox
-window through `Win32ListBox` only when `Win32DialogColors` colored the list's
-dialog dark, and paints the selected row `#626262` with focus and
+window of every single-selection list in a dialog through `Win32ListBox` and,
+while `Win32DialogColors` colors the dialog, paints the selected row `#626262` with focus and
 `Win32UnfocusedSelection.BACKGROUND` (`#747474`) without, white text, as a dark
 dialog tree draws its rows. It paints after each `WM_PAINT`, into the
 `WM_PRINTCLIENT` DC, and after any message that moves the selection or the
-focus. The side is taken once, when `Dialogs.list` creates the list: a dialog
-keeps the colors it was created with across a live switch, so a list in a dark
-dialog stays painted and one in a light dialog is never subclassed: unlike the
-combo list, a native `List` keeps its light selection after a switch to dark
-(measured on QLogg, OBERON). The painted row covers
+focus. The hook reads at each message whether the dialog is colored, so it
+follows a dialog recolored at a live switch; unpainted, a native `List` keeps
+its light selection after a switch to dark (measured on QLogg, OBERON). A list
+outside a dialog is never subclassed. The painted row covers
 the native focus outline. Disposing the list restores the window procedure; a
 `SWT.MULTI` list is left native. If an SWT upgrade drops a member, one WARN is
 logged, the native selection stays and `Win32ListSelectionTest` fails on win32.
@@ -205,14 +203,16 @@ field draws `#212121` under light colors (measured in QLogg FIX7e on OBERON).
 `Win32FindRowTest` reads the find row from the screen behind Preferences after
 a light and a dark start (the themed drawing is not yet measured on Windows).
 
-A tree whose side differs from the native setting (light under the dark one,
-dark under the light one) keeps the native selection of that setting:
-black on `#333333` (1.66:1) and black on `#17273a` (1.39:1), measured. On
-`SWT.EraseItem` a tree or table on the other side draws a selected row in the
-palette's `selection` and `selectionText`, raised to 4.5:1, and clears
-`SWT.SELECTED` and `SWT.HOT`, so the dock lists stay readable. The native expander keeps
-the native setting's colors (white on white, `#1b1b1b` on `#1b2e44`): no public
-API reaches it.
+A tree or table draws its selection, expander and scroll bars in the native
+side of its window theme, which SWT sets at creation and
+`Win32FieldTheme.follow` sets again at each live switch ([live
+switch](#live-switch)). One whose native side differs from the palette's side,
+where that call failed, keeps the native selection of its side: black on
+`#333333` (1.66:1) and black on `#17273a` (1.39:1), measured. On
+`SWT.EraseItem` such a tree or table draws a selected row in the palette's
+`selection` and `selectionText`, raised to 4.5:1, and clears `SWT.SELECTED` and
+`SWT.HOT`, so the dock lists stay readable; its native expander keeps the other
+side's colors (white on white, `#1b1b1b` on `#1b2e44`).
 
 The history arrow beside a find field is an owner-drawn `Button` that SWT draws
 with the scroll bar theme of the current native setting at each paint
@@ -232,6 +232,58 @@ clip it. `Win32HeaderText.follow` runs wherever `Win32ChromeColors` and
 text shortened to the width less the 6 px insets with `...`, and the whole text
 as the column's tool tip. `HeaderTexts.full` returns the whole text, which
 `TableFit.spread` measures (`Win32HeaderTextTest`).
+
+#### Live switch
+
+At a change of side, `Win32ThemeFollow.showOnWindows` sets the native theme,
+then, before `WindowRebuild.rebuild`, brings the open windows to the new side
+while a main window waits for its rebuild behind Preferences.
+`Win32FieldTheme.follow` gives a control the window theme SWT 3.135.0 gives it
+at creation on that side, then redraws its frame (`SWP_FRAMECHANGED`), where its
+scroll bars draw:
+
+| Control | Dark | Light |
+|---|---|---|
+| `Tree`, `Table` | `Explorer`, `AllowDarkModeForWindow` true | `Explorer`, `AllowDarkModeForWindow` false |
+| A table's header (`LVM_GETHEADER`), a tree's scrolling parent window (a tree with columns) | `Explorer`, `AllowDarkModeForWindow` true | No theme |
+| `Combo` | `CFD`, `AllowDarkModeForWindow` true | No theme |
+| `Text`, `List`, `Button`, `Slider`, a `Canvas` with scroll bars or a border (`StyledText`) | `Explorer`, `AllowDarkModeForWindow` true | No theme |
+| A bordered field, list, table, tree or canvas | `WS_BORDER` | `WS_EX_CLIENTEDGE` |
+
+All through `Win32ListBox`'s existing members. Reasoned from SWT 3.135.0
+source (`Scrollable`, `Tree`, `Table`, `Combo` and `Slider` `createHandle`,
+`OS.setTheme`); not yet measured on Windows. Unthemed, a scroll bar keeps the
+side of its creation: the light editor track `#f0f0f0` until the rebuild,
+`#171717` after (G1, Windows 11 at 150 %).
+
+- Main windows: every `Slider`, `Tree`, `Table` and scrolled `StyledText`
+  follows, so the editors', hex views' and docks' scroll bars, selections and
+  expanders change at once, either way. `Win32FieldTheme.side` records the
+  side, which `Win32ChromeColors` reads for its selection override. A tree
+  header window keeps the theme of its creation, reachable through no member,
+  so on the light side a tree created dark takes the system widget colors in
+  its header, which SWT then paints.
+- Dialogs: `Win32DialogColors.switched` brings each open dialog of the other
+  side over. Preferences registers through `DialogColors.replaceOnSwitch`
+  (`WindowDialogs`): its tab folder (`DialogTabs`) is a `CTabFolder` or the
+  native `TabFolder` by the side it was created on, and an unreplaced one reads
+  light after a switch to dark (G1, page `#f9f9f9`). On a later UI turn a new
+  dialog opens at the old bounds with the old one's fields, applied or not,
+  Keys filter, tab and message, and the old one is disposed; it waits, checked
+  every 250 ms, while a native dialog (`NativeDialogs`) or a child shell, such
+  as Clear History, runs over it. Every other dialog is recolored in place
+  (`restyle`), keeping what it holds: each control follows, takes `style` or
+  `unstyle` colors (native colors, native grid lines, a dark-created tree's
+  header in the system colors), and the grid rules, the unfocused selection,
+  the empty-field hint and the list and combo selection hooks read whether the
+  dialog is colored at each paint or message. `NativeDialogColors` never runs
+  either.
+
+Not followed until the window or dialog is rebuilt or reopened: the menu bar,
+a known limit (no public SWT API redraws it in the other side); About's logo,
+picked at creation; a `Spinner`'s arrows; a colored push button's corner
+radius, which SWT reads at creation (`Button.useDarkModeExplorerTheme`); the
+Guide's page, which its HTML colors.
 
 #### Chrome colors
 
@@ -313,7 +365,8 @@ created after the shell shows from `SWT.Skin`. A control with
 `windows-2025` in QLogg. The dialog filters, the key capture field and
 Preferences' Default workspace folder take it. `Dialogs.background` returns the
 body color, so About picks the dark logo. A dialog takes the native setting at
-its creation; after a switch a new dialog takes the new side. Quick Open's and
+its creation; at a live switch an open dialog is recolored and Preferences is
+replaced ([live switch](#live-switch)). Quick Open's and
 the command palette's filters and a find field's history list are dialog
 controls.
 
@@ -335,8 +388,8 @@ A table with grid lines calls `Dialogs.gridLines` in place of
 `setLinesVisible(true)`; `ArchitectureTest.gridLinesOnlyThroughDialogColors`
 fails a `setLinesVisible` call outside `ui.swt.platform`. The win32 list view
 draws native grid lines in `COLOR_3DFACE`, `#f0f0f0` under dark (measured in
-QLogg, Windows 11 at 150 %), and no public API colors them. In a dialog
-`Win32DialogColors` colored, `gridLines` turns the native lines off and
+QLogg, Windows 11 at 150 %), and no public API colors them. While
+`Win32DialogColors` colors the dialog, the native lines are off and
 `Win32GridLines`, an `SWT.Paint` listener, draws `#404040` rules (1.37:1 on
 `#2b2b2b`; light lines are 1.14:1 on white) along the last pixel column of each
 column and one pixel above each shown item's top (`TableItem.getBounds`). Rules

@@ -133,7 +133,8 @@ class Win32FindFieldTest {
         assertEquals(dark ? FIELD : light, ground, step);
       }
     }
-    assertFalse(dialog.isDisposed(), "Preferences stays open");
+    assertTrue(dialog.isDisposed(), "the first Preferences is replaced");
+    assertFalse(window.preferencesDialog().shell().isDisposed(), "a Preferences stays open");
     assertSame(window, slot.window(), "no rebuild");
   }
 

@@ -35,6 +35,11 @@ import org.eclipse.swt.widgets.Tree;
  * lines and {@link Win32GridLines} draws {@link #GRID} rules, and {@link #apply} sets the dividers
  * to {@link #GRID} through {@link Win32HeaderLines}.
  *
+ * <p>At a live switch {@link #switched} brings each open dialog to the new side: a dialog
+ * registered through {@link #replaceOnSwitch} is replaced, any other recolored in place. Grid
+ * lines, the unfocused selection and the empty-field hint read whether the dialog is colored at
+ * each paint.
+ *
  * <p>A single-line {@link Text}'s hint draws {@code #6d6d6d} when read-only (SWT draws it in {@code
  * COLOR_GRAYTEXT}) and {@code #575757} when editable, 2.74:1 and 1.96:1 on {@link #FIELD} (measured
  * on {@code windows-2025}); {@link Win32EmptyField} draws it in {@link #HINT} over that. Confined
@@ -64,28 +69,28 @@ final class Win32DialogColors implements DialogColors {
   /** Hint text of an empty single-line field: 5.0 contrast on {@link #FIELD}. */
   static final Color HINT = new Color(0x9a, 0x9a, 0x9a);
 
-  /** A colored dialog shows only under the dark native setting. */
-  private static final BooleanSupplier ALWAYS =
-      new BooleanSupplier() {
-        @Override
-        public boolean getAsBoolean() {
-          return true;
-        }
-      };
-
   private static final Win32EmptyField.Ink DIALOG_INK =
       new Win32EmptyField.Ink() {
         @Override
         public Color hint(Text text) {
-          return HINT;
+          return INSTANCE.colored(text) ? HINT : null;
         }
       };
+
+  /** Table data key: set on a table {@link #gridLines} showed lines on. */
+  private static final String GRID_LINES = Win32DialogColors.class.getName() + ".gridLines";
+
+  /** Table data key: set once {@link Win32GridLines} draws the table's rules. */
+  private static final String RULES = Win32DialogColors.class.getName() + ".rules";
 
   /** Shell data key on a colored dialog. */
   private static final String COLORED = Win32DialogColors.class.getName() + ".colored";
 
   /** Shell data key on every shell {@link #apply} ran on, colored or not. */
   private static final String DIALOG = Win32DialogColors.class.getName() + ".dialog";
+
+  /** Shell data key: the replacement {@link #replaceOnSwitch} registered. */
+  private static final String REPLACE = Win32DialogColors.class.getName() + ".replace";
 
   /** Display data key once the {@link SWT#Skin} listener is installed. */
   private static final String SKIN = Win32DialogColors.class.getName() + ".skin";
@@ -97,23 +102,32 @@ final class Win32DialogColors implements DialogColors {
     Display display = shell.getDisplay();
     shell.setData(DIALOG, Boolean.TRUE);
     headerLines(display);
-    if (!DialogColors.nativeDark(display)) {
-      return;
-    }
-    shell.setData(COLORED, Boolean.TRUE);
-    shell.setBackgroundMode(SWT.INHERIT_FORCE);
-    shell.setBackground(WINDOW);
-    shell.setForeground(TEXT);
+    skin(display);
     shell.addListener(
         SWT.Show,
         new Listener() {
           @Override
           public void handleEvent(Event event) {
-            if (event.widget == shell) {
+            if (event.widget == shell && INSTANCE.colored(shell)) {
               walk(shell);
             }
           }
         });
+    if (DialogColors.nativeDark(display)) {
+      color(shell, true);
+    }
+  }
+
+  /** Sets or clears a dialog shell's own colors and its {@link #COLORED} mark. */
+  private static void color(Shell shell, boolean dark) {
+    shell.setData(COLORED, dark ? Boolean.TRUE : null);
+    shell.setBackgroundMode(dark ? SWT.INHERIT_FORCE : SWT.INHERIT_NONE);
+    shell.setBackground(dark ? WINDOW : null);
+    shell.setForeground(dark ? TEXT : null);
+  }
+
+  /** Installs the {@link SWT#Skin} listener that colors a colored dialog's new controls, once. */
+  private static void skin(Display display) {
     if (display.getData(SKIN) == null) {
       display.setData(SKIN, Boolean.TRUE);
       display.addListener(
@@ -124,7 +138,7 @@ final class Win32DialogColors implements DialogColors {
               if (event.widget instanceof Control control
                   && !(control instanceof Shell)
                   && !control.isDisposed()
-                  && colored(control)) {
+                  && INSTANCE.colored(control)) {
                 style(control);
               }
             }
@@ -167,10 +181,85 @@ final class Win32DialogColors implements DialogColors {
 
   @Override
   public void gridLines(Table table) {
+    table.setData(GRID_LINES, Boolean.TRUE);
     if (colored(table)) {
-      Win32GridLines.draw(table, GRID);
+      drawRules(table);
     } else {
       table.setLinesVisible(true);
+    }
+  }
+
+  /**
+   * Hides a table's native grid lines and draws {@link #GRID} rules while its dialog is colored.
+   */
+  private static void drawRules(final Table table) {
+    table.setLinesVisible(false);
+    if (table.getData(RULES) == null) {
+      table.setData(RULES, Boolean.TRUE);
+      Win32GridLines.draw(table, GRID, coloredNow(table));
+    }
+  }
+
+  /** Returns a supplier that reads whether a control's dialog is colored now. */
+  private static BooleanSupplier coloredNow(final Control control) {
+    return new BooleanSupplier() {
+      @Override
+      public boolean getAsBoolean() {
+        return !control.isDisposed() && INSTANCE.colored(control);
+      }
+    };
+  }
+
+  @Override
+  public void replaceOnSwitch(Shell dialog, Runnable replace) {
+    dialog.setData(REPLACE, replace);
+  }
+
+  /**
+   * Brings each open dialog colored for the other side than the native setting to the new side:
+   * runs its replacement where one is registered, else recolors it in place ({@link #restyle}).
+   * Call after the setting changes at a live switch.
+   *
+   * @param display the Display
+   */
+  void switched(Display display) {
+    boolean dark = DialogColors.nativeDark(display);
+    for (Shell shell : display.getShells()) {
+      if (shell.isDisposed() || !dialog(shell) || (shell.getData(COLORED) != null) == dark) {
+        continue;
+      }
+      if (shell.getData(REPLACE) instanceof Runnable replace) {
+        replace.run();
+      } else {
+        restyle(shell, dark);
+      }
+    }
+    headerLines(display);
+  }
+
+  /**
+   * Recolors an open dialog for a side as {@link #apply} and {@link #style} color one created
+   * there: the shell's colors, each control's colors ({@link #style} or {@link #unstyle}) and
+   * native theme ({@link Win32FieldTheme#follow}). What the dialog holds stays.
+   */
+  private static void restyle(Shell shell, boolean dark) {
+    color(shell, dark);
+    restyleChildren(shell, dark);
+  }
+
+  private static void restyleChildren(Control control, boolean dark) {
+    if (control instanceof Composite composite) {
+      for (Control child : composite.getChildren()) {
+        if (!(child instanceof Shell)) {
+          Win32FieldTheme.follow(child, dark);
+          if (dark) {
+            style(child);
+          } else {
+            unstyle(child);
+          }
+          restyleChildren(child, dark);
+        }
+      }
     }
   }
 
@@ -222,16 +311,56 @@ final class Win32DialogColors implements DialogColors {
       Win32EmptyField.draw(text, DIALOG_INK);
     }
     if (control instanceof Table || control instanceof Tree) {
-      Win32UnfocusedSelection.draw((Composite) control, ALWAYS);
+      Win32FieldTheme.created(control, true);
+      Win32UnfocusedSelection.draw((Composite) control, coloredNow(control));
     }
     if (control instanceof Table table) {
       table.setHeaderBackground(FIELD);
       table.setHeaderForeground(TEXT);
       Win32HeaderText.follow(table, true);
+      if (table.getData(GRID_LINES) != null) {
+        drawRules(table);
+      }
     }
     if (control instanceof Link link) {
       RGB theme = link.getDisplay().getSystemColor(SWT.COLOR_LINK_FOREGROUND).getRGB();
       link.setLinkForeground(new Color(Contrast.readable(theme, WINDOW.getRGB())));
+    }
+  }
+
+  /**
+   * Gives one control of a dialog recolored for light the colors of one created there: native
+   * colors, native grid lines, and system colors in the header of a tree created dark, whose header
+   * window keeps the dark theme.
+   *
+   * @param control a control of a dialog not colored
+   */
+  static void unstyle(Control control) {
+    if (control.getData(ChromeColors.PALETTE_COLORED) != null) {
+      return;
+    }
+    if (control instanceof Button button && (button.getStyle() & SWT.PUSH) != 0) {
+      return;
+    }
+    control.setBackground(null);
+    if (!(control instanceof ProgressBar)) {
+      control.setForeground(null);
+    }
+    if (control instanceof Table table) {
+      table.setHeaderBackground(null);
+      table.setHeaderForeground(null);
+      Win32HeaderText.follow(table, false);
+      if (table.getData(GRID_LINES) != null) {
+        table.setLinesVisible(true);
+      }
+    }
+    if (control instanceof Tree tree && Win32FieldTheme.createdDark(tree, false)) {
+      Display display = tree.getDisplay();
+      tree.setHeaderBackground(display.getSystemColor(SWT.COLOR_WIDGET_BACKGROUND));
+      tree.setHeaderForeground(display.getSystemColor(SWT.COLOR_WIDGET_FOREGROUND));
+    }
+    if (control instanceof Link link) {
+      link.setLinkForeground(null);
     }
   }
 }

@@ -684,6 +684,22 @@ final class PreferencesDialog {
     Dialogs.open(shell, Math.max(640, shell.computeSize(SWT.DEFAULT, SWT.DEFAULT).x), 600);
   }
 
+  /**
+   * Opens the dialog at another one's bounds with its fields, Keys filter, selected tab and
+   * message, to replace it; the caller disposes the other one.
+   *
+   * @param old the open dialog this one replaces
+   */
+  void openOver(PreferencesDialog old) {
+    show(old.form());
+    filter.setText(old.filter.getText());
+    folder.select(old.folder.selection());
+    message.setText(old.message.getText());
+    shell.setBounds(old.shell.getBounds());
+    shell.layout(true, true);
+    shell.open();
+  }
+
   Shell shell() {
     return shell;
   }

@@ -99,7 +99,9 @@ modeless window with one tab per `PreferencesForm.Group`, over
 `PreferencesInput`, 640 px wide or wider where a tab's labels need it. The tab folder comes from `Dialogs.tabs`: a dark
 `CTabFolder` after a dark win32 start, else the native `TabFolder` ([Dialog
 tabs](theme-and-icons.md#dialog-tabs)). After a dark start the selected tab
-shows its own color only while focus is in the folder.
+shows its own color only while focus is in the folder. A live switch of side on
+win32 replaces an open Preferences in place ([live
+switch](theme-and-icons.md#live-switch)).
 
 - The Editor tab's Editor colors list (`EditorColorsChoice`) holds the bundled
   schemes, then the theme files a worker lists; a saved theme file missing from

@@ -32,4 +32,9 @@ final class NativeDialogColors implements DialogColors {
   public void gridLines(Table table) {
     table.setLinesVisible(true);
   }
+
+  @Override
+  public void replaceOnSwitch(Shell dialog, Runnable replace) {
+    // The native theme recolors the dialog live.
+  }
 }

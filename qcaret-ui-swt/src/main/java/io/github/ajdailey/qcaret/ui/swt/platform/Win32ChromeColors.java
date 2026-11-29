@@ -54,9 +54,12 @@ import org.eclipse.swt.widgets.Tree;
  * set explicitly. {@link Win32EmptyField} paints an empty field in its background while unfocused,
  * on either side, with its hint in {@link Win32DialogColors#HINT} under dark, since the dark native
  * field draws {@code #212121} there under any colors. A field is colored again when it becomes
- * empty or takes text ({@code SWT.Modify}). A tree or table whose side differs from the native
- * start draws its selected row in the palette's selection colors ({@link #selection}) on {@link
- * SWT#EraseItem}; the native expander keeps the native setting's colors.
+ * empty or takes text ({@code SWT.Modify}). {@link Win32ThemeFollow} gives every tree and table the
+ * new native side at a live switch ({@link Win32FieldTheme#follow}); one whose native side still
+ * differs from the palette's, where that failed, draws its selected row in the palette's selection
+ * colors ({@link #selection}) on {@link SWT#EraseItem}. A tree created under the dark setting takes
+ * the system widget colors in its header on the light side, since its header window keeps the dark
+ * theme.
  *
  * <p>A window built under the light native setting and colored dark under the dark one waits for
  * its rebuild, behind modal Preferences among other holds. SWT drew its push buttons {@code
@@ -249,11 +252,17 @@ final class Win32ChromeColors implements ChromeColors {
   }
 
   /** Colors a {@link Tree} or {@link Table} and its header, and draws its selection once. */
-  private void colorList(Composite list) {
+  private void colorList(final Composite list) {
+    Win32FieldTheme.created(list, DialogColors.nativeDark(display));
     list.setBackground(dark ? FIELD : null);
     list.setForeground(dark ? TEXT : null);
     Color header = dark ? BACKGROUND : null;
     Color headerText = dark ? TEXT : null;
+    if (!dark && list instanceof Tree && Win32FieldTheme.createdDark(list, nativeDark())) {
+      // The header window keeps the dark theme of its creation; colors make SWT paint it.
+      header = display.getSystemColor(SWT.COLOR_WIDGET_BACKGROUND);
+      headerText = display.getSystemColor(SWT.COLOR_WIDGET_FOREGROUND);
+    }
     if (list instanceof Tree tree) {
       tree.setHeaderBackground(header);
       tree.setHeaderForeground(headerText);
@@ -265,7 +274,7 @@ final class Win32ChromeColors implements ChromeColors {
       table.setHeaderBackground(header);
       table.setHeaderForeground(headerText);
     }
-    Win32HeaderText.follow(list, dark);
+    Win32HeaderText.follow(list, header != null);
     if (list.getData(SELECTION) != null) {
       return;
     }
@@ -275,7 +284,7 @@ final class Win32ChromeColors implements ChromeColors {
         new Listener() {
           @Override
           public void handleEvent(Event event) {
-            if ((event.detail & SWT.SELECTED) != 0 && painted && dark != nativeDark()) {
+            if ((event.detail & SWT.SELECTED) != 0 && painted && dark != listSide(list)) {
               RGB[] colors = selection(dark);
               event.gc.setBackground(new Color(colors[0]));
               event.gc.fillRectangle(event.x, event.y, event.width, event.height);
@@ -289,9 +298,14 @@ final class Win32ChromeColors implements ChromeColors {
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return dark && nativeDark();
+            return dark && listSide(list);
           }
         });
+  }
+
+  /** Returns the native side a list draws its selection and expander in. */
+  private boolean listSide(Control list) {
+    return Win32FieldTheme.side(list, nativeDark());
   }
 
   /** Returns a one-pixel {@link #FIELD} image, created at the first call. */

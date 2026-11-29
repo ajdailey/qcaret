@@ -372,9 +372,10 @@ class ChromeColorsTest {
 
   /**
    * After a dark start a field holding text stays dark on the light side, while the tree follows
-   * the theme; an empty field, such as the path field with no workspace folder, takes the system
-   * list colors, set explicitly. With no colors the find and replace fields drew the dark native
-   * field, {@code #212121} (Windows 11, OBERON G1).
+   * the theme, its header in the system widget colors, since the header window keeps the dark theme
+   * of its creation; an empty field, such as the path field with no workspace folder, takes the
+   * system list colors, set explicitly. With no colors the find and replace fields drew the dark
+   * native field, {@code #212121} (Windows 11, OBERON G1).
    */
   @Test
   void afterADarkStartOnlyAFieldHoldingTextStaysDarkOnTheLightSide() {
@@ -382,7 +383,9 @@ class ChromeColorsTest {
         List.of(
             display.getSystemColor(SWT.COLOR_LIST_BACKGROUND).getRGB(),
             display.getSystemColor(SWT.COLOR_LIST_FOREGROUND).getRGB());
-    List<RGB> systemTree = treeColors();
+    List<RGB> systemTree = new ArrayList<RGB>(treeColors());
+    systemTree.set(2, display.getSystemColor(SWT.COLOR_WIDGET_BACKGROUND).getRGB());
+    systemTree.set(3, display.getSystemColor(SWT.COLOR_WIDGET_FOREGROUND).getRGB());
     ChromeColors chrome = chrome(WIN32, true);
     chrome.apply(true);
     chrome.apply(false);
