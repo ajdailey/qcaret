@@ -11,6 +11,15 @@ run.
   JVM 5 s later, so a native call that blocks the main thread ends the CI job
   with a stack. `HangWatchdogTest` checks that the dump names the test and
   holds the calling thread's stack.
+- SWT GTK caches window trim in `~/.swt/trims.prefs` (the test home under
+  surefire: `target/test-home`, or `target/test-home-gtk4` with
+  `SWT_GTK4=1`): each new `Display` reads it and each dispose writes it, so a
+  trim one test records sizes every later shell. Under Xvfb,
+  `WindowStackingTest`'s shell records a 94 px trim width and
+  `ScreenProbeTest`'s 120 x 40 px. `TrimCacheRestore`, registered like
+  `HangWatchdog`, restores the file the test JVM started with before and after
+  each test, or deletes it when the JVM started with none.
+  `TrimCacheRestoreTest` checks the restore after a test overwrites the file.
 - `EventLoop.runUntil` dispatches events until a condition holds, with no fixed
   sleep.
 - A test's teardown disposes the Display in `finally` (or as the first
