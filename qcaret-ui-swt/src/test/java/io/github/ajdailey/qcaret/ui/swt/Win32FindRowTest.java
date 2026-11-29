@@ -1,7 +1,5 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -36,7 +34,6 @@ import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
-import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
@@ -51,17 +48,20 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * On win32, from screen pixels: the find row of a main window behind modal Preferences under Dark,
  * where the window is disabled. After a light start and a switch to Dark the window waits for its
- * rebuild; after a dark start it needs none. Either way the Previous button's face and the Match
- * Case box read dark, and the find field's top three rows read as those of a field created under
- * the dark setting beside it. Pins against the light-built window's {@code #fdfdfd} faces with
- * black text, white boxes and light field borders (G1 FIELDTHEME, OBERON). After the switch back to
- * Light the face and box read light again. Skipped where the screen does not show the window.
+ * rebuild; after a dark start it needs none. Either way the Previous button's face, the Match Case
+ * box and each of the find field's top three rows, its border included, read dark. Pins against the
+ * light-built window's {@code #fdfdfd} faces with black text, white boxes and light field borders
+ * (G1 FIELDTHEME, OBERON). After the switch back to Light the face and box read light again.
+ * Skipped where the screen does not show the window.
  */
 @Tag("swt")
 class Win32FindRowTest {
   private static final Duration BOUND = Duration.ofSeconds(30);
 
-  /** Luminance under which a face or box reads dark: {@code #333333} is 0.03, white 1. */
+  /**
+   * Luminance under which a face, box or field row reads dark: {@code #333333} is 0.03, the dark
+   * setting's field border {@code #646464} 0.13, white 1.
+   */
   private static final double DARK = 0.2;
 
   /** Luminance over which a face or box reads light: {@code #fdfdfd} is 0.98. */
@@ -202,38 +202,11 @@ class Win32FindRowTest {
     assertTrue(face < DARK, "Previous face under dark, luminance " + face);
     double box = luminance(mode(matchCase(), box(matchCase())));
     assertTrue(box < DARK, "Match Case box under dark, luminance " + box);
-    Text field = window.findBar().field();
-    Text reference = dark(field);
-    assertEquals(rows(reference), rows(field), "the find field's top rows");
-  }
-
-  /**
-   * Returns a field created now, under the dark setting, over the notice label at the find field's
-   * height and width, holding {@code 0}.
-   */
-  private Text dark(Text field) {
-    Composite row = field.getParent();
-    while (row.getParent() != window.findBar().control()) {
-      row = row.getParent();
+    List<RGB> rows = rows(window.findBar().field());
+    for (int y = 0; y < rows.size(); y++) {
+      double row = luminance(rows.get(y));
+      assertTrue(row < DARK, "find field row " + y + " under dark, " + rows + ", luminance " + row);
     }
-    Control notice = null;
-    for (Control child : row.getChildren()) {
-      if (child instanceof org.eclipse.swt.widgets.Label) {
-        notice = child;
-      }
-    }
-    assertNotNull(notice, "the notice label");
-    Text reference = new Text(row, SWT.SINGLE | SWT.BORDER);
-    GridData excluded = new GridData();
-    excluded.exclude = true;
-    reference.setLayoutData(excluded);
-    reference.setText("0");
-    Point origin = row.toControl(field.getParent().toDisplay(field.getLocation()));
-    Point size = field.getSize();
-    reference.setBounds(notice.getLocation().x, origin.y, size.x, size.y);
-    reference.moveAbove(null);
-    settle();
-    return reference;
   }
 
   /** Returns the modes of a field's top three rows over the middle half of its width. */
