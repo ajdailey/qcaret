@@ -103,9 +103,25 @@ rem A mount source must exist before the engine mounts it.
 if not exist "dist" md "dist"
 if defined QCARET_OUT if not exist "!QCARET_OUT!" md "!QCARET_OUT!"
 
+rem compose.yaml stamps the image with this hash of docker\Dockerfile; a
+rem different or missing label means the image predates the Dockerfile.
+rem certutil prints a heading line, the hash (spaced on older Windows), and a
+rem status line.
+set "QCARET_DOCKERFILE_SHA256="
+for /f "skip=1 delims=" %%h in ('certutil -hashfile "docker\Dockerfile" SHA256') do (
+  if not defined QCARET_DOCKERFILE_SHA256 set "QCARET_DOCKERFILE_SHA256=%%h"
+)
+if defined QCARET_DOCKERFILE_SHA256 set "QCARET_DOCKERFILE_SHA256=!QCARET_DOCKERFILE_SHA256: =!"
+if defined QCARET_DOCKERFILE_SHA256 if not "!QCARET_DOCKERFILE_SHA256:~64!"=="" set "QCARET_DOCKERFILE_SHA256="
+if defined QCARET_DOCKERFILE_SHA256 if "!QCARET_DOCKERFILE_SHA256:~63!"=="" set "QCARET_DOCKERFILE_SHA256="
+
 if defined REBUILD goto build
 docker image inspect %IMAGE% >nul 2>&1
 if errorlevel 1 goto build
+if not defined QCARET_DOCKERFILE_SHA256 goto run
+rem A pipe runs each side without delayed expansion: the hash is expanded early.
+docker image inspect -f "{{range $k, $v := .Config.Labels}}{{println $k $v}}{{end}}" %IMAGE% | findstr /i /b /c:"io.github.ajdailey.qcaret.dockerfile-sha256 %QCARET_DOCKERFILE_SHA256%" >nul
+if errorlevel 1 echo ==^> Note: %IMAGE% was not built from this docker\Dockerfile; --rebuild refreshes it
 goto run
 
 :build

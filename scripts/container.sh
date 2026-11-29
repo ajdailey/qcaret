@@ -103,12 +103,27 @@ QCARET_UID="$(id -u)"
 QCARET_GID="$(id -g)"
 export QCARET_OUT QCARET_UID QCARET_GID
 
+# compose.yaml stamps the image with this label; a different or missing value
+# means the image predates docker/Dockerfile.
+LABEL=io.github.ajdailey.qcaret.dockerfile-sha256
+QCARET_DOCKERFILE_SHA256="$(sha256sum docker/Dockerfile | cut -d' ' -f1)"
+export QCARET_DOCKERFILE_SHA256
+
 if [ "$REBUILD" -eq 1 ] || ! "$ENGINE" image inspect "$IMAGE" >/dev/null 2>&1; then
   say "Building $IMAGE"
   "$ENGINE" compose build "$SERVICE"
-elif [ "$(stat -c %Y docker/Dockerfile)" -gt \
-       "$(date -d "$("$ENGINE" image inspect -f '{{.Created}}' "$IMAGE")" +%s)" ]; then
-  say "Note: $IMAGE is older than docker/Dockerfile; --rebuild refreshes it"
+else
+  built="$("$ENGINE" image inspect -f "{{index .Config.Labels \"$LABEL\"}}" "$IMAGE")"
+  if [ "${built,,}" != "$QCARET_DOCKERFILE_SHA256" ]; then
+    say "Note: $IMAGE was not built from this docker/Dockerfile; --rebuild refreshes it"
+  fi
+fi
+
+# A volume first mounted from an image without its directory, or written by a
+# root run, keeps a root-owned 755 tree; open both caches to the caller.
+if [ "$QCARET_UID" != 0 ]; then
+  "$ENGINE" compose run --rm -T --no-deps --user 0:0 --entrypoint chmod "$SERVICE" \
+    -R a+rwX /opt/qcaret/.m2 /opt/qcaret/.cache/qcaret-build
 fi
 
 if [ "$SUB" = "build" ]; then
