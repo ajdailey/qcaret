@@ -1,8 +1,9 @@
 # Checks the Authenticode signature of the $env:TARGET setup from dist\ and of qcaret.exe in the
 # portable zip and the universal zip. With $env:EXPECT_SIGNED true each must be Valid, signed by
 # CN=Adam Dailey and timestamped; otherwise each must be NotSigned. check-installer.ps1 checks
-# the installed uninstall.exe the same way. Then lists the signature of every .exe and .dll in
-# the bundle's runtime\bin, which jlink copies from the Temurin jmods; that list fails nothing.
+# that each installed uninstall.exe is Valid and timestamped, or NotSigned. Then lists the
+# signature of every .exe and .dll in the bundle's runtime\bin, which jlink copies from the
+# Temurin jmods; that list fails nothing.
 # Run from the repository root.
 $ErrorActionPreference = 'Stop'
 

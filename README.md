@@ -142,8 +142,9 @@ rights. The pages are shown in the [user guide](docs/user-guide.md#installing).
 
 Silent setup takes `/S` with `/MACHINE`, `/USER` or `/PORTABLE`, `/DESKTOP`
 for the desktop shortcut (ignored for portable), `/NOEXPLORERMENU` to leave out
-Edit in QCaret, and `/D=<folder>` last and unquoted; `/S` alone installs for
-the current user. It never starts QCaret. It exits 2 when the folder is
+Edit in QCaret, and `/D=<folder>` last and unquoted. `/S` alone installs for
+the current user, or upgrades the all-users install when the caller is
+elevated and one exists. It never starts QCaret. It exits 2 when the folder is
 refused, and 3 for the current user when Windows gives the account no
 `%LOCALAPPDATA%`. `/MACHINE` needs an elevated caller, such as an administrator command
 prompt; otherwise setup exits 5 and writes the reason to standard error,
@@ -212,8 +213,8 @@ the split gate, coverage, archives and the container build;
   non-Unicode programs, which `qcaret.exe` changes; rules and limits are in the
   user guide's [Command line](docs/user-guide.md#command-line).
 - Releases, release candidates and `continuous` sign `qcaret.exe` and the
-  setups with publisher Adam Dailey; `qcaret.cmd` and local builds carry no
-  publisher signature. See [First launch](#first-launch).
+  setups with Authenticode; `qcaret.cmd` and local builds carry no signature.
+  See [First launch](#first-launch).
 - File associations: on Linux run `bin/install-desktop-entry`, on Windows
   `register-associations.cmd`, each per user; the macOS bundle declares its
   document types; the installers and packages register them. On Windows the

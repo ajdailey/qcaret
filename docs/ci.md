@@ -23,7 +23,7 @@ test-ibus                                     no job needs it
 | `test-gtk4` | `ubuntu-24.04` | `verify` of `qcaret-ui-swt`, `qcaret-launcher`, `qcaret-dist` (the distribution tests) and the modules they need, with `SWT_GTK4=1`; gating, with a test that hits a known SWT GTK 4 defect skipped there and the issue named |
 | `test-ibus` | `ubuntu-24.04` | `IBusCompositionTest` with `-Dqcaret.ibus.required=true`: a real IBus engine through GTK 3 ([qcaret-ui-swt testing](../qcaret-ui-swt/TESTING.md#ibus-test)); `continue-on-error`, outside `release` |
 | `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` and `test-gtk4` job passes: `publish-badge.sh` runs `scripts/coverage-badge.py` over `coverage-report`'s `jacoco.xml` and commits `coverage.svg`, the line coverage rounded down to one decimal, as the only file on the `badges` branch, creating it as an orphan when missing; it skips a commit older than the one the branch measured unless it is the `main` head |
-| `package` | `ubuntu-24.04` | `./mvnw -B package -Pall-targets,sbom -DskipTests org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -Drevision=<version>`, unsigned, and uploads the `SHA256SUMS` of its 15 archives, disk images, installers and packages as `qcaret-unsigned-sha256`. A push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)) and checks that every file outside the Windows and macOS sets kept its hash. Then `sbom-components.sh`; uploads the seven archives, two macOS disk images, two Windows installers, four Linux packages and the SBOM as `qcaret-archives`. Both artifacts are kept 90 days for a tag and 14 otherwise |
+| `package` | `ubuntu-24.04` | `./mvnw -B package -Pall-targets,sbom -DskipTests org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -Drevision=<version>`, unsigned, and uploads the `SHA256SUMS` of its 15 archives, disk images, installers and packages as `qcaret-unsigned-sha256`. A push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)) and checks that every file other than the Windows and macOS files and the universal zip kept its hash. Then `sbom-components.sh`; uploads the seven archives, two macOS disk images, two Windows installers, four Linux packages and the SBOM as `qcaret-archives`. Both artifacts are kept 90 days for a tag and 14 otherwise |
 | `bundle` | the six `test` runners | Runs the target's bundle and then the universal zip on the target's runner, then its installers, disk image or packages: each launch must open the main window with no `Unhandled failure` or `UI task failed` and take a handoff; the Windows and macOS signatures and notarization, the Windows launchers' argument and code-page cases, and install, upgrade and uninstall in each scope are checked too; the checks are in [qcaret-dist](../qcaret-dist/README.md#ci-bundle-check). Windows runners and `linux-x86_64` then run `check-container-args.ps1`: under `QCARET_CONTAINER_DRYRUN=1`, `container.bat` or `container.sh` must print the `docker compose run` line with commas, `=`, quoted spaces, `%`, `!` and `^` unchanged, and the `--out` directory with a space; on Windows, `container.bat` run from PowerShell with output redirected, with and without arguments, or through `cmd /c` must exit without pausing, and a double-click run must pause |
 | `release` | `ubuntu-24.04` | `v*` tags only, after every `test`, `test-gtk4` and `bundle` job passes: fails unless the tag is `v` plus `<revision>` without `-SNAPSHOT`, optionally followed by `-rc<N>`, runs `check-reproducible.sh` with the tag's `-Drevision`, checks the rebuild against `qcaret-unsigned-sha256`, writes `SHA256SUMS` over the `package` job's 15 signed archives, disk images, installers and packages, and creates a draft GitHub Release, marked pre-release when the tag has a suffix (`v0.2.0-rc1`) |
 | `winget` | `windows-2025`, `windows-11-arm` | Calls `winget.yml` with the run's `qcaret-archives`: writes the WinGet manifests, runs `winget validate`, and, when the run signed the setups (push to `main` or a `v*` tag), installs, starts and uninstalls from them in both scopes ([WinGet](#winget)) |
@@ -79,7 +79,7 @@ package job on main or v*
         macOS zip, DmgImage                      take the stapled QCaret.app
         macsign.sh <target>.dmg                  sign, notarize, staple
  5. remove the Apple signing files (always)
- 6. files outside the Windows and macOS sets match step 1
+ 6. files other than the Windows, macOS and universal zip archives match step 1
  7. dist/ ---------------------------------> qcaret-archives
 ```
 
@@ -127,7 +127,7 @@ runs `rcodesign sign --for-notarization` (hardened runtime, Apple timestamp,
 and on a `QCaret.app` the bundle's entitlements), then `rcodesign notary-submit
 --staple`, which uploads the file to Apple's notary service, waits for the
 verdict and staples the ticket; a rejection fails the build. A run makes four
-submissions: each `QCaret.app`, then each disk image.
+submissions: for each macOS target, its `QCaret.app`, then its disk image.
 
 | Secret | Holds |
 |---|---|
@@ -146,10 +146,10 @@ revoked.
 
 ### Rebuild and compare
 
-Signing changes only `qcaret.exe`, the uninstallers, the setups and the macOS
-zips and disk images, so the unsigned output of a commit is reproducible
-anywhere. A local or container `package` with the same `-Drevision` must
-match `qcaret-unsigned-sha256`:
+Signing changes only `qcaret.exe` and the universal and Windows zips that hold
+it, the uninstallers, the setups and the macOS zips and disk images, so the
+unsigned output of a commit is reproducible anywhere. A local or container
+`package` with the same `-Drevision` must match `qcaret-unsigned-sha256`:
 
 ```sh
 ./mvnw -B clean package -Pall-targets -DskipTests "-Drevision=<revision>+<short commit>"
@@ -157,15 +157,16 @@ gh run download <run-id> -n qcaret-unsigned-sha256 -D unsigned
 (cd dist && sha256sum -c ../unsigned/SHA256SUMS)
 ```
 
-The container build takes the same Maven arguments. The `release` job runs
-the same comparison on its reproducibility rebuild.
+In the container, `scripts/container.sh ./mvnw ...` runs the same command
+([building.md](building.md#container-build)). The `release` job runs the same
+comparison on its reproducibility rebuild.
 
 ### Signing setup
 
 | Piece | Value | Recreate |
 |---|---|---|
 | Artifact Signing account | `ajdailey-signing`, endpoint `https://eus.codesigning.azure.net/` | Azure portal, Artifact Signing accounts; the endpoint follows the account's region |
-| Certificate profile | `public-trust`, Public Trust, subject `CN=Adam Dailey` | A new Public Trust profile in the account; it needs a validated identity |
+| Certificate profile | `public-trust`, Public Trust, subject the validated identity's name, which `check-signatures.ps1` matches | A new Public Trust profile in the account; it needs a validated identity |
 | Entra app | `ci-signing`, single tenant | Entra ID, App registrations, New registration; no secret or certificate |
 | Federated credential | `qcaret-signing`: issuer `https://token.actions.githubusercontent.com`, subject `repo:ajdailey@31244497/qcaret@1445794108:environment:signing`, audience `api://AzureADTokenExchange` | On the app, Certificates & secrets, Federated credentials, scenario GitHub Actions, entity type Environment `signing`, with the subject in the form below. QLogg has its own, `qlogg-signing` |
 | Role | Artifact Signing Certificate Profile Signer, for `ci-signing`, on the account | The account's Access control (IAM), Add role assignment |
@@ -345,16 +346,16 @@ to `microsoft/winget-pkgs`. Release candidates are tested and never submitted;
 | A published `v*` release | The release, checked against its `SHA256SUMS` | The release's asset URLs | Final tags |
 | Manual run, input `tag` (default `continuous`) | The release, checked against its `SHA256SUMS` | The release's asset URLs | Final tags, with input `submit`; `dry_run` submits nothing |
 
-A `v*` tag's CI run waits for the draft release, and its manifests name the
-asset URLs that release gets when published. A draft's assets download only
-with a token, and winget sends none, so that run serves the same setup files
-over HTTP and installs from a copy of the manifests whose `InstallerUrl`
-points there. The URL names the address of the runner's default route; the
-script exempts winget from loopback isolation (`CheckNetIsolation
+A `ci.yml` run's manifests name the `continuous` release's asset URLs, or on
+a `v*` tag, after waiting for the draft release, the URLs that release gets
+when published. Neither holds the run's own setups yet, and a draft's assets
+download only with a token, which winget does not send, so the run serves its
+setup files over HTTP and installs from a copy of the manifests whose
+`InstallerUrl` points there. The URL names the address of the runner's
+default route; the script exempts winget from loopback isolation (`CheckNetIsolation
 LoopbackExempt`) and sets its `network.downloader` to `wininet`. With the
 default downloader, or from `127.0.0.1` or `localhost`, the download fails
-with `0x80072EFD` (measured on `windows-2025` with QLogg's setups). Other CI
-runs name the `continuous` release.
+with `0x80072EFD` (measured on `windows-2025` with QLogg's setups).
 
 `.github/scripts/winget-manifests.sh <setup dir> <tag> <out dir>` writes
 schema 1.28.0 manifests in the `winget-pkgs` layout: `AdamDailey.QCaret.yaml`,

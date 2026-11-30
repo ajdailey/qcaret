@@ -19,6 +19,8 @@ Preferences, Keys changes them.
 - [Bookmarks](#bookmarks)
 - [Folding](#folding)
 - [Syntax highlighting](#syntax-highlighting)
+- [Markdown preview](#markdown-preview)
+- [Hex view](#hex-view)
 - [External changes](#external-changes)
 - [Workspace](#workspace)
 - [Quick Open](#quick-open)
