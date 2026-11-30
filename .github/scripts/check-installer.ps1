@@ -17,7 +17,8 @@
 # running QCaret, and /u removes every key. Setup and its uninstaller request asInvoker, and the
 # installed uninstaller is Valid and timestamped with $env:EXPECT_SIGNED true, else NotSigned. A
 # standard local user installs for itself silently at medium integrity, is refused /MACHINE
-# with exit 5 and a message, and uninstalls; with its caller's profile variables setup gets no
+# with exit 5 and a message, and uninstalls, again around a file of its own that stays, without a
+# 10 s wait for the folder; with its caller's profile variables setup gets no
 # LOCALAPPDATA and refuses a per-user install with exit 3. Both scopes installed side by side
 # give two Installed apps keys, QCaret and QCaret.User, with distinct names, and each uninstaller
 # removes only its own; a per-user install deletes the HKCU QCaret key an earlier version wrote.
@@ -441,12 +442,29 @@ public static class TokenInfo {
   $result.machineExit = $process.ExitCode
   $result.machineError = (Get-Content -LiteralPath $err -Raw)
   $result.programFiles = Test-Path (Join-Path $env:ProgramFiles 'QCaret')
+  $clock = [Diagnostics.Stopwatch]::StartNew()
   Start-Process -FilePath (Join-Path $installed 'uninstall.exe') -ArgumentList '/S' -Wait
   $deadline = (Get-Date).AddSeconds(120)
-  while ((Test-Path $installed) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
+  while (((Test-Path $installed) -or (Test-Path $uninstallKey)) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
+  $result.uninstallSeconds = $clock.Elapsed.TotalSeconds
   $result.removed = -not (Test-Path $installed)
+  if (-not $result.removed) {
+    $result.left = @(Get-ChildItem -LiteralPath $installed -Recurse -Force -Name -ErrorAction SilentlyContinue)
+  }
   $result.entryAfter = Test-Path $uninstallKey
   $result.starAfter = @($stars | Where-Object { Test-Path -LiteralPath $_ })
+  # A file the install did not write stays, and the uninstaller ends without its folder retry.
+  $process = Start-Process -FilePath $setup -ArgumentList '/S', '/USER' -PassThru
+  $process.WaitForExit()
+  $result.keptExit = $process.ExitCode
+  Set-Content -LiteralPath (Join-Path $installed 'mine.txt') -Value 'mock'
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  Start-Process -FilePath (Join-Path $installed 'uninstall.exe') -ArgumentList '/S' -Wait
+  $deadline = (Get-Date).AddSeconds(120)
+  while ((Test-Path $uninstallKey) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
+  $result.keptSeconds = $clock.Elapsed.TotalSeconds
+  $result.keptLeft = @(Get-ChildItem -LiteralPath $installed -Recurse -Force -Name -ErrorAction SilentlyContinue)
+  Remove-Item -Recurse -Force $installed -ErrorAction SilentlyContinue
 } catch {
   $result.error = "$_"
 }
@@ -487,7 +505,12 @@ try {
   if ($result.machineExit -ne 5) { throw "standard user setup /S /MACHINE exited $($result.machineExit), expected 5" }
   if ("$($result.machineError)" -notlike '*/MACHINE needs an elevated caller*') { throw "standard user setup /S /MACHINE wrote [$($result.machineError)] to standard error" }
   if ($result.programFiles) { throw 'standard user setup /S /MACHINE wrote into Program Files' }
-  if (-not $result.removed -or $result.entryAfter) { throw 'standard user uninstall left the folder or the Installed apps entry' }
+  if (-not $result.removed) { throw "standard user uninstall left the folder, holding [$(@($result.left) -join ', ')]" }
+  if ($result.entryAfter) { throw 'standard user uninstall left the Installed apps entry' }
+  if ($result.keptExit -ne 0) { throw "standard user reinstall exited $($result.keptExit)" }
+  if ((@($result.keptLeft) -join ',') -ne 'mine.txt') { throw "standard user uninstall around a kept file left [$(@($result.keptLeft) -join ', ')]" }
+  # The folder retry runs for 10 s; a kept file must end it at once.
+  if ($result.keptSeconds -ge $result.uninstallSeconds + 8) { throw "standard user uninstall around a kept file took $($result.keptSeconds) s, against $($result.uninstallSeconds) s without it" }
   foreach ($key in @($result.starAfter)) {
     if (@($result.starBefore) -notcontains $key) { throw "standard user uninstall left $key, absent before the install" }
   }
