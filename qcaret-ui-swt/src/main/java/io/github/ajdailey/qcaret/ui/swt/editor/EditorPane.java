@@ -21,6 +21,7 @@ import io.github.ajdailey.qcaret.core.document.Selection;
 import io.github.ajdailey.qcaret.core.document.SelectionListener;
 import io.github.ajdailey.qcaret.core.document.SelectionModel;
 import io.github.ajdailey.qcaret.core.text.ControlChars;
+import io.github.ajdailey.qcaret.ui.swt.platform.AccessibleLabels;
 import io.github.ajdailey.qcaret.ui.swt.platform.ChromeColors;
 import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.MenuBehavior;
@@ -247,6 +248,7 @@ public final class EditorPane implements EditorView {
     text = new StyledText(frame, SWT.MULTI | SWT.H_SCROLL);
     text.setData(PALETTE_COLORED, Boolean.TRUE);
     text.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+    AccessibleLabels.PLATFORM.openMenuOnAction(text);
     highlights = new PaneHighlights(projection, selections);
     painter = new PanePainter(this, text, projection, selections);
     boxes =

@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -48,12 +49,13 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Keyboard menus in a real window on the macOS runners only: {@code AXShowMenu} on the editor and
- * the Basic preview shows the menu's top left at the caret line's bottom left, and on the Search
- * Results table the action is listed and three calls in a row each open the menu. The menu's place
- * is read from its window in {@code NSApp.windows} while it tracks. Each case records the requested
- * point, AppKit's rise above it, and every window frame to {@code
- * target/diagnostics/cocoa-accessible/}. Pins against menus whose top sat 34 pt above the caret
- * line's bottom and a results menu that opened on some calls only (macOS 27, G2).
+ * the Basic preview shows the menu's top left at the caret line's bottom left; the editor, with the
+ * pointer off the window, and the Search Results table list the action, and three calls in a row
+ * each open the menu. The menu's place is read from its window in {@code NSApp.windows} while it
+ * tracks. Each case records the requested point, AppKit's rise above it, and every window frame to
+ * {@code target/diagnostics/cocoa-accessible/}. Pins against menus whose top sat 34 pt above the
+ * caret line's bottom, a results menu that opened on some calls only, and an editor menu that
+ * opened only with the pointer over the text (macOS 27, G2).
  */
 @Tag("swt")
 class CocoaWindowMenuTest {
@@ -130,6 +132,32 @@ class CocoaWindowMenuTest {
     boolean placed = placed("editor", below(text), CocoaObjc.view(text));
     CocoaObjc.save("window-editor-menu-place", report);
     assertTrue(placed, report.toString());
+  }
+
+  @Test
+  void theEditorsShowMenuActionOpensAtTheCaretWithThePointerOffTheWindow() throws Exception {
+    openFile("pointer.txt", "one\ntwo\nthree\nfour\n");
+    controller.documents().activeEditor().selectFromView(8, 8);
+    settle(300);
+    StyledText text = window.activeText();
+    text.setFocus();
+    Point off = offWindow();
+    display.setCursorLocation(off);
+    settle(300);
+    long view = CocoaObjc.view(text);
+    List<String> actions = CocoaObjc.actionNames(view);
+    report.append("actions ").append(actions).append(", pointer at ").append(off).append('\n');
+    int opened = 0;
+    for (int i = 0; i < CALLS; i++) {
+      Point pointer = display.getCursorLocation();
+      report.append("call ").append(i + 1).append(", pointer ").append(pointer).append(": ");
+      assertFalse(window.shell().getBounds().contains(pointer), report.toString());
+      opened += placed("editor", below(text), view) ? 1 : 0;
+      settle(200);
+    }
+    CocoaObjc.save("window-editor-show-menu-pointer-off", report);
+    assertTrue(actions.contains(SHOW_MENU), report.toString());
+    assertEquals(CALLS, opened, report.toString());
   }
 
   @Test
@@ -309,6 +337,24 @@ class CocoaWindowMenuTest {
       }
     }
     return found;
+  }
+
+  /** Returns a point on the primary monitor outside the main window, beside, below or above it. */
+  private Point offWindow() {
+    Rectangle screen = display.getPrimaryMonitor().getClientArea();
+    Rectangle shell = window.shell().getBounds();
+    Point[] candidates = {
+      new Point(shell.x + shell.width + 40, shell.y + 40),
+      new Point(shell.x + 40, shell.y + shell.height + 40),
+      new Point(shell.x - 40, shell.y + 40),
+      new Point(shell.x + 40, shell.y - 40)
+    };
+    for (Point candidate : candidates) {
+      if (screen.contains(candidate)) {
+        return candidate;
+      }
+    }
+    return new Point(screen.x + screen.width - 2, screen.y + screen.height - 2);
   }
 
   /** Returns the caret line's bottom left, where a keyboard menu's top left belongs. */
