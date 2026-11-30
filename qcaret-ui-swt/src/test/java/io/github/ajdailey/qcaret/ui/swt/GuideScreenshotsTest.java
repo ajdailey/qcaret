@@ -279,6 +279,10 @@ class GuideScreenshotsTest {
     editor.type("// Keep a slot free.\n    ");
     settle();
     controller.execute(CommandId.COMPARE_WITH_DISK);
+    Shell compare = dialog("compare.png");
+    // Wide enough that both panes show every line of Shelf.java whole.
+    Point compareSize = compare.getSize();
+    compare.setSize(compareSize.x + 240, compareSize.y);
     settle();
     saveDialog("compare.png");
 
