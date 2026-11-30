@@ -198,6 +198,9 @@ final class IBusSession implements AutoCloseable {
     env.put("GDK_BACKEND", "x11");
     env.put("GSETTINGS_BACKEND", "memory");
     env.put("NO_AT_BRIDGE", "1");
+    // Keeps ibus-daemon from activating gvfsd, whose gvfsd-fuse mount in XDG_RUNTIME_DIR
+    // outlives a killed session and blocks the temp directory's deletion.
+    env.put("GIO_USE_VFS", "local");
     // dbus-run-session replaces this for the daemon; nothing else needs a session bus.
     env.put("DBUS_SESSION_BUS_ADDRESS", "disabled:");
     if (display != null) {

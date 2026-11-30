@@ -331,10 +331,13 @@ documents, and `OutlineShotsTest` the fill of a 10,000-heading tree. With `-Dqca
 `IBusCompositionTest` (tag `swt`) drives a real input method through the GTK 3
 path. `IBusSession` starts `Xvfb`, `ibus-daemon` under `dbus-run-session` and
 the `IBusDriver` JVM, each with an environment built from nothing and a private
-`HOME`, `XDG_*` and display, so key events cannot reach a desktop session. GLib
-double-forks what the daemon spawns; `close` finds those processes by a mark in
-`/proc/<pid>/environ`. `IBusDriver` opens a real `MainWindow`, sends X key
-events with `xdotool key` (XTEST) and writes
+`HOME`, `XDG_*` and display, so key events cannot reach a desktop session.
+`GIO_USE_VFS=local` keeps the daemon from activating `gvfsd`, whose
+`gvfsd-fuse` mount in the private `XDG_RUNTIME_DIR` outlives the session and
+blocks the temp directory's deletion. GLib double-forks what the daemon spawns;
+`close` finds those processes by a mark in `/proc/<pid>/environ`. `IBusDriver`
+opens a real `MainWindow`, sends X key events with `xdotool key` (XTEST) and
+writes
 `target/diagnostics/ibus/results.txt` with each check's result and its
 `ImeComposition` and `KeyDown` trace, next to each process's log.
 
