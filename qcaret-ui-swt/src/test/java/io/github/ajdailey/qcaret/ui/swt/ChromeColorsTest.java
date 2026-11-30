@@ -581,13 +581,15 @@ class ChromeColorsTest {
   }
 
   /**
-   * A checked text item draws the startup theme's checked background: after a light start and a
-   * switch to dark it stays light ({@code #cce8ff}), so the checked item alone takes the dark ink,
-   * following the check. After a dark start the checked background is dark ({@code #455160}) and
-   * the item keeps the light text; on the light side every item keeps the system text.
+   * A checked text item draws the checked background of the current native setting: under the light
+   * setting it stays light ({@code #cce8ff}) on a dark row, so the checked item alone takes the
+   * dark ink, following the check. Under the dark setting the checked background is dark ({@code
+   * #455160} after a dark start) and the item keeps the light text, also in a light-built window
+   * waiting for its rebuild (G1: dark text on the dark fill); on the light side every item keeps
+   * the system text.
    */
   @Test
-  void aCheckedItemTakesTheInkOfItsStartupCheckedBackground() {
+  void aCheckedItemTakesTheInkOfTheNativeCheckedBackground() {
     ChromeColors light = chrome(WIN32, false);
     assertFalse(darkInk(source), "light start, light");
     light.apply(true);
@@ -599,6 +601,9 @@ class ChromeColorsTest {
     assertTrue(darkInk(preview), "checked");
     light.apply(false);
     assertFalse(darkInk(preview), "light start, back to light");
+    display.setData(DialogColors.NATIVE_DARK, Boolean.TRUE);
+    light.apply(true);
+    assertFalse(darkInk(preview), "light start, waiting under the dark setting");
     light.dispose();
     ChromeColors dark = chrome(WIN32, true);
     dark.apply(true);

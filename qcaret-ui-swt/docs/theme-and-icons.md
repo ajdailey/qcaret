@@ -333,11 +333,15 @@ near-white without colors; a disabled label stays light gray. win32 `ToolBar` pa
 Split, Preview) through `NMTBCUSTOMDRAW.clrText`, and an item's own foreground
 first (`ToolBar.getForegroundPixel(ToolItem)`, SWT 3.135.0 source).
 
-A checked tool item draws the checked background of the native setting
-whatever the bar's color, measured on Windows 11: `#455160` under the dark
-setting, `#c0c0c0` under the dark setting on the light side, `#cce8ff` under the
-light setting. `TEXT` on `#cce8ff` computes to 1.27:1, so
-under the light setting `Win32ChromeColors` calls `ToolIcons.lightChecked(false)`: while the set
+A checked tool item draws the checked background of the current native setting
+whatever the bar's color: SWT reads the setting at each paint, so a window
+waiting for its rebuild draws the new side's fill. Measured on Windows 11:
+`#455160` under the dark setting, `#c0c0c0` under the dark setting on the light
+side, `#cce8ff` under the light setting; in QLogg a light-built window waiting
+after Light -> Dark drew `#3f3f3f` to `#4d4d4d`. `Win32ChromeColors` passes the
+current `DialogColors.nativeDark` to `ToolIcons.lightChecked` at each `add` and
+`apply`. `TEXT` on `#cce8ff` computes to 1.27:1, so
+under the light setting it calls `ToolIcons.lightChecked(false)`: while the set
 takes the light ink, a checked item given to `applyChecked` (Source, Split,
 Preview) takes `Palette.LIGHT`'s text (`#1b2e44`, 10.9:1) as its foreground.
 Code checks such an item only through `ToolIcons.check`, which sets the

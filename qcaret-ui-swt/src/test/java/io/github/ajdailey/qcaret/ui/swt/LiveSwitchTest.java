@@ -12,6 +12,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.command.Keymap;
 import io.github.ajdailey.qcaret.app.config.ConfigStore;
+import io.github.ajdailey.qcaret.app.config.MarkdownOpenMode;
+import io.github.ajdailey.qcaret.app.config.Options;
 import io.github.ajdailey.qcaret.app.config.Preferences;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
@@ -25,6 +27,7 @@ import io.github.ajdailey.qcaret.app.view.WorkspaceNode;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.platform.ChromeColors;
+import io.github.ajdailey.qcaret.ui.swt.platform.Contrast;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -51,6 +54,7 @@ import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Slider;
 import org.eclipse.swt.widgets.Text;
+import org.eclipse.swt.widgets.ToolItem;
 import org.eclipse.swt.widgets.Tree;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
@@ -67,11 +71,13 @@ import org.junit.jupiter.api.io.TempDir;
  * track, the Workspace Browser's vertical scroll track and path field, holding the folder, and the
  * title bars of the main window, Keyboard Shortcuts and the Hex Viewer read dark, and after the
  * switch back light, from a light and a dark start; under dark the Hex Viewer's scroll track
- * matches the Workspace Browser's. Pins against G1 on Windows 11 at 150%: the page stayed light
- * until the dialog closed, the track read {@code #f0f0f0} until the rebuild, the title bars kept
- * their creation side until a restart, and the Hex Viewer's track read {@code #202020} where the
- * others read {@code #171717}; in QLogg a main window field holding text stayed {@code #2b2b2b}
- * after Dark -> Light. Screen tests skip where the screen does not show the window.
+ * matches the Workspace Browser's; the checked Markdown switch item keeps its text at {@link
+ * #GLYPH} contrast on its fill. Pins against G1 on Windows 11 at 150%: the page stayed light until
+ * the dialog closed, the track read {@code #f0f0f0} until the rebuild, the title bars kept their
+ * creation side until a restart, and the Hex Viewer's track read {@code #202020} where the others
+ * read {@code #171717}; in QLogg a main window field holding text stayed {@code #2b2b2b} after Dark
+ * -> Light, and after Light -> Dark from a light start the checked toggles drew the dark glyph on
+ * the dark fill. Screen tests skip where the screen does not show the window.
  */
 @Tag("swt")
 class LiveSwitchTest {
@@ -82,6 +88,9 @@ class LiveSwitchTest {
 
   /** Luminance over which an area reads light: the light track {@code #f0f0f0} is 0.87. */
   private static final double LIGHT = 0.8;
+
+  /** Least contrast of a checked item's text on its fill: QLogg's dark glyph on it read 1.35. */
+  private static final double GLYPH = 3;
 
   /** Pixels left out at each edge: a dark control's edge rows are light outlines. */
   private static final int INSET = 3;
@@ -171,9 +180,10 @@ class LiveSwitchTest {
   }
 
   /**
-   * Opens one main window through a {@link WindowSet} whose rebuild waits for a dialog, with a new
-   * document and the Workspace Browser listing a folder of 80 files, then Preferences below the
-   * window and Keyboard Shortcuts beside Preferences, inside the work area.
+   * Opens one main window through a {@link WindowSet} whose rebuild waits for a dialog, with a
+   * Markdown document, so the toolbar shows the Markdown switch with Source checked, and the
+   * Workspace Browser listing a folder of 80 files, then Preferences below the window and Keyboard
+   * Shortcuts beside Preferences, inside the work area.
    */
   private void open(boolean dark) throws IOException {
     ThemeMode mode = dark ? ThemeMode.DARK : ThemeMode.LIGHT;
@@ -193,13 +203,17 @@ class LiveSwitchTest {
         new ConfigStore(
             new SettingsLocation(
                 SettingsMode.EXPLICIT, Files.createDirectories(temp.resolve("conf"))));
-    assertTrue(config.save(Preferences.DEFAULTS, Preferences.DEFAULTS.withTheme(mode)));
+    Preferences preferences =
+        Preferences.DEFAULTS
+            .withTheme(mode)
+            .withOptions(Options.DEFAULTS.withMarkdownOpenMode(MarkdownOpenMode.SOURCE));
+    assertTrue(config.save(Preferences.DEFAULTS, preferences));
     set =
         new WindowSet(
             workers,
             new SwtUiDispatcher(display),
             config,
-            Preferences.DEFAULTS.withTheme(mode),
+            preferences,
             theme,
             new MemoryBudget(Runtime.getRuntime().maxMemory(), 60),
             Keymap.defaults(PlatformTraits.PLATFORM.macKeys()),
@@ -231,7 +245,27 @@ class LiveSwitchTest {
     views.add(slot, controller);
     window.place(new WindowGeometry.Request(0, 0, 700, 300), null);
     window.open();
-    controller.documents().newDocument();
+    controller.loadGrammars();
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return controller.grammars().set() != null;
+              }
+            }),
+        "grammars");
+    final Path guide = Files.writeString(temp.resolve("mock-guide.md"), "# Mock guide\n");
+    controller.documents().open(List.of(guide));
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return window.markdownSwitch().items()[0] != null;
+              }
+            }),
+        "Markdown switch shown");
     final Path root = Files.createDirectory(temp.resolve("mock-files")).toRealPath();
     for (int i = 0; i < 80; i++) {
       Files.writeString(root.resolve(String.format("mock-%02d.txt", i)), "mock\n");
@@ -354,6 +388,7 @@ class LiveSwitchTest {
     final double shortcutsTitle = luminance(titleBar(window.shortcutsWindow().shell(), caption));
     final double hexTitle = luminance(titleBar(hexWindow().shell(), caption));
     final RGB hexTrack = hexTrack();
+    final String toggles = togglesRead();
     runUntil(
         new BooleanSupplier() {
           @Override
@@ -427,6 +462,12 @@ class LiveSwitchTest {
         new Executable() {
           @Override
           public void execute() {
+            assertTrue(toggles.isEmpty(), "checked Markdown switch item under " + side + toggles);
+          }
+        },
+        new Executable() {
+          @Override
+          public void execute() {
             assertNotSame(dialog, window.preferencesDialog(), "Preferences replaced");
           }
         },
@@ -489,6 +530,47 @@ class LiveSwitchTest {
     int bar = tree.getVerticalBar().getSize().x;
     int x = size.x - tree.getBorderWidth() - bar / 2;
     return mode(tree, new Rectangle(x, size.y / 2, 1, size.y / 2 - 2 * bar));
+  }
+
+  /**
+   * Reads each checked Markdown switch item inside its edges: the fill is the mode, the text the
+   * color of highest contrast on it. Returns an empty string when every checked item shows and its
+   * text reaches {@link #GLYPH}, else the readings.
+   */
+  private String togglesRead() {
+    StringBuilder read = new StringBuilder();
+    int checked = 0;
+    for (ToolItem toggle : window.markdownSwitch().items()) {
+      if (toggle == null || !toggle.getSelection()) {
+        continue;
+      }
+      checked++;
+      if (window.toolbarRow().hidden().contains(toggle)) {
+        read.append(", ").append(toggle.getText()).append(" behind More");
+        continue;
+      }
+      Rectangle item = toggle.getBounds();
+      Point origin = toggle.getParent().toDisplay(item.x, item.y);
+      ImageData shot =
+          stableShot(
+              toggle.getParent(),
+              new Rectangle(
+                  origin.x + INSET,
+                  origin.y + INSET,
+                  item.width - 2 * INSET,
+                  item.height - 2 * INSET));
+      RGB fill = Pixels.mode(shot);
+      RGB glyph = Pixels.strongest(shot, fill);
+      double contrast = Contrast.ratio(glyph, fill);
+      if (contrast < GLYPH) {
+        read.append(", ").append(toggle.getText()).append(" text ").append(glyph);
+        read.append(" on fill ").append(fill).append(", ").append(contrast);
+      }
+    }
+    if (checked == 0) {
+      read.append(", none checked");
+    }
+    return read.toString();
   }
 
   /** Returns the mode of the Workspace Browser's path field inside its edges. */
@@ -593,9 +675,14 @@ class LiveSwitchTest {
   }
 
   /**
-   * Reads an area of the screen, in display coordinates, until two reads match; returns its mode.
+   * Returns the mode of an area of the screen, in display coordinates, read by {@link #stableShot}.
    */
-  private RGB modeAt(final Control control, final Rectangle area) {
+  private RGB modeAt(Control control, Rectangle area) {
+    return Pixels.mode(stableShot(control, area));
+  }
+
+  /** Reads an area of the screen, in display coordinates, until two reads match. */
+  private ImageData stableShot(final Control control, final Rectangle area) {
     final ImageData[] shot = {null};
     runUntil(
         new BooleanSupplier() {
@@ -607,7 +694,7 @@ class LiveSwitchTest {
             return previous != null && Arrays.equals(previous.data, shot[0].data);
           }
         });
-    return Pixels.mode(shot[0]);
+    return shot[0];
   }
 
   private ImageData capture(Control control, Rectangle area) {

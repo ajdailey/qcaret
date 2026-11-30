@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.ui.swt.platform.Contrast;
 import java.util.HashMap;
 import java.util.Map;
 import org.eclipse.swt.graphics.Image;
@@ -80,5 +81,22 @@ final class Pixels {
       }
     }
     return data.palette.getRGB(best);
+  }
+
+  /** Returns the color of highest contrast on a ground, or the ground when none differs. */
+  static RGB strongest(ImageData data, RGB ground) {
+    RGB best = ground;
+    double max = 1;
+    for (int y = 0; y < data.height; y++) {
+      for (int x = 0; x < data.width; x++) {
+        RGB rgb = data.palette.getRGB(data.getPixel(x, y));
+        double value = Contrast.ratio(rgb, ground);
+        if (value > max) {
+          max = value;
+          best = rgb;
+        }
+      }
+    }
+    return best;
   }
 }
