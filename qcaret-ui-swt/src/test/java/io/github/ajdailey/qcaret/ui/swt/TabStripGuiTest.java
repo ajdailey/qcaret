@@ -18,6 +18,7 @@ import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
+import io.github.ajdailey.qcaret.ui.swt.platform.MenuBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -227,7 +228,8 @@ class TabStripGuiTest {
     event.detail = SWT.MENU_KEYBOARD;
     tabs.notifyListeners(SWT.MenuDetect, event);
     assertFalse(event.doit);
-    Point at = tabs.toControl(event.x, event.y);
+    Point shift = MenuBehavior.PLATFORM.popupLocation(new Point(0, 0));
+    Point at = tabs.toControl(event.x - shift.x, event.y - shift.y);
     assertSame(tabs.getItem(1), tabs.getItem(new Point(at.x + 1, at.y - 1)), "menu at " + at);
   }
 

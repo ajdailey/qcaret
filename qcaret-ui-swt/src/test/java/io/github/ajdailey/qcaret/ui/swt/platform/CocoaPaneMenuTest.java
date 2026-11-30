@@ -47,15 +47,18 @@ import org.junit.jupiter.api.io.TempDir;
  * whose {@code MenuDetect} listener shows its own menu, as {@code EditorTab} wires it. The menu's
  * place is read from its window in {@code NSApp.windows} while it tracks. Each case records to
  * {@code target/diagnostics/cocoa-accessible/}: SWT alone (the preview's action listeners removed)
- * for repeated calls, with {@code Display.lastHandledMenuForEventId}, and every window frame. Pins
- * against a preview menu that opens nothing and against editor and preview keyboard menus whose top
- * sits about 20 pt above the caret line (macOS 27, G2).
+ * for repeated calls, with {@code Display.lastHandledMenuForEventId}, and every window frame. The
+ * editor-like listener requests {@link MenuBehavior#popupLocation} as {@code EditorPane} does, and
+ * a canvas menu opened at a point shows AppKit's rise above it uncompensated. Pins against a
+ * preview menu that opens nothing and against editor and preview keyboard menus whose top sits
+ * above the caret line's bottom (macOS 27, G2).
  */
 @Tag("swt")
 class CocoaPaneMenuTest {
   private static final Duration BOUND = Duration.ofSeconds(10);
   private static final int CALLS = 5;
   private static final int SLACK = 8;
+  private static final int TOP_SLACK = 2;
 
   private Display display;
   private Shell shell;
@@ -92,7 +95,7 @@ class CocoaPaneMenuTest {
           @Override
           public void handleEvent(Event event) {
             event.doit = false;
-            Point at = below(editor);
+            Point at = MenuBehavior.PLATFORM.popupLocation(below(editor));
             editorMenu.setLocation(at.x, at.y);
             editorMenu.setVisible(true);
           }
@@ -160,6 +163,7 @@ class CocoaPaneMenuTest {
             "canvas at a point",
             canvasMenu,
             point,
+            SLACK,
             new Runnable() {
               @Override
               public void run() {
@@ -168,12 +172,18 @@ class CocoaPaneMenuTest {
               }
             });
     placed &=
-        placed("editor, AXShowMenu", editorMenu, below(editor), perform(CocoaObjc.view(editor)));
+        placed(
+            "editor, AXShowMenu",
+            editorMenu,
+            below(editor),
+            TOP_SLACK,
+            perform(CocoaObjc.view(editor)));
     placed &=
         placed(
             "preview, AXShowMenu",
             pane.text().getMenu(),
             below(pane.text()),
+            TOP_SLACK,
             perform(CocoaObjc.view(pane.text())));
     CocoaObjc.save("keyboard-menu-place", report);
     assertTrue(placed, report.toString());
@@ -200,8 +210,12 @@ class CocoaPaneMenuTest {
     return shown[0] > 0 ? 1 : 0;
   }
 
-  /** Opens a menu, reads its window's frame while it tracks, and checks it against a point. */
-  private boolean placed(String label, final Menu menu, Point expected, Runnable open) {
+  /**
+   * Opens a menu, reads its window's frame while it tracks, and checks its top left against a
+   * point: the left within {@link #SLACK}, the top within {@code topSlack}.
+   */
+  private boolean placed(
+      String label, final Menu menu, Point expected, int topSlack, Runnable open) {
     final Rectangle[] frame = {null};
     final int[] shown = {0};
     Listener show =
@@ -230,7 +244,7 @@ class CocoaPaneMenuTest {
     boolean near =
         frame[0] != null
             && Math.abs(frame[0].x - expected.x) <= SLACK
-            && Math.abs(frame[0].y - expected.y) <= SLACK;
+            && Math.abs(frame[0].y - expected.y) <= topSlack;
     report
         .append(label)
         .append(": expected ")

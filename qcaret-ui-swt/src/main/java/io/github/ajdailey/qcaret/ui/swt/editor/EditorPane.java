@@ -23,6 +23,7 @@ import io.github.ajdailey.qcaret.core.document.SelectionModel;
 import io.github.ajdailey.qcaret.core.text.ControlChars;
 import io.github.ajdailey.qcaret.ui.swt.platform.ChromeColors;
 import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
+import io.github.ajdailey.qcaret.ui.swt.platform.MenuBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import java.util.Arrays;
 import java.util.List;
@@ -615,13 +616,15 @@ public final class EditorPane implements EditorView {
   }
 
   /**
-   * Returns where a context menu opened from the keyboard shows.
+   * Returns the point to request for a context menu opened from the keyboard, whose top left then
+   * shows below the primary caret ({@link MenuBehavior#popupLocation}).
    *
-   * @return the point below the primary caret, in display coordinates
+   * @return the point, in display coordinates
    */
   public Point menuLocation() {
     Point caretAt = text.getLocationAtOffset(text.getCaretOffset());
-    return text.toDisplay(caretAt.x, caretAt.y + text.getLineHeight());
+    return MenuBehavior.PLATFORM.popupLocation(
+        text.toDisplay(caretAt.x, caretAt.y + text.getLineHeight()));
   }
 
   /** Scrolls so the primary caret shows. */

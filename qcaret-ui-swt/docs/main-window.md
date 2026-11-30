@@ -225,16 +225,26 @@ win32); a click or Ctrl+Tab leaves focus in the editor, and selecting a tab
 focuses its editor.
 
 On cocoa SWT lists `AXShowMenu` (VO+Shift+M) for every control with a menu or a
-`MenuDetect` listener, and it opens the menu for each listener site but nothing
-for the Basic preview's `setMenu`-only `StyledText` (measured on macOS 27;
-cause unverified, as the SWT 3.135 source runs both through
-`Control.menuForEvent`). `AccessibleLabels.openMenuOnAction`
-gives that control an accessible action answering `AXShowMenu` through
-`KeyboardMenu.open`, a keyboard `MenuDetect` and the control's menu at the
-event's point, which `StyledText` places below the caret. SWT adds its own
-`AXShowMenu` after the action's, so the action list names it twice. The
-preview is the only `setMenu`-only control; every other menu site has a
-`MenuDetect` listener.
+`MenuDetect` listener. It opens nothing for the Basic preview's `StyledText`,
+and on Search Results three calls in a row open the menu twice or not at all
+(measured on macOS 27; every other site opens on each call). SWT's
+`Control.menuForEvent` returns 0 for the event it took last
+(`Display.lastHandledMenuForEventId`), and on the macOS 15 runners a call
+missed when that event did not change (cause unverified).
+`AccessibleLabels.openMenuOnAction` gives the preview and the results table an
+accessible action answering `AXShowMenu` through `KeyboardMenu.open`, a
+keyboard `MenuDetect` and the control's menu at the event's point. SWT adds its
+own `AXShowMenu` after the action's, so the action list names it twice on both.
+
+AppKit shows a pop-up menu's top above the point SWT requests: 6 pt on the
+macOS 15 runners for a plain shell, 34 pt for the editor and
+35.5 pt for the preview in the app on macOS 27 (G2, cause not found). Each
+keyboard menu requests `MenuBehavior.popupLocation` of the point its top
+belongs at: `KeyboardMenu.place` for the tab strip, the Workspace Browser, Bookmarks,
+Search Results and the hex view; `EditorPane.menuLocation` for the editor; and
+a `MenuDetect` listener on the preview, which passes `StyledText`'s point
+through `place`. `CocoaMenuBehavior` moves the point down by `POPUP_RISE`
+(6 pt); the other platforms return it unchanged.
 
 ### Editor context menu
 

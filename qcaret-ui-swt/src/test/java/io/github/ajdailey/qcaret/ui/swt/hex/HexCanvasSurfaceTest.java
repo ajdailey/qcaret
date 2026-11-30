@@ -20,6 +20,7 @@ import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.core.hex.HexRow;
 import io.github.ajdailey.qcaret.core.hex.HexRows;
 import io.github.ajdailey.qcaret.ui.swt.editor.ControlBoxes;
+import io.github.ajdailey.qcaret.ui.swt.platform.MenuBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -463,7 +464,8 @@ class HexCanvasSurfaceTest {
     event.y = pointer.y;
     event.detail = SWT.MENU_KEYBOARD;
     canvas.notifyListeners(SWT.MenuDetect, event);
-    return new Point(event.x, event.y);
+    Point shift = MenuBehavior.PLATFORM.popupLocation(new Point(0, 0));
+    return new Point(event.x - shift.x, event.y - shift.y);
   }
 
   /** Reports whether a cell of a row holds a pixel of a color. */

@@ -4,6 +4,7 @@ import io.github.ajdailey.qcaret.app.command.CommandId;
 import java.util.List;
 import java.util.Set;
 import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
@@ -13,7 +14,8 @@ import org.eclipse.swt.widgets.Shell;
  * Menu differences, one implementation per platform, from {@link PlatformTraits#menuBehavior}: menu
  * icons and their ink, the image a disabled icon shows on a dark background, the commands the
  * system supplies outside the menu bar, the macOS application menu and its keys, the main menus on
- * tool windows, and where a disabled item names its reason. Call on the UI thread.
+ * tool windows, where a disabled item names its reason, and the point a pop-up menu is shown at.
+ * Call on the UI thread.
  *
  * <table>
  *   <caption>Implementation per platform</caption>
@@ -124,6 +126,17 @@ public interface MenuBehavior {
    * @param reason why the item is disabled, or null to clear it
    */
   void showReason(MenuItem item, String label, String reason);
+
+  /**
+   * Returns the point to pass {@code Menu.setLocation} so a pop-up menu's top left shows at a
+   * point. AppKit shows a pop-up menu's top {@link CocoaMenuBehavior#POPUP_RISE} pt above the
+   * requested point, so on cocoa the point moves down by that much; elsewhere it is the point
+   * itself. The difference is a translation, the same for every point.
+   *
+   * @param top where the menu's top left shows, in display coordinates
+   * @return the point to request
+   */
+  Point popupLocation(Point top);
 
   /**
    * Creates a menu icon set.

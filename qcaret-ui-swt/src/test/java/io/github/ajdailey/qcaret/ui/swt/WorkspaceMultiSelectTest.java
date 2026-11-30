@@ -21,6 +21,7 @@ import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
+import io.github.ajdailey.qcaret.ui.swt.platform.MenuBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -318,7 +319,8 @@ class WorkspaceMultiSelectTest {
     event.y = pointer.y;
     event.detail = SWT.MENU_KEYBOARD;
     tree.notifyListeners(SWT.MenuDetect, event);
-    Point at = tree.toControl(event.x, event.y);
+    Point shift = MenuBehavior.PLATFORM.popupLocation(new Point(0, 0));
+    Point at = tree.toControl(event.x - shift.x, event.y - shift.y);
     assertSame(row(dock, "alpha/"), tree.getItem(new Point(at.x + 1, at.y - 1)), "menu at " + at);
     assertEquals(List.of("alpha/", "notes.txt"), selectedTexts(tree));
     assertTrue(item(tree.getMenu(), UiText.WORKSPACE_SET_FOLDER).getEnabled(), "focused folder");

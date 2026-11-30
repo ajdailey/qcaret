@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
@@ -17,9 +18,16 @@ import org.eclipse.swt.widgets.Shell;
 /**
  * Menus on cocoa: no menu images, the main menus on tool windows, and the system's application
  * menu, where About, Preferences and Quit run in the window activated last. Hide, Hide Others and
- * Show All stay native.
+ * Show All stay native. A pop-up menu's requested point moves down by {@link #POPUP_RISE}.
  */
 final class CocoaMenuBehavior implements MenuBehavior {
+  /**
+   * How far above the requested point AppKit's {@code popUpContextMenu} shows a menu's top, in
+   * points: 6 on the macOS 15 runners for a plain shell's canvas, an editor and the Basic preview,
+   * measured from the menu's window frame.
+   */
+  static final int POPUP_RISE = 6;
+
   /** The application-menu items QCaret runs: About, Preferences and Quit. */
   private static final Set<Integer> APP_MENU_IDS =
       Set.of(SWT.ID_ABOUT, SWT.ID_PREFERENCES, SWT.ID_QUIT);
@@ -119,5 +127,10 @@ final class CocoaMenuBehavior implements MenuBehavior {
   @Override
   public void showReason(MenuItem item, String label, String reason) {
     item.setToolTipText(reason);
+  }
+
+  @Override
+  public Point popupLocation(Point top) {
+    return new Point(top.x, top.y + POPUP_RISE);
   }
 }

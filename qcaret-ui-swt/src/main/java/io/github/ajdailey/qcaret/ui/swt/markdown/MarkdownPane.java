@@ -15,6 +15,7 @@ import io.github.ajdailey.qcaret.ui.swt.platform.AccessibleLabels;
 import io.github.ajdailey.qcaret.ui.swt.platform.AccessibleName;
 import io.github.ajdailey.qcaret.ui.swt.platform.ChromeColors;
 import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyboardMenu;
 import java.util.List;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.LineBackgroundEvent;
@@ -285,6 +286,16 @@ public final class MarkdownPane {
           }
         });
     text.setMenu(menu);
+    text.addListener(
+        SWT.MenuDetect,
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            if (event.detail == SWT.MENU_KEYBOARD) {
+              KeyboardMenu.place(event, new Point(event.x, event.y));
+            }
+          }
+        });
     KeyBehavior.PLATFORM.hookMenuKey(text);
     AccessibleLabels.PLATFORM.openMenuOnAction(text);
   }

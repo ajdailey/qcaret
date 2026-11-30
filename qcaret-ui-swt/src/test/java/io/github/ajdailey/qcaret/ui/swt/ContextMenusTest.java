@@ -25,6 +25,7 @@ import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.document.SelectionSet;
+import io.github.ajdailey.qcaret.ui.swt.platform.MenuBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import io.github.ajdailey.qcaret.ui.swt.search.ResultsDock;
 import java.nio.charset.StandardCharsets;
@@ -429,9 +430,10 @@ class ContextMenusTest {
     return event;
   }
 
-  /** Asserts that a menu event's point lies on a row's bottom edge. */
+  /** Asserts that a menu event's menu shows its top left on a row's bottom edge. */
   private static void assertBelow(Table table, int row, Event event) {
-    Point at = table.toControl(event.x, event.y);
+    Point shift = MenuBehavior.PLATFORM.popupLocation(new Point(0, 0));
+    Point at = table.toControl(event.x - shift.x, event.y - shift.y);
     assertSame(table.getItem(row), table.getItem(new Point(at.x + 1, at.y - 1)), "menu at " + at);
   }
 

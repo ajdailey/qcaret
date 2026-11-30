@@ -35,11 +35,11 @@ public interface AccessibleLabels {
   void describeKeepingRole(Control control, AccessibleListener description);
 
   /**
-   * Makes a screen reader's show-menu action open the menu of a control that has a {@code setMenu}
-   * menu and no {@code MenuDetect} listener of its own, as a keyboard request through {@link
-   * KeyboardMenu#open}. On cocoa an accessible action answers {@code AXShowMenu} (VoiceOver's
-   * VO+Shift+M), which SWT lists for such a control but opens nothing for. Elsewhere nothing is
-   * added.
+   * Makes a screen reader's show-menu action open a control's context menu as a keyboard request
+   * through {@link KeyboardMenu#open}. On cocoa an accessible action answers {@code AXShowMenu}
+   * (VoiceOver's VO+Shift+M). SWT lists its own {@code AXShowMenu} for the control too, which opens
+   * nothing for the Basic preview's {@code setMenu}-only text and opens the Search Results table's
+   * menu on some calls only. Elsewhere nothing is added.
    *
    * @param control the control
    */

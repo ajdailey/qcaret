@@ -20,13 +20,13 @@ import org.eclipse.swt.widgets.Widget;
  * window frames in display coordinates, and the SWT fields the diagnostics read. Call on the UI
  * thread of a cocoa Display.
  */
-final class CocoaObjc {
+public final class CocoaObjc {
   private static final String COCOA = "org.eclipse.swt.internal.cocoa.";
 
   private CocoaObjc() {}
 
   /** Returns a control's view. */
-  static long view(Control control) {
+  public static long view(Control control) {
     try {
       Field view = Control.class.getDeclaredField("view");
       view.setAccessible(true);
@@ -48,7 +48,7 @@ final class CocoaObjc {
   }
 
   /** Returns the names an element's {@code accessibilityActionNames} lists. */
-  static List<String> actionNames(long element) {
+  public static List<String> actionNames(long element) {
     long names = send(element, "accessibilityActionNames", 0);
     long count = names == 0 ? 0 : send(names, "count", 0);
     List<String> list = new ArrayList<String>();
@@ -59,12 +59,12 @@ final class CocoaObjc {
   }
 
   /** Sends {@code accessibilityPerformAction:} with an action name. */
-  static void perform(long element, String action) {
+  public static void perform(long element, String action) {
     send(element, "accessibilityPerformAction:", nsString(action));
   }
 
   /** Returns the windows {@code NSApp.windows} lists. */
-  static List<Long> windows() {
+  public static List<Long> windows() {
     try {
       Class<?> type = cocoa("NSApplication");
       long app = id(type.getMethod("sharedApplication").invoke(null));
@@ -81,17 +81,17 @@ final class CocoaObjc {
   }
 
   /** Reports whether a window is visible. */
-  static boolean visible(long window) {
+  public static boolean visible(long window) {
     return (send(window, "isVisible", 0) & 0xff) != 0;
   }
 
   /** Returns an object's class name. */
-  static String className(long id) {
+  public static String className(long id) {
     return string(send(id, "className", 0));
   }
 
   /** Returns a window's frame in SWT display coordinates, origin at the primary screen's top. */
-  static Rectangle frame(long window) {
+  public static Rectangle frame(long window) {
     try {
       Object wrapped = cocoa("NSWindow").getConstructor(long.class).newInstance(window);
       Object rect = wrapped.getClass().getMethod("frame").invoke(wrapped);
@@ -111,7 +111,7 @@ final class CocoaObjc {
   }
 
   /** Returns the window of a view. */
-  static long window(long view) {
+  public static long window(long view) {
     return send(view, "window", 0);
   }
 
@@ -141,7 +141,7 @@ final class CocoaObjc {
   }
 
   /** Writes a diagnostics report to {@code target/diagnostics/cocoa-accessible/}. */
-  static void save(String name, CharSequence report) {
+  public static void save(String name, CharSequence report) {
     try {
       Path dir = Files.createDirectories(Path.of("target", "diagnostics", "cocoa-accessible"));
       Files.writeString(dir.resolve(name + ".txt"), report.toString(), StandardCharsets.UTF_8);

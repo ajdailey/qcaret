@@ -19,8 +19,8 @@ import org.eclipse.swt.widgets.Control;
 
 /**
  * Labels on cocoa: the description listener is added; a control without a role is a group; an
- * {@code AXShowMenu} action opens a menu-only control's menu; a tab folder lists its visible
- * controls after its tabs, each tab's control as a group named by the tab.
+ * {@code AXShowMenu} action opens a control's menu; a tab folder lists its visible controls after
+ * its tabs, each tab's control as a group named by the tab.
  */
 final class CocoaAccessibleLabels implements AccessibleLabels {
   /** Reports {@link ACC#ROLE_GROUP} for the control itself. */
