@@ -43,7 +43,7 @@ final class Win32MenuBehavior implements MenuBehavior {
   }
 
   @Override
-  public List<Menu> keyMenus(Display display) {
+  public List<MenuItem> applicationMenuItems(Display display) {
     return List.of();
   }
 

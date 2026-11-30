@@ -2265,7 +2265,21 @@ public enum UiText {
   /** Preferences Shortcuts page: a saved macro's row is selected. */
   PREFERENCES_MACRO_KEY,
   /** Accessible description of a context menu's show-menu action, as VoiceOver reads it. */
-  ACCESSIBLE_SHOW_MENU;
+  ACCESSIBLE_SHOW_MENU,
+  /** Accessible name of the Workspace Browser dock's tree. */
+  ACCESSIBLE_WORKSPACE_BROWSER,
+  /** Accessible name of the Search Results dock's table. */
+  ACCESSIBLE_SEARCH_RESULTS,
+  /** Accessible name of the Bookmarks dock's table. */
+  ACCESSIBLE_BOOKMARKS,
+  /** Accessible name of the top view of a tab split one above the other: the tab title. */
+  ACCESSIBLE_VIEW_TOP,
+  /** Accessible name of the bottom view of a tab split one above the other: the tab title. */
+  ACCESSIBLE_VIEW_BOTTOM,
+  /** Accessible name of the left view of a tab split side by side: the tab title. */
+  ACCESSIBLE_VIEW_LEFT,
+  /** Accessible name of the right view of a tab split side by side: the tab title. */
+  ACCESSIBLE_VIEW_RIGHT;
 
   private static final String BUNDLE = "io.github.ajdailey.qcaret.app.i18n.messages";
 

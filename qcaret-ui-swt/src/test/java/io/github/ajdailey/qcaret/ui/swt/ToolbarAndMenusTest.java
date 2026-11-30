@@ -692,13 +692,24 @@ class ToolbarAndMenusTest {
           }
         },
         "the view's name follows the dirty title");
+    String title = view.name();
     controller.execute(CommandId.SPLIT_HORIZONTAL);
     drain();
     List<EditorPane> panes = window.activeEditors();
     assertEquals(2, panes.size());
-    for (EditorPane pane : panes) {
-      assertEquals(view.name(), AccessibleName.of(pane.text()).name());
-    }
+    assertEquals(
+        UiText.ACCESSIBLE_VIEW_TOP.format(title), AccessibleName.of(panes.get(0).text()).name());
+    assertEquals(
+        UiText.ACCESSIBLE_VIEW_BOTTOM.format(title), AccessibleName.of(panes.get(1).text()).name());
+    controller.execute(CommandId.SPLIT_VERTICAL);
+    drain();
+    assertEquals(
+        UiText.ACCESSIBLE_VIEW_LEFT.format(title), AccessibleName.of(panes.get(0).text()).name());
+    assertEquals(
+        UiText.ACCESSIBLE_VIEW_RIGHT.format(title), AccessibleName.of(panes.get(1).text()).name());
+    controller.execute(CommandId.UNSPLIT);
+    drain();
+    assertEquals(title, AccessibleName.of(window.activeText()).name());
   }
 
   @Test

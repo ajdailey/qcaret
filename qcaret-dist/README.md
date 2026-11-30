@@ -420,6 +420,7 @@ The module's other test classes and probes:
 |---|---|
 | `DesktopEntryTest` (POSIX) | `install-desktop-entry` run from install folders whose names hold a space, `%`, `\`, `"`, `$`, a backtick, `&`, `\|`, `;`, `'` and `(` writes an `Exec` that decodes, by the Desktop Entry rules, to the folder's `bin/qcaret` and `%F`, and that `desktop-file-validate` accepts where installed; `--uninstall` removes the entry |
 | `MacCommandLineScriptTest` (POSIX) | `src/macos/qcaret` run against a stub `Contents/MacOS/QCaret` through an absolute link inside a linked folder, a relative link chain and directly runs the stub by its real path in the bundle with the arguments unchanged |
+| `NsisFilesTest` | Runs `src/build/NsisFiles.java` with the source launcher on a mock bundle tree and checks the `QCARET_OWNED_NAME` macro: one test per top-level entry, sorted by name, `$` written `$$` |
 | `CharsetProbe` | Run by the bundle's `java`; fails unless every encoding in `SmokeTest.ENCODINGS` is supported |
 | `LauncherProbe` | Run as `lib\qcaret.jar` under `qcaret.cmd` by `check-bundle.ps1`; writes `java.home`, the class path, the JVM options and the arguments, as the bundle's `CmdArguments` reads them, to the file `QCARET_PROBE_OUT` names |
 

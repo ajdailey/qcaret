@@ -385,8 +385,9 @@ apply (measured on Linux, one million lines):
   the keyboard focus to the next or previous region: each editor view of the
   selected tab and the Markdown preview or hex view beside them, the tab
   strip, then the shown Workspace Browser, Search Results, Bookmarks and
-  Outline. On a Mac keyboard press `Fn+F6` unless the function keys are set to
-  act as standard function keys. On the focused tab strip the arrow keys select
+  Outline. A list reached this way with no selected row selects its first row.
+  On a Mac keyboard press `Fn+F6` unless the function keys are set to act as
+  standard function keys. On the focused tab strip the arrow keys select
   a tab and keep the focus there, and `Shift+F10` opens its menu. Clicking
   another tab focuses its editor; clicking the selected tab focuses the strip.
 - The overview strip beside the scroll bar marks find matches, HyperSearch
@@ -1706,3 +1707,7 @@ To give QCaret more heap for large files, see [Large files](#large-files).
 - On Windows a folder above the folder of an open file cannot be renamed
   outside QCaret while QCaret runs: Windows reports it in use. Rename it from
   the Workspace Browser, or close the file first.
+- On macOS, menus from the menu bar follow the macOS appearance setting, not
+  the QCaret theme.
+- On Linux, GTK 4 is an experimental opt-in on linux-x86_64
+  (`bin/qcaret --gtk4`).

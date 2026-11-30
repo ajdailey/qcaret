@@ -70,6 +70,8 @@ import org.eclipse.swt.widgets.Tree;
  * dark that way, is light under the light setting, {@link Win32FieldTheme#clear} removes them,
  * since a themed field draws {@code #212121} under light colors.
  *
+ * <p>A disabled push button with the dark theme draws its label gray ({@link Win32DisabledButton}).
+ *
  * <p>Push and arrow buttons, editable combos, lists, spinners, progress bars, a {@link StyledText},
  * a {@link Browser}, a {@link CTabFolder} and a control with {@link #PALETTE_COLORED} keep their
  * colors, and the walk does not descend into them. A control created later under a surface takes
@@ -220,8 +222,9 @@ final class Win32ChromeColors implements ChromeColors {
   }
 
   private void walk(Control control) {
-    if (control instanceof Button && (control.getStyle() & SWT.ARROW) == 0) {
+    if (control instanceof Button button && (control.getStyle() & SWT.ARROW) == 0) {
       followTheme(control);
+      Win32DisabledButton.draw(button, themedDarkNow(button));
     }
     if (keeps(control)) {
       return;
@@ -379,6 +382,16 @@ final class Win32ChromeColors implements ChromeColors {
     if (done) {
       control.setData(THEMED, setting);
     }
+  }
+
+  /** Returns a supplier that reads whether a button has the dark theme now. */
+  private BooleanSupplier themedDarkNow(final Button button) {
+    return new BooleanSupplier() {
+      @Override
+      public boolean getAsBoolean() {
+        return !button.isDisposed() && themedDark(button);
+      }
+    };
   }
 
   /** Reports whether a field or button has the dark theme: its {@link #followTheme} side. */

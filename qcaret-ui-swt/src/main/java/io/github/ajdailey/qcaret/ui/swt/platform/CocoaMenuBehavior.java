@@ -34,7 +34,7 @@ final class CocoaMenuBehavior implements MenuBehavior {
 
   /**
    * The application-menu keys SWT sets natively, so {@link MenuItem#getAccelerator} reads 0 until
-   * {@link #keyMenus} sets the same key through SWT.
+   * {@link #applicationMenuItems} sets the same key through SWT.
    */
   private static final Map<Integer, Integer> APP_MENU_KEYS =
       Map.of(
@@ -104,19 +104,25 @@ final class CocoaMenuBehavior implements MenuBehavior {
     return display.getSystemMenu() == null ? Set.of() : MenuTable.APP_MENU_COMMANDS;
   }
 
+  /**
+   * {@inheritDoc} Preferences, Hide, Hide Others and Quit first get their native keys (Cmd+,,
+   * Cmd+H, Cmd+Alt+H, Cmd+Q) as accelerators, so a caller can clear and restore them as it does a
+   * menu bar's.
+   */
   @Override
-  public List<Menu> keyMenus(Display display) {
+  public List<MenuItem> applicationMenuItems(Display display) {
     Menu menu = display.getSystemMenu();
     if (menu == null) {
       return List.of();
     }
-    for (MenuItem item : menu.getItems()) {
+    MenuItem[] items = menu.getItems();
+    for (MenuItem item : items) {
       Integer key = APP_MENU_KEYS.get(item.getID());
       if (key != null && item.getAccelerator() == 0) {
         item.setAccelerator(key);
       }
     }
-    return List.of(menu);
+    return List.of(items);
   }
 
   @Override

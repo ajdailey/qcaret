@@ -14,7 +14,8 @@ interface FocusCycle {
    * Adds a region.
    *
    * @param area the region's control; focus on it or on a control inside it is in the region
-   * @param target the control a move into the region focuses, {@code area} or a control inside it
+   * @param target the control a move into the region focuses, {@code area} or a control inside it;
+   *     a table or tree target with rows and no selection selects its first row
    */
   void addRegion(Control area, Control target);
 

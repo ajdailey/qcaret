@@ -4,6 +4,8 @@ import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.BookmarkRow;
 import io.github.ajdailey.qcaret.app.view.BookmarksInput;
 import io.github.ajdailey.qcaret.core.text.ControlChars;
+import io.github.ajdailey.qcaret.ui.swt.platform.AccessibleName;
+import io.github.ajdailey.qcaret.ui.swt.platform.NativeNames;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
@@ -80,6 +82,8 @@ final class BookmarksDock {
             root, SWT.VIRTUAL | SWT.SINGLE | SWT.FULL_SELECTION | SWT.V_SCROLL | SWT.H_SCROLL);
     table.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
     table.setHeaderVisible(true);
+    AccessibleName.attachKeepingRole(table, UiText.ACCESSIBLE_BOOKMARKS.text());
+    NativeNames.PLATFORM.name(table, UiText.ACCESSIBLE_BOOKMARKS.text());
     column(UiText.BOOKMARKS_LINE, SWT.LEFT, 70);
     column(UiText.BOOKMARKS_COMMENT, SWT.LEFT, 260);
     column(UiText.BOOKMARKS_TEXT, SWT.LEFT, 480);

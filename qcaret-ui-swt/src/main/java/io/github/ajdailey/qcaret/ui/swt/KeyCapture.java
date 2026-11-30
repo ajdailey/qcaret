@@ -14,11 +14,11 @@ import org.eclipse.swt.widgets.Text;
 
 /**
  * Makes a key field take every key stroke while it has focus. Every menu item of the display's menu
- * bars and of {@link MenuBehavior#keyMenus} (the macOS application menu) holds no accelerator from
- * the field's focus in to its focus out or disposal, so a menu key (Cmd+S, Cmd+Q on macOS) reaches
- * the field as a key instead of running its command; an item keeps the accelerator it was given
- * meanwhile. A traversal key other than Tab and Shift+Tab reaches the field as a key (Ctrl+Tab,
- * Ctrl+Page Down, an Alt mnemonic). Call on the UI thread.
+ * bars and {@link MenuBehavior#applicationMenuItems} (the macOS application menu) holds no
+ * accelerator from the field's focus in to its focus out or disposal, so a menu key (Cmd+S, Cmd+Q
+ * on macOS) reaches the field as a key instead of running its command; an item keeps the
+ * accelerator it was given meanwhile. A traversal key other than Tab and Shift+Tab reaches the
+ * field as a key (Ctrl+Tab, Ctrl+Page Down, an Alt mnemonic). Call on the UI thread.
  */
 final class KeyCapture {
   private final Map<MenuItem, Integer> held = new LinkedHashMap<MenuItem, Integer>();
@@ -67,8 +67,8 @@ final class KeyCapture {
     for (Shell shell : display.getShells()) {
       hold(shell.getMenuBar());
     }
-    for (Menu menu : MenuBehavior.PLATFORM.keyMenus(display)) {
-      hold(menu);
+    for (MenuItem item : MenuBehavior.PLATFORM.applicationMenuItems(display)) {
+      hold(item);
     }
   }
 
@@ -77,13 +77,20 @@ final class KeyCapture {
       return;
     }
     for (MenuItem item : menu.getItems()) {
-      int accelerator = item.getAccelerator();
-      if (accelerator != 0 && !held.containsKey(item)) {
-        held.put(item, accelerator);
-        item.setAccelerator(0);
-      }
-      hold(item.getMenu());
+      hold(item);
     }
+  }
+
+  private void hold(MenuItem item) {
+    if (item.isDisposed()) {
+      return;
+    }
+    int accelerator = item.getAccelerator();
+    if (accelerator != 0 && !held.containsKey(item)) {
+      held.put(item, accelerator);
+      item.setAccelerator(0);
+    }
+    hold(item.getMenu());
   }
 
   private void release() {

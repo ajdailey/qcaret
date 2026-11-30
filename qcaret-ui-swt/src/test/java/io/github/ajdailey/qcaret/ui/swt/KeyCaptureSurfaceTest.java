@@ -133,13 +133,13 @@ class KeyCaptureSurfaceTest {
 
   @Test
   void theFocusedKeyFieldHoldsTheApplicationMenuKeys() {
-    List<Menu> menus = MenuBehavior.PLATFORM.keyMenus(display);
+    List<MenuItem> appItems = MenuBehavior.PLATFORM.applicationMenuItems(display);
     if (!"cocoa".equals(SWT.getPlatform())) {
-      assertEquals(List.of(), menus);
+      assertEquals(List.of(), appItems);
       return;
     }
     MenuItem quit = null;
-    for (MenuItem item : items(menus.get(0), new ArrayList<MenuItem>())) {
+    for (MenuItem item : appItems) {
       if (item.getID() == SWT.ID_QUIT) {
         quit = item;
       }
@@ -149,7 +149,12 @@ class KeyCaptureSurfaceTest {
     PreferencesDialog dialog = dialog();
     focusKeyField(dialog);
     List<String> keyed = new ArrayList<String>();
-    for (MenuItem item : items(menus.get(0), new ArrayList<MenuItem>())) {
+    List<MenuItem> walked = new ArrayList<MenuItem>();
+    for (MenuItem item : appItems) {
+      walked.add(item);
+      items(item.getMenu(), walked);
+    }
+    for (MenuItem item : walked) {
       if (item.getAccelerator() != 0) {
         keyed.add(item.getText());
       }

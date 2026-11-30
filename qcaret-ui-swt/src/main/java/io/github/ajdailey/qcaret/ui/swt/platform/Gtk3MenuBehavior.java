@@ -43,7 +43,7 @@ class Gtk3MenuBehavior implements MenuBehavior {
   }
 
   @Override
-  public final List<Menu> keyMenus(Display display) {
+  public final List<MenuItem> applicationMenuItems(Display display) {
     return List.of();
   }
 

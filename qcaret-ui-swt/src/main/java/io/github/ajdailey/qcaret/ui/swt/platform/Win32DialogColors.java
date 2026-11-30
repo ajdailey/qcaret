@@ -28,12 +28,12 @@ import org.eclipse.swt.widgets.Tree;
  * color, forced onto its children so push button corners match, and sets each control's colors:
  * fields, lists, tables and trees the field colors, read-only combos the push button face, since a
  * forced background otherwise draws their native text dark on dark. Push buttons keep their native
- * faces, a {@link ProgressBar} its bar color, and a control with {@link
- * ChromeColors#PALETTE_COLORED} the palette. A {@link Slider} takes no colors, and its parent takes
- * {@link SWT#INHERIT_DEFAULT}: SWT fills a slider's track with any background it has or inherits,
- * the dialog body {@code #202020} under the forced mode, where the native dark track draws {@code
- * #171717}. Controls created after the shell shows take their colors from {@link SWT#Skin}. Under
- * the light native setting nothing changes.
+ * faces, a disabled one's label drawn gray ({@link Win32DisabledButton}), a {@link ProgressBar} its
+ * bar color, and a control with {@link ChromeColors#PALETTE_COLORED} the palette. A {@link Slider}
+ * takes no colors, and its parent takes {@link SWT#INHERIT_DEFAULT}: SWT fills a slider's track
+ * with any background it has or inherits, the dialog body {@code #202020} under the forced mode,
+ * where the native dark track draws {@code #171717}. Controls created after the shell shows take
+ * their colors from {@link SWT#Skin}. Under the light native setting nothing changes.
  *
  * <p>Native grid lines and header dividers draw {@code #f0f0f0}, so {@link #gridLines} hides the
  * lines and {@link Win32GridLines} draws {@link #GRID} rules, and {@link #apply} sets the dividers
@@ -297,6 +297,7 @@ final class Win32DialogColors implements DialogColors {
       return;
     }
     if (control instanceof Button button && (button.getStyle() & SWT.PUSH) != 0) {
+      Win32DisabledButton.draw(button, coloredNow(button));
       return;
     }
     if (control instanceof Combo combo && (combo.getStyle() & SWT.READ_ONLY) != 0) {

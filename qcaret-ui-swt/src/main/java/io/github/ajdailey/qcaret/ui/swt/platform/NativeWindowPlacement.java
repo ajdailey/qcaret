@@ -22,4 +22,12 @@ class NativeWindowPlacement implements WindowPlacement {
   boolean positioned() {
     return true;
   }
+
+  @Override
+  public void restore(Shell shell, Rectangle bounds) {
+    shell.setBounds(bounds);
+  }
+
+  @Override
+  public void redrawFrame(Shell shell) {}
 }

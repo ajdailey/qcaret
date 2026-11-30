@@ -127,10 +127,10 @@ switch](theme-and-icons.md#live-switch)).
 - The Keys tab lists every command, then each saved macro under Macros; the key
   field records one stroke and Clear empties it. The key field, and each
   `KeyField`, takes every key stroke while it has focus (`KeyCapture`): every
-  menu item of the display's menu bars and of `MenuBehavior.keyMenus` holds no
+  menu item of the display's menu bars and `MenuBehavior.applicationMenuItems` holds no
   accelerator from its focus in to its focus out, and a traversal key other than Tab and Shift+Tab reaches it
   as a key. On macOS the menu bar takes a key equivalent such as Cmd+S before
-  the focused control sees the key. `keyMenus` is the macOS application menu:
+  the focused control sees the key. `applicationMenuItems` are the macOS application menu's items:
   SWT sets its Preferences, Hide, Hide Others and Quit keys natively, so
   `getAccelerator` reads 0, and `CocoaMenuBehavior` sets the same keys
   through SWT first. A macro's row has no command,

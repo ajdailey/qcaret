@@ -505,6 +505,48 @@ class Win32DarkDialogsTest {
     }
   }
 
+  /**
+   * G1 P-KEEP: under the dark theme the replace report's disabled Stop and Restore Run read as
+   * enabled. A disabled push button's label reads below text contrast on its face, an enabled one's
+   * above, on either side.
+   */
+  @Test
+  void aDisabledPushButtonReadsDisabledOnEitherSide() {
+    assumeTrue("win32".equals(SWT.getPlatform()), "win32 dark dialogs");
+    for (ThemeMode mode : new ThemeMode[] {ThemeMode.DARK, ThemeMode.LIGHT}) {
+      dark = mode == ThemeMode.DARK;
+      display = new Display();
+      SwtThemeService.open(display, mode);
+      Shell parent = new Shell(display, SWT.SHELL_TRIM);
+      parent.setBounds(40, 40, 300, 200);
+      parent.open();
+      Shell dialog = Dialogs.shell(parent, "Dialog", true);
+      ((GridLayout) dialog.getLayout()).numColumns = 2;
+      Button enabled = new Button(dialog, SWT.PUSH);
+      enabled.setText("&Stop");
+      Button disabled = new Button(dialog, SWT.PUSH);
+      disabled.setText("Restore &Run");
+      disabled.setEnabled(false);
+      // ScreenProbe reads the client point 100,100; the packed dialog is smaller.
+      Dialogs.open(dialog, 320, 200);
+      dialog.forceActive();
+      settle();
+      ScreenProbe.assumeShows(dialog);
+      settle();
+      Reading on = measure("enabled " + mode, enabled);
+      Reading off = measure("disabled " + mode, disabled);
+      save("push-disabled-" + mode, capture(dialog.getBounds(), dialog));
+      assertNotNull(on, report.toString());
+      assertNotNull(off, report.toString());
+      assertTrue(on.contrast() >= TEXT_CONTRAST, report.toString());
+      assertTrue(off.contrast() < TEXT_CONTRAST && off.contrast() > 1.5, report.toString());
+      display.setDarkThemePreferred(false);
+      display.dispose();
+      display = null;
+      report.setLength(0);
+    }
+  }
+
   private void settle() {
     EventLoop.runUntil(
         display,

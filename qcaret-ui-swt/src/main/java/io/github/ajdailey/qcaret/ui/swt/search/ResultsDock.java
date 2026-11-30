@@ -6,6 +6,8 @@ import io.github.ajdailey.qcaret.app.theme.Rgb;
 import io.github.ajdailey.qcaret.app.view.ResultLabel;
 import io.github.ajdailey.qcaret.app.view.ResultsInput;
 import io.github.ajdailey.qcaret.core.text.ControlChars;
+import io.github.ajdailey.qcaret.ui.swt.platform.AccessibleName;
+import io.github.ajdailey.qcaret.ui.swt.platform.NativeNames;
 import java.util.Arrays;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
@@ -117,6 +119,8 @@ public final class ResultsDock {
   private void createTable() {
     table = new Table(root, SWT.VIRTUAL | SWT.SINGLE | SWT.FULL_SELECTION | SWT.V_SCROLL);
     table.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
+    AccessibleName.attachKeepingRole(table, UiText.ACCESSIBLE_SEARCH_RESULTS.text());
+    NativeNames.PLATFORM.name(table, UiText.ACCESSIBLE_SEARCH_RESULTS.text());
     listen();
   }
 

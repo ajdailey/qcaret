@@ -24,8 +24,9 @@ import org.eclipse.swt.widgets.Shell;
  * fields, the results tree's expanded groups and selected row, the slot's pushed state and the tabs
  * ({@link io.github.ajdailey.qcaret.app.controller.DocumentController#rebindViews}), opens the new
  * shell and hides the old one, which the next turn disposes, so the event loop always holds an open
- * shell. The windows the old shell owns that {@link RebuildState} does not reopen close with it,
- * which cancels a running checksum or statistics job.
+ * shell; that turn then redraws the new window's frames and its owned windows' ({@link
+ * RebuildState#redrawFrames}). The windows the old shell owns that {@link RebuildState} does not
+ * reopen close with it, which cancels a running checksum or statistics job.
  *
  * <p>The create and swap turns wait, rechecked every {@link #RECHECK_MILLIS}, while the window
  * shows a menu ({@link ShownMenus}) or owns a visible window {@link #holdWhile} marks as holding
@@ -366,6 +367,7 @@ public final class WindowViews implements WindowRebuild {
           @Override
           public void run() {
             oldShell.dispose();
+            state.redrawFrames(next);
             rebuilds++;
           }
         });

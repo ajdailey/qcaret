@@ -14,6 +14,7 @@ import io.github.ajdailey.qcaret.app.config.Preferences;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.controller.ApplicationController;
+import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
@@ -21,6 +22,7 @@ import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.editor.EditorPane;
 import io.github.ajdailey.qcaret.ui.swt.markdown.MarkdownPane;
+import io.github.ajdailey.qcaret.ui.swt.platform.AccessibleName;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -43,7 +45,11 @@ import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.TableItem;
 import org.eclipse.swt.widgets.Text;
+import org.eclipse.swt.widgets.Tree;
+import org.eclipse.swt.widgets.TreeItem;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -53,9 +59,11 @@ import org.junit.jupiter.api.io.TempDir;
  * Focus Next Region and Focus Previous Region in a real window: every region in order each way with
  * a split tab and the four docks shown, the editor and the file tab row alone without docks, a
  * Markdown preview in Split and in Preview, an arrow key on the focused file tab row, F6 and
- * Shift+F6 posted as keys, Shift+F10 on the file tab row opening its selected tab's menu, and a
- * click on another tab focusing its editor from the tab row and from a dock. {@link
- * WindowFocusCycle} skips a tab row with no tab and a hidden, disabled or zero-size control.
+ * Shift+F6 posted as keys, Shift+F10 on the file tab row opening its selected tab's menu, a click
+ * on another tab focusing its editor from the tab row and from a dock, and a tab shown again
+ * focusing its last-focused split half. Each dock's list carries the dock's accessible name. {@link
+ * WindowFocusCycle} skips a tab row with no tab and a hidden, disabled or zero-size control, and
+ * selects the first row of a list it focuses with rows and no selection.
  */
 @Tag("swt")
 class FocusCycleGuiTest {
@@ -310,6 +318,106 @@ class FocusCycleGuiTest {
         },
         "the clicked tab shown");
     assertEquals("editor 1", awaitFocus("editor 1"));
+  }
+
+  /** G2 P-FOCUS: VoiceOver read the Workspace Browser, Search Results and Bookmarks as "table". */
+  @Test
+  void eachDockListCarriesItsDocksAccessibleName() throws IOException {
+    openWindow();
+    openFile("one.txt", "mock line a\n");
+    controller.workspace().set(temp.toRealPath());
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return controller.workspace().root() != null;
+          }
+        },
+        "workspace set");
+    controller.execute(CommandId.WORKSPACE_BROWSER);
+    controller.execute(CommandId.SEARCH_RESULTS);
+    controller.execute(CommandId.BOOKMARKS_LIST);
+    settle();
+    assertEquals(
+        UiText.ACCESSIBLE_WORKSPACE_BROWSER.text(),
+        AccessibleName.of(window.workspaceDock().tree()).name());
+    assertEquals(
+        UiText.ACCESSIBLE_SEARCH_RESULTS.text(),
+        AccessibleName.of(window.resultsDock().table()).name());
+    assertEquals(
+        UiText.ACCESSIBLE_BOOKMARKS.text(),
+        AccessibleName.of(window.bookmarksDock().table()).name());
+  }
+
+  /**
+   * G2 P-FOCUS: on cocoa a click on another tab and back focused the first split half. Showing the
+   * tab again here focuses its first half as cocoa did, and the click's action still focuses the
+   * half focused last.
+   */
+  @Test
+  void aTabShownAgainFocusesItsLastFocusedSplitHalf() throws IOException {
+    openWindow();
+    openFile("one.txt", "mock line a\nmock line b\n");
+    controller.execute(CommandId.SPLIT_HORIZONTAL);
+    settle();
+    final List<EditorPane> halves = window.activeEditors();
+    assertEquals(2, halves.size());
+    focusFirst(halves.get(1).text());
+    CTabFolder tabs = window.tabs();
+    EditorTab split = (EditorTab) tabs.getItem(0).getData();
+    openFile("two.txt", "mock line c\n");
+    assertEquals(1, tabs.getSelectionIndex());
+    split.frame.addListener(
+        SWT.Show,
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            halves.get(0).text().forceFocus();
+          }
+        });
+    tabs.setSelection(0);
+    split.focusShown();
+    assertEquals("editor 2", awaitFocus("editor 2"));
+  }
+
+  @Test
+  void aListTakingFocusWithRowsAndNoSelectionSelectsItsFirstRow() {
+    display = new Display();
+    Shell shell = new Shell(display);
+    shell.setLayout(new FillLayout(SWT.VERTICAL));
+    Text start = new Text(shell, SWT.BORDER);
+    Table table = new Table(shell, SWT.BORDER | SWT.SINGLE);
+    for (int i = 0; i < 3; i++) {
+      new TableItem(table, SWT.NONE).setText("mock row " + i);
+    }
+    Tree tree = new Tree(shell, SWT.BORDER | SWT.SINGLE);
+    for (int i = 0; i < 3; i++) {
+      new TreeItem(tree, SWT.NONE).setText("mock node " + i);
+    }
+    Table chosen = new Table(shell, SWT.BORDER | SWT.SINGLE);
+    for (int i = 0; i < 3; i++) {
+      new TableItem(chosen, SWT.NONE).setText("mock chosen " + i);
+    }
+    chosen.setSelection(2);
+    Table empty = new Table(shell, SWT.BORDER | SWT.SINGLE);
+    shell.setSize(300, 500);
+    shell.open();
+    focusFirst(shell, start);
+    WindowFocusCycle cycle = new WindowFocusCycle(shell);
+    cycle.addRegion(start, start);
+    cycle.addRegion(table, table);
+    cycle.addRegion(tree, tree);
+    cycle.addRegion(chosen, chosen);
+    cycle.addRegion(empty, empty);
+    assertTrue(cycle.move(true));
+    assertEquals(0, table.getSelectionIndex());
+    assertTrue(cycle.move(true));
+    assertEquals(1, tree.getSelectionCount());
+    assertSame(tree.getItem(0), tree.getSelection()[0]);
+    assertTrue(cycle.move(true));
+    assertEquals(2, chosen.getSelectionIndex(), "a selection is kept");
+    assertTrue(cycle.move(true));
+    assertEquals(0, empty.getSelectionCount());
   }
 
   @Test

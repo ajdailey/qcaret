@@ -6,6 +6,7 @@ import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.view.HexInput;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.ui.swt.hex.HexPane;
+import io.github.ajdailey.qcaret.ui.swt.platform.WindowPlacement;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.eclipse.swt.SWT;
@@ -108,7 +109,7 @@ final class HexWindow {
       int width = shell.computeTrim(0, 0, pane.preferredWidth(), HEIGHT).width;
       Dialogs.center(shell, width, HEIGHT);
     } else {
-      shell.setBounds(bounds);
+      WindowPlacement.PLATFORM.restore(shell, bounds);
     }
     shell.open();
     pane.focus();

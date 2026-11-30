@@ -98,15 +98,13 @@ public interface MenuBehavior {
   Set<CommandId> systemCommands(Display display);
 
   /**
-   * Returns the menus outside the menu bars whose items act on a key. On cocoa it is the
-   * application menu, its Preferences, Hide, Hide Others and Quit items given their native keys
-   * (Cmd+,, Cmd+H, Cmd+Alt+H, Cmd+Q) as accelerators first, so a caller can clear and restore them
-   * as it does a menu bar's; elsewhere none.
+   * Returns the application menu's items, whose accelerators act in every window.
    *
    * @param display the Display
-   * @return the menus
+   * @return on cocoa, the items of {@code Display.getSystemMenu()} when it is not null, else empty;
+   *     elsewhere empty
    */
-  List<Menu> keyMenus(Display display);
+  List<MenuItem> applicationMenuItems(Display display);
 
   /**
    * Returns an item's label. SWT drops menu item tool tips on GTK 4, so there a disabled item's

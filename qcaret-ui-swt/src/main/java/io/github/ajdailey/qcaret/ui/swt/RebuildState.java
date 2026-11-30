@@ -5,6 +5,7 @@ import io.github.ajdailey.qcaret.app.view.Comparison;
 import io.github.ajdailey.qcaret.app.view.HexInput;
 import io.github.ajdailey.qcaret.app.view.ReportInput;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
+import io.github.ajdailey.qcaret.ui.swt.platform.WindowPlacement;
 import io.github.ajdailey.qcaret.ui.swt.search.ReportWindow;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -20,8 +21,9 @@ import org.eclipse.swt.widgets.Shell;
  * the open tool windows, oldest first, with their bounds: Keyboard Shortcuts and its filter, Show
  * Log and the other text windows with their text, the user guide at its location, comparison
  * windows, replace reports and the Hex Viewers, which {@link
- * io.github.ajdailey.qcaret.app.controller.DocumentController#rebindViews} reopens. The controllers
- * hold everything else. Confined to the UI thread.
+ * io.github.ajdailey.qcaret.app.controller.DocumentController#rebindViews} reopens. Bounds go back
+ * through {@link WindowPlacement#restore}, to the pixel. The controllers hold everything else.
+ * Confined to the UI thread.
  */
 final class RebuildState {
   /** An open tool window's shell and bounds. */
@@ -118,7 +120,7 @@ final class RebuildState {
       next.place(normal, null);
       next.shell().setMaximized(maximized);
     } else {
-      next.shell().setBounds(bounds);
+      WindowPlacement.PLATFORM.restore(next.shell(), bounds);
     }
     Map<HexInput, Rectangle> hexBounds = new HashMap<HexInput, Rectangle>();
     for (Kept<HexInput> hex : hexViewers) {
@@ -155,6 +157,23 @@ final class RebuildState {
       next.shell().setActive();
     } else if (reactivate != null) {
       reactivate.setActive();
+    }
+  }
+
+  /**
+   * Redraws the frames of the new window and the windows it owns; call once the old window is
+   * disposed.
+   *
+   * @param next the new window
+   */
+  void redrawFrames(MainWindow next) {
+    Shell shell = next.shell();
+    if (shell.isDisposed()) {
+      return;
+    }
+    WindowPlacement.PLATFORM.redrawFrame(shell);
+    for (Shell owned : shell.getShells()) {
+      WindowPlacement.PLATFORM.redrawFrame(owned);
     }
   }
 
@@ -204,7 +223,7 @@ final class RebuildState {
 
   private void restore(Tool tool, Shell reopened) {
     if (!reopened.isDisposed()) {
-      reopened.setBounds(tool.bounds());
+      WindowPlacement.PLATFORM.restore(reopened, tool.bounds());
       if (tool.shell() == active) {
         reactivate = reopened;
       }

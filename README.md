@@ -27,10 +27,10 @@ loads no remote content.
 
 QCaret records and replays editor commands; it runs no scripts or plugins.
 
-<picture> <source media="(prefers-color-scheme: dark)"
-srcset="docs/images/qcaret-dark.png"> <img src="docs/images/qcaret-light.png"
-alt="QCaret main window with the Workspace Browser, a highlighted Java file and
-search results" width="880"> </picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/qcaret-dark.png">
+  <img src="docs/images/qcaret-light.png" alt="QCaret main window with the Workspace Browser, a highlighted Java file and search results" width="880">
+</picture>
 
 ## Features
 
@@ -59,7 +59,8 @@ search results" width="880"> </picture>
 | Preferences and themes | Preferences applied without a restart, key bindings, editor font, light, dark and system themes, bundled editor color schemes, theme files | [Preferences](docs/user-guide.md#preferences) |
 | Help | Keyboard Shortcuts, Command-Line Options, the user guide in its own window, Tip of the Day, Show Log with a warning marker, debug log file, Report an Issue, Check for Updates (opens the releases page), About and Licenses | [Help](docs/user-guide.md#help-menu-and-logs) |
 
-Every key binding is listed under Help > Keyboard Shortcuts.
+The guide's [Menus](docs/user-guide.md#menus) section lists every menu item,
+and Help > Keyboard Shortcuts every key binding.
 
 ## Installing
 
@@ -267,7 +268,7 @@ the files.
 | `qcaret-bench/` | Benchmarks; not shipped |
 | `config/` | Checkstyle, SpotBugs, find-sec-bugs and dependency-check configuration |
 | `docker/`, `compose.yaml`, `scripts/` | Container build |
-| `.github/` | CI and CodeQL workflows, the CodeQL configuration, Dependabot and the scripts the CI steps run |
+| `.github/` | CI, CodeQL, dependency-check, package repository, sign-check and WinGet workflows, the scripts their steps run, the CodeQL configuration, Dependabot configuration |
 | `tools/icons.sh` | Renders the application icon from `qcaret-dist/src/icons/*.svg` |
 | `docs/building.md`, `docs/ci.md` | Building, CI and releases |
 | `docs/user-guide.md`, `docs/images/guide/` | The user guide; the build converts it to the page Help > User Guide shows |

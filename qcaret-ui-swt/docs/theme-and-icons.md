@@ -384,10 +384,15 @@ controls.
 | Shell, `Composite`, `Label`, `Link`, `Group`, check box, radio button, `TabFolder` page | `#202020`, the title bar | White; link color raised to 4.5 contrast |
 | `Text`, drop-down `Combo`, `List`, `Table` and its header, `Tree`, `Spinner` | `#2b2b2b` | White |
 | Read-only `Combo` | `#333333`, the push button face | White |
-| Push button | Native `#333333` face | Native white |
+| Push button | Native `#333333` face | Native white; disabled, `#808080` (`Win32DisabledButton`) |
 | `ProgressBar` | `#202020` | Native bar color |
 | `Slider` (the Hex Viewer's scroll bars) | Native track | Native |
 
+A disabled push button reads as enabled under the dark theme (G1, Windows 11),
+so `Win32DisabledButton` fills its face inside 3 points of the edge with
+`#333333`, the enabled face (assumed for a disabled one), and draws the label
+in `#808080` (3.2:1) from `SWT.Paint`; main window push buttons with the dark
+theme take it from `Win32ChromeColors`.
 A forced background makes a read-only combo draw its own text in the
 foreground color, black by default, so it gets explicit colors. SWT fills a
 `Slider`'s track with any background it has or inherits, so a slider takes no
@@ -519,8 +524,11 @@ with SWT 3.135.0.
   `#e8e8e8` on `#656565` and the items `#e0e0e0` on `#323232` under a dark pin,
   `#262626` on white and `#242424` on `#ececec` under a light pin, the native
   colors. Measured on macOS 15 arm64 and Intel with SWT 3.135.0.
-- AppKit draws menus and the menu bar whole, so they stay readable. Only the
-  read-only `Combo` menu is measured under a pin: it takes the pinned side.
+- AppKit draws menus and the menu bar whole, so they stay readable. Menus
+  from the menu bar follow the macOS appearance setting, not the QCaret theme:
+  pinning them takes internal SWT members and a deprecated AppKit selector.
+  Only the read-only `Combo` menu is measured under a pin: it takes the pinned
+  side.
 
 ## Palette application
 

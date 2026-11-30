@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt.platform;
 
+import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Shell;
 
 /**
@@ -8,16 +9,18 @@ import org.eclipse.swt.widgets.Shell;
  *
  * <table>
  *   <caption>Implementation per platform</caption>
- *   <tr><th>Platform</th><th>Class</th><th>Position</th><th>Trim</th><th>After open</th></tr>
+ *   <tr><th>Platform</th><th>Class</th><th>Position</th><th>Trim</th><th>After open</th>
+ *       <th>Restore</th><th>Frame redraw</th></tr>
  *   <tr><td>win32</td><td>{@link Win32WindowPlacement}</td>
  *       <td>applied, then fitted into the monitor's work area</td>
- *       <td>computed, then measured from the sized shell</td><td>nothing</td></tr>
+ *       <td>computed, then measured from the sized shell</td><td>nothing</td>
+ *       <td>to the pixel</td><td>{@code SWP_FRAMECHANGED}</td></tr>
  *   <tr><td>cocoa</td><td>{@link NativeWindowPlacement}</td><td>applied</td><td>computed</td>
- *       <td>nothing</td></tr>
+ *       <td>nothing</td><td>{@code setBounds}</td><td>nothing</td></tr>
  *   <tr><td>GTK 3</td><td>{@link GtkWindowPlacement}</td><td>skipped under Wayland</td>
- *       <td>computed</td><td>nothing</td></tr>
+ *       <td>computed</td><td>nothing</td><td>{@code setBounds}</td><td>nothing</td></tr>
  *   <tr><td>GTK 4</td><td>{@link Gtk4WindowPlacement}</td><td>skipped</td><td>computed</td>
- *       <td>maximizes again</td></tr>
+ *       <td>maximizes again</td><td>{@code setBounds}</td><td>nothing</td></tr>
  * </table>
  */
 public interface WindowPlacement {
@@ -42,6 +45,24 @@ public interface WindowPlacement {
    * @param maximized {@code getMaximized()} read before {@code open}
    */
   void afterOpen(Shell shell, boolean maximized);
+
+  /**
+   * Gives a shell bounds that {@code getBounds} returned, for this shell or one it replaces. win32
+   * SWT rounds a width and height in points to whole pixels, so at 150 % a width read as 200.67
+   * points comes back 1 px wider; there the shell then takes the pixels the bounds stand for.
+   *
+   * @param shell the shell
+   * @param bounds the bounds, as {@code getBounds} returned them
+   */
+  void restore(Shell shell, Rectangle bounds);
+
+  /**
+   * Redraws a shell's frame and title bar: on win32 through {@code SWP_FRAMECHANGED}, which
+   * repaints an inactive caption a theme rebuild left in another shade; elsewhere nothing.
+   *
+   * @param shell the shell
+   */
+  void redrawFrame(Shell shell);
 
   /** Places a shell for a trim. */
   interface Placer {

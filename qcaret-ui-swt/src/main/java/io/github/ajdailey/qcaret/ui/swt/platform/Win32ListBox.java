@@ -41,6 +41,9 @@ final class Win32ListBox {
   /** {@code SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED}. */
   private static final int SWP_FRAME = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020;
 
+  /** {@code SWP_NOZORDER | SWP_NOACTIVATE}. */
+  private static final int SWP_BOUNDS = 0x0004 | 0x0010;
+
   /** The theme name SWT passes to {@code SetWindowTheme} under the dark native setting. */
   private static final char[] EXPLORER = "Explorer\0".toCharArray();
 
@@ -235,6 +238,16 @@ final class Win32ListBox {
     /** Redraws a window's frame and its scroll bars ({@code SWP_FRAMECHANGED}). */
     void redrawFrame(long hwnd) throws ReflectiveOperationException {
       os(setPos, hwnd, 0L, 0, 0, 0, 0, SWP_FRAME);
+    }
+
+    /**
+     * Moves and sizes a control's window in pixels ({@code SWP_NOZORDER | SWP_NOACTIVATE}).
+     *
+     * @param control the control
+     */
+    void setBounds(Control control, int x, int y, int width, int height)
+        throws ReflectiveOperationException {
+      os(setPos, handle.getLong(control), 0L, x, y, width, height, SWP_BOUNDS);
     }
 
     /** Redraws a control's frame ({@code SWP_FRAMECHANGED}). */

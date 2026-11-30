@@ -151,6 +151,8 @@ to the first or the last.
   Markdown tab in Source has no preview stop, and in Preview no editor stop.
 - The first region holding the focus is the current one; an editor lies
   inside the tab row's `CTabFolder` and comes before it.
+- A dock's `Table` or `Tree` that takes focus with rows and no selection
+  selects its first row, so a screen reader reads a row.
 - The tab row takes focus through `forceFocus`, since `CTabFolder.setFocus`
   passes it to a child such as the chevron's tool bar. The focused folder
   marks its selected tab, so Shift+F10 opens that tab's menu.
@@ -158,10 +160,13 @@ to the first or the last.
   the strip's `Selection` listener leaves the focus on the row.
 - A click that selects another tab focuses that tab's view from any region
   (`TabClick.afterSelect`, then `EditorTab.focusShown`: the preview in Preview,
-  the hex pane in Hex, else the focused editor). `CTabFolder` selects inside
-  its own `SWT.MouseDown` listener, before any listener added later, so
-  `TabClick` records the selection in a display filter and compares it in a
-  folder listener. A click on the selected tab focuses the row (`CTabFolder`).
+  the hex pane in Hex, else the editor focused when the tab's frame last hid).
+  `CTabFolder` selects inside its own `SWT.MouseDown` listener, before any
+  listener added later, so `TabClick` records the selection in a display
+  filter and compares it in a folder listener. A click on the selected tab
+  focuses the row (`CTabFolder`). The frame records its focused editor at
+  `SWT.Hide`: on cocoa a click back to a split tab focused the first half (G2,
+  macOS 27.2), assumed to be a focus move during the switch (not traced).
 - `move` does nothing while focus is in another shell: on macOS a tool window
   in front keeps the main window's menu bar and its `F6`.
 
@@ -609,7 +614,10 @@ block is the window's creation or one tab:
    composition is first kept as typed text. It then opens the new shell,
    reopens the tool windows (`RebuildState`, below), hides the old shell and
    the windows it owns, and activates the window that was active.
-4. Disposes the old shell on the next turn.
+4. Disposes the old shell on the next turn and redraws the frames of the new
+   window and the windows it owns (`WindowPlacement.redrawFrame`): on win32 one
+   or two inactive captions kept another shade until activated (G1, Windows
+   11; the redraw is unverified there).
 
 A staged pane follows its document and selections, since `DisplayProjection`
 takes one listener per pane. Its `StagedInput` holds the width, viewport,
@@ -634,7 +642,11 @@ window and leaves the old one; a later switch starts again.
 
 `RebuildState` reads, before the swap, the old window's placement, minimized
 and full screen state, the active shell and the modeless windows it owns, each
-with its bounds, and reopens them on the new window:
+with its bounds, and reopens them on the new window. Bounds go back through
+`WindowPlacement.restore`: win32 SWT rounds a width and height in points to
+whole pixels, so at 150 % a window came back 1 px larger after the first
+rebuild (G1), and `Win32WindowPlacement` sets the pixels the bounds stand for
+with `SetWindowPos`.
 
 | Window | Reopened with |
 |---|---|
@@ -671,7 +683,8 @@ the control's own role.
 | New, tab list, Close | The tool tip, with the keys | push button |
 | `OverviewStrip` | Overview | group |
 | `MemoryGauge` | Memory and its text, such as `Memory 312/4096 MB` | group |
-| Each view's `StyledText` (`EditorTab`) | The tab title, following each change | text |
+| Each view's `StyledText` (`EditorTab`) | The tab title, following each change; in a split with the view's place (`ViewNames`): `one.txt, top view`, `bottom view`, `left view`, `right view` | text |
+| Workspace Browser `Tree`, Search Results and Bookmarks `Table` | Workspace Browser, Search Results, Bookmarks | own |
 | Each tab's frame, listed by `listChildControls` | The tab's text, following each change | group |
 
 SWT on GTK calls Java accessibility listeners only for the controls it draws,
@@ -679,8 +692,8 @@ not for native widgets such as a tool item or a `Tree`. `ToolBarNames.attach`
 names each toolbar item that carries a `CommandId` by the command's title, and
 `ToolBarNames.name` a `ToolMenu` drop-down added later by its title, through
 the toolbar's `Accessible` and through `NativeNames` (`ui.swt.platform`);
-`OutlineDock` names its `Tree` Outline through `AccessibleName` and
-`NativeNames`. `NativeNames` is `Gtk3NativeNames` on GTK 3, which sets
+`OutlineDock` names its `Tree` Outline, and the other docks their lists by the
+dock, through `AccessibleName` and `NativeNames`. `NativeNames` is `Gtk3NativeNames` on GTK 3, which sets
 `accessible-name` on the widget's ATK object through SWT internals (a tool
 item's on the GtkButton inside it); its elsewhere `NoNativeNames` sets nothing.
 Read through AT-SPI under Xvfb (GTK 3.24.41, GTK 4.14.5):

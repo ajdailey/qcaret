@@ -6,6 +6,8 @@ import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.Tree;
 
 /**
  * The {@link FocusCycle} of one shell. The first region whose area holds the focus is the current
@@ -97,6 +99,26 @@ final class WindowFocusCycle implements FocusCycle {
   }
 
   private static boolean focus(Region region) {
-    return region.tabRow() ? region.target().forceFocus() : region.target().setFocus();
+    if (region.tabRow()) {
+      return region.target().forceFocus();
+    }
+    if (!region.target().setFocus()) {
+      return false;
+    }
+    selectFirstRow(region.target());
+    return true;
+  }
+
+  /** Selects a table's or tree's first row when it has rows and none is selected. */
+  private static void selectFirstRow(Control target) {
+    if (target instanceof Table table
+        && table.getItemCount() > 0
+        && table.getSelectionCount() == 0) {
+      table.setSelection(0);
+    } else if (target instanceof Tree tree
+        && tree.getItemCount() > 0
+        && tree.getSelectionCount() == 0) {
+      tree.setSelection(tree.getItem(0));
+    }
   }
 }

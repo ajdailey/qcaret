@@ -35,8 +35,10 @@ import org.eclipse.swt.widgets.Listener;
  * views in a {@link SashForm}, one above the other or side by side. The item's control is the
  * frame, a horizontal sash holding the editors' sash and, for a Markdown tab, the {@link
  * PreviewSlot}'s pane, and the {@link HexSlot}'s pane once the tab showed its bytes. The view
- * focused last is the tab's focused view. Each view's {@code StyledText} takes the tab title as its
- * {@link AccessibleName}. Created and used on the UI thread.
+ * focused last is the tab's focused view. The frame keeps it when it hides, since a tab switch can
+ * focus the frame's first view before a tab click's {@link #focusShown} runs (cocoa). Each view's
+ * {@code StyledText} takes its {@link ViewNames} name as its {@link AccessibleName}. Created and
+ * used on the UI thread.
  */
 final class EditorTab implements TabView, SelectionListener {
   final SashForm frame;
@@ -48,6 +50,7 @@ final class EditorTab implements TabView, SelectionListener {
   final List<SelectionModel> models = new ArrayList<SelectionModel>(2);
   final TabInput input;
   EditorPane pane;
+  private EditorPane resume;
   String title = "";
   String toolTip = "";
   CTabItem item;
@@ -225,6 +228,14 @@ final class EditorTab implements TabView, SelectionListener {
             }
           }
         });
+    frame.addListener(
+        SWT.Hide,
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            resume = pane;
+          }
+        });
   }
 
   /**
@@ -286,6 +297,7 @@ final class EditorTab implements TabView, SelectionListener {
               }
             });
     panes.add(added);
+    ViewNames.apply(panes, title, sideBySide());
     views.add(new View(added));
     models.add(selections);
     selections.addListener(this);
@@ -306,11 +318,7 @@ final class EditorTab implements TabView, SelectionListener {
   public void setTitle(String value, String tip) {
     title = value;
     toolTip = tip;
-    for (EditorPane p : panes) {
-      if (!p.text().isDisposed()) {
-        AccessibleName.of(p.text()).set(value);
-      }
-    }
+    ViewNames.apply(panes, value, sideBySide());
     if (!item.isDisposed()) {
       item.setText(value.replace("&", "&&"));
       item.setToolTipText(tip.replace("&", "&&"));
@@ -393,12 +401,17 @@ final class EditorTab implements TabView, SelectionListener {
     };
   }
 
-  /** Focuses the preview in Preview, the hex pane in Hex, else the tab's focused editor. */
+  /**
+   * Focuses the preview in Preview, the hex pane in Hex, else the editor focused when the frame
+   * last hid. Call after a click shows the tab.
+   */
   void focusShown() {
     if (preview != null && preview.mode() == MarkdownViewMode.PREVIEW) {
       preview.focus();
     } else if (hex != null && hex.mode() == HexMode.HEX) {
       hex.pane().focus();
+    } else if (resume != null && panes.contains(resume)) {
+      resume.focus();
     } else {
       pane.focus();
     }
@@ -451,6 +464,11 @@ final class EditorTab implements TabView, SelectionListener {
   @Override
   public void setSideBySide(boolean sideBySide) {
     sash.setOrientation(sideBySide ? SWT.HORIZONTAL : SWT.VERTICAL);
+    ViewNames.apply(panes, title, sideBySide);
+  }
+
+  private boolean sideBySide() {
+    return sash.getOrientation() == SWT.HORIZONTAL;
   }
 
   @Override
@@ -474,6 +492,7 @@ final class EditorTab implements TabView, SelectionListener {
       }
     }
     pane = panes.get(0);
+    ViewNames.apply(panes, title, sideBySide());
     sash.layout(true);
     pane.focus();
   }

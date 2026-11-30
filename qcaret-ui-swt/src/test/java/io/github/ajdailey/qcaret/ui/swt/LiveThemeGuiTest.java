@@ -669,12 +669,24 @@ class LiveThemeGuiTest {
 
     MainWindow now = slot.window();
     assertEquals(1, now.hexViews().windows().size());
-    assertEquals(hexBounds, now.hexViews().windows().get(0).shell().getBounds());
+    assertSameRectangle(hexBounds, now.hexViews().windows().get(0).shell().getBounds());
     ShortcutsWindow kept = now.shortcutsWindow();
     assertNotNull(kept);
     assertFalse(kept.shell().isDisposed());
     assertEquals("theme", kept.filter().getText());
-    assertEquals(keyBounds, kept.shell().getBounds());
+    assertSameRectangle(keyBounds, kept.shell().getBounds());
+  }
+
+  /**
+   * Asserts equal bounds and, for float bounds, equal sizes in points: G1 at 150 % saw a width 1 px
+   * wider after the first rebuild, which whole points do not show.
+   */
+  private static void assertSameRectangle(Rectangle expected, Rectangle actual) {
+    assertEquals(expected, actual);
+    if (expected instanceof Rectangle.OfFloat wanted && actual instanceof Rectangle.OfFloat got) {
+      assertEquals(wanted.getWidth(), got.getWidth(), 0.01f, "width in points");
+      assertEquals(wanted.getHeight(), got.getHeight(), 0.01f, "height in points");
+    }
   }
 
   /** G1 K1: after each theme switch the path field showed the workspace folder again. */
