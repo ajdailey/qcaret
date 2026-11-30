@@ -2,8 +2,8 @@
 
 ## Harness
 
-Tests tagged `swt` open real windows; the root `README.md` lists where they
-run.
+Tests tagged `swt` open real windows; each host runs or skips them as in
+[GUI tests](../docs/building.md#gui-tests).
 
 - Every test class runs under `HangWatchdog`, registered through
   `META-INF/services`: a test still running after 120 s
@@ -68,8 +68,8 @@ first and a third execution with `-Dswt.autoScale=150`, which rounds between
 points and pixels on win32 at any monitor scale; GTK places widgets unscaled.
 `PseudoLocaleSurfaceTest` runs in a fourth execution with `-Duser.language=en
 -Duser.country=XA` and skips in the first. Every execution keeps
-`@{qcaret.test.agent}` in its `argLine`, so `-Pcoverage` measures it (root
-README, "Coverage").
+`@{qcaret.test.agent}` in its `argLine`, so `-Pcoverage` measures it
+([Coverage](../docs/building.md#coverage)).
 
 ### GTK 4
 

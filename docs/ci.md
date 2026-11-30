@@ -24,62 +24,11 @@ test-ibus                                     no job needs it
 | `test-ibus` | `ubuntu-24.04` | `IBusCompositionTest` with `-Dqcaret.ibus.required=true`: a real IBus engine through GTK 3 ([qcaret-ui-swt testing](../qcaret-ui-swt/TESTING.md#ibus-test)); `continue-on-error`, outside `release` |
 | `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` and `test-gtk4` job passes: `publish-badge.sh` runs `scripts/coverage-badge.py` over `coverage-report`'s `jacoco.xml` and commits `coverage.svg`, the line coverage rounded down to one decimal, as the only file on the `badges` branch, creating it as an orphan when missing; it skips a commit older than the one the branch measured unless it is the `main` head |
 | `package` | `ubuntu-24.04` | `./mvnw -B package -Pall-targets,sbom -DskipTests org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -Drevision=<version>`, unsigned, and uploads the `SHA256SUMS` of its 15 archives, disk images, installers and packages as `qcaret-unsigned-sha256`. A push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)) and checks that every file outside the Windows and macOS sets kept its hash. Then `sbom-components.sh`; uploads the seven archives, two macOS disk images, two Windows installers, four Linux packages and the SBOM as `qcaret-archives`. Both artifacts are kept 90 days for a tag and 14 otherwise |
-| `bundle` | the six `test` runners | Unpacks the target's bundle, checks that a Linux or Windows archive holds `portable.txt` and no `qcaret.conf`, checks the runtime's `os.arch`, and starts the bundle's launcher until the main window opens; then starts the universal zip's launcher, which has no runtime, with setup-java's JDK. Windows runners check the signatures. Linux, macOS and Windows runners then check the target's packages, disk image or setup |
+| `bundle` | the six `test` runners | Runs the target's bundle and then the universal zip on the target's runner, then its installers, disk image or packages: each launch must open the main window with no `Unhandled failure` or `UI task failed` and take a handoff; the Windows and macOS signatures and notarization, the Windows launchers' argument and code-page cases, and install, upgrade and uninstall in each scope are checked too; the checks are in [qcaret-dist](../qcaret-dist/README.md#ci-bundle-check). Windows runners and `linux-x86_64` then run `check-container-args.ps1`: under `QCARET_CONTAINER_DRYRUN=1`, `container.bat` or `container.sh` must print the `docker compose run` line with commas, `=`, quoted spaces, `%`, `!` and `^` unchanged, and the `--out` directory with a space; on Windows, `container.bat` run from PowerShell with output redirected, with and without arguments, or through `cmd /c` must exit without pausing, and a double-click run must pause |
 | `release` | `ubuntu-24.04` | `v*` tags only, after every `test`, `test-gtk4` and `bundle` job passes: fails unless the tag is `v` plus `<revision>` without `-SNAPSHOT`, optionally followed by `-rc<N>`, runs `check-reproducible.sh` with the tag's `-Drevision`, checks the rebuild against `qcaret-unsigned-sha256`, writes `SHA256SUMS` over the `package` job's 15 signed archives, disk images, installers and packages, and creates a draft GitHub Release, marked pre-release when the tag has a suffix (`v0.2.0-rc1`) |
 | `winget` | `windows-2025`, `windows-11-arm` | Calls `winget.yml` with the run's `qcaret-archives`: writes the WinGet manifests, runs `winget validate`, and, when the run signed the setups (push to `main` or a `v*` tag), installs, starts and uninstalls from them in both scopes ([WinGet](#winget)) |
 | `continuous` | `ubuntu-24.04` | Pushes to `main` only, after the same jobs as `release`: writes `SHA256SUMS` over the `package` job's archives and runs `publish-continuous.sh`, which replaces the `continuous` pre-release with them, the SBOM and `SHA256SUMS` and moves the `continuous` tag to the commit |
 | `analyze` (`codeql.yml`) | `ubuntu-24.04`, one job per language | CodeQL code scanning of `java-kotlin` and `actions` ([Code scanning](#code-scanning)) |
-
-On Windows the `bundle` job first runs `check-signatures.ps1` on the setup and
-both zips' `qcaret.exe`: Valid, signer `CN=Adam Dailey` and timestamped on a
-signed run, `NotSigned` otherwise; it then lists the signatures in the
-runtime's `bin`. It starts `qcaret.exe`, finds the `javaw.exe` child running
-`qcaret.jar`, and passes only when the child's image is the bundle's
-`runtime\bin\javaw.exe` with the target's PE machine type (`ARM64` on
-`windows-11-arm`); the universal zip's `qcaret.exe` must start the JDK's
-`javaw.exe`. Each launch repeats through `qcaret.cmd`, and `qcaret.cmd` runs
-over a probe jar from folders whose names hold a space, `&` and `%` to check
-the Java it picks, the JVM options and each argument, then passes unquoted
-`&`, `^`, `!` and `%` names the way Explorer drops them, and escaped ones from a
-command prompt, and fails if any name changes or a command in one runs. A CJK
-file name beside a decoy then goes through both launchers, and the job fails if
-the decoy opens or the launch neither opens the name nor shows its message. On
-macOS it also runs `codesign --verify --deep --strict` on `QCaret.app`.
-
-macOS runners then run `check-dmg.sh`: `hdiutil verify`, a read-only attach,
-the volume's name `QCaret`, type `hfs`, `fsck_hfs -n`, its entries
-`QCaret.app`, the `Applications` link to `/Applications` and `.VolumeIcon.icns`
-with the custom-icon flag on the volume, `QCaret.app` against the zip's copy by
-type, mode and SHA-256, and the same launch, `codesign` included, against the
-mounted `QCaret.app`. Then `check-notarized.sh`, on a signed run only, checks
-the Developer ID signature, Gatekeeper's `Notarized Developer ID` verdict
-(`spctl -a -vv`) and the stapled ticket (`xcrun stapler validate`) of the zip's
-`QCaret.app` and the disk image; other runs print the skip reason.
-
-Windows runners and `linux-x86_64` then run `check-container-args.ps1`: under
-`QCARET_CONTAINER_DRYRUN=1`, `container.bat` or `container.sh` must print the
-`docker compose run` line with commas, `=`, quoted spaces, `%`, `!` and `^`
-unchanged, and the `--out` directory with a space. On Windows, `container.bat`
-run from PowerShell with output redirected, with and without arguments, or
-through `cmd /c` must exit without pausing, and a double-click run must pause.
-
-Linux runners then install the `.deb` with `apt`, check its files, desktop
-entry and icons, run the same launch against `/opt/qcaret` through
-`/usr/bin/qcaret` with the main window's `WM_CLASS` checked against
-`StartupWMClass`, remove it, and install, verify (`rpm -V`), run `qcaret -v`
-and remove the `.rpm` in a Fedora 44 container. Windows runners walk the
-setup's pages and upload each as a PNG (`installer-screenshots-<target>`),
-check that the finish page starts QCaret through Explorer, then install
-silently for all users and for the current user, check the Installed apps
-entry, shortcut and Open With, run the same launch checks against the
-installed folder, check that each installed `uninstall.exe` is signed or not
-as the setup is, install over it, uninstall and check removal; then, as a
-standard local user, an unelevated per-user install and a refused silent
-`/MACHINE`; then a portable install, an install over it, and three refused
-folders; then `/NOEXPLORERMENU`, and `register-associations.cmd` from the zip,
-where Edit in QCaret on two selected files must hand both to the running
-QCaret. Details are in
-[qcaret-dist](../qcaret-dist/README.md#ci-bundle-check).
 
 The `package` job caches the JDK archives, `rcodesign`, `nfpm` and NSIS under
 `~/.cache/qcaret-build`, keyed on `qcaret-dist/src/build/dist.xml`; the
@@ -531,7 +480,8 @@ CodeQL guesses dependencies from package names.
   plugin coordinates: a `cyclonedx:` prefix makes Maven look the prefix up on
   Central.
   `.github/scripts/sbom-components.sh`, run by the `package` job, adds the
-  Temurin releases `dist.xml` downloads and launch4j's header.
+  Temurin releases `dist.xml` downloads, launch4j's header and NSIS
+  ([qcaret-dist](../qcaret-dist/README.md#release-artifacts)).
 - `.mvn/maven.config` sets `--strict-checksums` and a resolver filter that
   admits only the `central` repository, so a repository a third-party POM
   declares is never contacted. A settings mirror replaces `central` with its

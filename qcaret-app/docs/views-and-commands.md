@@ -155,7 +155,8 @@ inside; dialogs, tool windows and the Windows main window use it
 lists it), label, check state and cascade. `MenuTable` lays out the menus: each
 menu's commands in order with its separators, the editor and tab context menus,
 the status bar's encoding and line-ending popups, and the check commands shown
-as radio items (Theme, Tab Width, Line Endings). Consecutive commands with one
+as radio items (Theme, Tab Width, Line Endings, Markdown View's modes and
+renderers, Hex View's modes). Consecutive commands with one
 cascade form that cascade; a separator before a cascade's first command sits in
 the parent menu. The editor menu shares the Edit menu's Format, Encode/Decode
 and Convert Case lists, and only those form cascades there

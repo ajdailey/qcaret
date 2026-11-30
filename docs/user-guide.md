@@ -26,8 +26,9 @@ Preferences, Keys changes them.
 - [Checksums](#checksums)
 - [Sessions and recovery](#sessions-and-recovery)
 - [Windows and the running instance](#windows-and-the-running-instance)
+- [Menus](#menus)
 - [Preferences](#preferences)
-- [Help and logs](#help-and-logs)
+- [Help menu and logs](#help-menu-and-logs)
 - [Command line](#command-line)
 - [Known issues](#known-issues)
 
@@ -1397,6 +1398,27 @@ the settings folder, the file that identifies the running instance,
 File associations: on Linux run `bin/install-desktop-entry`; on Windows run
 `register-associations.cmd`; the macOS bundle declares its document types itself.
 
+## Menus
+
+Each menu in order; `;` separates the groups and a cascade's items are in
+parentheses. Help > Keyboard Shortcuts lists the keys.
+
+| Menu | Items |
+|---|---|
+| File | New, Open, Reload from Disk; Recent Files (the files; Open All, Clean Up, Clear Recent Files), Reopen Closed Tab, Recently Closed (the files; Open All, Clear Recently Closed); Set Workspace Folder, Quick Open, Open Path at Caret, Open Bytes in Hex Viewer; Save, Save As, Save a Copy As, Save All, Export as HTML; Close, Close All, Close Multiple Tabs (Close Others, Close to the Left, Close to the Right); Print, Print Selection, Print Rendered Markdown; Exit |
+| Edit | Undo, Redo; Cut, Copy, Paste; Select All; Line (Duplicate, Delete Line, Move Line Up, Move Line Down, Join Lines; Remove Duplicate Lines, Remove Blank Lines, Reverse Lines, Trim Leading Whitespace, Trim Trailing Whitespace, Wrap Paragraph; Convert Indentation to Spaces, Convert Indentation to Tabs), Sort Lines (Ascending, Descending, Ignoring Case, Numerically), Convert Case (Upper Case, Lower Case, Title Case, Swap Case), Encode/Decode Text (Base64 Encode, Base64 Decode; URL Encode, URL Decode; Escape XML Entities, Unescape XML Entities; Escape JSON String, Unescape JSON String), Format XML and JSON (Pretty Print XML, Minify XML, Check XML Well-Formed; Pretty Print JSON, Minify JSON, Check JSON Well-Formed; Copy XML Path, Copy JSON Path); Toggle Line Comment, Toggle Block Comment; Indent, Outdent, Tab Width (2, 4, 8, Other), Indent with Spaces; Complete Word, Insert Date and Time, Insert Number Sequence, Transpose, Delete Word Back, Delete Word Forward; Read-Only |
+| Selection | Select Line, Expand Selection, Select to Matching Bracket; Add Caret Above, Add Caret Below, Add Next Occurrence, Skip Occurrence, Select All Occurrences, Split into Lines; Column Selection Mode; Undo Selection, Redo Selection |
+| Search | Find, Find Next, Find Previous, Replace; HyperSearch, Next Result, Previous Result, Replace in Results, Restore Replace Run, Search Results; Go to Line, Go to Symbol, Go to Matching Bracket, Go Back, Go Forward; Bookmarks (Toggle Bookmark, Next Bookmark, Previous Bookmark, Edit Bookmark Comment, Clear Bookmarks; Bookmarks List) |
+| View | Word Wrap, Show Whitespace, Show Line Endings, Line Numbers, Right Margin, Indent Guides, Modified Line Marks, Overview Strip; Syntax (Reload Grammars), Folding (Fold, Unfold, Toggle Fold; Fold All, Unfold All); Split (Split Horizontally, Split Vertically; Unsplit, Focus Other View), Compare (Compare Documents, Compare with File on Disk); Markdown View (Cycle Markdown View, Source, Split, Preview; Basic, Browser; Sync Scrolling, Outline); Hex View (Cycle Hex View, Text, Split, Hex); Zoom In, Zoom Out, Reset Zoom; Theme (Light, Dark, System), Toolbar, Memory Indicator, Workspace Browser, Always on Top, Full Screen; Command Palette |
+| Encoding | Reopen with Encoding (Automatic Detection; the common encodings; Other), Save with Encoding (the common encodings; Other); Line Endings (Windows CR LF, Unix LF, Classic Mac CR) |
+| Tools | MD5, SHA-1, SHA-256, SHA-512 (each: Generate, Generate from Files, Generate from Selection into Clipboard); Verify Checksums; Document Statistics; Preferences |
+| Macros | Record Macro, Play Recorded Macro, Run Multiple Times; Save Recorded Macro, Manage Macros; the saved macros |
+| Window | (macOS: Minimize `Cmd+M`, Zoom;) New Window, Move to New Window; Next Tab, Previous Tab, Switch Document; the open windows and documents |
+| Help | User Guide, Keyboard Shortcuts, Command-Line Options, Tip of the Day; Show Log, Debug Log File, Open Log Folder, Open Settings Folder; Report an Issue, Check for Updates; About QCaret |
+
+On macOS, About QCaret, Preferences and Exit (as Quit) are in the QCaret menu.
+The editor's and a tab's context menus are in [The main window](#the-main-window).
+
 ## Preferences
 
 ![Preferences on the Editor tab](images/guide/preferences.png)
@@ -1507,23 +1529,43 @@ A theme file sets colors only: bold, italic and underline stay as built in.
 
 ### Settings directory
 
-Settings are in `qcaret.conf`, in the first of these that applies;
-`portable.txt` and `qcaret.conf` select portable mode whatever they hold:
+QCaret keeps its files in the first of these that applies:
 
 | Mode | When | Directory |
 |---|---|---|
 | Explicit | `--settings <dir>` | `<dir>` |
-| Portable | `portable.txt` or `qcaret.conf` exists in the installation directory | The installation directory |
+| Portable | `portable.txt` or `qcaret.conf` exists in the installation directory, the parent of `lib/` | The installation directory |
 | Portable (Linux) | `portable.txt` or `qcaret.conf` exists in `bin/`, beside the `qcaret` script, and neither in the installation directory | `bin/` |
 | Per-user | Otherwise | Linux `$XDG_CONFIG_HOME/qcaret` (default `~/.config/qcaret`), Windows `%APPDATA%\QCaret`, macOS `~/Library/Application Support/QCaret` |
 
-In explicit and portable mode on Linux, User Guide opens the guide in the
-system's HTML application instead of its own window, because the embedded
-browser writes under `~/.cache` and `~/.local/share`. The one write left outside
-the settings directory is an empty `~/.config/ibus/bus`, which the GTK input
-method module creates, unless the Markdown preview uses the Browser renderer:
-it runs the same embedded browser, which writes under `~/.cache` and
-`~/.local/share`.
+Either file selects portable mode whatever it holds, so an empty `qcaret.conf`
+does too. QCaret writes `qcaret.conf` at its first save; an archive never holds
+one, so unpacking a newer archive over a portable folder keeps the settings.
+The macOS bundle is sealed, so portable use there goes through `--settings`.
+
+| File | Contents |
+|---|---|
+| `qcaret.conf` | Settings (Java properties, `version=1`) |
+| `qcaret_session.conf` | The session: each window's tabs and docks, Recent Files, the state of the last 500 files |
+| `recovery/` | Recovery files of unsaved buffers, one directory per running instance |
+| `snapshot/` | Unsaved buffers a quit wrote when Quit without asking is on |
+| `instance.lock`, `instance.endpoint` | Single-instance lock and handoff endpoint ([Windows and the running instance](#windows-and-the-running-instance)) |
+| `qcaret_session.lock` | Held by the instance that restores and saves the session |
+| `qcaret_error.flag` | Written by a quit after an internal error; the next start that restores the session skips its windows ([Sessions and recovery](#sessions-and-recovery)) |
+| `logs/` | Debug log files |
+| `cache/` | This guide's copy; with `--settings` or in portable mode, the SWT natives; on Windows, the guide browser's data in `cache\webview2` |
+| `grammars/` | User grammars ([Syntax highlighting](#syntax-highlighting)) |
+| `themes/` | [Theme files](#theme-files) |
+| `replace-backups/` | Original bytes of the files a replace run rewrote ([Replace](#replace)) |
+
+In explicit and portable mode on Linux, QCaret uses the settings directory as
+its home folder, so GTK's `.swt/trims.prefs` lands there too, and User Guide
+opens the guide in the system's HTML application instead of its own window,
+because the embedded browser writes under `~/.cache` and `~/.local/share`. The
+one write left outside the settings directory is an empty `~/.config/ibus/bus`,
+which the GTK input method module creates, unless the Markdown preview uses the
+Browser renderer: it runs the same embedded browser, which writes under
+`~/.cache` and `~/.local/share`.
 
 In explicit and portable mode QCaret saves a path inside the installation
 directory relative to it: tabs, Recent Files, the remembered state of closed
@@ -1537,7 +1579,7 @@ When Preferences or Clear History finds `qcaret.conf` unreadable or not valid,
 the running settings stay and a notice says so once per run. The next save
 first copies the file to `qcaret.conf.invalid` in the same directory.
 
-## Help and logs
+## Help menu and logs
 
 - User Guide shows this guide in a window that loads nothing else: a copy of
   the page written to the settings directory, holding its own images, with
@@ -1573,32 +1615,40 @@ first copies the file to `qcaret.conf.invalid` in the same directory.
 
 ```text
 qcaret [options] [[+<line>[:<column>]] file]...
+java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
 ```
 
 | Option | Effect |
 |---|---|
-| `-h`, `--help` | Print usage and exit |
-| `-v`, `--version` | Print the version and exit |
-| `-d`, `--debug <level>` | Log level on stderr: `1` info, `2` debug, `3` and above trace, or a level name |
-| `-l`, `--log` | Also write the log to `logs/` in the settings directory, for this run |
+| `-h`, `--help` | Print usage and exit 0 |
+| `-v`, `--version` | Print `qcaret <version>` and exit 0 |
+| `-d`, `--debug <level>` | Log level on stderr: `1` INFO, `2` DEBUG, `3` or more TRACE, or `error`, `warn`, `info`, `debug`, `trace`; WARN by default. Show Log (INFO) and the `-l` file (DEBUG) take it when it is finer. It applies to QCaret's own loggers; the Java runtime's stay at INFO |
+| `-l`, `--log` | Also write the log at DEBUG to `logs/qcaret.log` in the settings directory for this run; a QCaret that is not the running instance writes `logs/qcaret-<pid>.log` |
 | `-m`, `--multi` | Run as an independent instance: no handoff, no session, and the window placement is not saved |
-| `-n`, `--new-window` | Open in a new window of the running instance; cannot be combined with `-m` |
-| `-r`, `--read-only` | Open the following files read-only |
-| `-e`, `--encoding <name>` | Open the following files in this encoding |
-| `+<line>[:<column>]` | Place the caret in the next file |
+| `-n`, `--new-window` | Open in a new window of the running instance, placed by any `--window-*` option; cannot be combined with `-m` |
+| `-r`, `--read-only` | Open the following files read-only; also applies to a file already open |
+| `-e`, `--encoding <name>` | Open the following files in this encoding; a file already open keeps its own |
+| `+<line>[:<column>]` | Place the caret in the next file, counting from 1; also applies to a file already open |
 | `file.md#heading` | Place the caret at a Markdown heading, unless `+<line>` is given (see [Opening at a heading](#opening-at-a-heading)) |
 | `--session`, `--no-session` | Restore the previous session's windows also with `--diff` or with "Restore the session at start" off, or skip the session; a launch handed to the running instance ignores both |
-| `--diff <a> <b>` | Open the comparison of two files |
-| `--window-width <px>`, `--window-height <px>` | Client-area size, for this run |
-| `--window-x <px>`, `--window-y <px>` | Window position, for this run; ignored on Wayland and under GTK 4 |
-| `--settings <dir>` | Settings directory |
-| `--gtk4` | Linux `bin/qcaret` only: start with GTK 4 (experimental); without GTK 4 libraries QCaret starts with GTK 3 and logs a warning |
-| `--` | End of options |
+| `--diff <a> <b>` | Open the read-only comparison of two files |
+| `--window-width <px>`, `--window-height <px>` | Client-area size for this run, each independently, not saved; without them, the remembered size, else 1024 x 768 |
+| `--window-x <px>`, `--window-y <px>` | Window position for this run; ignored on Wayland, where the compositor places windows, and under GTK 4, which cannot move a window |
+| `--settings <dir>` | [Settings directory](#settings-directory), created owner-only when missing; holds `qcaret.conf` and QCaret's SWT native cache |
+| `--gtk4` | Linux, `bin/qcaret` only: start with the experimental GTK 4 backend by setting `SWT_GTK4=1`; without the GTK 4 libraries QCaret starts with GTK 3 and logs a warning. It is not passed to Java, so `java -jar`, `qcaret.exe` and `qcaret.cmd` reject it; after `--` it is a file name |
+| `--` | End of options; the remaining arguments are files, a `+<line>` too |
+| `file` | Opened in a tab; a missing file opens an empty document that saves to that path. Without a file, an untitled document opens. Without `-m` the files go to the [running instance](#windows-and-the-running-instance) for the same settings directory |
 
-A missing file opens an empty document that saves to that path. Options combine:
-`-ml`, `--opt=value`, `-d2`. An unknown option or a bad value exits 1; a Java
-older than 21 or an unsupported platform exits 2; an SWT start failure, such as
-missing GTK libraries, exits 3; a quit after an internal error exits 4.
+Options combine: `-ml`, `--opt=value`, `-d2`. A command-line error prints a
+message to stderr.
+
+| Exit status | Meaning |
+|---|---|
+| `0` | Normal exit, `-h` or `-v`, or the files went to the running instance |
+| `1` | Command-line error: unknown option, bad value, `-n` with `-m`, `+<line>` without a file, a `--settings` path that cannot be a directory |
+| `2` | Java older than 21, an unsupported platform, not started from `qcaret.jar`, or the macOS main-thread relaunch failed |
+| `3` | The SWT natives could not be loaded or the display could not start, for example without the GTK libraries |
+| `4` | A Java `Error` on the UI thread, or more than 10 runtime exceptions there within 1 s, ended the run; unsaved text goes to recovery files |
 
 ```text
 qcaret +120:8 src/Mock.java -r notes.txt

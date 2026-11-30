@@ -3,7 +3,8 @@
 The settings directory, `qcaret.conf`, the running `Settings` copy and key
 binding overrides, in `app.config` and `app.controller` of
 [qcaret-app](../README.md). The directory modes and the files beside
-`qcaret.conf` are in the root `README.md`.
+`qcaret.conf` are in the user guide's
+[Settings directory](../../docs/user-guide.md#settings-directory).
 
 ## Settings directory
 

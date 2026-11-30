@@ -46,8 +46,8 @@ are in `Resources/swt/`.
 `portable.txt` (from `src/dist/`, CRLF in the Windows zip) or `qcaret.conf` in
 `qcaret/` selects portable mode on Linux and Windows; on Linux either in
 `qcaret/bin/`, beside the script, also does, and `qcaret/` wins when both
-directories hold one. Modes are in the root `README.md` under "Settings
-directory". Only the archives hold the marker: `posix-bundle` adds it to the
+directories hold one. Modes are in the user guide's
+[Settings directory](../docs/user-guide.md#settings-directory). Only the archives hold the marker: `posix-bundle` adds it to the
 tree for `tar` and deletes it before the packages are built, and the Windows
 zip adds it from outside the tree, which the setup lists whole. No archive
 holds `qcaret.conf`, which QCaret writes at its first save, so unpacking a
@@ -301,7 +301,7 @@ carry a `SourceFile` attribute, and the Temurin container image's `classes.jsa`
 differs from the release archive's. `.github/scripts/check-reproducible.sh`
 builds twice, the second time under another time zone, umask and locale, and
 compares the SHA-256 of every file in `dist/` (archives, disk images,
-installers and packages), `qcaret.exe` and module jar. The container build (root `README.md`) writes the bytes of
+installers and packages), `qcaret.exe` and module jar. The [container build](../docs/building.md#container-build) writes the bytes of
 CI's unsigned build for the same `-Drevision`.
 
 ## Release artifacts
@@ -317,10 +317,8 @@ lists them; `stage-lib` excludes `org.eclipse.platform`, so the archives are
 unchanged. In CI, `.github/scripts/sbom-components.sh` adds the Temurin
 releases `dist.xml` downloads, launch4j's header and NSIS.
 
-A pushed `v*` tag ends in a draft GitHub Release holding the seven archives,
-the two disk images, the two installers, the four packages, `SHA256SUMS` and the SBOM, a pre-release when the tag has a suffix
-(`v0.2.0-rc1`); the maintainer reviews and publishes it. Steps and
-recovery are in [docs/ci.md](../docs/ci.md).
+The draft Release, `continuous` and the release steps are in
+[docs/ci.md](../docs/ci.md#releases).
 
 ## Coverage report
 
@@ -330,8 +328,8 @@ over the shipped modules' `target/jacoco.exec` files and writes
 direct dependencies, so the `coverage` profile here declares `qcaret-core`,
 `qcaret-app` and `qcaret-ui-swt`, which `qcaret-launcher` already brings in; the
 resolved set and the archives are unchanged. A module missing from that list
-drops out of the report without an error. Running the profile is in the root
-[README](../README.md#coverage).
+drops out of the report without an error. Running the profile is in
+[Coverage](../docs/building.md#coverage).
 
 ## Launchers
 
@@ -424,7 +422,8 @@ The module's other test classes and probes:
 The CI `bundle` job runs each archive on its own runner through
 `.github/scripts/check-bundle.sh` (Linux, macOS) or `check-bundle.ps1`
 (Windows). A Linux or Windows archive must hold `portable.txt` and no
-`qcaret.conf`. For the target's bundle and then the universal zip:
+`qcaret.conf`. For the target's bundle and then the universal zip, which runs
+on setup-java's JDK (on Windows its `javaw.exe` child must be that JDK's):
 
 | Check | Linux, macOS | Windows |
 |---|---|---|

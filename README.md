@@ -1,7 +1,7 @@
-<picture> <source media="(prefers-color-scheme: dark)"
-srcset="qcaret-dist/src/icons/qcaret.svg"> <img
-src="qcaret-dist/src/icons/qcaret-light.svg" alt="QCaret logo" width="96"
-height="96"> </picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="qcaret-dist/src/icons/qcaret.svg">
+  <img src="qcaret-dist/src/icons/qcaret-light.svg" alt="QCaret logo" width="96" height="96">
+</picture>
 
 # QCaret
 
@@ -57,7 +57,7 @@ search results" width="880"> </picture>
 | Windows and single instance | Several windows with live tab moves; Always on Top per window; Full Screen; a second launch hands its files to the running instance; file associations | [Windows](docs/user-guide.md#windows-and-the-running-instance) |
 | Large files | Loads with progress and Cancel; a file must fit the heap; no file over 2 GiB opens; a status bar memory indicator | [Large files](docs/user-guide.md#large-files) |
 | Preferences and themes | Preferences applied without a restart, key bindings, editor font, light, dark and system themes, bundled editor color schemes, theme files | [Preferences](docs/user-guide.md#preferences) |
-| Help | Keyboard Shortcuts, Command-Line Options, the user guide in its own window, Tip of the Day, Show Log with a warning marker, debug log file, Report an Issue, Check for Updates (opens the releases page), About and Licenses | [Help](docs/user-guide.md#help-and-logs) |
+| Help | Keyboard Shortcuts, Command-Line Options, the user guide in its own window, Tip of the Day, Show Log with a warning marker, debug log file, Report an Issue, Check for Updates (opens the releases page), About and Licenses | [Help](docs/user-guide.md#help-menu-and-logs) |
 
 Every key binding is listed under Help > Keyboard Shortcuts.
 
@@ -172,151 +172,16 @@ lists the SHA-256 of every archive in `SHA256SUMS`.
 
 ## Building
 
-Build with JDK 21 and the Maven wrapper:
+Build with JDK 21 and the Maven wrapper. On Linux the GUI tests need GTK 3 and
+a display; `xvfb-run` gives them one, at the screen size CI uses:
 
 ```sh
 xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw clean verify
 ```
 
-CI runs the GUI tests on a 1280x1024 screen; `qcaret-ui-swt/TESTING.md` names
-the ones a 640x480 screen fails.
-
-`verify` runs Spotless, Checkstyle, SpotBugs with find-sec-bugs, the ArchUnit
-rules and every test, and builds the universal jar and the bundle for the build
-host. Fix formatting with `./mvnw spotless:apply`. Archives are built on Linux
-x86_64 only; on any other host each command below builds `qcaret.jar` alone
-([Archives](#archives)).
-
-| Command | Builds |
-|---|---|
-| `./mvnw clean verify` | Universal zip and the host target's bundle |
-| `./mvnw clean verify -Dqcaret.target=<target>` | Universal zip and that target's bundle; compiles the UI against that target's SWT fragment and skips the `swt` tests |
-| `./mvnw clean verify -Pall-targets` | Universal zip and all six bundles |
-
-### GUI tests
-
-Tests tagged `swt` open windows.
-
-| Host | `swt` tests |
-|---|---|
-| Linux | Run when `DISPLAY` is set, skipped otherwise. Surefire sets `GDK_BACKEND=x11`, so under `xvfb-run` the windows go to Xvfb even in a Wayland session |
-| Windows | Always run |
-| macOS | Always run, with `-XstartOnFirstThread` |
-
-### Split gate
-
-`-Dqcaret.gate` splits `verify` into a half that needs no display and a half
-that needs one, so builds sharing one Xvfb host serialize only the second. Run
-the halves in this order in one tree; together they run every test and check
-of a plain `verify` (`-Dqcaret.gate=all`, the default). Any other value fails
-at `validate`.
-
-| Command | Runs |
-|---|---|
-| `./mvnw -B clean verify -Dqcaret.gate=headless` | Spotless, Checkstyle, SpotBugs, the ArchUnit rules and every test not tagged `swt`; builds the jar and bundle |
-| `xvfb-run -a ./mvnw -B verify -Dqcaret.gate=gui` | Only the `swt` tests, including the `qcaret-dist` smoke test, over the headless half's build |
-
-### Coverage
-
-`-Pcoverage` runs every test under the JaCoCo agent and writes the line and
-branch coverage of the shipped modules (`qcaret-core`, `qcaret-app`,
-`qcaret-ui-swt`, `qcaret-launcher`, `qcaret-bootstrap`) to
-`qcaret-dist/target/site/jacoco-aggregate/` (`index.html`, `jacoco.xml`).
-`qcaret-bench` is left out.
-
-```sh
-xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw clean verify -Pcoverage
-```
-
-A run on Linux leaves the Windows and macOS classes partly uncovered. The
-profile's `prepare-agent` sets `qcaret.test.agent`, which every surefire
-`argLine` reads as `@{qcaret.test.agent}`; an execution whose `argLine` drops it
-runs unmeasured.
-
-### Archives
-
-Archives, disk images, installers and packages are written to `dist/`, which
-no build step deletes. They are built on Linux x86_64 only, because packaging runs `tar`,
-`jlink`, `jmod`, launch4j's x86-64 Linux linker, `rcodesign`, `nfpm`, and
-`makensis` unpacked from Ubuntu's `nsis` packages with `dpkg-deb`. On any other
-host `qcaret-dist` builds and smoke-tests `qcaret.jar` and writes no archive.
-
-The Temurin JDK archives, `rcodesign`, `nfpm` and the `nsis` packages are
-downloaded once into `~/.cache/qcaret-build/` (`-Dqcaret.cache.dir` overrides
-it) and checked against pinned SHA-256 digests.
-
-Builds are reproducible: with the same JDK (CI's Temurin 21.0.13.1+2), two
-builds of one commit write byte-identical jars, `qcaret.exe`, archives, disk
-images, installers and packages, every entry dated
-`project.build.outputTimestamp` from the parent POM. The container build writes
-the same 15 archives, disk images, installers and packages as CI's unsigned
-`package` build for the same `-Drevision`. `.github/scripts/check-reproducible.sh` builds twice and
-compares SHA-256.
-
-### Container build
-
-A host with Docker (or Podman with compose) and no JDK builds in the image
-`docker/Dockerfile` defines: Temurin 21, git, jq, Xvfb, the X11 utilities,
-GTK 3 and 4 and WebKitGTK 4.1. `compose.yaml` holds the mounts and environment
-and runs the same `./mvnw`. The default command runs CI's `package` job, and
-`check` its Linux `test` job.
-
-```sh
-scripts/container.sh               # clean package -Pall-targets,sbom: archives, installers, packages, SBOM into dist/
-scripts/container.sh check         # xvfb-run ./mvnw clean verify at 1280x1024, SWT and Browser tests included
-scripts/container.sh check -Pcoverage  # the same, plus the coverage report
-scripts/container.sh clean         # ./mvnw clean, and empty dist/
-scripts/container.sh shell         # a shell in the build image
-scripts/container.sh --rebuild     # rebuild the build image first
-scripts/container.sh --out DIR     # write the archives to DIR
-scripts/container.sh ./mvnw -B spotless:check
-scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qcaret-ui-swt,qcaret-launcher,qcaret-dist -am
-```
-
-- Any other command runs verbatim in the image at the repository root.
-- Windows uses `scripts\container.bat` with the same arguments, from cmd or
-  PowerShell; commas, `=` and quoted arguments reach the image as typed. WSL
-  uses the Linux script. `container.bat` turns `%Q` inside an argument into
-  `1` and drops a `!` from an `--out` path. A double-clicked `container.bat`
-  waits for a key before its window closes; a run from cmd or PowerShell never
-  waits.
-- `QCARET_CONTAINER_DRYRUN=1` prints the output directory and the
-  `docker compose run` line, and runs nothing.
-- Both scripts stamp the image's `io.github.ajdailey.qcaret.dockerfile-sha256`
-  label with the SHA-256 of `docker/Dockerfile` when they build it, and print
-  a note when the label differs or is missing, as on an image a plain
-  `docker compose build` made. `--rebuild` refreshes it; nothing rebuilds on
-  its own.
-- The output directory is bind-mounted over `dist/`, so `clean` empties it and
-  never removes it.
-- The Maven repository and the wrapper's Maven live in the named volume
-  `qcaret-maven-repo`; the JDK archives and tools `dist.xml` downloads live in
-  `qcaret-build-tools`.
-- The `env SWT_GTK4=1` line runs CI's `test-gtk4` job on the experimental
-  GTK 4 backend. Its tests use `target/test-home-gtk4` as `user.home`, apart
-  from GTK 3's `target/test-home`: SWT caches shell trims there, and GTK 3's
-  values misplace GTK 4 shells.
-- `check` passes its arguments to `mvnw`. The container builds the coverage
-  report but publishes no badge: publishing needs the workflow's
-  `contents: write` token.
-- On Linux the container runs as the calling user, so files in `dist/` and
-  `target/` belong to that user. `container.sh` first runs
-  `chmod -R a+rwX` as root on both volumes, so a volume that a root run or an
-  older image left root-owned stays writable.
-- The service is `linux/amd64`, because packaging runs launch4j's x86-64
-  linker; an arm64 host runs it under its engine's emulation.
-
-### Continuous integration
-
-CI builds and tests every push, pull request and `v*` tag on all six targets,
-then runs each archive, installer and package on its own target. A push to
-`main` or a `v*` tag signs the Windows executables and setups and signs,
-notarizes and staples the macOS bundles and disk images; a pushed `v*`
-tag drafts a GitHub Release, and publishing it adds the Linux packages to the
-package repository. CodeQL scans the Java sources and the workflows on every
-push to `main`, every pull request and weekly; it runs only in CI. Jobs,
-signing, releases, the package repository, code scanning and dependency checks
-are in [docs/ci.md](docs/ci.md).
+[docs/building.md](docs/building.md) covers target builds, the GUI tests,
+the split gate, coverage, archives and the container build;
+[docs/ci.md](docs/ci.md) covers CI, signing, releases and dependency checks.
 
 ## Targets
 
@@ -341,11 +206,9 @@ are in [docs/ci.md](docs/ci.md).
   `SWT_GTK4=1`; without the GTK 4 libraries it starts on GTK 3 and logs a warning. Under GTK 4 Help > User Guide shows no guide window; a notice
   names the guide's file instead.
 - On Windows, `qcaret.cmd` is a second launcher beside `qcaret.exe`. It passes
-  file names dropped on it or typed after it to QCaret as given, `&`, `^`, `%`
-  and `!` included, and runs nothing in them. It also passes names outside the
-  Windows code page for non-Unicode programs, which `qcaret.exe` delivers with
-  `?` or a look-alike character; limits are in
-  [qcaret-dist](qcaret-dist/README.md#launchers).
+  file names as given, also names outside the Windows code page for
+  non-Unicode programs, which `qcaret.exe` changes; rules and limits are in the
+  user guide's [Command line](docs/user-guide.md#command-line).
 - Releases, release candidates and `continuous` sign `qcaret.exe` and the
   setups with publisher Adam Dailey; `qcaret.cmd` and local builds carry no
   publisher signature. See [First launch](#first-launch).
@@ -365,77 +228,28 @@ java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
 
 | Option | Effect |
 |---|---|
-| `-h`, `--help` | Print usage and exit 0 |
-| `-v`, `--version` | Print `qcaret <version>` and exit 0 |
-| `-d`, `--debug <level>` | stderr log level: `1` INFO, `2` DEBUG, `3` and above TRACE, or `error`, `warn`, `info`, `debug`, `trace`; WARN when absent. Show Log (INFO) and the `-l` file (DEBUG) take it when finer. It applies to QCaret's own loggers; the Java runtime's stay at INFO |
-| `-l`, `--log` | Also write the log at DEBUG to `logs/qcaret.log` in the settings directory, for this run; a process other than the running instance writes `logs/qcaret-<pid>.log` |
-| `-m`, `--multi` | Run as an independent instance: no handoff, no session, and the window placement is not saved |
-| `-n`, `--new-window` | Open in a new window of the running instance, placed by any `--window-*` option; cannot be combined with `-m` |
-| `-r`, `--read-only` | Open the following files read-only; also applies to a file already open |
-| `-e`, `--encoding <name>` | Open the following files in this encoding; a file already open keeps its own |
-| `+<line>[:<column>]` | Place the caret in the next file, counting from 1; also applies to a file already open |
-| `file.md#heading` | Place the caret at a Markdown heading, unless `+<line>` is given ([Opening at a heading](docs/user-guide.md#opening-at-a-heading)) |
-| `--session`, `--no-session` | Restore the previous session, or skip it; by default every start restores it except `--diff`. A launch that hands off to a running instance ignores both |
-| `--diff <a> <b>` | Open the read-only comparison of two files |
-| `--window-width <px>`, `--window-height <px>` | Client-area size, each independently; overrides the remembered size for this run and is not saved back; default 1024 x 768 |
-| `--window-x <px>`, `--window-y <px>` | Window position, as above; ignored on Wayland, where the compositor places windows, and under GTK 4, which cannot move a window |
-| `--settings <dir>` | Settings directory, created owner-only; holds `qcaret.conf` and QCaret's SWT native cache |
-| `--gtk4` | `bin/qcaret` only: start on SWT's GTK 4 backend by exporting `SWT_GTK4=1`; dropped before Java starts, so `java -jar`, `qcaret.exe` and `qcaret.cmd` reject it. After `--` it is a file name |
-| `--` | End of options |
-| `file` | Opened in a tab; a missing file opens an empty document that saves to that path. Without a file, an untitled document opens |
+| `-m`, `--multi` | Run as an independent instance; without it, the files go to the running QCaret |
+| `-n`, `--new-window` | Open the files in a new window of the running QCaret |
+| `-r`, `--read-only`, `-e`, `--encoding <name>` | Open the following files read-only, or in this encoding |
+| `+<line>[:<column>]` | Place the caret in the next file |
+| `--diff <a> <b>` | Compare two files |
+| `--session`, `--no-session` | Restore the previous session, or skip it |
+| `-d`, `--debug <level>`, `-l`, `--log` | Log level on stderr; also write the debug log file |
+| `--settings <dir>` | Settings directory |
 
-Options combine: `-ml`, `--opt=value`, `-d2`. An unknown option or a bad value
-prints a message to stderr and exits 1; a Java older than 21 or an unsupported
-platform exits 2; an SWT start failure, such as missing GTK libraries, exits 3;
-a quit after an internal error exits 4.
-After `--`, a `+<line>` is a file name.
-
-Without `-m`, a launch hands its files to the instance running on the same
-settings directory and exits 0; any failure opens the files in the launch's own
-window. A file another window holds selects that tab, so an instance holds one
-buffer per file.
+`qcaret --help` prints every option. The user guide's
+[Command line](docs/user-guide.md#command-line) has the full table, the exit
+statuses and the Windows launchers' rules.
 
 ## Settings directory
 
-QCaret keeps its files in the first directory that applies:
-
-| Mode | When | Directory |
-|---|---|---|
-| Explicit | `--settings <dir>` | `<dir>` |
-| Portable | `portable.txt` or `qcaret.conf` exists in the installation directory, the parent of `lib/` | The installation directory |
-| Portable (Linux) | `portable.txt` or `qcaret.conf` exists beside the `bin/qcaret` script, and neither in the installation directory | `bin/` |
-| Per-user | Otherwise | Linux `$XDG_CONFIG_HOME/qcaret` (default `~/.config/qcaret`), Windows `%APPDATA%\QCaret`, macOS `~/Library/Application Support/QCaret` |
-
-Either file selects portable mode whatever it holds, so an empty `qcaret.conf`
-does too. QCaret writes `qcaret.conf` at its first save; an archive never holds
-one, so unpacking a newer archive over a portable folder keeps the settings.
-The macOS bundle is sealed, so portable use there goes through `--settings`.
-
-| File | Contents |
-|---|---|
-| `qcaret.conf` | Settings (Java properties, `version=1`); the keys are in [qcaret-app settings](qcaret-app/docs/settings.md#keys) |
-| `qcaret_session.conf` | The session: each window's tabs and docks, Recent Files, the state of the last 500 files |
-| `recovery/` | Recovery files of unsaved buffers, one directory per running instance |
-| `snapshot/` | Unsaved buffers a quit wrote when Quit without asking is on |
-| `instance.lock`, `instance.endpoint` | Single-instance lock and handoff endpoint |
-| `qcaret_session.lock` | Held by the instance that restores and saves the session |
-| `qcaret_error.flag` | Written by a quit after an internal error; the next start that restores the session skips its windows ([Sessions](docs/user-guide.md#sessions-and-recovery)) |
-| `logs/` | Debug log files |
-| `cache/` | The user guide's copy; with `--settings` or in portable mode, the SWT natives; on Windows, the guide browser's data in `cache\webview2` |
-| `grammars/` | User grammars |
-| `themes/` | Theme files |
-| `replace-backups/` | Original bytes of the files a replace run rewrote |
-
-- In explicit and portable mode on Linux, `user.home` is the settings
-  directory, so GTK's `.swt/trims.prefs` lands there too, and User Guide opens
-  in the system's HTML application, since WebKitGTK writes under the home
-  directory. The one write outside is an empty `~/.config/ibus/bus` from the
-  GTK input method module, unless the Markdown preview uses the Browser
-  renderer: it runs WebKitGTK, which writes under the XDG cache and data
-  directories.
-- On Linux and macOS a launch hands its files over only when the settings
-  directory belongs to the current user and no one else can write it; otherwise
-  every launch opens its own window.
+QCaret keeps its settings, session, recovery files, logs and cache per user
+(Linux `~/.config/qcaret`, Windows `%APPDATA%\QCaret`, macOS
+`~/Library/Application Support/QCaret`), in the installation directory or on
+Linux beside `bin/qcaret` when `portable.txt` or `qcaret.conf` is there, or in
+`--settings <dir>`. The user guide's
+[Settings directory](docs/user-guide.md#settings-directory) has the rules and
+the files.
 
 ## Layout
 
@@ -452,6 +266,7 @@ The macOS bundle is sealed, so portable use there goes through `--settings`.
 | `docker/`, `compose.yaml`, `scripts/` | Container build |
 | `.github/` | CI and CodeQL workflows, the CodeQL configuration, Dependabot and the scripts the CI steps run |
 | `tools/icons.sh` | Renders the application icon from `qcaret-dist/src/icons/*.svg` |
+| `docs/building.md`, `docs/ci.md` | Building, CI and releases |
 | `docs/user-guide.md`, `docs/images/guide/` | The user guide; the build converts it to the page Help > User Guide shows |
 | `tools/screenshots.sh`, `docs/images/` | Writes the light and dark screenshots and the user guide's images under Xvfb from generated mock files. `tools/screenshots.sh installer [<run-id>]` runs separately: it needs `gh` and network, and copies the user guide's Windows setup pages from the `installer-screenshots-windows-x86_64` artifact of a CI run, by default the latest successful one on `main` |
 
@@ -462,5 +277,6 @@ The macOS bundle is sealed, so portable use there goes through `--settings`.
 | `<module>/README.md` | The module's packages, contracts and links to its topic documents under `<module>/docs/` |
 | `qcaret-core/TESTING.md`, `qcaret-app/TESTING.md`, `qcaret-ui-swt/TESTING.md` | Test harness and coverage by class |
 | `docs/user-guide.md` | The user guide |
-| `docs/ci.md` | CI jobs, signing and its setup, releases, dependency checks |
+| `docs/building.md` | Build commands, GUI tests, split gate, coverage, archives, container build |
+| `docs/ci.md` | CI jobs, signing and its setup, releases, package repository, Homebrew tap, WinGet, code scanning, dependency checks |
 | `NOTICE`, `qcaret-dist/src/dist/THIRD-PARTY.txt` | Licenses of shipped components |
