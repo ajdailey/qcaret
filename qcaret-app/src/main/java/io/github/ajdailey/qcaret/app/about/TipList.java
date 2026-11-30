@@ -78,6 +78,11 @@ public final class TipList {
     add(list, UiText.TIP_PRINT_MARKDOWN, CommandId.PRINT_MARKDOWN);
     add(list, UiText.TIP_HEX_VIEW, CommandId.HEX_CYCLE);
     add(list, UiText.TIP_MACROS, CommandId.RECORD_MACRO);
+    add(list, UiText.TIP_FOCUS_REGION, CommandId.FOCUS_NEXT_REGION);
+    add(list, UiText.TIP_KEYBOARD_MENU, null);
+    add(list, UiText.TIP_THEME, CommandId.THEME_SYSTEM);
+    add(list, UiText.TIP_SESSION_FILES, null);
+    add(list, UiText.TIP_CONTROL_CHARS, null);
     return List.copyOf(list);
   }
 

@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.ajdailey.qcaret.app.command.CommandGroup;
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.command.Keymap;
+import io.github.ajdailey.qcaret.app.command.MenuTable;
 import io.github.ajdailey.qcaret.app.command.ShortcutOverrides;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import java.util.ArrayList;
@@ -42,6 +44,9 @@ class TipListTest {
     assertTrue(
         TipList.text(goToSymbol, Keymap.defaults(true, false))
             .startsWith("Search > Go to Symbol (Cmd+R) lists"));
+    assertTrue(
+        TipList.text(indexOf(UiText.TIP_FOCUS_REGION), Keymap.defaults(false, true))
+            .startsWith("Window > Focus Next Region (F6) moves"));
   }
 
   @Test
@@ -135,5 +140,105 @@ class TipListTest {
       assertTrue(tip.text().name().startsWith("TIP_"), tip.text().name());
     }
     assertTrue(TipList.size() >= 30, "tips: " + TipList.size());
+  }
+
+  /** Returns the command's menu-bar path, such as {@code View > Compare > Compare Documents}. */
+  private static String menuPath(CommandId command) {
+    String path = command.group().title() + " > ";
+    if (command.submenu() != null) {
+      path += command.submenu().replace("&", "") + " > ";
+    }
+    return path + command.title();
+  }
+
+  @Test
+  void everyTipNamesItsCommandsMenuPathBeforeTheKey() {
+    for (int i = 0; i < TipList.size(); i++) {
+      TipList.Tip tip = TipList.tip(i);
+      if (tip.command() == null) {
+        continue;
+      }
+      assertTrue(
+          MenuTable.commands(tip.command().group(), Set.of()).contains(tip.command()),
+          tip.text().name());
+      String named =
+          MenuTable.APP_MENU_COMMANDS.contains(tip.command())
+              ? tip.command().title()
+              : menuPath(tip.command());
+      assertTrue(tip.text().text().contains(named + "%s"), tip.text().name() + " names " + named);
+    }
+  }
+
+  @Test
+  void everyMenuPathInATipResolves() {
+    List<String> menus = new ArrayList<String>();
+    List<String> paths = new ArrayList<String>();
+    for (CommandGroup group : CommandGroup.values()) {
+      if (group.menu()) {
+        menus.add(group.title() + " > ");
+        for (CommandId command : MenuTable.commands(group, Set.of())) {
+          paths.add(menuPath(command));
+        }
+      }
+    }
+    int named = 0;
+    int withMenuCommand = 0;
+    for (int i = 0; i < TipList.size(); i++) {
+      CommandId command = TipList.tip(i).command();
+      if (command != null && !MenuTable.APP_MENU_COMMANDS.contains(command)) {
+        withMenuCommand++;
+      }
+      String text = TipList.tip(i).text().text();
+      int at = 0;
+      while (at < text.length()) {
+        int end = at + 1;
+        if (startsMenuPath(text, at, menus)) {
+          end = resolvedEnd(text, at, paths);
+          assertTrue(end > at, TipList.tip(i).text().name() + ": " + text.substring(at));
+          named++;
+        }
+        at = end;
+      }
+    }
+    assertTrue(named >= withMenuCommand, "paths: " + named);
+  }
+
+  private static boolean startsMenuPath(String text, int at, List<String> menus) {
+    if (at > 0 && Character.isLetter(text.charAt(at - 1))) {
+      return false;
+    }
+    for (String menu : menus) {
+      if (text.startsWith(menu, at)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Returns the end of the longest menu path at {@code at} that ends the name: the text ends there
+   * or goes on with neither a letter nor a space and a capitalized word, so {@code File > Open}
+   * does not resolve {@code File > Open Bytes}.
+   */
+  private static int resolvedEnd(String text, int at, List<String> paths) {
+    int best = -1;
+    for (String path : paths) {
+      int end = at + path.length();
+      if (text.startsWith(path, at) && endsName(text, end)) {
+        best = Math.max(best, end);
+      }
+    }
+    return best;
+  }
+
+  private static boolean endsName(String text, int end) {
+    if (end == text.length()) {
+      return true;
+    }
+    char next = text.charAt(end);
+    if (Character.isLetter(next)) {
+      return false;
+    }
+    return next != ' ' || end + 1 == text.length() || !Character.isUpperCase(text.charAt(end + 1));
   }
 }

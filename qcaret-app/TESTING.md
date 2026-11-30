@@ -95,7 +95,7 @@ permission skip where the user writes every file.
 | `ChecksumFilesTest` | A checksum list's Save As replacing the target, and refused onto a held lock file, into a folder a rename holds or onto a path rejected by its text; Generate from Files over several folders verified from the offered folder; a file under a folder without search permission unreadable; an absolute local name verified and a UNC name off the list's share unreadable on Windows; a FIFO unreadable on POSIX |
 | `ChecksumSaveOverTabTest` | A checksum list saved over a file open through a link, with polling off: a clean tab in this window reloading, a dirty one in another window asked |
 | `TipOfTheDayTest` | The menu command showing and advancing the tip, raising an open dialog, wrapping, a saved index past the list, the check box; the startup show off by default, after the restore, the recovery dialog and a modal dialog, and none when turned off meanwhile |
-| `TipListTest` | Each tip's key from the platform keymap and the user's overrides, none for an unbound command, distinct tips |
+| `TipListTest` | Each tip's key from the platform keymap and the user's overrides, none for an unbound command, distinct tips; each tip's command in its menu with its menu path before the key, and every menu path a tip names resolving to a menu-bar command |
 | `ZoomCommandsTest` | The editor and preview zooms apart, a step back to the drawn size clearing it, each pane's limits, a wheel turn zooming the pane under it, a preview taking the zoom when shown and on a change |
 
 ### Documents

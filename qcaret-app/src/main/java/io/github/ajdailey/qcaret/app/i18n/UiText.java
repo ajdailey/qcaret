@@ -681,6 +681,16 @@ public enum UiText {
   TIP_HEX_VIEW,
   /** A tip; takes {@link #TIP_KEY} formatted, or empty. */
   TIP_MACROS,
+  /** A tip; takes {@link #TIP_KEY} formatted, or empty. */
+  TIP_FOCUS_REGION,
+  /** A tip without a key. */
+  TIP_KEYBOARD_MENU,
+  /** A tip; takes {@link #TIP_KEY} formatted, or empty. */
+  TIP_THEME,
+  /** A tip without a key. */
+  TIP_SESSION_FILES,
+  /** A tip without a key. */
+  TIP_CONTROL_CHARS,
   /** Command label. */
   COMMAND_SHOW_LOG,
   /** Command label. */
