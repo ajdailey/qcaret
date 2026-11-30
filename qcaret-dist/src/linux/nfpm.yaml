@@ -13,9 +13,13 @@ vendor: QCaret
 homepage: https://github.com/ajdailey/qcaret
 license: Apache-2.0
 description: |-
-  Programmer's text editor
-  QCaret is a cross-platform programmer's text editor with syntax
-  highlighting, search and replace across files, and file compare.
+  Cross-platform programmer's text editor for source code, Markdown, XML and JSON
+  QCaret is a free, open-source programmer's text editor for Windows, macOS and
+  Linux. It edits with multiple carets and column selections, searches folders
+  with HyperSearch and replaces in the results, shows a Markdown preview beside
+  the source, formats and checks XML and JSON, compares documents, records
+  macros, and restores unsaved edits after a crash. It runs locally, with no
+  account, no telemetry and no automatic network calls.
 mtime: "@MTIME@"
 umask: 0o022
 overrides:

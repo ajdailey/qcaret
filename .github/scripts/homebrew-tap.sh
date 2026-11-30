@@ -11,7 +11,7 @@ set -euo pipefail
 # Per app.
 app=qcaret
 name=QCaret
-desc="Programmer's text editor"
+desc="Cross-platform programmer's text editor for source code, Markdown, XML and JSON"
 bundle_id=io.github.ajdailey.qcaret
 settings_dir=QCaret
 

@@ -11,7 +11,7 @@
     <packaging>pom</packaging>
 
     <name>QCaret</name>
-    <description>Cross-platform programmer's text editor</description>
+    <description>Cross-platform programmer's text editor for source code, Markdown, XML and JSON</description>
 
     <licenses>
         <license>

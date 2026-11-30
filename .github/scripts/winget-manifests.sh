@@ -133,8 +133,8 @@ PackageUrl: https://github.com/$repo
 License: Apache-2.0
 LicenseUrl: https://github.com/$repo/blob/main/LICENSE
 Copyright: Copyright 2026 Adam Dailey
-ShortDescription: Cross-platform programmer's text editor
-Description: QCaret is a programmer's text editor in Java 21 and SWT, with multi-caret editing, HyperSearch, Markdown preview, XML and JSON formatting, and crash recovery. It has no telemetry or account, never checks for updates on its own, and needs no network to run.
+ShortDescription: Cross-platform programmer's text editor for source code, Markdown, XML and JSON
+Description: QCaret is a free, open-source programmer's text editor for Windows, macOS and Linux. It edits with multiple carets and column selections, searches folders with HyperSearch and replaces in the results, shows a Markdown preview beside the source, formats and checks XML and JSON, compares documents, records macros, and restores unsaved edits after a crash. It runs locally, with no account, no telemetry and no automatic network calls.
 Moniker: $app
 Tags:
 - code-editor
