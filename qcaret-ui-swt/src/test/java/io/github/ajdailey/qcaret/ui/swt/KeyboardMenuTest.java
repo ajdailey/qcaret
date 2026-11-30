@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.KeyboardMenu;
 import io.github.ajdailey.qcaret.ui.swt.platform.RunningPlatform;
@@ -89,10 +90,14 @@ class KeyboardMenuTest {
   }
 
   @Test
-  void placeRequestsAPointSixPointsLowerOnCocoaOnly() {
+  void placeRequestsAPointLowerByTheMacOsRiseOnCocoaOnly() {
     Event event = new Event();
     KeyboardMenu.place(event, new Point(40, 70));
-    int rise = RunningPlatform.COCOA ? 6 : 0;
+    int rise = 0;
+    if (RunningPlatform.COCOA) {
+      int version = OsTraits.current().macMajorVersion();
+      rise = version > 0 && version <= 15 ? 6 : 1;
+    }
     assertEquals(new Point(40, 70 + rise), new Point(event.x, event.y));
   }
 

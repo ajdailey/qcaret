@@ -276,17 +276,26 @@ the event's point; the editor's `MenuDetect` listener shows `EditorMenu` at
 `EditorPane.menuLocation`. SWT adds its own `AXShowMenu` after the action's, so
 the action list names it twice on each.
 
-AppKit shows a pop-up menu's top above the point SWT requests: 6 pt on the
-macOS 15 runners for a plain shell, 34 pt for the editor and 35.5 pt for the
-preview in the app on macOS 27 (G2). Each
+AppKit shows a pop-up menu's first item above the point SWT requests. Each
 keyboard menu requests `MenuBehavior.popupLocation` of the point its top
-belongs at: `KeyboardMenu.place` for the tab strip, the Workspace Browser, Bookmarks,
-Search Results and the hex view; `EditorPane.menuLocation` for the editor; and
-a `MenuDetect` listener on the preview, which passes `StyledText`'s point
-through `place`. `CocoaMenuBehavior` moves the point down by `POPUP_RISE`
-(6 pt); the other platforms return it unchanged. macOS can add a system row
-above QCaret's items, such as Ask Siri (about 33 pt on macOS 27, G2), so
-QCaret's first item, not the panel's top, sits below the caret line.
+belongs at: `KeyboardMenu.place` for the tab strip, the Workspace Browser,
+Bookmarks, Search Results and the hex view; `EditorPane.menuLocation` for the
+editor; and a `MenuDetect` listener on the preview, which passes
+`StyledText`'s point through `place`. `CocoaMenuBehavior` moves the point down
+by `POPUP_RISE`, chosen once from `OsTraits.macMajorVersion`; the other
+platforms return it unchanged:
+
+| macOS | `POPUP_RISE` | Measured |
+|---|---|---|
+| through 15 (`RISE_THROUGH_15`) | 6 pt | 6 pt on the macOS 15 runners for a plain shell, the editor and the Basic preview |
+| 26 and later (`RISE_FROM_26`) | 1 pt | about 1 pt for the editor and Search Results on macOS 27 (G2); macOS 26 not measured |
+
+A major version from 16 to 25, which a JVM built against an older SDK reads
+on macOS 26 and later, and one that does not parse take 1 pt. On macOS 27
+AppKit adds a native Ask Siri row, about 33 pt tall, above QCaret's items, so
+the panel's top shows 34 pt above the requested point for the editor and
+35.5 pt for the preview (G2); the rise is measured to QCaret's first item, not
+the panel's top.
 
 ### Editor context menu
 

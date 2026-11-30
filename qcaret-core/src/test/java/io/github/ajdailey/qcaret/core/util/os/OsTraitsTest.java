@@ -126,6 +126,21 @@ class OsTraitsTest {
   }
 
   @Test
+  void theMacMajorVersionIsTheDigitsBeforeTheFirstDot() {
+    assertEquals(15, MacTraits.majorVersion("15.8.2"));
+    assertEquals(27, MacTraits.majorVersion("27.2.1"));
+    assertEquals(26, MacTraits.majorVersion("26"));
+    assertEquals(16, MacTraits.majorVersion("16.0"));
+    assertEquals(10, MacTraits.majorVersion("10.16"));
+    assertEquals(0, MacTraits.majorVersion(""));
+    assertEquals(0, MacTraits.majorVersion("unknown"));
+    assertEquals(0, MacTraits.majorVersion(null));
+    assertEquals(MacTraits.majorVersion(System.getProperty("os.version")), MAC.macMajorVersion());
+    assertEquals(0, WINDOWS.macMajorVersion());
+    assertEquals(0, LINUX.macMajorVersion());
+  }
+
+  @Test
   void perUserSettingsFollowTheSystem(@TempDir Path temp) {
     Path home = temp.resolve("home");
     Path xdg = temp.resolve("xdg");

@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt.platform;
 
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.command.MenuTable;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -18,15 +19,25 @@ import org.eclipse.swt.widgets.Shell;
 /**
  * Menus on cocoa: no menu images, the main menus on tool windows, and the system's application
  * menu, where About, Preferences and Quit run in the window activated last. Hide, Hide Others and
- * Show All stay native. A pop-up menu's requested point moves down by {@link #POPUP_RISE}.
+ * Show All stay native. A pop-up menu's requested point moves down by {@link #POPUP_RISE}, chosen
+ * once by macOS version.
  */
 final class CocoaMenuBehavior implements MenuBehavior {
   /**
-   * How far above the requested point AppKit's {@code popUpContextMenu} shows a menu's top, in
-   * points: 6 on the macOS 15 runners for a plain shell's canvas, an editor and the Basic preview,
-   * measured from the menu's window frame.
+   * How far above the requested point AppKit's {@code popUpContextMenu} shows a menu's first item
+   * through macOS 15, in points: 6 on the macOS 15 runners for a plain shell's canvas, an editor
+   * and the Basic preview, measured from the menu's window frame.
    */
-  static final int POPUP_RISE = 6;
+  static final int RISE_THROUGH_15 = 6;
+
+  /**
+   * The rise from macOS 26, in points: about 1 on macOS 27, measured to the first item below
+   * AppKit's Ask Siri row. macOS 26 is not measured.
+   */
+  static final int RISE_FROM_26 = 1;
+
+  /** This system's rise, from {@link #riseFor} of the OS seam's macOS major version. */
+  static final int POPUP_RISE = riseFor(OsTraits.current().macMajorVersion());
 
   /** The application-menu items QCaret runs: About, Preferences and Quit. */
   private static final Set<Integer> APP_MENU_IDS =
@@ -133,6 +144,18 @@ final class CocoaMenuBehavior implements MenuBehavior {
   @Override
   public void showReason(MenuItem item, String label, String reason) {
     item.setToolTipText(reason);
+  }
+
+  /**
+   * Returns the rise for a macOS major version: {@link #RISE_THROUGH_15} through 15, else {@link
+   * #RISE_FROM_26}. 16 to 25 are the versions an older SDK reads on macOS 26 and later, and 0, a
+   * version that did not parse, takes the newest value.
+   *
+   * @param macMajorVersion the major version, or 0
+   * @return the rise in points
+   */
+  static int riseFor(int macMajorVersion) {
+    return macMajorVersion > 0 && macMajorVersion <= 15 ? RISE_THROUGH_15 : RISE_FROM_26;
   }
 
   @Override

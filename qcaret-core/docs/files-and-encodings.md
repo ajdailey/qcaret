@@ -276,6 +276,7 @@ system's answers from `OsTraits.of(name)`.
 | `deviceNames` | `SafePaths.checkNewName` and its device-form check, `ChecksumCheck.file` | `WindowsDeviceNames`: refuses a new name ending in a dot or space, a device path, a UNC entry off the list's share | `FileNames`: refuses nothing | `FileNames` |
 | `userSettings` | `SettingsLocation` per-user mode | `%APPDATA%\QCaret` | `~/Library/Application Support/QCaret` | `$XDG_CONFIG_HOME/qcaret`, else `~/.config/qcaret` |
 | `launcherDirectory` | `SettingsLocation` portable marker beside `bin/qcaret` | null | null | `<qcaret.home>/bin` |
+| `macMajorVersion` | `CocoaMenuBehavior.POPUP_RISE` | 0 | the major version in `os.version`, read once; 0 where it does not parse | 0 |
 | `fileConfinement` | `PlatformSetup`, `SettingsLocation.embedsGuide` | `WindowsFileConfinement`: WebView2's data in `<settings>\cache\webview2` | `MacFileConfinement`: nothing moves | `LinuxFileConfinement`: in explicit and portable mode `user.home` moves to the settings directory and the guide opens outside the process |
 | `foregroundRights` | `Launcher.handOff`, before the handoff | `WindowsForegroundRights`: user32 `AllowSetForegroundWindow(ASFW_ANY)` through `java.lang.foreign` by reflection, linked at the first call | `NoForegroundRights`: nothing | `NoForegroundRights` |
 | `fontDirectories` | `FontFiles.installedFamilies` | `%WINDIR%\Fonts`, `%LOCALAPPDATA%\Microsoft\Windows\Fonts` | `/System/Library/Fonts`, `/Library/Fonts`, `~/Library/Fonts` | `~/.fonts`, the XDG data `fonts` folders |

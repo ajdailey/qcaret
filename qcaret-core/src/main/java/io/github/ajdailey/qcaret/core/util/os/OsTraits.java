@@ -108,6 +108,15 @@ public interface OsTraits {
   Path launcherDirectory(Path home);
 
   /**
+   * Returns the macOS major version from {@code os.version}, read once: 15 for {@code 15.8.2}. A
+   * JVM linked against an SDK older than macOS 26 reads {@code 16.0} on macOS 26 and later, and
+   * {@code 10.16} on macOS 11 to 15.
+   *
+   * @return the major version on macOS, 0 where it does not parse and on Windows and Linux
+   */
+  int macMajorVersion();
+
+  /**
    * Returns where the toolkit and the embedded browser keep their files.
    *
    * @return the system's {@link FileConfinement}

@@ -127,8 +127,8 @@ public interface MenuBehavior {
 
   /**
    * Returns the point to pass {@code Menu.setLocation} so a pop-up menu's top left shows at a
-   * point. AppKit shows a pop-up menu's top {@link CocoaMenuBehavior#POPUP_RISE} pt above the
-   * requested point, so on cocoa the point moves down by that much; elsewhere it is the point
+   * point. AppKit shows a pop-up menu's first item {@link CocoaMenuBehavior#POPUP_RISE} pt above
+   * the requested point, so on cocoa the point moves down by that much; elsewhere it is the point
    * itself. The difference is a translation, the same for every point.
    *
    * @param top where the menu's top left shows, in display coordinates
