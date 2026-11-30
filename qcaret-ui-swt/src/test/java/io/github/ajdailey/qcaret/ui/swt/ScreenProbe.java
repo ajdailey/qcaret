@@ -3,6 +3,8 @@ package io.github.ajdailey.qcaret.ui.swt;
 import java.time.Duration;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.events.PaintEvent;
+import org.eclipse.swt.events.PaintListener;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
@@ -19,10 +21,10 @@ import org.junit.jupiter.api.Assumptions;
 
 /**
  * Checks, before a test reads screen pixels, that the screen shows the test window: a probe child
- * of a known color, placed above the shell's other children, must read back through {@code
- * GC.copyArea} from the Display. It reads another color where a window covers the shell (the {@code
- * windows-11-arm} runner shows Windows' first-run screen over the desktop) and on GTK 4, where the
- * copy reads white. The probe does not raise the shell.
+ * filled with a known color by its paint listener, placed above the shell's other children, must
+ * read back through {@code GC.copyArea} from the Display. It reads another color where a window
+ * covers the shell (the {@code windows-11-arm} runner shows Windows' first-run screen over the
+ * desktop) and on GTK 4, where the copy reads white. The probe does not raise the shell.
  */
 final class ScreenProbe {
   static final RGB PROBE = new RGB(0x12, 0x9a, 0x56);
@@ -52,14 +54,23 @@ final class ScreenProbe {
   /** As {@link #shows(Shell, int, int)}; leaves the last color read in {@code seen[0]}. */
   private static boolean read(final Shell shell, int x, int y, final RGB[] seen) {
     final Display display = shell.getDisplay();
-    Composite probe = new Composite(shell, SWT.NONE);
+    final Composite probe = new Composite(shell, SWT.NONE);
     if (shell.getLayout() instanceof GridLayout) {
       GridData excluded = new GridData();
       excluded.exclude = true;
       probe.setLayoutData(excluded);
     }
     try {
-      probe.setBackground(new Color(PROBE));
+      final Color color = new Color(PROBE);
+      probe.setBackground(color);
+      probe.addPaintListener(
+          new PaintListener() {
+            @Override
+            public void paintControl(PaintEvent e) {
+              e.gc.setBackground(color);
+              e.gc.fillRectangle(probe.getClientArea());
+            }
+          });
       probe.setBounds(x, y, SIZE, SIZE);
       probe.moveAbove(null);
       final Point center = probe.toDisplay(SIZE / 2, SIZE / 2);

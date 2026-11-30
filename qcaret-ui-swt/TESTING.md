@@ -34,14 +34,14 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   `MarkdownPaneBlocksTest` case on `windows-2025`). A pixel check skips when no
   print succeeds.
 - A test that reads screen pixels calls `ScreenProbe.assumeShows` first: a
-  probe child of a known color must read back through `GC.copyArea`, or the
-  test aborts with the platform, the color read at the probe point, the
-  shell's bounds and whether it is active in the reason. A covering window (the
-  `windows-11-arm` runner's first-run screen) and GTK 4 fail the read. A print
-  read checks a known color in the image with `ScreenProbe.assumeDrawn`.
-  `ScreenProbeTest` opens a covering shell on GTK 3 only: on win32 the probe
-  reads through a covering shell. Screenshot-only copies are
-  unguarded.
+  probe child that fills itself with a known color in a Paint listener must
+  read back through `GC.copyArea`, or the test aborts with the platform, the
+  color read at the probe point, the shell's bounds and whether it is active
+  in the reason. A covering window (the `windows-11-arm` runner's first-run
+  screen) and GTK 4 fail the read. A print read checks a known color in the
+  image with `ScreenProbe.assumeDrawn`. `ScreenProbeTest` opens a covering
+  shell on GTK 3 only: on win32 the probe reads through a covering shell.
+  Screenshot-only copies are unguarded.
 - A pixel check reads its image through `Pixels.read`, which takes the image at
   the control's monitor zoom and keeps the first device pixel of each logical
   pixel, so coordinates stay logical and colors exact at 200 %. On cocoa
