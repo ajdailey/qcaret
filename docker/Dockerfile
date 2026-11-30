@@ -13,15 +13,17 @@ FROM eclipse-temurin:21.0.13.1_2-jdk-noble@sha256:4dea56dcfa1a89832caf1ffe082c49
 # libwebkit2gtk-4.1-0: SWT's Browser, so the Browser preview and user guide
 # tests run. libgtk-4-1: the experimental GTK 4 run. jq: sbom-components.sh.
 # x11-utils: xprop and xwininfo for the window stacking and icon tests.
+# xz-utils: tar unpacks the llvm-mingw archive that builds qcaret.exe.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      git unzip jq xvfb xauth x11-utils libgtk-3-0t64 libgtk-4-1 \
+      git unzip jq xvfb xauth x11-utils xz-utils libgtk-3-0t64 libgtk-4-1 \
       libwebkit2gtk-4.1-0 fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/*
 
 # World-writable so the container can run as the caller's uid. MAVEN_USER_HOME
 # holds the wrapper's Maven and the repository, .cache/qcaret-build the JDK
-# archives and tools dist.xml downloads; compose.yaml backs each with a named
+# archives and tools dist.xml downloads and the unpacked llvm-mingw;
+# compose.yaml backs each with a named
 # volume, which takes the directory's mode on any mount while empty.
 ENV HOME=/opt/qcaret \
     MAVEN_USER_HOME=/opt/qcaret/.m2

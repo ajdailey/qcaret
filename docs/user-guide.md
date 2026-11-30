@@ -252,9 +252,8 @@ x86_64 (the non-ASCII text has a CJK char in every line):
 The launchers set the maximum heap to half of the physical memory. To raise it,
 run the jar with the bundle's runtime:
 `runtime/bin/java --enable-native-access=ALL-UNNAMED -Xmx8g -jar lib/qcaret.jar`.
-On Windows add `-Xmx8g` as a line in `qcaret.l4j.ini` next to `qcaret.exe`;
-`qcaret.cmd` does not read that file, so replace `-XX:MaxRAMPercentage=50` in
-`qcaret.cmd` with `-Xmx8g`. On
+On Windows replace `-XX:MaxRAMPercentage=50` in `qcaret.cmd` with `-Xmx8g`
+and start QCaret through `qcaret.cmd`; `qcaret.exe` reads no options file. On
 macOS the runtime and jar sit inside the bundle, and `-XstartOnFirstThread` is
 required, since without it QCaret restarts Java and drops `-Xmx8g` (not run on
 macOS):
@@ -1410,7 +1409,8 @@ the settings folder, the file that identifies the running instance,
 `owner.lock` it holds under `recovery`.
 
 File associations: on Linux run `bin/install-desktop-entry`; on Windows run
-`register-associations.cmd`; the macOS bundle declares its document types itself.
+the portable zip's `register-associations.cmd`; the macOS bundle declares its
+document types itself.
 
 ## Menus
 
@@ -1669,9 +1669,11 @@ qcaret +120:8 src/Mock.java -r notes.txt
 ```
 
 On Windows `qcaret` is `qcaret.exe`, or `qcaret.cmd` where Windows blocks the
-`.exe`. Both exit 0 once Java starts, so the exit statuses above reach only
-`java -jar` and `bin/qcaret`, and both print `-h`, `-v` and error messages only
-when the output is redirected or piped, as in `qcaret.cmd -v | more`.
+`.exe`. `qcaret.exe` runs QCaret in its own process and exits with the statuses
+above; a batch file that runs it waits until QCaret closes, unless the launch
+hands its files to a running QCaret, and `start "" qcaret.exe` returns at once.
+`qcaret.cmd` exits 0 once Java starts. Both print `-h`, `-v` and error messages
+only when the output is redirected or piped, as in `qcaret.cmd -v | more`.
 `qcaret.cmd` passes a file name dropped on it or typed after it as given,
 including `&`, `^`, `%` and `!`, and runs nothing in it, so dropping files on it
 is safe. A program that passes an unquoted `|`, `<` or `>` to `qcaret.cmd` has
@@ -1687,18 +1689,19 @@ programs, such as a Japanese name on an English system:
 
 | Launch | Result |
 |---|---|
-| Dropped on `qcaret.cmd`, or passed to it by a program or shortcut | Opens |
-| Typed after `qcaret.cmd` at a command prompt | Opens under console code page 65001 (`chcp 65001`) |
-| `qcaret.exe`, quoted, as Open with passes it | Not opened; a message names it with `?` in place of the characters |
-| `qcaret.exe`, unquoted, as a drop passes it | Java reads `?` as a wildcard: no file named at that launch opens, and a message names the pattern |
+| Dropped on `qcaret.exe` or `qcaret.cmd`, or passed to either by a program or shortcut | Opens |
+| Typed after `qcaret.exe` at a command prompt | Opens |
+| Typed after `qcaret.cmd` at a command prompt | Opens under console code page 65001 (`chcp 65001`); under another code page, not opened, and a message names it with `?` in place of the characters |
+| `java -jar qcaret.jar`, quoted | Not opened; a message names it with `?` in place of the characters |
+| `java -jar qcaret.jar`, unquoted | Java reads `?` as a wildcard: no file named at that launch opens, and a message names the pattern |
 
-Open such a file from File > Open or through `qcaret.cmd`. While QCaret runs,
-a launch with that message opens its own window beside the running one.
-`qcaret.exe` also turns some characters into a look-alike: a fullwidth a
-(U+FF41) arrives as `a` and a dotless i (U+0131) as `i`, so such a name can open
-a different file, and a fullwidth quote (U+FF02) arrives as `"`, which splits
-the name into several arguments. Neither launcher starts from a folder whose path holds `;` or
-characters outside the code page.
+While QCaret runs, a launch with that message opens its own window beside the
+running one. Neither launcher starts from a folder whose path holds `;`.
+Neither starts QCaret from a folder whose path holds characters outside the
+code page, such as a profile folder with a Japanese user name on an English
+system: Java 21 does not start its runtime from such a folder, and does not
+load QCaret's native libraries from it, with or without the folder's 8.3 short
+name. Install QCaret in a folder whose path the code page can represent.
 
 To give QCaret more heap for large files, see [Large files](#large-files).
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds `clean package -Pall-targets -DskipTests` twice and compares the
 # SHA-256 of every file in dist/ (archives, disk images, installers and
-# packages), qcaret.jar, qcaret.exe and every module jar. The second build runs
+# packages), qcaret.jar, both qcaret.exe builds and every module jar. The second build runs
 # under another time zone, umask and locale (C, against the caller's). Prints one line per file and exits 1 if any differs. Run from
 # the repository root on an x86-64 Linux host; extra arguments go to Maven.
 set -euo pipefail
@@ -17,7 +17,7 @@ build() {
     -Dqcaret.dist.dir="$work/dist$n" "$@"
   {
     (cd "$work/dist$n" && sha256sum -- *) | sed 's|  |  dist/|'
-    sha256sum -- */target/*.jar qcaret-dist/target/qcaret.exe
+    sha256sum -- */target/*.jar qcaret-dist/target/launcher/*/qcaret.exe
   } | LC_ALL=C sort -k 2 > "$work/sha256-$n.txt"
 }
 

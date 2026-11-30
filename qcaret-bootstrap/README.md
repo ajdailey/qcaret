@@ -25,8 +25,12 @@ then:
    over the target's SWT fragment and the application jars, makes it the
    context class loader, and runs `io.github.ajdailey.qcaret.launcher.Main`.
 
-`qcaret.home` is the parent of `lib/` when the jar sits in one, else the jar's
-directory. Exit status 3 means the natives could not be prepared.
+`Boot` locates `qcaret.jar` through its own code source and never reads
+`java.class.path`, so it runs under any class loader over the jar: the
+application class loader under `java -jar` and `qcaret.cmd`, and the
+`URLClassLoader` that `qcaret.exe` builds. `qcaret.home` is the parent of `lib/`
+when the jar sits in one, else the jar's directory. Exit status 3 means the
+natives could not be prepared.
 
 ## Universal jar
 

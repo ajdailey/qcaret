@@ -2,8 +2,8 @@
 <!-- Assembles the universal jar and zip and the per-target bundles. Run by
      maven-antrun-plugin from qcaret-dist/pom.xml, which supplies the staged
      jars and every property used here. The archives need a Linux x86_64 build
-     host (tar, jlink, jmod, rcodesign); with qcaret.archives false only
-     qcaret.jar is built. -->
+     host (tar, jlink, jmod, rcodesign, llvm-mingw); with qcaret.archives false
+     or qcaret.archives.skip true only qcaret.jar is built. -->
 <project name="qcaret-dist" default="all" xmlns:if="ant:if" xmlns:unless="ant:unless"
     xmlns:rcmp="antlib:org.apache.tools.ant.types.resources.comparators">
 
@@ -39,6 +39,15 @@
       location="${build}/tools/apple-codesign-0.29.0-x86_64-unknown-linux-musl/rcodesign"/>
   <!-- nfpm writes the .deb and .rpm; makensis, from Ubuntu 24.04's nsis and
        nsis-common packages, the Windows installers. -->
+  <!-- llvm-mingw cross-compiles qcaret.exe for both Windows targets. It is
+       unpacked once into the cache, in a folder named for its version and
+       SHA-256. -->
+  <property name="llvm-mingw.version" value="20261104"/>
+  <property name="llvm-mingw.archive" value="llvm-mingw-${llvm-mingw.version}-ucrt-ubuntu-22.04-x86_64.tar.xz"/>
+  <property name="llvm-mingw.sha256" value="919380403de87dca3c581c2053230cd298af5e891286628ba0613b7fed370926"/>
+  <property name="llvm-mingw.url" value="https://github.com/mstorsjo/llvm-mingw/releases/download/${llvm-mingw.version}"/>
+  <property name="llvm-mingw"
+      location="${qcaret.cache.dir}/llvm-mingw-${llvm-mingw.version}-${llvm-mingw.sha256}"/>
   <property name="nfpm.archive" value="nfpm_2.48.0_Linux_x86_64.tar.gz"/>
   <property name="nfpm.sha256" value="6d7f9a28b2f397934403950fcbba83f598b08d02edbe79a0815b3b4897341750"/>
   <property name="nfpm.url" value="https://github.com/goreleaser/nfpm/releases/download/v2.48.0"/>
@@ -138,25 +147,113 @@ natives.macos-aarch64=${natives.macos-aarch64}
 
   <target name="archives">
     <condition property="archives">
-      <istrue value="${qcaret.archives}"/>
+      <and>
+        <istrue value="${qcaret.archives}"/>
+        <isfalse value="${qcaret.archives.skip}"/>
+      </and>
     </condition>
   </target>
 
-  <!-- launch4j's ld stamps qcaret.exe with the link time and runs inside
-       Maven, where SOURCE_DATE_EPOCH cannot be set; PeTimestamp writes the
-       build instant and checksum that ld writes with it set. With
-       qcaret.sign set, that command then signs it, before any archive or
-       setup takes it. -->
+  <!-- qcaret.exe for each Windows target in ${build}/launcher/<target>/. -->
   <target name="exe" depends="archives" if="archives">
-    <exec executable="${java.home}/bin/java" failonerror="true">
-      <arg file="${basedir}/src/build/PeTimestamp.java"/>
-      <arg file="${build}/qcaret.exe"/>
-      <arg value="${project.build.outputTimestamp}"/>
-    </exec>
-    <exec if:set="qcaret.sign" executable="${qcaret.sign}" failonerror="true">
-      <arg file="${build}/qcaret.exe"/>
-    </exec>
+    <fetch url="${llvm-mingw.url}" name="${llvm-mingw.archive}" sha256="${llvm-mingw.sha256}"/>
+    <unpack-llvm-mingw/>
+    <echo file="${build}/launcher/version.h" encoding="UTF-8">#define QCARET_VERSION "${project.version}"
+#define QCARET_VERSION_NUMBERS ${parsedVersion.majorVersion},${parsedVersion.minorVersion},${parsedVersion.incrementalVersion},0
+</echo>
+    <launcher arch="x86_64" target="windows-x86_64"/>
+    <launcher arch="aarch64" target="windows-aarch64"/>
   </target>
+
+  <!-- Unpacks llvm-mingw into ${llvm-mingw} unless .complete is there. The
+       unpack goes to a temporary folder in the cache, which gets .complete
+       last and is then renamed, so a build that stops part way, or runs
+       beside another, never leaves a partial toolchain under that name. -->
+  <macrodef name="unpack-llvm-mingw">
+    <sequential>
+      <local name="unpacked"/>
+      <available file="${llvm-mingw}/.complete" property="unpacked"/>
+      <local name="part"/>
+      <tempfile unless:set="unpacked" property="part" destdir="${qcaret.cache.dir}"
+          prefix="llvm-mingw-" suffix=".part"/>
+      <sequential unless:set="unpacked">
+        <mkdir dir="${part}"/>
+        <exec executable="tar" failonerror="true">
+          <arg value="-xJf"/>
+          <arg file="${qcaret.cache.dir}/${llvm-mingw.archive}"/>
+          <arg value="-C"/>
+          <arg file="${part}"/>
+          <arg value="--strip-components=1"/>
+        </exec>
+        <touch file="${part}/.complete"/>
+        <!-- A folder without .complete is a leftover; one with it is a
+             parallel build's copy. -->
+        <local name="stale"/>
+        <condition property="stale">
+          <and>
+            <available file="${llvm-mingw}" type="dir"/>
+            <not><available file="${llvm-mingw}/.complete"/></not>
+          </and>
+        </condition>
+        <delete if:set="stale" dir="${llvm-mingw}"/>
+        <!-- Fails when a parallel build renamed its copy first. -->
+        <exec executable="mv" failonerror="false">
+          <arg value="-T"/>
+          <arg file="${part}"/>
+          <arg file="${llvm-mingw}"/>
+        </exec>
+        <delete dir="${part}"/>
+      </sequential>
+      <fail message="${llvm-mingw} has no .complete after unpacking.">
+        <condition><not><available file="${llvm-mingw}/.complete"/></not></condition>
+      </fail>
+    </sequential>
+  </macrodef>
+
+  <!-- Compiles src/windows/launcher with llvm-mingw for one target. jni.h
+       comes from the build JDK and jni_md.h from the launcher source. lld
+       writes no time stamp (no-insert-timestamp); PeTimestamp then writes
+       the build instant and the PE checksum. With qcaret.sign set, that
+       command then signs the exe, before any archive or setup takes it. -->
+  <macrodef name="launcher">
+    <attribute name="arch"/>
+    <attribute name="target"/>
+    <sequential>
+      <local name="dir"/>
+      <property name="dir" location="${build}/launcher/@{target}"/>
+      <mkdir dir="${dir}"/>
+      <exec executable="${llvm-mingw}/bin/@{arch}-w64-mingw32-windres" failonerror="true">
+        <arg value="-I"/>
+        <arg file="${build}/launcher"/>
+        <arg value="-I"/>
+        <arg file="${basedir}/src/icons"/>
+        <arg file="${basedir}/src/windows/launcher/qcaret.rc"/>
+        <arg value="-O"/>
+        <arg value="coff"/>
+        <arg value="-o"/>
+        <arg file="${dir}/qcaret.res.o"/>
+      </exec>
+      <exec executable="${llvm-mingw}/bin/@{arch}-w64-mingw32-clang" failonerror="true">
+        <arg line="-std=c11 -Os -Wall -Wextra -Werror -municode -mwindows -s -Wl,--no-insert-timestamp"/>
+        <arg value="-I"/>
+        <arg file="${basedir}/src/windows/launcher"/>
+        <arg value="-I"/>
+        <arg file="${java.home}/include"/>
+        <arg file="${basedir}/src/windows/launcher/qcaret.c"/>
+        <arg file="${dir}/qcaret.res.o"/>
+        <arg value="-o"/>
+        <arg file="${dir}/qcaret.exe"/>
+      </exec>
+      <exec executable="${java.home}/bin/java" failonerror="true">
+        <arg file="${basedir}/src/build/PeTimestamp.java"/>
+        <arg file="${dir}/qcaret.exe"/>
+        <arg value="${project.build.outputTimestamp}"/>
+      </exec>
+      <exec if:set="qcaret.sign" executable="${qcaret.sign}" failonerror="true">
+        <arg file="${dir}/qcaret.exe"/>
+      </exec>
+    </sequential>
+  </macrodef>
 
   <target name="universal-zip" depends="archives" if="archives">
     <mkdir dir="${out}"/>
@@ -168,10 +265,7 @@ natives.macos-aarch64=${natives.macos-aarch64}
       <zipfileset file="${basedir}/src/linux/qcaret.desktop" fullpath="qcaret/share/qcaret.desktop"/>
       <zipfileset file="${basedir}/src/icons/qcaret.svg" fullpath="qcaret/share/qcaret.svg"/>
       <zipfileset file="${universal.jar}" fullpath="qcaret/lib/qcaret.jar"/>
-      <zipfileset file="${build}/qcaret.exe" fullpath="qcaret/qcaret.exe"/>
       <zipfileset file="${basedir}/src/windows/qcaret.cmd" fullpath="qcaret/qcaret.cmd"/>
-      <zipfileset file="${basedir}/src/windows/register-associations.cmd"
-          fullpath="qcaret/register-associations.cmd"/>
       <zipfileset refid="notices" prefix="qcaret"/>
       <zipfileset file="${basedir}/src/dist/THIRD-PARTY.txt" fullpath="qcaret/THIRD-PARTY.txt"/>
     </zip>
@@ -384,7 +478,7 @@ natives.macos-aarch64=${natives.macos-aarch64}
       </delete>
       <copy file="${universal.jar}" todir="${home}/lib"/>
       <swt-dir target="@{target}" dest="${home}/lib/swt"/>
-      <copy file="${build}/qcaret.exe" todir="${home}"/>
+      <copy file="${build}/launcher/@{target}/qcaret.exe" todir="${home}"/>
       <copy file="${basedir}/src/windows/qcaret.cmd" todir="${home}"/>
       <copy file="${basedir}/src/windows/register-associations.cmd" todir="${home}"/>
       <copy todir="${home}"><fileset refid="notices"/></copy>

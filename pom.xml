@@ -39,7 +39,7 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.release>21</maven.compiler.release>
         <!-- Entry time of every jar and archive the build writes, and the
-             qcaret.exe link time. Set it to the release date when the version
+             qcaret.exe time stamp. Set it to the release date when the version
              changes. ISO-8601 UTC with seconds, the form dist.xml passes to
              Ant, GNU tar and PeTimestamp. -->
         <project.build.outputTimestamp>2026-11-19T00:00:00Z</project.build.outputTimestamp>
@@ -55,7 +55,6 @@
         <!-- 1.37.0 fails inside spotless-maven-plugin 3.12.0 (InvocationTargetException
              on every file) while it formats correctly standalone. -->
         <google-java-format.version>1.36.1</google-java-format.version>
-        <launch4j-maven-plugin.version>2.7.0</launch4j-maven-plugin.version>
         <maven-antrun-plugin.version>3.2.0</maven-antrun-plugin.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
@@ -315,11 +314,6 @@
                     <groupId>org.jacoco</groupId>
                     <artifactId>jacoco-maven-plugin</artifactId>
                     <version>${jacoco-maven-plugin.version}</version>
-                </plugin>
-                <plugin>
-                    <groupId>com.akathist.maven.plugins.launch4j</groupId>
-                    <artifactId>launch4j-maven-plugin</artifactId>
-                    <version>${launch4j-maven-plugin.version}</version>
                 </plugin>
                 <!-- The aggregate SBOM of what the archives ship: compile and
                      runtime scope, without qcaret-bench. Invoked as a goal

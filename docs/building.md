@@ -66,17 +66,22 @@ runs unmeasured. The report's module list is in
 
 Archives, disk images, installers and packages are written to `dist/`, which
 no build step deletes. They are built on Linux x86_64 only, because packaging
-runs `tar`, `jlink`, `jmod`, launch4j's x86-64 Linux linker, `rcodesign`,
+runs `tar` (with `xz` for the llvm-mingw archive), `jlink`, `jmod`, the
+llvm-mingw toolchain that compiles `qcaret.exe` for x64 and arm64, `rcodesign`,
 `nfpm`, and `makensis` unpacked from Ubuntu's `nsis` packages with `dpkg-deb`.
-On any other host `qcaret-dist` builds and smoke-tests `qcaret.jar` and writes
-no archive.
+On any other host, or with `-Dqcaret.archives.skip=true`, `qcaret-dist` builds
+and smoke-tests `qcaret.jar` and writes no archive; those builds need no
+toolchain.
 
-The Temurin JDK archives, `rcodesign`, `nfpm` and the `nsis` packages are
-downloaded once into `~/.cache/qcaret-build/` (`-Dqcaret.cache.dir` overrides
-it) and checked against pinned SHA-256 digests.
+The Temurin JDK archives, llvm-mingw, `rcodesign`, `nfpm` and the `nsis`
+packages are downloaded once into `~/.cache/qcaret-build/`
+(`-Dqcaret.cache.dir` overrides it) and checked against pinned SHA-256
+digests. llvm-mingw (84 MB) is unpacked once, to 621 MB, into
+`llvm-mingw-<version>-<sha256>/` in the same folder; later builds reuse it
+while it holds `.complete`, the file the unpack writes last.
 
 With the same JDK (CI's Temurin 21.0.13.1+2), two builds of one commit write
-byte-identical jars, `qcaret.exe`, archives, disk images, installers and
+byte-identical jars, both `qcaret.exe` builds, archives, disk images, installers and
 packages. The container build writes the same 15 files as CI's unsigned
 `package` build for the same `-Drevision`. How each format is made
 reproducible is in
@@ -133,5 +138,7 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qcaret-ui-s
   `target/` belong to that user. `container.sh` first runs
   `chmod -R a+rwX` as root on both volumes, so a volume that a root run or an
   older image left root-owned stays writable.
-- The service is `linux/amd64`, because packaging runs launch4j's x86-64
-  linker; an arm64 host runs it under its engine's emulation.
+- The service is `linux/amd64`, because packaging runs the x86-64 Linux
+  llvm-mingw toolchain; an arm64 host runs it under its engine's emulation.
+  The `qcaret-build-tools` volume caches the llvm-mingw archive and its
+  unpacked toolchain with the other downloads.

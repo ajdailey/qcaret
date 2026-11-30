@@ -1,23 +1,82 @@
 # Unpacks the $env:TARGET bundle from dist\, checks that it holds portable.txt and no qcaret.conf
 # and that its runtime reports os.arch $env:EXPECTED_ARCH, has jdk.charsets, jdk.localedata, java.xml and java.management and no
-# bin\keytool.exe, then starts qcaret.exe and
-# finds the javaw.exe it starts. Passes only when that child runs runtime\bin\javaw.exe from the
-# bundle with --enable-native-access=ALL-UNNAMED and the image's PE machine is
-# $env:EXPECTED_MACHINE. An ARM64 image
-# cannot run under x86 or x64 emulation, so ARM64 proves a native arm64 JVM.
-# javaw output is not captured, so the run uses -l and reads logs\qcaret.log: the main window
-# opens, the grammars are read with 0 skipped and no unhandled failure is logged. A second launch
-# then hands a file to the running instance and exits 0. Two more handoffs through java.exe: with
-# the flag, no restricted-method warning on stderr; without it, the warning. qcaret.cmd then runs the same check; it
-# also runs LauncherProbe in place of qcaret.jar to check the Java it picks, the JVM options and
-# the arguments it passes, unquoted names as Explorer drops them and escaped ones typed at a
-# prompt, none of which may run a command, and its -v must print the version. A CJK file name
-# beside a decoy goes through both launchers, by ShellExecute and from a console: the decoy never
-# opens. A batch file calls qcaret.cmd: its echo state holds and its pipe ends while QCaret runs.
-# Both launchers of the universal zip,
-# which has no runtime, then run the first check and pass when the child runs javaw.exe from
-# $env:JAVA_HOME.
+# bin\keytool.exe. qcaret.exe must run QCaret in its own process: image PE machine
+# $env:EXPECTED_MACHINE, java.home the bundle's runtime, the main window open and owned by that
+# process, no child process. An ARM64 image cannot run under emulation, so ARM64 proves a native
+# arm64 JVM. Neither launcher's output is captured, so each run uses -l and reads logs\qcaret.log:
+# the main window opens, the grammars are read with 0 skipped and no unhandled failure is logged.
+# A second qcaret.exe launch must hand it a file and exit 0 with no restricted-method warning on
+# stderr. Two more handoffs through java.exe: with --enable-native-access, no warning; without it,
+# the warning, so the grant links. Without a runtime, JAVA_HOME or Java on PATH, qcaret.exe shows
+# a dialog naming its architecture and the places searched. qcaret.cmd then runs the launch check
+# through the javaw.exe it starts, whose command line must hold the flag; it also runs
+# LauncherProbe in place of qcaret.jar to check the Java it picks, the JVM options and the
+# arguments it passes, unquoted names as Explorer drops them and escaped ones typed at a prompt,
+# none of which may run a command, and its -v must print the version. A CJK name and a fullwidth
+# a (U+FF41) beside the decoys their lossy forms match go through both launchers, quoted and
+# unquoted, by ShellExecute and from a console: QCaret opens the named file and no decoy, also when
+# qcaret.exe hands the name to a running instance. A batch file calls qcaret.cmd: its echo state
+# holds and its pipe ends while QCaret runs. The CJK name typed after each launcher under the OEM
+# console code page is recorded. For the zip only: qcaret.exe copied to a folder outside the ANSI
+# code page with no short name must load qcaret.jar; what Java starts there is recorded. The
+# universal zip, which has no runtime and no qcaret.exe, then runs the qcaret.cmd launch check
+# with $env:JAVA_HOME.
 $ErrorActionPreference = 'Stop'
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class WindowText {
+  delegate bool EnumProc(IntPtr window, IntPtr data);
+  [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr data);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc proc, IntPtr data);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out int pid);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, StringBuilder lParam, uint flags, uint timeout, out IntPtr result);
+
+  static string Text(IntPtr window) {
+    StringBuilder text = new StringBuilder(4096);
+    IntPtr result;
+    // WM_GETTEXT, SMTO_ABORTIFHUNG
+    SendMessageTimeout(window, 0x000D, (IntPtr) 4096, text, 2, 2000, out result);
+    return text.ToString();
+  }
+
+  // The texts of process pid's visible top-level windows and their children.
+  public static string Of(int pid) {
+    List<string> texts = new List<string>();
+    EnumWindows(delegate(IntPtr window, IntPtr data) {
+      int owner;
+      GetWindowThreadProcessId(window, out owner);
+      if (owner == pid && IsWindowVisible(window)) {
+        texts.Add(Text(window));
+        EnumChildWindows(window, delegate(IntPtr child, IntPtr unused) {
+          texts.Add(Text(child));
+          return true;
+        }, IntPtr.Zero);
+      }
+      return true;
+    }, IntPtr.Zero);
+    return string.Join(" | ", texts);
+  }
+}
+
+public static class ShortPath {
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+  static extern uint GetShortPathNameW(string path, StringBuilder shortPath, uint size);
+
+  // The 8.3 form of path, or path itself where a component has no short name.
+  public static string Of(string path) {
+    StringBuilder text = new StringBuilder(32768);
+    uint n = GetShortPathNameW(path, text, (uint) text.Capacity);
+    return n == 0 ? null : text.ToString();
+  }
+}
+'@
 
 function Get-PeMachine([string] $Path) {
   $stream = [System.IO.File]::OpenRead($Path)
@@ -59,13 +118,124 @@ function Wait-LogLine([string] $Path, [string] $Text) {
   }
 }
 
-# Starts $Exe, qcaret.exe or qcaret.cmd, on the mock text file and checks the javaw.exe child it
-# starts (for qcaret.cmd, the child of its cmd.exe): its
-# image must be $Javaw with PE machine $env:EXPECTED_MACHINE. Its log must show the main window
-# and every grammar read. A second launch through $Javaw must hand over a file and exit 0;
-# $Javaw rather than $Exe, because neither launcher reports the child's status.
-# $Name names the run's settings directory.
-function Test-Launcher([string] $Exe, [string] $Javaw, [string] $Name) {
+# Waits up to 60 s for process $Id to own a main window; returns its title, or '' when none.
+function Wait-MainWindow([int] $Id) {
+  $deadline = (Get-Date).AddSeconds(60)
+  while ((Get-Date) -lt $deadline) {
+    $process = Get-Process -Id $Id -ErrorAction SilentlyContinue
+    if (-not $process) { return '' }
+    if ($process.MainWindowHandle -ne [IntPtr]::Zero) { return $process.MainWindowTitle }
+    Start-Sleep -Milliseconds 200
+  }
+  ''
+}
+
+# Starts qcaret.exe on the mock text file and checks that QCaret runs in that process: the image's
+# PE machine is $Machine, its log (-l) names $JavaHome as java.home and shows the main window,
+# every grammar read and no unhandled or UI task failure, and the process owns that window and has
+# no child. A second qcaret.exe launch must hand over a file and exit 0 with no restricted-method
+# warning on stderr. $Name names the run's settings directory.
+function Test-Exe([string] $Exe, [string] $JavaHome, [string] $Machine, [string] $Name) {
+  # A fresh settings directory per run, outside the runner workspace.
+  $settings = Join-Path $env:LOCALAPPDATA "qcaret-ci\settings-$Name"
+  if (Test-Path $settings) { Remove-Item -Recurse -Force $settings }
+  $logFile = Join-Path $settings 'logs\qcaret.log'
+  $jar = Join-Path (Split-Path $Exe) 'lib\qcaret.jar'
+  $java = Join-Path $JavaHome 'bin\java.exe'
+  $image = Get-PeMachine $Exe
+  Write-Output "$Name qcaret.exe image: $image, expected $Machine"
+  $firstErr = Join-Path $work "$Name-first.err"
+  $process = Start-Process -FilePath $Exe -ArgumentList @('-l', '--settings', "`"$settings`"", "`"$log`"") -RedirectStandardError $firstErr -PassThru
+  $secondErr = Join-Path $work "$Name-second.err"
+  try {
+    Wait-LogLine $logFile 'Main window open'
+    Wait-LogLine $logFile 'Grammars read'
+    $title = Wait-MainWindow $process.Id
+    if (-not $title) {
+      Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+      $process.WaitForExit(10000) | Out-Null
+      throw "$Name qcaret.exe opened no main window within 60 s; stderr:`n$([IO.File]::ReadAllText($firstErr))`nlog:`n$(Read-Log $logFile)"
+    }
+    $children = @(Get-CimInstance Win32_Process -Filter "ParentProcessId = $($process.Id)")
+    $second = Start-Process -FilePath $Exe -ArgumentList @('--settings', "`"$settings`"", "`"$handed`"") -RedirectStandardError $secondErr -PassThru
+    # ExitCode reads null unless the handle was taken while the process ran.
+    $null = $second.Handle
+    # A failed handoff opens its own window and never exits, so the wait is bounded.
+    $ended = $second.WaitForExit(60000)
+    if (-not $ended) { Stop-Process -Id $second.Id -Force -ErrorAction SilentlyContinue }
+    Wait-LogLine $logFile 'Handoff of 1 files'
+    $flagged = Invoke-Handoff $java @('--enable-native-access=ALL-UNNAMED') $jar $settings (Join-Path $work "$Name-flagged.err")
+    # Without the flag, the foreground grant's first link prints the restricted-method warning.
+    $control = Invoke-Handoff $java @() $jar $settings (Join-Path $work "$Name-control.err")
+    $running = -not $process.HasExited
+    $text = Read-Log $logFile
+  } finally {
+    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+  }
+  $stderr = if (Test-Path -LiteralPath $secondErr) { [IO.File]::ReadAllText($secondErr) } else { '' }
+  Write-Output "--- $Name log"
+  Write-Output $text
+  Write-Output '---'
+
+  if ($image -ne $Machine) { throw "$Name qcaret.exe image machine is $image" }
+  if (-not $text.Contains('Main window open')) { throw "$Name opened no main window within 60 s" }
+  if (-not $text.Contains('Grammars read: 0 skipped')) { throw "$Name did not read every grammar within 60 s" }
+  if ($text.IndexOf(" from $JavaHome", [StringComparison]::OrdinalIgnoreCase) -lt 0) { throw "$Name log names no java.home $JavaHome" }
+  if (-not $running) { throw "$Name qcaret.exe exited while its window was open" }
+  if (-not $title) { throw "$Name qcaret.exe pid $($process.Id) owns no main window" }
+  if ($children.Count -gt 0) { throw "$Name qcaret.exe started $(($children | ForEach-Object { "$($_.Name) $($_.ProcessId)" }) -join ', ')" }
+  if (-not $ended) { throw "$Name second launch did not exit within 60 s" }
+  if ($second.ExitCode -ne 0) { throw "$Name second launch exited $($second.ExitCode)" }
+  if ($stderr.Contains('restricted method')) { throw "$Name second qcaret.exe printed a restricted-method warning:`n$stderr" }
+  foreach ($launch in @($flagged, $control)) {
+    if (-not $launch.Ended) { throw "$Name $($launch.Label) launch did not exit within 60 s" }
+    if ($launch.ExitCode -ne 0) { throw "$Name $($launch.Label) launch exited $($launch.ExitCode)" }
+  }
+  if ($flagged.Stderr.Contains('restricted method')) { throw "$Name handoff with the flag printed a restricted-method warning:`n$($flagged.Stderr)" }
+  if (-not $control.Stderr.Contains('restricted method')) { throw "$Name handoff without the flag printed no restricted-method warning, so the grant did not link:`n$($control.Stderr)" }
+  if (-not $text.Contains('Handoff of 1 files taken')) { throw "$Name primary took no handoff" }
+  if ($text.Contains('Unhandled failure')) { throw "$Name logged an unhandled failure" }
+  if ($text.Contains('UI task failed')) { throw "$Name logged a UI task failure" }
+  Write-Output "PASS: $Name qcaret.exe ($image) ran Java from $JavaHome in its own process with window [$title] and no child, read the grammars and took three handoffs, a restricted-method warning only without the flag"
+}
+
+# A copy of $Exe alone in a folder, started with no JAVA_HOME and only System32 on PATH, shows the
+# error dialog naming its architecture $Machine and the places searched.
+function Test-NoJava([string] $Exe, [string] $Machine, [string] $Name) {
+  $folder = Join-Path $work "no-java-$Name"
+  New-Item -ItemType Directory -Path $folder -Force | Out-Null
+  Copy-Item -LiteralPath $Exe -Destination $folder
+  $want = "QCaret needs an $Machine Java 21 or later. None was found in the runtime folder beside qcaret.exe, in JAVA_HOME or on PATH."
+  $savedHome = $env:JAVA_HOME
+  $savedPath = $env:PATH
+  try {
+    Remove-Item Env:JAVA_HOME -ErrorAction SilentlyContinue
+    $env:PATH = Join-Path $env:SystemRoot 'System32'
+    $process = Start-Process -FilePath (Join-Path $folder 'qcaret.exe') -PassThru
+  } finally {
+    $env:JAVA_HOME = $savedHome
+    $env:PATH = $savedPath
+  }
+  $texts = ''
+  try {
+    $deadline = (Get-Date).AddSeconds(30)
+    while (-not $texts.Contains($want) -and -not $process.HasExited -and (Get-Date) -lt $deadline) {
+      Start-Sleep -Milliseconds 200
+      $texts = [WindowText]::Of($process.Id)
+    }
+  } finally {
+    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+  }
+  if (-not $texts.Contains($want)) { throw "$Name qcaret.exe without Java showed [$texts], expected [$want]" }
+  Write-Output "PASS: $Name qcaret.exe without Java showed [$texts]"
+}
+
+# Starts qcaret.cmd on the mock text file and checks the javaw.exe child of its cmd.exe: its image
+# must be $Javaw with PE machine $env:EXPECTED_MACHINE and --enable-native-access=ALL-UNNAMED on
+# its command line. Its log must show the main window and every grammar read. A second launch
+# through $Javaw must hand over a file and exit 0; $Javaw rather than qcaret.cmd, which returns
+# before Java ends. $Name names the run's settings directory.
+function Test-CmdLauncher([string] $Exe, [string] $Javaw, [string] $Name) {
   # A fresh settings directory per run, outside the runner workspace.
   $settings = Join-Path $env:LOCALAPPDATA "qcaret-ci\settings-$Name"
   if (Test-Path $settings) { Remove-Item -Recurse -Force $settings }
@@ -73,7 +243,6 @@ function Test-Launcher([string] $Exe, [string] $Javaw, [string] $Name) {
   $jar = Join-Path (Split-Path $Exe) 'lib\qcaret.jar'
   $java = Join-Path (Split-Path $Javaw) 'java.exe'
   $exeName = Split-Path -Leaf $Exe
-  if ($exeName -like '*.exe') { Write-Output "$Name $exeName image: $(Get-PeMachine $Exe)" }
   $launcher = Start-Process -FilePath $Exe -ArgumentList @('-l', '--settings', "`"$settings`"", "`"$log`"") -PassThru
 
   $child = $null
@@ -354,93 +523,240 @@ function Wait-NewJavaw([int[]] $Before) {
 
 function Get-JavawIds { @(Get-CimInstance Win32_Process -Filter "Name = 'javaw.exe'" | ForEach-Object { [int] $_.ProcessId }) }
 
-# A name outside the ANSI code page, beside a decoy its ? form matches as a wildcard, through
-# each launcher by ShellExecute and from a console (a UTF-8 batch file under code page 65001).
-# qcaret.exe hands Java ??.txt: unquoted, the Java launcher expands it and QCaret opens no file;
-# quoted, QCaret opens nothing and says so. qcaret.cmd passes the name intact. The decoy never
-# opens, and every case shows its message or opens the file.
+# Stops each qcaret.exe and javaw.exe whose command line holds $Text, or that is $Javaw.
+function Stop-QCaret([string] $Text, $Javaw) {
+  if ($Javaw) { Stop-Process -Id $Javaw.ProcessId -Force -ErrorAction SilentlyContinue }
+  Get-CimInstance Win32_Process -Filter "Name = 'qcaret.exe' OR Name = 'javaw.exe'" |
+    Where-Object { $_.CommandLine -and $_.CommandLine.Contains($Text) } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
+
+# Names outside the ANSI code page beside the decoys their lossy forms match: a CJK name beside
+# zz.txt, which ??.txt matches as a wildcard, and a fullwidth a (U+FF41) beside a.txt, its
+# best-fit form. Each goes through each launcher unquoted, as a drop passes it, and quoted, by
+# ShellExecute and from a console (a UTF-8 batch file under code page 65001), with -l -d 2:
+# QCaret logs the named file as a command-line file and no log names a decoy.
 function Test-UnicodeNames([string] $Bundle) {
   $folder = Join-Path $work 'unicode'
   New-Item -ItemType Directory -Path $folder -Force | Out-Null
-  $name = "$([char]0x65E5)$([char]0x672C).txt"
-  $path = Join-Path $folder $name
-  Set-Content -LiteralPath $path -Value 'mock line'
-  Set-Content -LiteralPath (Join-Path $folder 'zz.txt') -Value 'mock line'
-  $lossy = Join-Path $folder '??.txt'
-  $cases = @(
-    @{ Exe = 'qcaret.exe'; Arg = $name; Want = 'No file named at startup was opened: Java expanded ??.txt as a wildcard' },
-    @{ Exe = 'qcaret.exe'; Arg = "`"$path`""; Want = "Not opened: $lossy." },
-    @{ Exe = 'qcaret.cmd'; Arg = $name; Want = "Command-line file: $path" },
-    @{ Exe = 'qcaret.cmd'; Arg = "`"$path`""; Want = "Command-line file: $path" }
-  )
+  $names = @("$([char]0x65E5)$([char]0x672C).txt", "$([char]0xFF41).txt")
+  foreach ($file in ($names + @('zz.txt', 'a.txt'))) { Set-Content -LiteralPath (Join-Path $folder $file) -Value 'mock line' }
+  $decoys = @((Join-Path $folder 'zz.txt'), (Join-Path $folder 'a.txt'))
   $n = 0
-  foreach ($case in $cases) {
-    foreach ($via in @('ShellExecute', 'console')) {
-      $n++
-      $settings = Join-Path $env:LOCALAPPDATA "qcaret-ci\unicode-$n"
-      if (Test-Path $settings) { Remove-Item -Recurse -Force $settings }
-      $logFile = Join-Path $settings 'logs\qcaret.log'
-      $exe = Join-Path $Bundle $case.Exe
-      $line = "-l -d 2 --settings `"$settings`" $($case.Arg)"
-      $before = Get-JavawIds
-      if ($via -eq 'ShellExecute') {
-        Start-Process -FilePath $exe -ArgumentList $line -WorkingDirectory $folder | Out-Null
-      } else {
-        $bat = Join-Path $work "unicode-$n.cmd"
-        [System.IO.File]::WriteAllText($bat, "@chcp 65001 >nul`r`n@`"$exe`" $line`r`n", (New-Object System.Text.UTF8Encoding $false))
-        # Not -Wait: it waits for every descendant, javaw included.
-        $console = Start-Process -FilePath $env:ComSpec -ArgumentList @('/d', '/c', "`"$bat`"") -WorkingDirectory $folder -NoNewWindow -PassThru
-        if (-not $console.WaitForExit(60000)) { throw "unicode-$n.cmd did not exit within 60 s" }
+  foreach ($exeName in @('qcaret.exe', 'qcaret.cmd')) {
+    foreach ($name in $names) {
+      $path = Join-Path $folder $name
+      foreach ($arg in @($name, "`"$path`"")) {
+        foreach ($via in @('ShellExecute', 'console')) {
+          $n++
+          $settings = Join-Path $env:LOCALAPPDATA "qcaret-ci\unicode-$n"
+          if (Test-Path $settings) { Remove-Item -Recurse -Force $settings }
+          $logFile = Join-Path $settings 'logs\qcaret.log'
+          $exe = Join-Path $Bundle $exeName
+          $line = "-l -d 2 --settings `"$settings`" $arg"
+          $before = Get-JavawIds
+          $console = $null
+          $javaw = $null
+          if ($via -eq 'ShellExecute') {
+            Start-Process -FilePath $exe -ArgumentList $line -WorkingDirectory $folder | Out-Null
+          } else {
+            $bat = Join-Path $work "unicode-$n.cmd"
+            [System.IO.File]::WriteAllText($bat, "@chcp 65001 >nul`r`n@`"$exe`" $line`r`n", (New-Object System.Text.UTF8Encoding $false))
+            # Not -Wait: it waits for every descendant. A batch waits for qcaret.exe until it ends.
+            $console = Start-Process -FilePath $env:ComSpec -ArgumentList @('/d', '/c', "`"$bat`"") -WorkingDirectory $folder -NoNewWindow -PassThru
+          }
+          try {
+            if ($exeName -eq 'qcaret.cmd') { $javaw = Wait-NewJavaw $before }
+            Wait-LogLine $logFile 'Main window open'
+            Wait-LogLine $logFile "Command-line file: $path"
+            $text = Read-Log $logFile
+          } finally {
+            Stop-QCaret $settings $javaw
+          }
+          if ($console -and -not $console.WaitForExit(60000)) { throw "unicode-$n.cmd did not exit within 60 s" }
+          $label = "$exeName $via $arg"
+          if (-not $text.Contains("Command-line file: $path")) { throw "$label`: the log lacks [Command-line file: $path]:`n$text" }
+          foreach ($decoy in $decoys) {
+            if ($text.Contains($decoy)) { throw "$label named the decoy ${decoy}:`n$text" }
+          }
+          Write-Output "PASS: $label`: Command-line file: $path"
+        }
       }
-      $child = Wait-NewJavaw $before
-      try {
-        Wait-LogLine $logFile 'Main window open'
-        Wait-LogLine $logFile $case.Want
-        $text = Read-Log $logFile
-      } finally {
-        Stop-Process -Id $child.ProcessId -Force -ErrorAction SilentlyContinue
-      }
-      $label = "$($case.Exe) $via $($case.Arg)"
-      if (-not $text.Contains($case.Want)) { throw "$label`: the log lacks [$($case.Want)]:`n$text" }
-      if ($text.Contains('zz.txt')) { throw "$label named the decoy zz.txt:`n$text" }
-      Write-Output "PASS: $label`: $($case.Want)"
     }
   }
 }
 
-# A qcaret.exe launch whose name the Java launcher expanded, while an instance runs: the launch
-# hands nothing over and opens its own window, which shows the message.
+# A qcaret.exe launch with an unquoted CJK name while an instance runs hands the name over: the
+# launch exits 0, the running instance takes one file, and its window title then names the file.
 function Test-UnicodeHandoff([string] $Bundle) {
   $folder = Join-Path $work 'unicode'
   $name = "$([char]0x65E5)$([char]0x672C).txt"
   $settings = Join-Path $env:LOCALAPPDATA 'qcaret-ci\unicode-handoff'
   if (Test-Path $settings) { Remove-Item -Recurse -Force $settings }
-  $logs = Join-Path $settings 'logs'
-  $javaw = Join-Path $Bundle 'runtime\bin\javaw.exe'
-  $jar = Join-Path $Bundle 'lib\qcaret.jar'
-  $before = Get-JavawIds
-  Start-Process -FilePath $javaw -ArgumentList @('-jar', "`"$jar`"", '-l', '--settings', "`"$settings`"") | Out-Null
-  $primary = Wait-NewJavaw $before
-  $second = $null
+  $logFile = Join-Path $settings 'logs\qcaret.log'
+  $exe = Join-Path $Bundle 'qcaret.exe'
+  $primary = Start-Process -FilePath $exe -ArgumentList "-l --settings `"$settings`"" -PassThru
+  $title = ''
   try {
-    Wait-LogLine (Join-Path $logs 'qcaret.log') 'Main window open'
-    $before = Get-JavawIds
-    Start-Process -FilePath (Join-Path $Bundle 'qcaret.exe') -ArgumentList "-l -d 2 --settings `"$settings`" $name" -WorkingDirectory $folder | Out-Null
-    $second = Wait-NewJavaw $before
-    $secondLog = Join-Path $logs "qcaret-$($second.ProcessId).log"
-    Wait-LogLine $secondLog 'Main window open'
-    Wait-LogLine $secondLog 'No file named at startup was opened'
-    $text = Read-Log $secondLog
-    $primaryText = Read-Log (Join-Path $logs 'qcaret.log')
+    Wait-LogLine $logFile 'Main window open'
+    $second = Start-Process -FilePath $exe -ArgumentList "--settings `"$settings`" $name" -WorkingDirectory $folder -PassThru
+    $null = $second.Handle
+    $ended = $second.WaitForExit(60000)
+    if (-not $ended) { Stop-Process -Id $second.Id -Force -ErrorAction SilentlyContinue }
+    Wait-LogLine $logFile 'Handoff of 1 files'
+    $deadline = (Get-Date).AddSeconds(30)
+    while (-not $title.Contains($name) -and (Get-Date) -lt $deadline) {
+      Start-Sleep -Milliseconds 200
+      $title = (Get-Process -Id $primary.Id).MainWindowTitle
+    }
+    $text = Read-Log $logFile
   } finally {
-    if ($second) { Stop-Process -Id $second.ProcessId -Force -ErrorAction SilentlyContinue }
-    Stop-Process -Id $primary.ProcessId -Force -ErrorAction SilentlyContinue
+    Stop-Process -Id $primary.Id -Force -ErrorAction SilentlyContinue
   }
-  if (-not $text.Contains('No file named at startup was opened')) { throw "the second launch showed no message:`n$text" }
-  if (-not $text.Contains('Main window open')) { throw "the second launch opened no window:`n$text" }
-  if ($primaryText.Contains('Handoff of')) { throw "the second launch handed over to the running instance:`n$primaryText" }
-  if ($text.Contains('zz.txt') -or $primaryText.Contains('zz.txt')) { throw "a launch named the decoy zz.txt:`n$text" }
-  Write-Output 'PASS: a qcaret.exe launch with an expanded name beside a running instance opened its own window with its message and no file'
+  if (-not $ended) { throw 'the second launch did not exit within 60 s' }
+  if ($second.ExitCode -ne 0) { throw "the second launch exited $($second.ExitCode)" }
+  if (-not $text.Contains('Handoff of 1 files taken')) { throw "the running instance took no handoff:`n$text" }
+  if (-not $title.Contains($name)) { throw "the running instance's title is [$title], not naming $name" }
+  Write-Output "PASS: a qcaret.exe launch with an unquoted CJK name handed it to the running instance, titled [$title], and exited 0"
+}
+
+# Removes the 8.3 short name of $Path and of each folder above it that has one, leaving the
+# volume's 8dot3name setting as it is.
+function Remove-ShortNames([string] $Path) {
+  Write-Output "C: 8dot3name: $((Invoke-Cmd 'fsutil 8dot3name query C:' @{}).Stdout.Trim())"
+  $item = Get-Item -LiteralPath $Path
+  while ($item.Parent) {
+    $short = Split-Path -Leaf ([ShortPath]::Of($item.FullName))
+    if ($short -ne $item.Name) {
+      $result = Invoke-Cmd "fsutil file setshortname `"$($item.FullName)`" `"`"" @{}
+      if ($result.ExitCode -ne 0) { throw "fsutil file setshortname $($item.FullName) exited $($result.ExitCode): $($result.Stdout)" }
+      Write-Output "Removed short name $short of $($item.FullName)"
+    }
+    $item = $item.Parent
+  }
+}
+
+# Runs $Exe -v with its output redirected. Returns whether it exited within 60 s, its exit code,
+# its output and the text of the windows it showed.
+function Invoke-ExeVersion([string] $Exe, [string] $Name) {
+  $out = Join-Path $work "$Name-v.out"
+  $err = Join-Path $work "$Name-v.err"
+  $process = Start-Process -FilePath $Exe -ArgumentList '-v' -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
+  # ExitCode reads null unless the handle was taken while the process ran.
+  $null = $process.Handle
+  $ended = $process.WaitForExit(60000)
+  $texts = ''
+  if (-not $ended) {
+    $texts = [WindowText]::Of($process.Id)
+    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+  }
+  [pscustomobject] @{ Ended = $ended; ExitCode = $process.ExitCode; Stdout = [IO.File]::ReadAllText($out).Trim(); Stderr = [IO.File]::ReadAllText($err).Trim(); Windows = $texts }
+}
+
+# Starts $Exe (qcaret.exe, or javaw.exe with $Arguments ahead of QCaret's) on the mock log with
+# settings $Name and records whether QCaret's main window opens within 60 s, with QCaret's stderr
+# and log when it does not.
+function Measure-Window([string] $Exe, [string[]] $Arguments, [string] $Name) {
+  $settings = Join-Path $work "settings-$Name"
+  $err = Join-Path $work "$Name.err"
+  $process = Start-Process -FilePath $Exe -ArgumentList ($Arguments + @('-l', '--settings', "`"$settings`"", "`"$log`"")) -RedirectStandardError $err -PassThru
+  $null = $process.Handle
+  $logFile = Join-Path $settings 'logs\qcaret.log'
+  try {
+    Wait-LogLine $logFile 'Main window open'
+    $text = Read-Log $logFile
+    $texts = if ($process.HasExited) { "exited $($process.ExitCode)" } else { [WindowText]::Of($process.Id) }
+  } finally {
+    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+    $process.WaitForExit(10000) | Out-Null
+  }
+  $opened = $text.Contains('Main window open')
+  $detail = if ($opened) { '' } else { "`nwindows or exit: $texts`nstderr: $([IO.File]::ReadAllText($err).Trim())`nlog:`n$text" }
+  Write-Output "MEASURED: $Name main window opened $opened$detail"
+}
+
+# The bundle copied to C:\gate\<CJK>\qcaret. First, with the folder's 8.3 short name, javaw.exe
+# runs the jar with the runtime and jar both named by their short paths. Then, with the short names
+# on that path removed so no form of it is in the ANSI code page: the runtime's java.exe -version
+# and qcaret.exe -v and a window start with the runtime in the folder, then the same through
+# JAVA_HOME naming $Bundle's runtime with the copy's runtime moved aside. qcaret.exe must print its
+# version from the folder; the rest is recorded.
+function Test-NonAnsiFolder([string] $Bundle) {
+  $gate = 'C:\gate'
+  $tree = Join-Path $gate "$([char]0x65E5)$([char]0x672C)\qcaret"
+  if (Test-Path -LiteralPath $gate) { Remove-Item -LiteralPath $gate -Recurse -Force }
+  New-Item -ItemType Directory -Path $tree | Out-Null
+  try {
+    Get-ChildItem -LiteralPath $Bundle | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $tree -Recurse }
+    $exe = Join-Path $tree 'qcaret.exe'
+    $runtime = Join-Path $tree 'runtime'
+    $short = [ShortPath]::Of($tree)
+    Write-Output "Short form of $tree`: $short"
+    if ($short -ne $tree) {
+      Measure-Window (Join-Path $short 'runtime\bin\javaw.exe') @('-jar', "`"$short\lib\qcaret.jar`"") 'non-ansi-short-path'
+    }
+
+    Remove-ShortNames $tree
+    $short = [ShortPath]::Of((Join-Path $tree 'lib\qcaret.jar'))
+    if (-not $short.Contains($tree)) { throw "$tree\lib\qcaret.jar keeps the short form $short" }
+    $java = & (Join-Path $runtime 'bin\java.exe') -version 2>&1 | ForEach-Object { "$_" }
+    Write-Output "MEASURED: java.exe -version from the runtime in $tree exited $LASTEXITCODE`n$($java -join "`n")"
+    # The step's exit status is the last native command's.
+    $global:LASTEXITCODE = 0
+    $v = Invoke-ExeVersion $exe 'non-ansi-runtime'
+    Write-Output "MEASURED: qcaret.exe -v with the runtime in $tree ended $($v.Ended), exit $($v.ExitCode), stdout [$($v.Stdout)], stderr [$($v.Stderr)], windows [$($v.Windows)]"
+    if ($v.Stdout -ceq "qcaret $version") { Measure-Window $exe @() 'non-ansi-runtime' }
+
+    Move-Item -LiteralPath $runtime -Destination (Join-Path $tree 'runtime-aside')
+    $savedHome = $env:JAVA_HOME
+    $env:JAVA_HOME = Join-Path $Bundle 'runtime'
+    try {
+      $v = Invoke-ExeVersion $exe 'non-ansi'
+      Write-Output "MEASURED: qcaret.exe -v in $tree with JAVA_HOME ended $($v.Ended), exit $($v.ExitCode), stdout [$($v.Stdout)], stderr [$($v.Stderr)], windows [$($v.Windows)]"
+      if ($v.Stdout -cne "qcaret $version") { throw "qcaret.exe in $tree printed [$($v.Stdout)] [$($v.Stderr)], expected qcaret $version" }
+      Measure-Window $exe @() 'non-ansi'
+    } finally {
+      $env:JAVA_HOME = $savedHome
+    }
+    Write-Output "PASS: qcaret.exe in $tree, which has no short name, loaded qcaret.jar and printed qcaret $version"
+  } finally {
+    Remove-Item -LiteralPath $gate -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+
+# A CJK name typed after each launcher at a command prompt in a new console, which has the
+# system's OEM code page (no chcp 65001): cmd.exe /k runs a line given in UTF-16 as it runs a
+# typed one. The result is recorded.
+function Test-TypedName([string] $Bundle) {
+  $folder = Join-Path $work 'unicode'
+  $name = "$([char]0x65E5)$([char]0x672C).txt"
+  $path = Join-Path $folder $name
+  foreach ($exeName in @('qcaret.exe', 'qcaret.cmd')) {
+    $kind = $exeName.Substring(7)
+    $settings = Join-Path $env:LOCALAPPDATA "qcaret-ci\typed-$kind"
+    if (Test-Path $settings) { Remove-Item -Recurse -Force $settings }
+    $logFile = Join-Path $settings 'logs\qcaret.log'
+    $cpFile = Join-Path $work "typed-$kind-cp.txt"
+    $exe = Join-Path $Bundle $exeName
+    $before = Get-JavawIds
+    $javaw = $null
+    $line = "/d /k `"chcp >`"$cpFile`" & `"$exe`" -l -d 2 --settings `"$settings`" $name & exit`""
+    $console = Start-Process -FilePath $env:ComSpec -ArgumentList $line -WorkingDirectory $folder -PassThru
+    try {
+      if ($exeName -eq 'qcaret.cmd') { $javaw = Wait-NewJavaw $before }
+      Wait-LogLine $logFile 'Main window open'
+      Wait-LogLine $logFile "Command-line file: $path"
+      $text = Read-Log $logFile
+    } finally {
+      Stop-QCaret $settings $javaw
+    }
+    if (-not $console.WaitForExit(60000)) { throw "the $exeName console did not exit within 60 s" }
+    $codePage = (Get-Content -LiteralPath $cpFile -Raw).Trim()
+    if ($codePage.Contains('65001')) { throw "the new console has code page 65001: $codePage" }
+    $opened = $text.Contains("Command-line file: $path")
+    $lines = ($text -split "`r?`n" | Where-Object { $_ -match 'Command-line|argument|not opened|unopened' }) -join "`n"
+    Write-Output "MEASURED: $exeName typed under [$codePage]: opened $opened`n$lines"
+  }
 }
 
 # A batch file calls qcaret.cmd with its output captured through a pipe. The caller's echo state
@@ -519,8 +835,9 @@ $log = Join-Path $work 'notes.txt'
 Set-Content -Path $log -Value 'mock line'
 $handed = Join-Path $work 'handed.txt'
 Set-Content -Path $handed -Value 'mock line'
-Test-Launcher (Join-Path $bundle 'qcaret.exe') (Join-Path $bundle 'runtime\bin\javaw.exe') 'bundle'
-Test-Launcher (Join-Path $bundle 'qcaret.cmd') (Join-Path $bundle 'runtime\bin\javaw.exe') 'bundle-cmd'
+Test-Exe (Join-Path $bundle 'qcaret.exe') (Join-Path $bundle 'runtime') $env:EXPECTED_MACHINE 'bundle'
+Test-NoJava (Join-Path $bundle 'qcaret.exe') $env:EXPECTED_MACHINE 'bundle'
+Test-CmdLauncher (Join-Path $bundle 'qcaret.cmd') (Join-Path $bundle 'runtime\bin\javaw.exe') 'bundle-cmd'
 
 $jdk = (Resolve-Path $env:JAVA_HOME).Path
 $probeClasses = Join-Path $work 'probe-classes'
@@ -544,7 +861,9 @@ Test-CmdPrompt $bundle
 Test-UnicodeNames $bundle
 Test-UnicodeHandoff $bundle
 Test-CmdCall $bundle
+Test-TypedName $bundle
 if ($env:QCARET_HOME) { return }
+Test-NonAnsiFolder $bundle
 
 $universal = Get-ChildItem dist -Filter 'qcaret-*.zip' |
   Where-Object { $_.Name -notmatch '-(linux|macos|windows)-' } |
@@ -552,5 +871,7 @@ $universal = Get-ChildItem dist -Filter 'qcaret-*.zip' |
 if (-not $universal) { throw 'no universal zip in dist' }
 $universalDir = Join-Path $work 'universal'
 Expand-Archive -Path $universal.FullName -DestinationPath $universalDir
-Test-Launcher (Join-Path $universalDir 'qcaret\qcaret.exe') (Join-Path $jdk 'bin\javaw.exe') 'universal'
-Test-Launcher (Join-Path $universalDir 'qcaret\qcaret.cmd') (Join-Path $jdk 'bin\javaw.exe') 'universal-cmd'
+foreach ($name in @('qcaret.exe', 'register-associations.cmd')) {
+  if (Test-Path (Join-Path $universalDir "qcaret\$name")) { throw "the universal zip holds $name" }
+}
+Test-CmdLauncher (Join-Path $universalDir 'qcaret\qcaret.cmd') (Join-Path $jdk 'bin\javaw.exe') 'universal-cmd'

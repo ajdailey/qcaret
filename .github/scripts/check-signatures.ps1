@@ -1,5 +1,5 @@
 # Checks the Authenticode signature of the $env:TARGET setup from dist\ and of qcaret.exe in the
-# portable zip and the universal zip. With $env:EXPECT_SIGNED true each must be Valid, signed by
+# portable zip. With $env:EXPECT_SIGNED true each must be Valid, signed by
 # CN=Adam Dailey and timestamped; otherwise each must be NotSigned. check-installer.ps1 checks
 # that each installed uninstall.exe is Valid and timestamped, or NotSigned. Then lists the
 # signature of every .exe and .dll in the bundle's runtime\bin, which jlink copies from the
@@ -29,11 +29,6 @@ Assert-Signature (Get-Item "dist\qcaret-*-$env:TARGET-setup.exe").FullName 'setu
 $portable = Join-Path $work 'portable'
 Expand-Archive -LiteralPath (Get-Item "dist\qcaret-*-$env:TARGET-portable.zip").FullName -DestinationPath $portable
 Assert-Signature (Join-Path $portable 'qcaret\qcaret.exe') 'portable zip qcaret.exe'
-$universal = Get-ChildItem dist -Filter 'qcaret-*.zip' |
-  Where-Object { $_.Name -notmatch '-(windows|linux|macos)-' } | Select-Object -First 1
-$universalDir = Join-Path $work 'universal'
-Expand-Archive -LiteralPath $universal.FullName -DestinationPath $universalDir
-Assert-Signature (Join-Path $universalDir 'qcaret\qcaret.exe') 'universal zip qcaret.exe'
 
 $runtime = Join-Path $portable 'qcaret\runtime\bin'
 Get-ChildItem -LiteralPath $runtime -File | Where-Object { $_.Extension -in '.exe', '.dll' } |

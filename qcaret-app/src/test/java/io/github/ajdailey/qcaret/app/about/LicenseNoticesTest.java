@@ -30,8 +30,8 @@ class LicenseNoticesTest {
           "Eclipse Public License - v 2.0",
           "SLF4J: MIT License",
           "Copyright (c) 2004-2023 QOS.ch",
-          "Launch4j executable header: MIT License",
-          "Copyright (c) 2004, 2015 Grzegorz Kowal",
+          "mingw-w64 runtime: MinGW-w64 runtime license",
+          "Copyright (c) 2009, 2010, 2011, 2012, 2013 by the mingw-w64 project",
           "GNU General Public License"
         }) {
       assertTrue(text.contains(expected), expected);

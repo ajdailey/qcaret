@@ -199,8 +199,9 @@ the split gate, coverage, archives and the container build;
 | macos-aarch64 | `cocoa.macosx.aarch64` | `qcaret-<version>-macos-aarch64.zip` (`QCaret.app`) | `qcaret-<version>-macos-aarch64.dmg` |
 
 - `qcaret-<version>.zip` holds the universal `lib/qcaret.jar`, which runs on
-  all six targets under an installed Java 21, with `bin/qcaret`, `qcaret.exe`
-  and `qcaret.cmd`.
+  all six targets under an installed Java 21, with the scripts `bin/qcaret`
+  and `qcaret.cmd`. On Windows the native installs are the setup and the
+  portable zip.
 - Each bundle adds a Java runtime for its target, so it needs no installed
   Java. The Linux and Windows bundles hold `portable.txt` and run in
   [portable mode](#settings-directory); the universal zip and the macOS
@@ -209,15 +210,16 @@ the split gate, coverage, archives and the container build;
   opt-in on linux-x86_64: start QCaret with `bin/qcaret --gtk4` or
   `SWT_GTK4=1`; without the GTK 4 libraries it starts on GTK 3 and logs a warning. Under GTK 4 Help > User Guide shows no guide window; a notice
   names the guide's file instead.
-- On Windows, `qcaret.cmd` is a second launcher beside `qcaret.exe`. It passes
-  file names as given, also names outside the Windows code page for
-  non-Unicode programs, which `qcaret.exe` changes; rules and limits are in the
-  user guide's [Command line](docs/user-guide.md#command-line).
+- On Windows, `qcaret.exe` runs QCaret in its own process, one build per
+  architecture, and passes file names as given, also names outside the
+  Windows code page for non-Unicode programs. `qcaret.cmd` beside it does the
+  same where Windows blocks the `.exe`; rules and limits are in the user
+  guide's [Command line](docs/user-guide.md#command-line).
 - Releases, release candidates and `continuous` sign `qcaret.exe` and the
   setups with Authenticode; `qcaret.cmd` and local builds carry no signature.
   See [First launch](#first-launch).
 - File associations: on Linux run `bin/install-desktop-entry`, on Windows
-  `register-associations.cmd`, each per user; the macOS bundle declares its
+  the portable zip's `register-associations.cmd`, each per user; the macOS bundle declares its
   document types; the installers and packages register them. On Windows the
   script and the setup also add Edit in QCaret to the Explorer right-click
   menu. Details are in

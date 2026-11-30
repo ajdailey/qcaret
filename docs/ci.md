@@ -23,8 +23,8 @@ test-ibus                                     no job needs it
 | `test-gtk4` | `ubuntu-24.04` | `verify` of `qcaret-ui-swt`, `qcaret-launcher`, `qcaret-dist` (the distribution tests) and the modules they need, with `SWT_GTK4=1`; gating, with a test that hits a known SWT GTK 4 defect skipped there and the issue named |
 | `test-ibus` | `ubuntu-24.04` | `IBusCompositionTest` with `-Dqcaret.ibus.required=true`: a real IBus engine through GTK 3 ([qcaret-ui-swt testing](../qcaret-ui-swt/TESTING.md#ibus-test)); `continue-on-error`, outside `release` |
 | `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` and `test-gtk4` job passes: `publish-badge.sh` runs `scripts/coverage-badge.py` over `coverage-report`'s `jacoco.xml` and commits `coverage.svg`, the line coverage rounded down to one decimal, as the only file on the `badges` branch, creating it as an orphan when missing; it skips a commit older than the one the branch measured unless it is the `main` head |
-| `package` | `ubuntu-24.04` | `./mvnw -B package -Pall-targets,sbom -DskipTests org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -Drevision=<version>`, unsigned, and uploads the `SHA256SUMS` of its 15 archives, disk images, installers and packages as `qcaret-unsigned-sha256`. A push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)) and checks that every file other than the Windows and macOS files and the universal zip kept its hash. Then `sbom-components.sh`; uploads the seven archives, two macOS disk images, two Windows installers, four Linux packages and the SBOM as `qcaret-archives`. Both artifacts are kept 90 days for a tag and 14 otherwise |
-| `bundle` | the six `test` runners | Runs the target's bundle and then the universal zip on the target's runner, then its installers, disk image or packages: each launch must open the main window with no `Unhandled failure` or `UI task failed` and take a handoff; the Windows and macOS signatures and notarization, the Windows launchers' argument and code-page cases, and install, upgrade and uninstall in each scope are checked too; the checks are in [qcaret-dist](../qcaret-dist/README.md#ci-bundle-check). Windows runners and `linux-x86_64` then run `check-container-args.ps1`: under `QCARET_CONTAINER_DRYRUN=1`, `container.bat` or `container.sh` must print the `docker compose run` line with commas, `=`, quoted spaces, `%`, `!` and `^` unchanged, and the `--out` directory with a space; on Windows, `container.bat` run from PowerShell with output redirected, with and without arguments, or through `cmd /c` must exit without pausing, and a double-click run must pause |
+| `package` | `ubuntu-24.04` | `./mvnw -B package -Pall-targets,sbom -DskipTests org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom -Drevision=<version>`, unsigned, and uploads the `SHA256SUMS` of its 15 archives, disk images, installers and packages as `qcaret-unsigned-sha256`. A push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)) and checks that every file other than the Windows and macOS files kept its hash. Then `sbom-components.sh`; uploads the seven archives, two macOS disk images, two Windows installers, four Linux packages and the SBOM as `qcaret-archives`. Both artifacts are kept 90 days for a tag and 14 otherwise |
+| `bundle` | the six `test` runners | Runs the target's bundle and then the universal zip on the target's runner, then its installers, disk image or packages: each launch must open the main window with no `Unhandled failure` or `UI task failed` and take a handoff; the Windows and macOS signatures and notarization, the Windows launchers' argument and code-page cases, `qcaret.exe` running Java in its own process with no child, its no-Java dialog, and install, upgrade and uninstall in each scope are checked too; the checks are in [qcaret-dist](../qcaret-dist/README.md#ci-bundle-check). Windows runners and `linux-x86_64` then run `check-container-args.ps1`: under `QCARET_CONTAINER_DRYRUN=1`, `container.bat` or `container.sh` must print the `docker compose run` line with commas, `=`, quoted spaces, `%`, `!` and `^` unchanged, and the `--out` directory with a space; on Windows, `container.bat` run from PowerShell with output redirected, with and without arguments, or through `cmd /c` must exit without pausing, and a double-click run must pause |
 | `release` | `ubuntu-24.04` | `v*` tags only, after every `test`, `test-gtk4` and `bundle` job passes: fails unless the tag is `v` plus `<revision>` without `-SNAPSHOT`, optionally followed by `-rc<N>`, runs `check-reproducible.sh` with the tag's `-Drevision`, checks the rebuild against `qcaret-unsigned-sha256`, writes `SHA256SUMS` over the `package` job's 15 signed archives, disk images, installers and packages, and creates a draft GitHub Release, marked pre-release when the tag has a suffix (`v0.2.0-rc1`) |
 | `winget` | `windows-2025`, `windows-11-arm` | Calls `winget.yml` with the run's `qcaret-archives`: writes the WinGet manifests, runs `winget validate`, and, when the run signed the setups (push to `main` or a `v*` tag), installs, starts and uninstalls from them in both scopes ([WinGet](#winget)) |
 | `continuous` | `ubuntu-24.04` | Pushes to `main` only, after the same jobs as `release`: writes `SHA256SUMS` over the `package` job's archives and runs `publish-continuous.sh`, which replaces the `continuous` pre-release with them, the SBOM and `SHA256SUMS` and moves the `continuous` tag to the commit |
@@ -69,8 +69,8 @@ package job on main or v*
  2. sign.sh login
  3. macsign.sh setup
  4. clean build with -Dqcaret.sign=sign.sh -Dqcaret.macsign=macsign.sh
-      launch4j -> PeTimestamp -> sign qcaret.exe
-      universal zip, Windows portable zips      take the signed qcaret.exe
+      each Windows target: llvm-mingw -> PeTimestamp -> sign qcaret.exe
+      Windows portable zips                     take the signed qcaret.exe
       makensis, each Windows target:
         !uninstfinalize -> sign the uninstaller  stored in the setup
         !finalize       -> sign <target>-setup.exe
@@ -79,7 +79,7 @@ package job on main or v*
         macOS zip, DmgImage                      take the stapled QCaret.app
         macsign.sh <target>.dmg                  sign, notarize, staple
  5. remove the Apple signing files (always)
- 6. files other than the Windows, macOS and universal zip archives match step 1
+ 6. files other than the Windows and macOS archives match step 1
  7. dist/ ---------------------------------> qcaret-archives
 ```
 
@@ -146,8 +146,8 @@ revoked.
 
 ### Rebuild and compare
 
-Signing changes only `qcaret.exe` and the universal and Windows zips that hold
-it, the uninstallers, the setups and the macOS zips and disk images, so the
+Signing changes only the two `qcaret.exe` builds, the Windows zips that hold
+them, the uninstallers, the setups and the macOS zips and disk images, so the
 unsigned output of a commit is reproducible anywhere. A local or container
 `package` with the same `-Drevision` must match `qcaret-unsigned-sha256`:
 
@@ -482,7 +482,8 @@ CodeQL guesses dependencies from package names.
   plugin coordinates: a `cyclonedx:` prefix makes Maven look the prefix up on
   Central.
   `.github/scripts/sbom-components.sh`, run by the `package` job, adds the
-  Temurin releases `dist.xml` downloads, launch4j's header and NSIS
+  Temurin releases `dist.xml` downloads, the llvm-mingw release whose
+  mingw-w64 runtime `qcaret.exe` links, and NSIS
   ([qcaret-dist](../qcaret-dist/README.md#release-artifacts)).
 - `.mvn/maven.config` sets `--strict-checksums` and a resolver filter that
   admits only the `central` repository, so a repository a third-party POM

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.core.testkit.TempTrees;
@@ -15,6 +16,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
@@ -184,6 +186,30 @@ class SmokeTest {
     }
   }
 
+  /** {@code qcaret.exe}'s start, over a copy of the jar in a folder with a CJK name. */
+  @Test
+  void urlClassLoaderStartRunsTheJar() throws Exception {
+    Path folder;
+    try {
+      folder = temp.resolve("\u65e5\u672c");
+    } catch (InvalidPathException e) {
+      assumeTrue(false, "file names cannot hold CJK under sun.jnu.encoding here");
+      return;
+    }
+    Path copy = Files.createDirectories(folder.resolve("lib")).resolve("qcaret.jar");
+    Files.copy(jar(), copy);
+    Path classes =
+        Path.of(ExeLoaderProbe.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+    List<String> command =
+        List.of(java(), "-cp", classes.toString(), ExeLoaderProbe.class.getName(), "-v");
+    try (Run run = new Run(command, Map.of("QCARET_PROBE_JAR", copy.toString()), false)) {
+      assertNotNull(run.await(Pattern.compile("^qcaret ")), run.seen.toString());
+      assertEquals("qcaret " + System.getProperty("qcaret.version"), run.seen.get(0));
+      assertTrue(run.process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS));
+      assertEquals(0, run.process.exitValue());
+    }
+  }
+
   /** A Windows build wrote CRLF digests and listed natives in case-insensitive order. */
   @Test
   void jarContentDoesNotDependOnTheBuildHost() throws Exception {
@@ -288,6 +314,7 @@ class SmokeTest {
   private Path unpackLinuxBundle() throws Exception {
     String target = System.getProperty("qcaret.target.name");
     assumeTrue("linux-x86_64".equals(target), "the host bundle is " + target);
+    assumeFalse(Boolean.getBoolean("qcaret.archives.skip"), "-Dqcaret.archives.skip=true");
     Path archive =
         Path.of(System.getProperty("qcaret.dist.dir"))
             .resolve(
