@@ -10,6 +10,9 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.Tree;
+import org.eclipse.swt.widgets.TreeItem;
 
 /**
  * Menus on win32: icons in the ink of the side pop-up menus show ({@link
@@ -60,5 +63,15 @@ final class Win32MenuBehavior implements MenuBehavior {
   @Override
   public Point popupLocation(Point top) {
     return top;
+  }
+
+  @Override
+  public void showMenuRow(Table table) {
+    table.showSelection();
+  }
+
+  @Override
+  public void showMenuRow(Tree tree, TreeItem item) {
+    tree.showItem(item);
   }
 }

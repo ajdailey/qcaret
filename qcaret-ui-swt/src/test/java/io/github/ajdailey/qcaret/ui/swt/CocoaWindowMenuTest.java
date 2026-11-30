@@ -22,6 +22,7 @@ import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.platform.CocoaObjc;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyboardMenu;
 import io.github.ajdailey.qcaret.ui.swt.platform.MenuBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import io.github.ajdailey.qcaret.ui.swt.platform.RunningPlatform;
@@ -41,6 +42,7 @@ import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.TableItem;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -54,8 +56,9 @@ import org.junit.jupiter.api.io.TempDir;
  * each open the menu. The menu's place is read from its window in {@code NSApp.windows} while it
  * tracks. Each case records the requested point, AppKit's rise above it, and every window frame to
  * {@code target/diagnostics/cocoa-accessible/}. Pins against menus whose top sat 34 pt above the
- * caret line's bottom, a results menu that opened on some calls only, and an editor menu that
- * opened only with the pointer over the text (macOS 27, G2).
+ * caret line's bottom, a results menu that opened on some calls only, an editor menu that opened
+ * only with the pointer over the text, and a results menu about 10 pt above a row the table
+ * scrolled 9 pt to show (macOS 27, G2).
  */
 @Tag("swt")
 class CocoaWindowMenuTest {
@@ -195,8 +198,102 @@ class CocoaWindowMenuTest {
 
   @Test
   void searchResultsListsTheShowMenuActionAndOpensOnEachCall() throws Exception {
+    Table table = searchResults(1);
+    table.setSelection(1);
+    table.notifyListeners(SWT.Selection, new Event());
+    table.setFocus();
+    settle(300);
+    long view = CocoaObjc.view(table);
+    List<String> actions = CocoaObjc.actionNames(view);
+    report.append("actions ").append(actions).append('\n');
+    int opened = 0;
+    for (int i = 0; i < CALLS; i++) {
+      Rectangle frame = showMenu(view);
+      report.append("call ").append(i + 1).append(": menu window ").append(frame).append('\n');
+      opened += frame == null ? 0 : 1;
+      settle(200);
+    }
+    CocoaObjc.save("window-results-show-menu", report);
+    assertTrue(actions.contains(SHOW_MENU), report.toString());
+    assertEquals(CALLS, opened, report.toString());
+  }
+
+  @Test
+  void aSearchResultsRowPastTheBottomGetsItsMenuBelowTheShownRow() throws Exception {
+    // AppKit moves a pop-up menu that would pass the screen's visible bottom up to fit (macOS 15
+    // runners: 21 pt with the window centered; 125 pt on a 1024x768 screen with it at the top).
+    Rectangle screen = display.getPrimaryMonitor().getClientArea();
+    window.shell().setLocation(window.shell().getLocation().x, screen.y);
+    settle(300);
+    report.append("screen client area ").append(screen).append('\n');
+    Table table = searchResults(200);
+    Rectangle frame = table.getBounds();
+    int bottom =
+        table.toControl(
+                table
+                    .getParent()
+                    .toDisplay(frame.x, frame.y + frame.height - table.getBorderWidth()))
+            .y;
+    TableItem row = null;
+    for (int y = bottom - 1; row == null && y > bottom - 200; y--) {
+      row = table.getItem(new Point(20, y));
+    }
+    assertTrue(row != null, "a row above the visible bottom " + bottom);
+    Rectangle shown = row.getBounds(0);
+    if (shown.y + table.getItemHeight() <= bottom + 1) {
+      row = table.getItem(table.indexOf(row) + 1);
+    }
+    Rectangle cut = row.getBounds(0);
+    assertTrue(
+        cut.y + table.getItemHeight() > bottom + 1,
+        "row " + cut + " past the visible bottom " + bottom);
+    table.select(table.indexOf(row));
+    table.notifyListeners(SWT.Selection, new Event());
+    table.setFocus();
+    settle(300);
+    Rectangle before = row.getBounds(0);
+    report
+        .append("row ")
+        .append(table.indexOf(row))
+        .append(" display bottom before ")
+        .append(table.toDisplay(before.x, before.y + before.height))
+        .append(", table bottom ")
+        .append(table.getParent().toDisplay(frame.x, frame.y + frame.height))
+        .append('\n');
+    Rectangle menu = showMenu(CocoaObjc.view(table));
+    Point expected = KeyboardMenu.below(table);
+    assertTrue(menu != null, report.toString());
+    int screenBottom = screen.y + screen.height;
+    boolean fits = expected.y + menu.height <= screenBottom;
+    boolean near =
+        Math.abs(menu.x - expected.x) <= LEFT_SLACK
+            && (fits
+                ? Math.abs(menu.y - expected.y) <= TOP_SLACK
+                : menu.y < expected.y
+                    && menu.y >= screen.y
+                    && menu.y + menu.height <= screenBottom);
+    report
+        .append("results: expected ")
+        .append(expected)
+        .append(", menu window ")
+        .append(menu)
+        .append(
+            fits ? ", fits below: top at the point" : ", passes the screen: moved up, on screen")
+        .append(near ? "" : " FAR")
+        .append('\n');
+    CocoaObjc.save("window-results-scrolled-row-menu", report);
+    assertTrue(near, report.toString());
+  }
+
+  /**
+   * Runs a search over files that each hold one match and returns the Search Results table once it
+   * ends: one set row, then one collapsed group row per file.
+   */
+  private Table searchResults(int files) throws Exception {
     Path tree = Files.createDirectories(temp.resolve("tree"));
-    Files.writeString(tree.resolve("a.txt"), "key one\nkey two\n");
+    for (int i = 0; i < files; i++) {
+      Files.writeString(tree.resolve(String.format("f%03d.txt", i)), "key " + i + "\n");
+    }
     final ResultsInput results = controller.search();
     controller
         .search()
@@ -224,24 +321,7 @@ class CocoaWindowMenuTest {
         },
         "search ends");
     settle(300);
-    Table table = window.resultsDock().table();
-    table.setSelection(1);
-    table.notifyListeners(SWT.Selection, new Event());
-    table.setFocus();
-    settle(300);
-    long view = CocoaObjc.view(table);
-    List<String> actions = CocoaObjc.actionNames(view);
-    report.append("actions ").append(actions).append('\n');
-    int opened = 0;
-    for (int i = 0; i < CALLS; i++) {
-      Rectangle frame = showMenu(view);
-      report.append("call ").append(i + 1).append(": menu window ").append(frame).append('\n');
-      opened += frame == null ? 0 : 1;
-      settle(200);
-    }
-    CocoaObjc.save("window-results-show-menu", report);
-    assertTrue(actions.contains(SHOW_MENU), report.toString());
-    assertEquals(CALLS, opened, report.toString());
+    return window.resultsDock().table();
   }
 
   /** Performs {@code AXShowMenu} once and checks the menu's top left against a point. */

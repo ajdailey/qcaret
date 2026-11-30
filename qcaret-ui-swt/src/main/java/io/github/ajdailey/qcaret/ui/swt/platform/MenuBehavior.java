@@ -9,13 +9,16 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.Tree;
+import org.eclipse.swt.widgets.TreeItem;
 
 /**
  * Menu differences, one implementation per platform, from {@link PlatformTraits#menuBehavior}: menu
  * icons and their ink, the image a disabled icon shows on a dark background, the commands the
  * system supplies outside the menu bar, the macOS application menu and its keys, the main menus on
- * tool windows, where a disabled item names its reason, and the point a pop-up menu is shown at.
- * Call on the UI thread.
+ * tool windows, where a disabled item names its reason, the point a pop-up menu is shown at, and
+ * whether a keyboard menu scrolls its row into view. Call on the UI thread.
  *
  * <table>
  *   <caption>Implementation per platform</caption>
@@ -135,6 +138,26 @@ public interface MenuBehavior {
    * @return the point to request
    */
   Point popupLocation(Point top);
+
+  /**
+   * Scrolls a table's selected row whole into view before a keyboard menu reads the row's bounds,
+   * on cocoa and win32, where the scroll applies within the call. GTK applies it over later frames
+   * and does not always stop at the nearest whole-row place (measured), so a menu placed from the
+   * bounds would miss the row; there it does nothing, and the menu shows below the row's visible
+   * part.
+   *
+   * @param table the table
+   */
+  void showMenuRow(Table table);
+
+  /**
+   * Scrolls a tree row whole into view before a keyboard menu reads its bounds, as {@link
+   * #showMenuRow(Table)}.
+   *
+   * @param tree the tree
+   * @param item a row whose ancestors are expanded
+   */
+  void showMenuRow(Tree tree, TreeItem item);
 
   /**
    * Creates a menu icon set.

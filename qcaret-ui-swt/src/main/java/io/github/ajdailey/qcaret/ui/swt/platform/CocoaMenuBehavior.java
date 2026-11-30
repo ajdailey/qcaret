@@ -15,6 +15,9 @@ import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.Tree;
+import org.eclipse.swt.widgets.TreeItem;
 
 /**
  * Menus on cocoa: no menu images, the main menus on tool windows, and the system's application
@@ -161,5 +164,15 @@ final class CocoaMenuBehavior implements MenuBehavior {
   @Override
   public Point popupLocation(Point top) {
     return new Point(top.x, top.y + POPUP_RISE);
+  }
+
+  @Override
+  public void showMenuRow(Table table) {
+    table.showSelection();
+  }
+
+  @Override
+  public void showMenuRow(Tree tree, TreeItem item) {
+    tree.showItem(item);
   }
 }

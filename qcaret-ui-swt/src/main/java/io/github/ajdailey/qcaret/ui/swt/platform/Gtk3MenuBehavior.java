@@ -10,6 +10,9 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.Tree;
+import org.eclipse.swt.widgets.TreeItem;
 
 /**
  * Menus on GTK 3: blank images pad a menu with an icon, the ink follows the toolbar, a disabled
@@ -61,4 +64,10 @@ class Gtk3MenuBehavior implements MenuBehavior {
   public final Point popupLocation(Point top) {
     return top;
   }
+
+  @Override
+  public final void showMenuRow(Table table) {}
+
+  @Override
+  public final void showMenuRow(Tree tree, TreeItem item) {}
 }

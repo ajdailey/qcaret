@@ -252,7 +252,13 @@ Shift+F10 and the Menu key send `MenuDetect` with `SWT.MENU_KEYBOARD`. For a
 `Tree` or `Canvas` on win32 (measured on GTK 3, read in the win32 source), so
 each listener sets `event.x` and `event.y` from `KeyboardMenu`: below the
 selected or focused row, the selected tab, or the hex caret; a `StyledText`
-places it below the caret itself. GTK 4 SWT sends no keyboard `MenuDetect`
+places it below the caret itself. A row point is read after
+`MenuBehavior.showMenuRow`, which on cocoa and win32 scrolls a partly hidden
+row whole into view within the call (read in the source); GTK applies that
+scroll over later frames and not always to the nearest place (measured), so
+there the row stays and the point is the bottom of its visible part. The point
+is clamped to the visible rows: a cocoa table reports rows in document
+coordinates (read in the source). GTK 4 SWT sends no keyboard `MenuDetect`
 and delivers no key for the Menu key (measured), so each site calls
 `KeyBehavior.hookMenuKey`, which on GTK 4 turns Shift+F10 into that event and
 shows the control's menu. cocoa sends one only for a non-mouse
