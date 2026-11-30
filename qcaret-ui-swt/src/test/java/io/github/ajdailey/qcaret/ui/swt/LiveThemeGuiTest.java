@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.command.Keymap;
@@ -22,6 +23,7 @@ import io.github.ajdailey.qcaret.app.controller.WindowSet;
 import io.github.ajdailey.qcaret.app.theme.EditorSchemes;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
+import io.github.ajdailey.qcaret.app.view.Comparison;
 import io.github.ajdailey.qcaret.app.view.FindState;
 import io.github.ajdailey.qcaret.app.view.HexMode;
 import io.github.ajdailey.qcaret.app.view.MarkdownViewMode;
@@ -556,6 +558,123 @@ class LiveThemeGuiTest {
     assertEquals(size, hex.panes().get(0).rows().size());
     assertEquals(1, hex.windows().size());
     assertEquals(size, hex.windows().get(0).pane().rows().size());
+  }
+
+  /** Opens a Hex Viewer on a new file and waits for its rows. */
+  private HexWindow openHexViewer(ApplicationController controller) throws Exception {
+    final Path file = Files.writeString(temp.resolve("viewer.bin"), "mock bytes");
+    final long size = Files.size(file);
+    controller
+        .workspace()
+        .openInHexViewer(new WorkspaceNode(file, "viewer.bin", WorkspaceNode.Kind.FILE));
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                List<HexWindow> open = slots.get(0).window().hexViews().windows();
+                return open.size() == 1 && open.get(0).pane().rows().size() == size;
+              }
+            }),
+        "Hex Viewer");
+    return slots.get(0).window().hexViews().windows().get(0);
+  }
+
+  /** Runs View > Theme > Dark and waits until no window waits for its rebuild. */
+  private void viewThemeDark(ApplicationController controller) {
+    dark = true;
+    final int before = views.rebuilds();
+    controller.execute(CommandId.THEME_DARK);
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return views.rebuilds() > before && !views.pending();
+              }
+            }),
+        "windows rebuilt");
+  }
+
+  /**
+   * G1 P-LIVE2: View > Theme closed Keyboard Shortcuts and every other modeless tool window. Each
+   * reopens on the new window with what it showed.
+   */
+  @Test
+  void toolWindowsReopenAfterARebuild() throws Exception {
+    ApplicationController controller = first();
+    MainWindowSlot slot = slots.get(0);
+    controller.execute(CommandId.KEYBOARD_SHORTCUTS);
+    slot.window().shortcutsWindow().filter().setText("find");
+    int rows = slot.window().shortcutsWindow().table().getItemCount();
+    slot.showLog("mock log line");
+    slot.showText("Mock Text", "mock text value");
+    slot.showComparison(
+        new Comparison(
+            "left.txt",
+            "right.txt",
+            "a",
+            "b",
+            List.of(Comparison.Row.CHANGED),
+            List.of(Integer.valueOf(0)),
+            ""));
+    HexWindow hex = openHexViewer(controller);
+    Shell oldShortcuts = slot.window().shortcutsWindow().shell();
+
+    viewThemeDark(controller);
+    settle();
+
+    MainWindow now = slot.window();
+    assertTrue(oldShortcuts.isDisposed());
+    ShortcutsWindow shortcuts = now.shortcutsWindow();
+    assertFalse(shortcuts.shell().isDisposed());
+    assertSame(now.shell(), shortcuts.shell().getParent());
+    assertEquals("find", shortcuts.filter().getText());
+    assertEquals(rows, shortcuts.table().getItemCount());
+    assertEquals("mock log line", now.logWindow().content());
+    List<TextWindow> texts = now.textWindows();
+    assertEquals(2, texts.size());
+    assertEquals("Mock Text", texts.get(1).shell().getText());
+    assertEquals("mock text value", texts.get(1).content());
+    assertEquals(1, now.diffWindows().size());
+    assertEquals("left.txt", now.diffWindows().get(0).comparison().leftTitle());
+    assertEquals(1, now.hexViews().windows().size());
+    assertSame(hex.input(), now.hexViews().windows().get(0).input());
+  }
+
+  /**
+   * G1 P-LIVE2 on win32: View > Theme reopened the Hex Viewer at its default rectangle and closed
+   * Keyboard Shortcuts. Both stay at their bounds, the shortcuts with their filter.
+   */
+  @Test
+  void viewThemeKeepsTheHexViewerAndKeyboardShortcutsAtTheirBounds() throws Exception {
+    assumeTrue(
+        "win32".equals(SWT.getPlatform()),
+        "the rebuild runs on win32 only, and GTK can apply a shell's bounds late");
+    ApplicationController controller = first();
+    MainWindowSlot slot = slots.get(0);
+    HexWindow hex = openHexViewer(controller);
+    Rectangle hexBounds = new Rectangle(90, 80, 640, 330);
+    hex.shell().setBounds(hexBounds);
+    hexBounds = hex.shell().getBounds();
+    controller.execute(CommandId.KEYBOARD_SHORTCUTS);
+    ShortcutsWindow shortcuts = slot.window().shortcutsWindow();
+    shortcuts.filter().setText("theme");
+    Rectangle keyBounds = new Rectangle(130, 110, 600, 420);
+    shortcuts.shell().setBounds(keyBounds);
+    keyBounds = shortcuts.shell().getBounds();
+
+    viewThemeDark(controller);
+    settle();
+
+    MainWindow now = slot.window();
+    assertEquals(1, now.hexViews().windows().size());
+    assertEquals(hexBounds, now.hexViews().windows().get(0).shell().getBounds());
+    ShortcutsWindow kept = now.shortcutsWindow();
+    assertNotNull(kept);
+    assertFalse(kept.shell().isDisposed());
+    assertEquals("theme", kept.filter().getText());
+    assertEquals(keyBounds, kept.shell().getBounds());
   }
 
   /** G1 K1: after each theme switch the path field showed the workspace folder again. */

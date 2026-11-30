@@ -605,9 +605,10 @@ block is the window's creation or one tab:
    `DocumentController.rebindViews`: each tab closes in the old window and its
    editors attach to the staged views, with the split arrangement and weights,
    focused pane, top rows, Markdown preview content and an open completion
-   list. An input method composition is first kept as typed text. It then
-   opens the new shell, hides the old one and activates the new window when
-   the old one was active.
+   list, and `HexViewers.rebind` opens each Hex Viewer again. An input method
+   composition is first kept as typed text. It then opens the new shell,
+   reopens the tool windows (`RebuildState`, below), hides the old shell and
+   the windows it owns, and activates the window that was active.
 4. Disposes the old shell on the next turn.
 
 A staged pane follows its document and selections, since `DisplayProjection`
@@ -629,11 +630,24 @@ visible window `WindowViews.holdWhile` marks as holding input. Preferences, the
 recovery dialog and the external change prompt hold while open, since closing
 them answers for the user (Later, Keep Mine, Cancel). Other windows rebuild
 meanwhile. A switch back during a build disposes the hidden
-window and leaves the old one; a later switch starts again. The modeless
-windows the old shell owns close with it: Statistics and Checksums, whose
-`closed` cancels a running count or checksum run, Generate, Tip of the Day,
-Keyboard Shortcuts, Show Log, the user guide, replace reports and comparison
-windows.
+window and leaves the old one; a later switch starts again.
+
+`RebuildState` reads, before the swap, the old window's placement, minimized
+and full screen state, the active shell and the modeless windows it owns, each
+with its bounds, and reopens them on the new window:
+
+| Window | Reopened with |
+|---|---|
+| Keyboard Shortcuts | Its keymap and filter text |
+| Show Log, other text windows | Title and text |
+| User guide | Its file at the last `file:` location the browser showed, anchor included |
+| Comparison windows | The `Comparison` |
+| Replace reports | The `ReportInput`, which the controller keeps updating |
+| Hex Viewers | Opened by `HexViewers.rebind` at the bounds `WindowHexViews.reopenAt` holds |
+| Statistics, Checksums, Generate, Tip of the Day | Closed: each controller holds the closed window's display; closing Statistics or Checksums cancels a running count or checksum run |
+
+A reopened window loses its scroll position and selection. The modal windows (Manage
+Macros, Quick Open, the command palette, Search) hold the swap.
 
 From `rebuild` until the swap, the old window's selected tab keeps its editor
 colors (`WindowViews.replacing`, read by `EditorTab.setPalette`): each

@@ -435,9 +435,11 @@ apply (measured on Linux, one million lines):
 - View > Theme chooses Light, Dark or System, and the whole window changes at
   once. On Windows each window is rebuilt for the new theme while you keep
   working in it, and the new window then takes its place: tabs, unsaved text,
-  carets, split views, the find bar, the docks and running searches stay,
-  while windows it owns, such as Show Log, Statistics or a comparison, close,
-  and a running Statistics count or Checksums run stops.
+  carets, split views, the find bar, the docks and running searches stay.
+  Keyboard Shortcuts with its filter, Show Log, the user guide, comparisons,
+  replace reports and Hex Viewers reopen where they were; Statistics,
+  Checksums, Generate and Tip of the Day close, and a running Statistics count
+  or Checksums run stops.
   A window with an open dialog, Preferences included, or an open menu changes
   once it closes; on Windows its title bar and its editor and dock scroll bars
   change at once, open dialogs change in place, Preferences reopening in place

@@ -1496,7 +1496,18 @@ public final class MainWindow implements MainView {
       guide.show(file);
       return true;
     }
-    GuideWindow created = GuideWindow.create(shell, file, this::guideFailed);
+    return showGuideAt(file, null);
+  }
+
+  /**
+   * Opens the guide window at a location in the guide.
+   *
+   * @param file the guide's file
+   * @param at a {@link GuideWindow#location}, or null for the top
+   * @return false when the window has no browser
+   */
+  boolean showGuideAt(Path file, String at) {
+    GuideWindow created = GuideWindow.create(shell, file, at, this::guideFailed);
     if (created == null) {
       return false;
     }
@@ -1656,6 +1667,15 @@ public final class MainWindow implements MainView {
    */
   TextWindow logWindow() {
     return logWindow;
+  }
+
+  /**
+   * Returns the open text windows, the log window included, oldest first.
+   *
+   * @return the windows
+   */
+  List<TextWindow> textWindows() {
+    return new ArrayList<TextWindow>(textWindows);
   }
 
   /**

@@ -112,6 +112,10 @@ final class ShortcutsWindow {
     return shell;
   }
 
+  Keymap keymap() {
+    return keymap;
+  }
+
   Table table() {
     return table;
   }

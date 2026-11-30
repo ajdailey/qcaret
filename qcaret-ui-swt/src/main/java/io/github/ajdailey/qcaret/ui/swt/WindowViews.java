@@ -2,14 +2,12 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.controller.ApplicationController;
 import io.github.ajdailey.qcaret.app.controller.StagedTabs;
-import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.app.view.WorkspaceNode;
 import io.github.ajdailey.qcaret.ui.swt.platform.WindowRebuild;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.custom.CTabItem;
-import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 
@@ -21,14 +19,13 @@ import org.eclipse.swt.widgets.Shell;
  * <p>{@link #rebuild} works on later UI turns, one window at a time, and only on a window built
  * under the other side of {@link SwtThemeService#nativeDark}. One turn creates the new window,
  * hidden; each later turn builds one tab's views in it ({@link StagedTabs}), while the old window
- * stays shown and takes all input. The last turn swaps: it carries the bounds, maximized, full
- * screen and minimized state, the dock weights, the Workspace Browser's expanded folders and the
- * text in its path and filter fields, the results tree's expanded groups and selected row, the
- * slot's pushed state, the tabs ({@link
- * io.github.ajdailey.qcaret.app.controller.DocumentController#rebindViews}) and the active window,
- * opens the new shell and hides the old one, which the next turn disposes, so the event loop always
- * holds an open shell. Other windows the old shell owns close with it, which cancels a running
- * checksum or statistics job.
+ * stays shown and takes all input. The last turn swaps: it carries the {@link RebuildState}, the
+ * dock weights, the Workspace Browser's expanded folders and the text in its path and filter
+ * fields, the results tree's expanded groups and selected row, the slot's pushed state and the tabs
+ * ({@link io.github.ajdailey.qcaret.app.controller.DocumentController#rebindViews}), opens the new
+ * shell and hides the old one, which the next turn disposes, so the event loop always holds an open
+ * shell. The windows the old shell owns that {@link RebuildState} does not reopen close with it,
+ * which cancels a running checksum or statistics job.
  *
  * <p>The create and swap turns wait, rechecked every {@link #RECHECK_MILLIS}, while the window
  * shows a menu ({@link ShownMenus}) or owns a visible window {@link #holdWhile} marks as holding
@@ -344,22 +341,12 @@ public final class WindowViews implements WindowRebuild {
     e.build = null;
     MainWindow old = e.slot.window();
     Shell oldShell = old.shell();
-    boolean active = display.getActiveShell() == oldShell;
-    boolean minimized = oldShell.getMinimized();
-    boolean maximized = old.windowMaximized();
-    boolean fullScreen = old.fullScreen();
-    WindowGeometry.Request normal = old.windowBounds();
-    Rectangle bounds = oldShell.getBounds();
+    RebuildState state = new RebuildState(old);
     int[] side = old.sideWeights();
     int[] docks = old.dockWeights();
     int[] results = old.resultsWeights();
     List<WorkspaceNode> expanded = old.expandedWorkspace();
-    if (maximized || fullScreen) {
-      next.place(normal, null);
-      next.shell().setMaximized(maximized);
-    } else {
-      next.shell().setBounds(bounds);
-    }
+    state.place(next);
     e.slot.replace(next);
     next.setSideWeights(side);
     next.setDockWeights(docks);
@@ -372,17 +359,7 @@ public final class WindowViews implements WindowRebuild {
     }
     next.resultsDock().takeState(old.resultsDock());
     e.controller.documents().rebindViews(tabs);
-    next.open();
-    if (fullScreen) {
-      next.setFullScreen(true);
-    }
-    if (minimized) {
-      next.shell().setMinimized(true);
-    }
-    oldShell.setVisible(false);
-    if (active && !minimized) {
-      next.shell().setActive();
-    }
+    state.open(next);
     next.showStatusNow();
     ui.asyncExec(
         new Runnable() {

@@ -11,6 +11,7 @@ import java.util.function.Predicate;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Event;
@@ -30,6 +31,7 @@ final class HexWindow {
 
   private final Shell shell;
   private final HexPane pane;
+  private final HexInput input;
 
   HexWindow(
       Shell parent,
@@ -39,6 +41,7 @@ final class HexWindow {
       Font font,
       Keymap keymap,
       UiDispatcher timers) {
+    this.input = input;
     shell =
         Dialogs.shell(
             parent,
@@ -94,17 +97,29 @@ final class HexWindow {
         });
   }
 
-  /** Opens the window over its owner. */
-  void open() {
+  /**
+   * Opens the window over its owner, or at given bounds.
+   *
+   * @param bounds the window's bounds, or null for its default size centered over the owner
+   */
+  void open(Rectangle bounds) {
     shell.layout(true, true);
-    int width = shell.computeTrim(0, 0, pane.preferredWidth(), HEIGHT).width;
-    Dialogs.center(shell, width, HEIGHT);
+    if (bounds == null) {
+      int width = shell.computeTrim(0, 0, pane.preferredWidth(), HEIGHT).width;
+      Dialogs.center(shell, width, HEIGHT);
+    } else {
+      shell.setBounds(bounds);
+    }
     shell.open();
     pane.focus();
   }
 
   Shell shell() {
     return shell;
+  }
+
+  HexInput input() {
+    return input;
   }
 
   HexPane pane() {

@@ -71,6 +71,11 @@ final class TextWindow {
     return shell;
   }
 
+  /** Returns the text the window shows. */
+  String content() {
+    return content;
+  }
+
   /**
    * Shows the text in another family.
    *

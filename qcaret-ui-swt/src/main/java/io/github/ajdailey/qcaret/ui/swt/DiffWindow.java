@@ -322,6 +322,10 @@ final class DiffWindow {
     return shell;
   }
 
+  Comparison comparison() {
+    return comparison;
+  }
+
   StyledText left() {
     return left;
   }
