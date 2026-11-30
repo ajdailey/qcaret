@@ -278,7 +278,8 @@ To release:
 
 6. Publish the draft on the Releases page, or with `gh release edit v<version>
    --draft=false`. Publishing starts the [package repository](#package-repository)
-   update and, for a final tag, the [WinGet](#winget) pull request.
+   and [Homebrew tap](#homebrew-tap) updates and, for a final tag, the
+   [WinGet](#winget) pull request.
 
 To fix a bad draft, delete the draft and the tag
 (`gh release delete v<version> --cleanup-tag`) and tag again.
@@ -315,10 +316,10 @@ gh workflow run publish.yml --repo ajdailey/packages -f app=ajdailey/qcaret -f t
 `PACKAGES_DISPATCH_TOKEN` is a fine-grained personal access token of
 `ajdailey`, repository access `ajdailey/packages` only, with Contents and
 Actions read and write. To recreate it: GitHub Settings, Developer settings,
-Fine-grained tokens, Generate new token with those permissions and an expiry;
+Fine-grained tokens, Generate new token with those permissions and no expiry;
 then `gh secret set PACKAGES_DISPATCH_TOKEN --repo ajdailey/qcaret`, and the
-same in `ajdailey/qlogg`, which uses the same token. An expired token fails
-the step with HTTP 401.
+same in `ajdailey/qlogg`, which uses the same token. Replace it only if it
+leaks. A revoked token fails the step with HTTP 401.
 
 ### Signing key
 
@@ -328,6 +329,57 @@ apt and dnf refuse the repository's indexes. Before then, extend the
 key or create a new one and replace the public key and the secret, as the
 `ajdailey/packages` README describes; a new key means every user downloads the
 repository file again.
+
+## Homebrew tap
+
+`ajdailey/homebrew-tap` holds the apps' casks in `Casks/` and formulae in
+`Formula/`. The `homebrew-tap` job in `.github/workflows/packages.yml` runs
+`.github/scripts/homebrew-tap.sh <tag>` when a `v*` release is published:
+
+| Tag | Writes |
+|---|---|
+| Final (`v0.2.0`) | `Casks/qcaret.rb` and `Casks/qcaret@beta.rb` |
+| `-rc<N>` (`v0.2.0-rc1`) | `Casks/qcaret@beta.rb` |
+| Other suffix | Nothing, with a notice |
+
+Each cask installs `QCaret.app` from the release's `.dmg` for the Mac's
+architecture, takes the two SHA-256s from the release's `SHA256SUMS`, links a
+shim that runs `QCaret.app/Contents/MacOS/QCaret` onto the PATH as `qcaret`,
+conflicts with its sibling, and zaps `~/Library/Application Support/QCaret`,
+`~/Library/Caches/io.github.ajdailey.qcaret` and AppKit's preferences and saved
+state for `io.github.ajdailey.qcaret`. The cask writes the shim, a `sh` script
+that `exec`s the launcher, because a launcher started through a symlink has no
+bundle identity and keeps its preferences in a separate `qcaret` domain.
+`qcaret` follows GitHub's latest release;
+`qcaret@beta` follows every release tag, pre-releases included. A cask already
+at a later version is left as it is, so publishing an older release never
+downgrades either. The script clones the tap, writes only QCaret's two files,
+commits as Adam Dailey with a one-line subject (`Update qcaret and qcaret@beta to
+0.2.0`) and pushes to `main`; an unchanged cask pushes nothing, and a push that
+loses a race with another app's push rebases and retries.
+
+Step `Push the casks` reads the `HOMEBREW_TAP_TOKEN` repository secret and ends
+with a notice, passing, when it is missing. A release published before the
+secret existed, or a failed run, is pushed again by re-running the
+`homebrew-tap` job.
+
+To render without pushing, from the repository root:
+
+```sh
+.github/scripts/homebrew-tap.sh --dry-run v<version>
+```
+
+`--dry-run` clones the tap anonymously and prints the diff; `--sums <file>`
+reads the hashes from a local `SHA256SUMS` in place of the release's.
+
+### Tap token
+
+`HOMEBREW_TAP_TOKEN` is the fine-grained personal access token
+`homebrew-tap-publish` of `ajdailey`, repository access
+`ajdailey/homebrew-tap` only, with Contents read and write; `ajdailey/qlogg`
+and `ajdailey/qconvoy` hold the same token. To replace it: Generate new token
+with those permissions and no expiry, then `gh secret set HOMEBREW_TAP_TOKEN
+--repo ajdailey/qcaret` and the same in the other two repositories.
 
 ## WinGet
 
@@ -433,24 +485,23 @@ is not a member of, such as `microsoft/winget-pkgs`, among the fine-grained
 token's limitations ("Managing your personal access tokens"), and
 `wingetcreate`'s `doc/token.md` asks for a classic token with `public_repo`
 and states that fine-grained tokens are not supported. `public_repo` grants write access to every public repository of
-the account, so give the token an expiry.
+the account; the token has no expiry, so revoke and replace it if it leaks.
 
 1. Optional: fork `microsoft/winget-pkgs` to `ajdailey/winget-pkgs`
    (`gh repo fork microsoft/winget-pkgs --clone=false --default-branch-only`);
    the first submission creates the fork otherwise.
 2. GitHub Settings, Developer settings, Personal access tokens, Tokens
    (classic), Generate new token (classic): note `winget-pkgs submit`, scope
-   `public_repo` only, an expiry of up to a year.
+   `public_repo` only, no expiry.
 3. `gh secret set WINGET_PAT --repo ajdailey/qcaret`, and the same in
    `ajdailey/qlogg`, which uses the same token.
 4. On the first pull request, sign the Microsoft Contributor License Agreement
    when its bot asks.
 
-GitHub emails before the token expires. An expired or revoked token fails the
-`Open the winget-pkgs pull request` step: `wingetcreate` prints "Token was
-invalid" (wording from its 1.28.1.0 resources, not observed). To rotate, use
-Regenerate token on the token's page, which keeps the scope, and set the secret
-again in each repository.
+A revoked token fails the `Open the winget-pkgs pull request` step:
+`wingetcreate` prints "Token was invalid" (wording from its 1.28.1.0
+resources, not observed). To rotate, use Regenerate token on the token's page,
+which keeps the scope, and set the secret again in each repository.
 
 ## Code scanning
 
