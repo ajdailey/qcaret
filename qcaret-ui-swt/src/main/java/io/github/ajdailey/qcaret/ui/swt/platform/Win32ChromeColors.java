@@ -48,26 +48,27 @@ import org.eclipse.swt.widgets.Tree;
  * the light side under that setting its label takes the system widget text, since the dark native
  * box draws it near-white without colors.
  *
- * <p>Under the dark native setting ({@link DialogColors#nativeDark}) a field holding text keeps the
- * dark colors on the light side until its window is rebuilt, because the dark native field draws
- * near-black with dark text under any light colors; an empty field takes the system list colors,
- * set explicitly. {@link Win32EmptyField} paints an empty field in its background while unfocused,
- * on either side, with its hint in {@link Win32DialogColors#HINT} under dark, since the dark native
- * field draws {@code #212121} there under any colors. A field is colored again when it becomes
- * empty or takes text ({@code SWT.Modify}). {@link Win32ThemeFollow} gives every tree and table the
- * new native side at a live switch ({@link Win32FieldTheme#follow}); one whose native side still
- * differs from the palette's, where that failed, draws its selected row in the palette's selection
- * colors ({@link #selection}) on {@link SWT#EraseItem}. A tree created under the dark setting takes
- * the system widget colors in its header on the light side, since its header window keeps the dark
- * theme.
+ * <p>A field with the dark theme holding text keeps the dark colors on the light side while the
+ * native setting ({@link DialogColors#nativeDark}) is dark, because the dark native field draws
+ * near-black with dark text under any light colors; once the setting is light too, {@link
+ * Win32FieldTheme#clear} removes the theme and the field takes the system colors. An empty field
+ * takes the system list colors, set explicitly. {@link Win32EmptyField} paints an empty field in
+ * its background while unfocused, on either side, with its hint in {@link Win32DialogColors#HINT}
+ * under dark, since the dark native field draws {@code #212121} there under any colors. A field is
+ * colored again when it becomes empty or takes text ({@code SWT.Modify}). {@link Win32ThemeFollow}
+ * gives every tree and table the new native side at a live switch ({@link Win32FieldTheme#follow});
+ * one whose native side still differs from the palette's, where that failed, draws its selected row
+ * in the palette's selection colors ({@link #selection}) on {@link SWT#EraseItem}. A tree created
+ * under the dark setting takes the system widget colors in its header on the light side, since its
+ * header window keeps the dark theme.
  *
  * <p>A window built under the light native setting and colored dark under the dark one waits for
  * its rebuild, behind modal Preferences among other holds. SWT drew its push buttons {@code
  * #fdfdfd} with black text, its check boxes white and its field borders light at creation, so
  * {@link Win32FieldTheme#dark} gives each {@link Text}, push button, check box and radio button the
- * dark theme, and a bordered field the dark setting's frame. When the window returns to light
- * before the rebuild, {@link Win32FieldTheme#clear} removes them, since a themed field draws {@code
- * #212121} under light colors.
+ * dark theme, and a bordered field the dark setting's frame. When a window built dark, or themed
+ * dark that way, is light under the light setting, {@link Win32FieldTheme#clear} removes them,
+ * since a themed field draws {@code #212121} under light colors.
  *
  * <p>Push and arrow buttons, editable combos, lists, spinners, progress bars, a {@link StyledText},
  * a {@link Browser}, a {@link CTabFolder} and a control with {@link #PALETTE_COLORED} keep their
@@ -95,7 +96,7 @@ final class Win32ChromeColors implements ChromeColors {
   /** Control data key: set on a field once it follows {@code SWT.Modify}. */
   private static final String FOLLOWED = Win32ChromeColors.class.getName() + ".followed";
 
-  /** Control data key: set on a light-built window's field or button themed dark. */
+  /** Control data key: the side {@link #followTheme} gave a field or button, else none. */
   private static final String THEMED = Win32ChromeColors.class.getName() + ".themed";
 
   /** Control data key: set on a tree once it draws its own selection. */
@@ -335,14 +336,14 @@ final class Win32ChromeColors implements ChromeColors {
   }
 
   private void colorField(final Text field) {
-    boolean nativeDark = nativeDark();
-    boolean darkField = dark || (nativeDark && field.getCharCount() > 0);
-    // An empty field with no colors draws the dark native field under the dark setting.
-    Color light = nativeDark ? display.getSystemColor(SWT.COLOR_LIST_BACKGROUND) : null;
-    Color lightText = nativeDark ? display.getSystemColor(SWT.COLOR_LIST_FOREGROUND) : null;
+    followTheme(field);
+    boolean themedDark = themedDark(field);
+    boolean darkField = dark || (themedDark && field.getCharCount() > 0);
+    // An empty field with no colors draws the dark native field under the dark theme.
+    Color light = themedDark ? display.getSystemColor(SWT.COLOR_LIST_BACKGROUND) : null;
+    Color lightText = themedDark ? display.getSystemColor(SWT.COLOR_LIST_FOREGROUND) : null;
     field.setBackground(darkField ? FIELD : light);
     field.setForeground(darkField ? TEXT : lightText);
-    followTheme(field);
     if (field.getData(FOLLOWED) != null) {
       return;
     }
@@ -365,22 +366,24 @@ final class Win32ChromeColors implements ChromeColors {
   }
 
   /**
-   * In a light-built window, themes a field or button dark while the window is dark under the dark
-   * setting, and clears the theme once both are light again.
+   * Gives a field or button the native setting's theme once the window's side matches the setting:
+   * the dark theme while both are dark, none while both are light. A control keeps the theme of the
+   * setting it was created under until then.
    */
   private void followTheme(Control control) {
-    if (nativeDark()) {
+    boolean setting = DialogColors.nativeDark(display);
+    if (dark != setting || themedDark(control) == setting) {
       return;
     }
-    boolean setting = DialogColors.nativeDark(display);
-    if (dark && setting && control.getData(THEMED) == null) {
-      if (Win32FieldTheme.dark(control)) {
-        control.setData(THEMED, Boolean.TRUE);
-      }
-    } else if (!dark && !setting && control.getData(THEMED) != null) {
-      control.setData(THEMED, null);
-      Win32FieldTheme.clear(control);
+    boolean done = setting ? Win32FieldTheme.dark(control) : Win32FieldTheme.clear(control);
+    if (done) {
+      control.setData(THEMED, setting);
     }
+  }
+
+  /** Reports whether a field or button has the dark theme: its {@link #followTheme} side. */
+  private boolean themedDark(Control control) {
+    return control.getData(THEMED) instanceof Boolean side ? side : nativeDark();
   }
 
   /**

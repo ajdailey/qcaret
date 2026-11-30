@@ -13,7 +13,7 @@ import org.eclipse.swt.widgets.Tree;
 import org.slf4j.LoggerFactory;
 
 /**
- * win32: the theme of a {@link Text} or {@code Button} in a window built under the light native
+ * win32: the theme of a {@link Text} or {@code Button} in a window built under the other native
  * setting while it waits for its rebuild. SWT 3.135 reads the setting when it creates a control:
  * under the dark one it gives a button and a colored field {@code DarkMode_Explorer} and a bordered
  * field {@code WS_BORDER}, under the light one no theme and {@code WS_EX_CLIENTEDGE}. A colored
@@ -21,10 +21,10 @@ import org.slf4j.LoggerFactory;
  * and SWT never removes it; unfocused and holding text, the themed field draws {@code #212121}
  * under light colors or none (measured in QLogg on Windows 11). {@link Win32ChromeColors} calls
  * {@link #dark} on each such control when the window turns dark under the dark setting, and {@link
- * #clear} when it returns to light. At each live switch, either way, {@link #follow} gives the main
- * windows' editors, sliders, trees and tables and every control of a recolored dialog the theme of
- * the new side. The members come from {@link Win32ListBox#resolve}; one that does not resolve logs
- * one WARN and leaves the theme. Confined to the UI thread.
+ * #clear} when it turns light under the light one. At each live switch, either way, {@link #follow}
+ * gives the main windows' editors, sliders, trees and tables and every control of a recolored
+ * dialog the theme of the new side. The members come from {@link Win32ListBox#resolve}; one that
+ * does not resolve logs one WARN and leaves the theme. Confined to the UI thread.
  */
 final class Win32FieldTheme {
   private static final Win32ListBox.Lazy MEMBERS =

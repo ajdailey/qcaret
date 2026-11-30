@@ -19,6 +19,8 @@ import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -105,7 +107,7 @@ class Win32FindRowTest {
   }
 
   @Test
-  void aLightBuiltWindowsFindRowReadsDarkBehindPreferences() {
+  void aLightBuiltWindowsFindRowReadsDarkBehindPreferences() throws IOException {
     assumeTrue("win32".equals(SWT.getPlatform()), "win32 native theme");
     open(false);
     switchTo(true);
@@ -120,7 +122,7 @@ class Win32FindRowTest {
   }
 
   @Test
-  void aDarkBuiltWindowsFindRowReadsDarkBehindPreferences() {
+  void aDarkBuiltWindowsFindRowReadsDarkBehindPreferences() throws IOException {
     assumeTrue("win32".equals(SWT.getPlatform()), "win32 native theme");
     open(true);
     assertFindRowDark();
@@ -130,7 +132,7 @@ class Win32FindRowTest {
    * Opens one main window through a {@link WindowSet} whose rebuild waits for a dialog, shows the
    * find bar with {@code 0} and opens Preferences below the window.
    */
-  private void open(boolean dark) {
+  private void open(boolean dark) throws IOException {
     ThemeMode mode = dark ? ThemeMode.DARK : ThemeMode.LIGHT;
     display = new Display();
     workers =
@@ -143,11 +145,17 @@ class Win32FindRowTest {
               }
             });
     SwtThemeService theme = SwtThemeService.open(display, mode);
+    // Preferences rereads the file at opening; a file holding another theme switches it live.
+    ConfigStore config =
+        new ConfigStore(
+            new SettingsLocation(
+                SettingsMode.EXPLICIT, Files.createDirectories(temp.resolve("conf"))));
+    assertTrue(config.save(Preferences.DEFAULTS, Preferences.DEFAULTS.withTheme(mode)));
     set =
         new WindowSet(
             workers,
             new SwtUiDispatcher(display),
-            new ConfigStore(new SettingsLocation(SettingsMode.EXPLICIT, temp.resolve("conf"))),
+            config,
             Preferences.DEFAULTS.withTheme(mode),
             theme,
             new MemoryBudget(Runtime.getRuntime().maxMemory(), 60),

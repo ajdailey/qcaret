@@ -48,14 +48,15 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * On win32 the Workspace Browser's tree, header and fields take the neutral grays of the dark
- * chrome under a dark start; the tree and header follow live theme switches to light and back, and
- * on the light side a field holding text stays dark while an empty one takes the system colors. The
- * path field's drawn color is read from a print, since Windows can draw a field under the dark
- * Explorer theme in a color {@code getBackground} does not report. The sorted Name column's cells
- * and the area below the last row are read from a print too: SWT draws them in its sort-column
- * tint, {@code #333333} on the field color, unless the tree has a background image. The find bar's
- * and the browser's unchecked check boxes draw a dark box, as in a dialog, read from a print. The
- * empty filter field's hint is read from the screen, where its Paint listener's drawing shows.
+ * chrome under a dark start; the tree, header and fields follow live theme switches to light and
+ * back, a field holding text included. Pins against QLogg G1, where a field built dark holding text
+ * stayed {@code #2b2b2b} after Dark -> Light. The path field's drawn color is read from a print,
+ * since Windows can draw a field under the dark Explorer theme in a color {@code getBackground}
+ * does not report. The sorted Name column's cells and the area below the last row are read from a
+ * print too: SWT draws them in its sort-column tint, {@code #333333} on the field color, unless the
+ * tree has a background image. The find bar's and the browser's unchecked check boxes draw a dark
+ * box, as in a dialog, read from a print. The empty filter field's hint is read from the screen,
+ * where its Paint listener's drawing shows.
  */
 @Tag("swt")
 @EnabledOnOs(OS.WINDOWS)
@@ -226,6 +227,7 @@ class Win32DarkBrowserTest {
     filter.setText("*.md");
     assertEquals(dark, filter.getBackground().getRGB());
     final RGB system = display.getSystemColor(SWT.COLOR_LIST_BACKGROUND).getRGB();
+    final RGB systemText = display.getSystemColor(SWT.COLOR_LIST_FOREGROUND).getRGB();
     final RGB text = TEXT;
     controller.execute(CommandId.THEME_LIGHT);
     await(
@@ -236,14 +238,15 @@ class Win32DarkBrowserTest {
           }
         },
         "light tree");
-    // On the light side an empty field takes the system colors; one holding text stays dark.
+    // On the light side under the light setting every field takes the system colors and draws
+    // light, one holding text included.
     assertEquals(system, path.getBackground().getRGB());
     assertEquals(system, drawn(path));
-    assertEquals(dark, filter.getBackground().getRGB());
-    assertEquals(text, filter.getForeground().getRGB());
-    assertEquals(dark, drawn(filter));
+    assertEquals(system, filter.getBackground().getRGB());
+    assertEquals(systemText, filter.getForeground().getRGB());
+    assertEquals(system, drawn(filter));
     filter.setFocus();
-    assertEquals(dark, drawn(filter));
+    assertEquals(system, drawn(filter));
     tree.setFocus();
     controller.execute(CommandId.THEME_DARK);
     await(
@@ -256,6 +259,8 @@ class Win32DarkBrowserTest {
         "dark tree again");
     assertEquals(dark, path.getBackground().getRGB());
     assertEquals(dark, drawn(path));
+    assertEquals(dark, filter.getBackground().getRGB());
+    assertEquals(text, filter.getForeground().getRGB());
     assertEquals(dark, drawn(filter));
     controller.execute(CommandId.THEME_LIGHT);
     await(
@@ -267,8 +272,8 @@ class Win32DarkBrowserTest {
         },
         "light tree again");
     assertEquals(system, drawn(path));
-    assertEquals(dark, drawn(filter));
-    assertEquals(text, filter.getForeground().getRGB());
+    assertEquals(system, drawn(filter));
+    assertEquals(systemText, filter.getForeground().getRGB());
     // Emptied on the light side, the filter field takes the system colors too.
     filter.setText("");
     assertEquals(system, filter.getBackground().getRGB());

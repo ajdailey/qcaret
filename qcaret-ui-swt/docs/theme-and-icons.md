@@ -21,7 +21,7 @@ at the event.
 | Platform | Native controls | A switch at runtime |
 |---|---|---|
 | GTK | `setDarkThemePreferred` before the first Shell for light and dark, and at every switch; under System the GTK theme's own setting | Applies at once. The system setting is read once at Display creation, so a desktop change applies at the next start |
-| win32 | `setDarkThemePreferred` before the first Shell, under System from `Display.isSystemDarkTheme` at start (`Win32ThemeFollow.start`); controls read it only when created | `Win32ThemeFollow.showOnWindows` sets it again, themes the main windows' trees, tables and scroll bars, recolors open dialogs (Preferences replaced) and rebuilds every main window ([live switch](#live-switch), [theme rebuild](main-window.md#theme-rebuild)). Under the dark setting only the title bar, menu bar, push buttons and read-only combos draw dark, and `DialogColors` colors dialogs; `ChromeColors` colors the main window's own surfaces at once; see [win32](#win32) |
+| win32 | `setDarkThemePreferred` before the first Shell, under System from `Display.isSystemDarkTheme` at start (`Win32ThemeFollow.start`); controls read it only when created | `Win32ThemeFollow.showOnWindows` sets it again, turns every open window's title bar, themes the main windows' trees, tables and scroll bars, recolors open dialogs (Preferences replaced) and rebuilds every main window ([live switch](#live-switch), [theme rebuild](main-window.md#theme-rebuild)). Under the dark setting only the title bar, menu bar, push buttons and read-only combos draw dark, and `DialogColors` colors dialogs; `ChromeColors` colors the main window's own surfaces at once; see [win32](#win32) |
 | cocoa | `setDarkThemePreferred` pins the application appearance to the side `ui.theme` resolves to, before the first Shell and at each change, System included (`CocoaThemeFollow`) | Applies at once: `CocoaChrome` recolors every shell from the pinned side. Under System the pin follows a system change on the next 500 ms poll |
 
 PIN THE COCOA APPEARANCE ONLY TOGETHER WITH `CocoaChrome`. Cocoa SWT reads its
@@ -168,9 +168,9 @@ alike. `ChromeColors` gives the main window's fields (find and replace, the
 Workspace Browser's path and filter), trees (the Workspace Browser's and the
 Outline's) and tables (Search Results and Bookmarks), with their headers,
 the dark chrome colors while `ui.theme` resolves to dark, at once after a live
-switch ([chrome colors](#chrome-colors)). Under the dark native setting a field
-holding text keeps them on the light side until its window is rebuilt; an empty
-one, such as the path field while no workspace folder is set, takes the system
+switch ([chrome colors](#chrome-colors)). A field with the dark theme holding
+text keeps them on the light side while the native setting is still dark; an
+empty one, such as the path field while no workspace folder is set, takes the system
 list colors, set explicitly. The dark native field draws an empty editable
 field `#212121` while unfocused under any colors (measured on Windows 11), so
 while a field is empty and unfocused `Win32EmptyField` fills it with its
@@ -180,26 +180,28 @@ under the dark native setting in the system gray raised to 4.5:1. A
 field is colored again when it becomes empty or takes text, typed or set
 through `setText` alike ([dialogs and
 docks](dialogs-and-docks.md#workspace-browser)). `Win32ChromeColors` reads the
-native setting (`DialogColors.nativeDark`) at its first use and keeps it, so a
-window created before the theme service records it follows the rule too, and a
-window waiting for its rebuild keeps the setting its controls were created
-under.
+native setting (`DialogColors.nativeDark`) at its first use and keeps it as the
+theme of the window's fields and buttons until `Win32FieldTheme` changes it
+below, so a window created before the theme service records it follows the
+rule too.
 
-A window built under the light setting and switched to dark waits for its
+A window switched to the other side waits for its
 rebuild while modal Preferences is open ([theme
 rebuild](main-window.md#theme-rebuild)). SWT reads the setting when it creates
 a control, so that window's push buttons draw `#fdfdfd` with black text, its
 check boxes white and its field borders light (measured on OBERON, G1
 FIELDTHEME); a bordered `Text` created under the dark setting has `WS_BORDER`,
-under the light one `WS_EX_CLIENTEDGE` (SWT 3.135.0 source). While such a window
-is dark under the dark setting, `Win32ChromeColors` calls `Win32FieldTheme.dark`
-on each `Text`, push button, check box and radio button: `AllowDarkModeForWindow`
+under the light one `WS_EX_CLIENTEDGE` (SWT 3.135.0 source). While a window
+built light is dark under the dark setting, `Win32ChromeColors` calls
+`Win32FieldTheme.dark` on each `Text`, push button, check box and radio button: `AllowDarkModeForWindow`
 true and `SetWindowTheme` `Explorer`, as SWT does at creation, and for a
 bordered field the `WS_BORDER` frame (`SWP_FRAMECHANGED`), all through
-`Win32ListBox`'s members. When the window returns to light before the rebuild,
-`Win32FieldTheme.clear` removes the theme (`AllowDarkModeForWindow` false and
+`Win32ListBox`'s members. While a window built dark, or one themed dark that
+way, is light under the light setting, `Win32FieldTheme.clear` removes the theme (`AllowDarkModeForWindow` false and
 `SetWindowTheme` with no theme) and restores `WS_EX_CLIENTEDGE`, since a themed
-field draws `#212121` under light colors (measured in QLogg FIX7e on OBERON).
+field draws `#212121` under light colors (measured in QLogg FIX7e on OBERON);
+without the call a field built dark holding text stays `#2b2b2b` after Dark ->
+Light (QLogg G1).
 `Win32FindRowTest` reads the find row from the screen behind Preferences after
 a light and a dark start (the themed drawing is not yet measured on Windows).
 
@@ -250,7 +252,7 @@ scroll bars draw:
 | `Text`, `List`, `Button`, `Slider`, a `Canvas` with scroll bars or a border (`StyledText`) | `Explorer`, `AllowDarkModeForWindow` true | No theme |
 | A bordered field, list, table, tree or canvas | `WS_BORDER` | `WS_EX_CLIENTEDGE` |
 
-All through `Win32ListBox`'s existing members. Reasoned from SWT 3.135.0
+All through `Win32ListBox`'s members. Reasoned from SWT 3.135.0
 source (`Scrollable`, `Tree`, `Table`, `Combo` and `Slider` `createHandle`,
 `OS.setTheme`); not yet measured on Windows. Unthemed, a scroll bar keeps the
 side of its creation: the light editor track `#f0f0f0` until the rebuild,
@@ -263,6 +265,13 @@ side of its creation: the light editor track `#f0f0f0` until the rebuild,
   header window keeps the theme of its creation, reachable through no member,
   so on the light side a tree created dark takes the system widget colors in
   its header, which SWT then paints.
+- Title bars: SWT 3.135.0 sets `DWMWA_USE_IMMERSIVE_DARK_MODE` only when it
+  creates a shell under the dark setting; without a call an open window keeps
+  its creation side until reopened (G1, Windows 11). `Win32TitleBars.follow` calls
+  `Shell.setDarkThemePreferred`, public API that sets that attribute on win32,
+  on every open shell (main windows, Hex Viewers, dialogs, tool windows), then
+  redraws its frame (`SWP_FRAMECHANGED`). `Win32TitleBarsTest` measures
+  whether the title bar turns without that redraw.
 - Dialogs: `Win32DialogColors.switched` brings each open dialog of the other
   side over. Preferences registers through `DialogColors.replaceOnSwitch`
   (`WindowDialogs`): its tab folder (`DialogTabs`) is a `CTabFolder` or the
@@ -377,9 +386,15 @@ controls.
 | Read-only `Combo` | `#333333`, the push button face | White |
 | Push button | Native `#333333` face | Native white |
 | `ProgressBar` | `#202020` | Native bar color |
+| `Slider` (the Hex Viewer's scroll bars) | Native track | Native |
 
 A forced background makes a read-only combo draw its own text in the
-foreground color, black by default, so it gets explicit colors. Measured on
+foreground color, black by default, so it gets explicit colors. SWT fills a
+`Slider`'s track with any background it has or inherits, so a slider takes no
+colors and its parent takes `SWT.INHERIT_DEFAULT`, which keeps the shell's
+forced body color off it: under the forced color the Hex Viewer's track draws
+`#202020`, the main window's tracks `#161616` to `#171717` (G1, Windows 11 at
+150% and 100%). Measured on
 `windows-2025` by `Win32DarkDialogsTest`, which saves each dialog to
 `target/diagnostics/win32-dialogs/`; the `windows-11-arm` runner shows another
 window over the desktop and skips it.

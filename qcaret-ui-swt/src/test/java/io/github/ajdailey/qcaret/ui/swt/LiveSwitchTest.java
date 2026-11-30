@@ -21,6 +21,7 @@ import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.PreferencesForm;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
+import io.github.ajdailey.qcaret.app.view.WorkspaceNode;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.platform.ChromeColors;
@@ -48,6 +49,8 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Slider;
+import org.eclipse.swt.widgets.Text;
 import org.eclipse.swt.widgets.Tree;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
@@ -59,12 +62,16 @@ import org.junit.jupiter.api.io.TempDir;
  * A live theme Apply with Preferences and Keyboard Shortcuts open, through a real {@link WindowSet}
  * whose main window rebuild waits for Preferences. On win32 Preferences is replaced in place,
  * keeping an unapplied field, the tab and the bounds, and Keyboard Shortcuts stays with its filter;
- * elsewhere both stay. On win32, from screen pixels while both stay open: after Light -> Dark the
- * Preferences page, the Keyboard Shortcuts table, the editor's horizontal scroll track and the
- * Workspace Browser's vertical scroll track read dark, and after the switch back light, from a
- * light and a dark start. Pins against G1 on Windows 11 at 150%: the page stayed light until the
- * dialog closed and the track read {@code #f0f0f0} until the rebuild. Screen tests skip where the
- * screen does not show the window.
+ * elsewhere both stay. On win32, from screen pixels while both stay open with a Hex Viewer: after
+ * Light -> Dark the Preferences page, the Keyboard Shortcuts table, the editor's horizontal scroll
+ * track, the Workspace Browser's vertical scroll track and path field, holding the folder, and the
+ * title bars of the main window, Keyboard Shortcuts and the Hex Viewer read dark, and after the
+ * switch back light, from a light and a dark start; under dark the Hex Viewer's scroll track
+ * matches the Workspace Browser's. Pins against G1 on Windows 11 at 150%: the page stayed light
+ * until the dialog closed, the track read {@code #f0f0f0} until the rebuild, the title bars kept
+ * their creation side until a restart, and the Hex Viewer's track read {@code #202020} where the
+ * others read {@code #171717}; in QLogg a main window field holding text stayed {@code #2b2b2b}
+ * after Dark -> Light. Screen tests skip where the screen does not show the window.
  */
 @Tag("swt")
 class LiveSwitchTest {
@@ -79,6 +86,9 @@ class LiveSwitchTest {
   /** Pixels left out at each edge: a dark control's edge rows are light outlines. */
   private static final int INSET = 3;
 
+  /** Largest channel difference between two dark scroll tracks that match: G1 read 0x16 to 0x17. */
+  private static final int SAME_TRACK = 3;
+
   @TempDir Path temp;
 
   private final List<Throwable> failures = new CopyOnWriteArrayList<Throwable>();
@@ -87,6 +97,7 @@ class LiveSwitchTest {
   private WindowSet set;
   private MainWindow window;
   private MainWindowSlot slot;
+  private ApplicationController controller;
 
   @AfterEach
   void close() {
@@ -143,6 +154,7 @@ class LiveSwitchTest {
   void aLightStartsDialogsAndScrollTracksFollowALiveApply() throws IOException {
     assumeTrue("win32".equals(SWT.getPlatform()), "win32 native theme");
     open(false);
+    openHexViewer();
     assumeScreen();
     applyAndAssert(true);
     applyAndAssert(false);
@@ -152,6 +164,7 @@ class LiveSwitchTest {
   void aDarkStartsDialogsAndScrollTracksFollowALiveApply() throws IOException {
     assumeTrue("win32".equals(SWT.getPlatform()), "win32 native theme");
     open(true);
+    openHexViewer();
     assumeScreen();
     applyAndAssert(false);
     applyAndAssert(true);
@@ -175,11 +188,17 @@ class LiveSwitchTest {
               }
             });
     SwtThemeService theme = SwtThemeService.open(display, mode);
+    // Preferences rereads the file at opening; a file holding another theme switches it live.
+    ConfigStore config =
+        new ConfigStore(
+            new SettingsLocation(
+                SettingsMode.EXPLICIT, Files.createDirectories(temp.resolve("conf"))));
+    assertTrue(config.save(Preferences.DEFAULTS, Preferences.DEFAULTS.withTheme(mode)));
     set =
         new WindowSet(
             workers,
             new SwtUiDispatcher(display),
-            new ConfigStore(new SettingsLocation(SettingsMode.EXPLICIT, temp.resolve("conf"))),
+            config,
             Preferences.DEFAULTS.withTheme(mode),
             theme,
             new MemoryBudget(Runtime.getRuntime().maxMemory(), 60),
@@ -207,7 +226,7 @@ class LiveSwitchTest {
     theme.setWindowRebuild(views);
     window = new MainWindow(display, dark ? Palette.DARK : Palette.LIGHT);
     slot = new MainWindowSlot(window);
-    ApplicationController controller = new ApplicationController(set, slot);
+    controller = new ApplicationController(set, slot);
     window.attach(controller);
     views.add(slot, controller);
     window.place(new WindowGeometry.Request(0, 0, 700, 300), null);
@@ -268,6 +287,46 @@ class LiveSwitchTest {
     settle();
   }
 
+  /**
+   * Opens a Hex Viewer on one workspace file to the right of the main window, narrower than a row,
+   * so its horizontal scroll bar shows.
+   */
+  private void openHexViewer() throws IOException {
+    Path file = temp.resolve("mock-files").toRealPath().resolve("mock-00.txt");
+    controller
+        .workspace()
+        .openInHexViewer(new WorkspaceNode(file, "mock-00.txt", WorkspaceNode.Kind.FILE));
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return window.hexViews().windows().size() == 1;
+              }
+            }),
+        "Hex Viewer open");
+    Rectangle bounds = window.shell().getBounds();
+    Rectangle work = window.shell().getMonitor().getClientArea();
+    int left = bounds.x + bounds.width + 10;
+    hexWindow()
+        .shell()
+        .setBounds(left, bounds.y, Math.max(200, work.x + work.width - left), bounds.height);
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return hexWindow().pane().horizontalBar().getVisible();
+              }
+            }),
+        "Hex Viewer horizontal bar shown");
+    settle();
+  }
+
+  private HexWindow hexWindow() {
+    return window.hexViews().windows().get(0);
+  }
+
   /** Aborts the running test unless a screen read shows the main window. */
   private void assumeScreen() {
     ScreenProbe.parkPointer(window.shell());
@@ -287,7 +346,14 @@ class LiveSwitchTest {
     settle();
     final double table = luminance(shortcutsTable());
     final double track = luminance(track());
-    final double dock = luminance(dockTrack());
+    final RGB dockRgb = dockTrack();
+    final double dock = luminance(dockRgb);
+    final double path = luminance(pathField());
+    final int caption = captionHeight(window.shortcutsWindow().shell());
+    final double mainTitle = luminance(titleBar(window.shell(), caption));
+    final double shortcutsTitle = luminance(titleBar(window.shortcutsWindow().shell(), caption));
+    final double hexTitle = luminance(titleBar(hexWindow().shell(), caption));
+    final RGB hexTrack = hexTrack();
     runUntil(
         new BooleanSupplier() {
           @Override
@@ -321,6 +387,41 @@ class LiveSwitchTest {
           @Override
           public void execute() {
             assertSide(dark, dock, "Workspace Browser scroll track under " + side);
+          }
+        },
+        new Executable() {
+          @Override
+          public void execute() {
+            assertSide(dark, path, "Workspace Browser path field under " + side);
+          }
+        },
+        new Executable() {
+          @Override
+          public void execute() {
+            assertSide(dark, mainTitle, "main window title bar under " + side);
+          }
+        },
+        new Executable() {
+          @Override
+          public void execute() {
+            assertSide(dark, shortcutsTitle, "Keyboard Shortcuts title bar under " + side);
+          }
+        },
+        new Executable() {
+          @Override
+          public void execute() {
+            assertSide(dark, hexTitle, "Hex Viewer title bar under " + side);
+          }
+        },
+        new Executable() {
+          @Override
+          public void execute() {
+            assertSide(dark, luminance(hexTrack), "Hex Viewer scroll track under " + side);
+            if (dark) {
+              assertTrue(
+                  near(hexTrack, dockRgb),
+                  "Hex Viewer scroll track " + hexTrack + ", Workspace Browser's " + dockRgb);
+            }
           }
         },
         new Executable() {
@@ -390,6 +491,57 @@ class LiveSwitchTest {
     return mode(tree, new Rectangle(x, size.y / 2, 1, size.y / 2 - 2 * bar));
   }
 
+  /** Returns the mode of the Workspace Browser's path field inside its edges. */
+  private RGB pathField() {
+    Text path = window.workspaceDock().bar().path();
+    assertTrue(path.getCharCount() > 0, "the path field holds the folder");
+    Point size = path.getSize();
+    return mode(path, new Rectangle(INSET, INSET, size.x - 2 * INSET, size.y - 2 * INSET));
+  }
+
+  private static boolean near(RGB a, RGB b) {
+    return Math.abs(a.red - b.red) <= SAME_TRACK
+        && Math.abs(a.green - b.green) <= SAME_TRACK
+        && Math.abs(a.blue - b.blue) <= SAME_TRACK;
+  }
+
+  /** Returns the height of a shell's title bar and top frame: a shell without a menu bar. */
+  private static int captionHeight(Shell shell) {
+    return shell.toDisplay(0, 0).y - shell.getBounds().y;
+  }
+
+  /**
+   * Returns the mode of a shell's title bar: the row halfway down a title bar {@code caption} high,
+   * from 30% to 60% of the shell's width inside the work area, between the title and the buttons.
+   */
+  private RGB titleBar(Shell shell, int caption) {
+    Rectangle bounds = shell.getBounds();
+    Rectangle work = shell.getMonitor().getClientArea();
+    int left = bounds.x + bounds.width * 3 / 10;
+    int right = Math.min(bounds.x + bounds.width * 6 / 10, work.x + work.width);
+    return modeAt(shell, new Rectangle(left, bounds.y + caption / 2, right - left, 1));
+  }
+
+  /**
+   * Returns the mode of the Hex Viewer's horizontal scroll track between the thumb, which sits at
+   * the left, and the right arrow, inside the work area. An arrow is as wide as the bar is high.
+   */
+  private RGB hexTrack() {
+    Slider bar = hexWindow().pane().horizontalBar();
+    assertTrue(bar.getVisible(), "Hex Viewer horizontal bar shown");
+    assertEquals(bar.getMinimum(), bar.getSelection(), "Hex Viewer thumb at the left");
+    Point size = bar.getSize();
+    Point origin = bar.toDisplay(0, 0);
+    Rectangle work = bar.getMonitor().getClientArea();
+    int track = size.x - 2 * size.y;
+    int thumbEnd =
+        origin.x + size.y + track * bar.getThumb() / (bar.getMaximum() - bar.getMinimum());
+    int left = thumbEnd + INSET;
+    int right = Math.min(origin.x + size.x - size.y, work.x + work.width) - INSET;
+    assertTrue(right > left, "Hex Viewer track shown right of the thumb");
+    return modeAt(bar, new Rectangle(left, origin.y + size.y / 2, right - left, 1));
+  }
+
   /** Returns the mode of the shown Preferences page inside its edges and the work area. */
   private RGB page() {
     PreferencesDialog dialog = window.preferencesDialog();
@@ -434,7 +586,16 @@ class LiveSwitchTest {
   /**
    * Reads an area of a control's bounds from the screen until two reads match; returns its mode.
    */
-  private RGB mode(final Control control, final Rectangle area) {
+  private RGB mode(Control control, Rectangle area) {
+    Point origin = control.getParent().toDisplay(control.getLocation());
+    return modeAt(
+        control, new Rectangle(origin.x + area.x, origin.y + area.y, area.width, area.height));
+  }
+
+  /**
+   * Reads an area of the screen, in display coordinates, until two reads match; returns its mode.
+   */
+  private RGB modeAt(final Control control, final Rectangle area) {
     final ImageData[] shot = {null};
     runUntil(
         new BooleanSupplier() {
@@ -450,11 +611,10 @@ class LiveSwitchTest {
   }
 
   private ImageData capture(Control control, Rectangle area) {
-    Point origin = control.getParent().toDisplay(control.getLocation());
     Image image = new Image(display, Math.max(1, area.width), Math.max(1, area.height));
     GC gc = new GC(display);
     try {
-      gc.copyArea(image, origin.x + area.x, origin.y + area.y);
+      gc.copyArea(image, area.x, area.y);
       return Pixels.read(image, control);
     } finally {
       gc.dispose();

@@ -16,6 +16,7 @@ import org.eclipse.swt.widgets.List;
 import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.ProgressBar;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Slider;
 import org.eclipse.swt.widgets.Spinner;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.Text;
@@ -28,8 +29,11 @@ import org.eclipse.swt.widgets.Tree;
  * fields, lists, tables and trees the field colors, read-only combos the push button face, since a
  * forced background otherwise draws their native text dark on dark. Push buttons keep their native
  * faces, a {@link ProgressBar} its bar color, and a control with {@link
- * ChromeColors#PALETTE_COLORED} the palette. Controls created after the shell shows take their
- * colors from {@link SWT#Skin}. Under the light native setting nothing changes.
+ * ChromeColors#PALETTE_COLORED} the palette. A {@link Slider} takes no colors, and its parent takes
+ * {@link SWT#INHERIT_DEFAULT}: SWT fills a slider's track with any background it has or inherits,
+ * the dialog body {@code #202020} under the forced mode, where the native dark track draws {@code
+ * #171717}. Controls created after the shell shows take their colors from {@link SWT#Skin}. Under
+ * the light native setting nothing changes.
  *
  * <p>Native grid lines and header dividers draw {@code #f0f0f0}, so {@link #gridLines} hides the
  * lines and {@link Win32GridLines} draws {@link #GRID} rules, and {@link #apply} sets the dividers
@@ -288,6 +292,10 @@ final class Win32DialogColors implements DialogColors {
     if (control.getData(ChromeColors.PALETTE_COLORED) != null) {
       return;
     }
+    if (control instanceof Slider) {
+      control.getParent().setBackgroundMode(SWT.INHERIT_DEFAULT);
+      return;
+    }
     if (control instanceof Button button && (button.getStyle() & SWT.PUSH) != 0) {
       return;
     }
@@ -336,7 +344,7 @@ final class Win32DialogColors implements DialogColors {
    * @param control a control of a dialog not colored
    */
   static void unstyle(Control control) {
-    if (control.getData(ChromeColors.PALETTE_COLORED) != null) {
+    if (control.getData(ChromeColors.PALETTE_COLORED) != null || control instanceof Slider) {
       return;
     }
     if (control instanceof Button button && (button.getStyle() & SWT.PUSH) != 0) {
