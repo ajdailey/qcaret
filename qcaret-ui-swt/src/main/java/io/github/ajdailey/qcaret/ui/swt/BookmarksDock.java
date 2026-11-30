@@ -157,7 +157,7 @@ final class BookmarksDock {
   }
 
   /**
-   * Returns the table, for tests.
+   * Returns the table.
    *
    * @return the table
    */

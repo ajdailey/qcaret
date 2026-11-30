@@ -1,0 +1,556 @@
+package io.github.ajdailey.qcaret.ui.swt;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import io.github.ajdailey.qcaret.app.command.CommandId;
+import io.github.ajdailey.qcaret.app.command.Keymap;
+import io.github.ajdailey.qcaret.app.config.ConfigStore;
+import io.github.ajdailey.qcaret.app.config.Preferences;
+import io.github.ajdailey.qcaret.app.config.SettingsLocation;
+import io.github.ajdailey.qcaret.app.config.SettingsMode;
+import io.github.ajdailey.qcaret.app.controller.ApplicationController;
+import io.github.ajdailey.qcaret.app.theme.Palette;
+import io.github.ajdailey.qcaret.app.theme.ThemeMode;
+import io.github.ajdailey.qcaret.app.view.WindowGeometry;
+import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
+import io.github.ajdailey.qcaret.core.concurrent.Workers;
+import io.github.ajdailey.qcaret.ui.swt.editor.EditorPane;
+import io.github.ajdailey.qcaret.ui.swt.markdown.MarkdownPane;
+import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.custom.CTabFolder;
+import org.eclipse.swt.custom.CTabItem;
+import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.layout.FillLayout;
+import org.eclipse.swt.widgets.Canvas;
+import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
+import org.eclipse.swt.widgets.Menu;
+import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Text;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Focus Next Region and Focus Previous Region in a real window: every region in order each way with
+ * a split tab and the four docks shown, the editor and the file tab row alone without docks, a
+ * Markdown preview in Split and in Preview, an arrow key on the focused file tab row, F6 and
+ * Shift+F6 posted as keys, Shift+F10 on the file tab row opening its selected tab's menu, and a
+ * click on another tab focusing its editor from the tab row and from a dock. {@link
+ * WindowFocusCycle} skips a tab row with no tab and a hidden, disabled or zero-size control.
+ */
+@Tag("swt")
+class FocusCycleGuiTest {
+  private static final Duration BOUND = Duration.ofSeconds(30);
+
+  @TempDir Path temp;
+
+  private Display display;
+  private Workers workers;
+  private MainWindow window;
+  private ApplicationController controller;
+  private final AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+
+  @AfterEach
+  void close() {
+    try {
+      if (controller != null) {
+        controller.quit();
+        EventLoop.runUntil(
+            display,
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return window.shell().isDisposed();
+              }
+            },
+            BOUND);
+      }
+    } finally {
+      if (display != null && !display.isDisposed()) {
+        display.dispose();
+      }
+      assertNull(failure.get());
+    }
+  }
+
+  @Test
+  void focusRegionCommandsVisitEveryShownRegionInOrderEachWay() throws IOException {
+    openWindow();
+    openFile("one.txt", "mock line a\nmock line b\n");
+    openFile("two.md", "# Mock title\n\n## Mock part\n");
+    controller.execute(CommandId.SPLIT_HORIZONTAL);
+    controller.workspace().set(temp.toRealPath());
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return controller.workspace().root() != null;
+          }
+        },
+        "workspace set");
+    controller.execute(CommandId.WORKSPACE_BROWSER);
+    controller.execute(CommandId.SEARCH_RESULTS);
+    controller.execute(CommandId.BOOKMARKS_LIST);
+    controller.execute(CommandId.MARKDOWN_OUTLINE);
+    settle();
+    assertTrue(
+        window.workspaceShown()
+            && window.resultsShown()
+            && window.bookmarksShown()
+            && window.outlineShown(),
+        "every dock shown");
+    // Markdown opens in Split under the default preferences, so the preview is a stop.
+    focusFirst(window.activeEditors().get(0).text());
+    List<String> forward = new ArrayList<String>();
+    for (int i = 0; i < 8; i++) {
+      forward.add(move(CommandId.FOCUS_NEXT_REGION));
+    }
+    assertEquals(
+        List.of(
+            "editor 2",
+            "preview",
+            "file tabs",
+            "workspace",
+            "results",
+            "bookmarks",
+            "outline",
+            "editor 1"),
+        forward);
+    List<String> backward = new ArrayList<String>();
+    for (int i = 0; i < 8; i++) {
+      backward.add(move(CommandId.FOCUS_PREVIOUS_REGION));
+    }
+    assertEquals(
+        List.of(
+            "outline",
+            "bookmarks",
+            "results",
+            "workspace",
+            "file tabs",
+            "preview",
+            "editor 2",
+            "editor 1"),
+        backward);
+  }
+
+  @Test
+  void withoutDocksTheEditorAndTheFileTabRowAlternate() throws IOException {
+    openWindow();
+    openFile("one.txt", "mock line a\n");
+    focusFirst(window.activeEditor().text());
+    assertEquals("file tabs", move(CommandId.FOCUS_NEXT_REGION));
+    assertEquals("editor 1", move(CommandId.FOCUS_NEXT_REGION));
+    assertEquals("file tabs", move(CommandId.FOCUS_PREVIOUS_REGION));
+    controller.execute(CommandId.BOOKMARKS_LIST);
+    settle();
+    assertEquals("bookmarks", move(CommandId.FOCUS_NEXT_REGION));
+    assertEquals("editor 1", move(CommandId.FOCUS_NEXT_REGION));
+  }
+
+  @Test
+  void aMarkdownPreviewIsAStopInSplitAndTheOnlyViewInPreview() throws IOException {
+    openWindow();
+    openFile("doc.md", "# Mock title\n\nmock text\n");
+    controller.execute(CommandId.MARKDOWN_SOURCE);
+    settle();
+    focusFirst(window.activeEditor().text());
+    assertEquals("file tabs", move(CommandId.FOCUS_NEXT_REGION));
+    assertEquals("editor 1", move(CommandId.FOCUS_NEXT_REGION));
+    controller.execute(CommandId.MARKDOWN_SPLIT);
+    settle();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return window.activePreview() != null;
+          }
+        },
+        "preview shown");
+    settle();
+    focusFirst(window.activeEditor().text());
+    assertEquals("preview", move(CommandId.FOCUS_NEXT_REGION));
+    assertEquals("file tabs", move(CommandId.FOCUS_NEXT_REGION));
+    assertEquals("editor 1", move(CommandId.FOCUS_NEXT_REGION));
+    controller.execute(CommandId.MARKDOWN_PREVIEW);
+    settle();
+    assertEquals("file tabs", move(CommandId.FOCUS_NEXT_REGION));
+    assertEquals("preview", move(CommandId.FOCUS_NEXT_REGION));
+    assertEquals("file tabs", move(CommandId.FOCUS_PREVIOUS_REGION));
+  }
+
+  @Test
+  void anArrowKeyOnTheFocusedFileTabRowShowsTheNeighborAndKeepsTheFocus() throws IOException {
+    openTwoFiles();
+    assertEquals("file tabs", move(CommandId.FOCUS_NEXT_REGION));
+    final CTabFolder tabs = window.tabs();
+    Event left = new Event();
+    left.keyCode = SWT.ARROW_LEFT;
+    tabs.notifyListeners(SWT.KeyDown, left);
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return tabs.getSelectionIndex() == 0;
+          }
+        },
+        "the first tab shown");
+    settle();
+    assertEquals("file tabs", region(display.getFocusControl()));
+  }
+
+  @Test
+  void shiftF10AfterF6ToTheFileTabRowOpensTheSelectedTabsMenu() throws IOException {
+    PostedInput.assumeGtk();
+    openTwoFiles();
+    // Shown in each failure message: QLogg's copy of this test failed intermittently in its gate.
+    List<String> events = recordInput();
+    CTabFolder tabs = window.tabs();
+    PostedInput.f6(display, true);
+    assertEquals("file tabs", awaitFocus("file tabs"), "Shift+F6 from the editor " + events);
+    PostedInput.f6(display, false);
+    assertEquals("editor 1", awaitFocus("editor 1"), "F6 from the file tab row " + events);
+    PostedInput.f6(display, false);
+    assertEquals("file tabs", awaitFocus("file tabs"), "F6 from the editor " + events);
+    CTabItem selected = tabs.getSelection();
+    // The window's one tab menu, created hidden so a listener can see it open.
+    Menu menu = window.showTabMenu(tabs.getSelectionIndex());
+    menu.setVisible(false);
+    final List<Integer> details = new ArrayList<Integer>();
+    tabs.addListener(
+        SWT.MenuDetect,
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            details.add(event.detail);
+          }
+        });
+    final boolean[] shown = new boolean[1];
+    menu.addListener(
+        SWT.Show,
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            shown[0] = true;
+          }
+        });
+    events.add("focus " + display.getFocusControl() + ", active " + display.getActiveShell());
+    PostedInput.shiftF10(display);
+    boolean opened =
+        EventLoop.runUntil(
+            display,
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return shown[0];
+              }
+            },
+            BOUND);
+    menu.setVisible(false);
+    settle();
+    assertTrue(opened, "the tab menu opened; MenuDetect " + details + "; " + events);
+    assertEquals(List.of(SWT.MENU_KEYBOARD), details);
+    assertSame(selected, tabs.getSelection());
+  }
+
+  @Test
+  void aClickOnAnotherTabOfTheFocusedFileTabRowFocusesItsEditor() throws IOException {
+    PostedInput.assumeGtk();
+    openTwoFiles();
+    PostedInput.f6(display, false);
+    assertEquals("file tabs", awaitFocus("file tabs"), "F6 from the editor");
+    final CTabFolder tabs = window.tabs();
+    clickTab(tabs.getItem(0));
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return tabs.getSelectionIndex() == 0;
+          }
+        },
+        "the clicked tab shown");
+    assertEquals("editor 1", awaitFocus("editor 1"));
+    clickTab(tabs.getItem(0));
+    assertEquals("file tabs", awaitFocus("file tabs"), "a click on the selected tab");
+  }
+
+  @Test
+  void aClickOnAnotherTabFromADockFocusesItsEditor() throws IOException {
+    PostedInput.assumeGtk();
+    openTwoFiles();
+    controller.execute(CommandId.BOOKMARKS_LIST);
+    settle();
+    focusFirst(window.bookmarksDock().table());
+    final CTabFolder tabs = window.tabs();
+    clickTab(tabs.getItem(0));
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return tabs.getSelectionIndex() == 0;
+          }
+        },
+        "the clicked tab shown");
+    assertEquals("editor 1", awaitFocus("editor 1"));
+  }
+
+  @Test
+  void aTabRowWithNoTabAndAHiddenDisabledOrEmptyControlAreSkipped() {
+    display = new Display();
+    Shell shell = new Shell(display);
+    shell.setLayout(new FillLayout(SWT.VERTICAL));
+    Canvas first = new Canvas(shell, SWT.BORDER);
+    CTabFolder empty = new CTabFolder(shell, SWT.TOP);
+    CTabFolder filled = new CTabFolder(shell, SWT.TOP);
+    new CTabItem(filled, SWT.NONE).setText("mock tab");
+    Text hidden = new Text(shell, SWT.BORDER);
+    Text disabled = new Text(shell, SWT.BORDER);
+    Text last = new Text(shell, SWT.BORDER);
+    shell.setSize(300, 400);
+    shell.open();
+    hidden.setVisible(false);
+    disabled.setEnabled(false);
+    focusFirst(shell, first);
+    WindowFocusCycle cycle = new WindowFocusCycle(shell);
+    cycle.addRegion(first, first);
+    cycle.addTabRow(empty);
+    cycle.addTabRow(filled);
+    cycle.addRegion(hidden, hidden);
+    cycle.addRegion(disabled, disabled);
+    cycle.addRegion(last, last);
+    assertTrue(cycle.move(true));
+    assertSame(filled, display.getFocusControl());
+    assertTrue(cycle.move(true));
+    assertSame(last, display.getFocusControl());
+    assertTrue(cycle.move(true));
+    assertSame(first, display.getFocusControl());
+    assertTrue(cycle.move(false));
+    assertSame(last, display.getFocusControl());
+    WindowFocusCycle alone = new WindowFocusCycle(shell);
+    alone.addRegion(last, last);
+    alone.addTabRow(empty);
+    assertFalse(alone.move(true), "the only shown region holds focus");
+    assertSame(last, display.getFocusControl());
+  }
+
+  private void openWindow() {
+    display = new Display();
+    workers =
+        new Workers(
+            2,
+            new Thread.UncaughtExceptionHandler() {
+              @Override
+              public void uncaughtException(Thread thread, Throwable error) {
+                failure.set(error);
+              }
+            });
+    window = new MainWindow(display, Palette.LIGHT);
+    controller =
+        new ApplicationController(
+            workers,
+            new SwtUiDispatcher(display),
+            window,
+            new ConfigStore(new SettingsLocation(SettingsMode.EXPLICIT, temp.resolve("conf"))),
+            Preferences.DEFAULTS,
+            SwtThemeService.open(display, ThemeMode.LIGHT),
+            new MemoryBudget(Runtime.getRuntime().maxMemory(), 60),
+            Keymap.defaults(PlatformTraits.PLATFORM.macKeys()),
+            false);
+    window.attach(controller);
+    window.place(new WindowGeometry.Request(40, 40, 1000, 700), null);
+    window.open();
+    // The Markdown preview and Outline need the grammar set.
+    controller.loadGrammars();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return controller.grammars().set() != null;
+          }
+        },
+        "grammars");
+  }
+
+  /** Opens two plain files and focuses the second one's editor. */
+  private void openTwoFiles() throws IOException {
+    openWindow();
+    openFile("one.txt", "mock line a\nmock line b\n");
+    openFile("two.txt", "mock line c\nmock line d\n");
+    focusFirst(window.activeEditor().text());
+  }
+
+  private void openFile(String name, String text) throws IOException {
+    Path file = Files.writeString(temp.resolve(name), text, StandardCharsets.UTF_8);
+    final int before = window.tabs().getItemCount();
+    controller.documents().open(List.of(file));
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return window.tabs().getItemCount() == before + 1
+                && controller.documents().loading() == 0;
+          }
+        },
+        name);
+    settle();
+  }
+
+  private void focusFirst(Control control) {
+    focusFirst(window.shell(), control);
+  }
+
+  /** Activates the shell and focuses a control, or skips where the desktop gives no focus. */
+  private void focusFirst(Shell shell, final Control control) {
+    shell.forceActive();
+    control.forceFocus();
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return control.isFocusControl() || !control.forceFocus();
+          }
+        },
+        Duration.ofSeconds(10));
+    assumeTrue(control.isFocusControl(), "the window cannot take focus on this desktop");
+  }
+
+  /**
+   * Records each key, menu request, focus, activation, pointer entry and hover, and Show the
+   * display sends from now on, after the pointer position.
+   */
+  private List<String> recordInput() {
+    final List<String> events = new ArrayList<String>();
+    events.add("pointer " + display.getCursorLocation() + " over " + display.getCursorControl());
+    Listener record =
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            events.add(
+                event.type + " " + event.keyCode + "/" + event.stateMask + " " + event.widget);
+          }
+        };
+    int[] types = {
+      SWT.KeyDown,
+      SWT.KeyUp,
+      SWT.MenuDetect,
+      SWT.FocusIn,
+      SWT.FocusOut,
+      SWT.Activate,
+      SWT.Deactivate,
+      SWT.MouseEnter,
+      SWT.MouseHover,
+      SWT.Show
+    };
+    for (int type : types) {
+      display.addFilter(type, record);
+    }
+    return events;
+  }
+
+  /** Clicks a tab a third of the way across, clear of its close button. */
+  private void clickTab(CTabItem item) {
+    Rectangle bounds = item.getBounds();
+    PostedInput.xtestClick(
+        display,
+        item.getParent().toDisplay(bounds.x + bounds.width / 3, bounds.y + bounds.height / 2));
+  }
+
+  private void await(BooleanSupplier condition, String what) {
+    assertTrue(EventLoop.runUntil(display, condition, BOUND), what);
+  }
+
+  /** Runs queued work and lets layout and focus events arrive. */
+  private void settle() {
+    final long until = System.nanoTime() + Duration.ofMillis(100).toNanos();
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return System.nanoTime() > until;
+          }
+        },
+        BOUND);
+  }
+
+  /** Runs a command and returns the region that holds focus after it. */
+  private String move(CommandId command) {
+    controller.execute(command);
+    settle();
+    return region(display.getFocusControl());
+  }
+
+  /** Waits for focus in a region and returns the region that holds it. */
+  private String awaitFocus(final String wanted) {
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return wanted.equals(region(display.getFocusControl()));
+          }
+        },
+        BOUND);
+    return region(display.getFocusControl());
+  }
+
+  private String region(Control focus) {
+    if (focus == null) {
+      return "none";
+    }
+    List<EditorPane> panes = window.activeEditors();
+    for (int i = 0; i < panes.size(); i++) {
+      if (focus == panes.get(i).text()) {
+        return "editor " + (i + 1);
+      }
+    }
+    MarkdownPane preview = window.activePreview();
+    if (preview != null && focus == preview.text()) {
+      return "preview";
+    }
+    if (focus == window.tabs()) {
+      return "file tabs";
+    }
+    if (inside(focus, window.workspaceDock().control())) {
+      return "workspace";
+    }
+    if (inside(focus, window.resultsDock().control())) {
+      return "results";
+    }
+    if (inside(focus, window.bookmarksDock().control())) {
+      return "bookmarks";
+    }
+    if (inside(focus, window.outlineDock().control())) {
+      return "outline";
+    }
+    return focus.toString();
+  }
+
+  private static boolean inside(Control focus, Control area) {
+    for (Control control = focus; control != null; control = control.getParent()) {
+      if (control == area) {
+        return true;
+      }
+    }
+    return false;
+  }
+}

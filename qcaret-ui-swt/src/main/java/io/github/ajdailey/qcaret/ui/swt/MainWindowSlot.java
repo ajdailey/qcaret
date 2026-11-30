@@ -563,6 +563,11 @@ public final class MainWindowSlot implements MainView {
   }
 
   @Override
+  public void cycleFocus(boolean forward) {
+    view.cycleFocus(forward);
+  }
+
+  @Override
   public void setText(String text) {
     view.setText(text);
   }

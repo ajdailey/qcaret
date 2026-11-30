@@ -64,7 +64,9 @@ public final class Keymap {
    * Command+Shift+G first there, so their menu items show them. Fold All and Unfold All are Alt+[
    * and Alt+] off macOS, since Windows delivers AltGr as Ctrl+Alt, and Command+Option+[ and ] on
    * macOS. Full Screen is F11, and Control+Command+F on macOS. Minimize is Command+M on macOS only;
-   * Zoom has no key. Record Macro is Mod+Shift+R and Play Recorded Macro Mod+Shift+E.
+   * Zoom has no key. Record Macro is Mod+Shift+R and Play Recorded Macro Mod+Shift+E. Focus Next
+   * Region and Focus Previous Region are F6 and Shift+F6 on every platform; Focus Other View has no
+   * key.
    *
    * @param mac true for macOS
    * @param linux true for Linux
@@ -115,7 +117,8 @@ public final class Keymap {
     window(b, CommandId.NEXT_TAB, P, KeyStroke.PAGE_DOWN);
     window(b, CommandId.PREVIOUS_TAB, P, KeyStroke.PAGE_UP);
     window(b, CommandId.KEYBOARD_SHORTCUTS, 0, KeyStroke.F1);
-    window(b, CommandId.FOCUS_OTHER_VIEW, 0, F6);
+    window(b, CommandId.FOCUS_NEXT_REGION, 0, F6);
+    window(b, CommandId.FOCUS_PREVIOUS_REGION, S, F6);
     window(b, CommandId.FIND, P, 'f');
     if (mac) {
       window(b, CommandId.FIND_NEXT, P, 'g');

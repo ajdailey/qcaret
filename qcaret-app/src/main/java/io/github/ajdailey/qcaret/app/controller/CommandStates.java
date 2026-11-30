@@ -92,7 +92,9 @@ public final class CommandStates {
           CommandId.MARKDOWN_OUTLINE,
           CommandId.MARKDOWN_SYNC_SCROLL,
           CommandId.MINIMIZE,
-          CommandId.ZOOM_WINDOW);
+          CommandId.ZOOM_WINDOW,
+          CommandId.FOCUS_NEXT_REGION,
+          CommandId.FOCUS_PREVIOUS_REGION);
 
   /** Commands that change the text. */
   public static final Set<CommandId> EDITS =

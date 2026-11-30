@@ -154,7 +154,7 @@ public final class ResultsDock {
   }
 
   /**
-   * Returns the table, for tests.
+   * Returns the table.
    *
    * @return the table
    */

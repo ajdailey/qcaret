@@ -68,7 +68,9 @@ class RecordabilityTest {
             CommandId.DOCUMENT_STATISTICS,
             CommandId.MINIMIZE,
             CommandId.ZOOM_WINDOW,
-            CommandId.RECORD_MACRO)) {
+            CommandId.RECORD_MACRO,
+            CommandId.FOCUS_NEXT_REGION,
+            CommandId.FOCUS_PREVIOUS_REGION)) {
       exceptions.put(c, Recordability.SILENT);
     }
     for (CommandId command : CommandId.values()) {

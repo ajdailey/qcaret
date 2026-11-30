@@ -176,7 +176,7 @@ ampersand), and no two in one menu share one (`MenuTableTest`,
 | View | Word Wrap and the display toggles \| Syntax, Folding \| Split, Compare \| Markdown View (Cycle Markdown View, Source, Split, Preview \| Basic, Browser \| Sync Scrolling, Outline) \| zoom \| Theme, Toolbar, Memory Indicator, Workspace Browser, Always on Top, Full Screen \| Command Palette |
 | Encoding | The view's charset cascades \| Line Endings |
 | Tools | A cascade per checksum algorithm \| Verify Checksums \| Document Statistics \| Preferences ([Tools](tools.md)) |
-| Window | Minimize, Zoom (macOS) \| New Window, Move to New Window \| Next Tab, Previous Tab, Switch Document; the view lists the windows and documents |
+| Window | Minimize, Zoom (macOS) \| New Window, Move to New Window \| Next Tab, Previous Tab, Switch Document \| Focus Next Region, Focus Previous Region; the view lists the windows and documents |
 | Help | User Guide, Keyboard Shortcuts, Command-Line Options, Tip of the Day \| logs and folders \| Report an Issue, Check for Updates \| About |
 
 The `EDITOR` group holds the caret moves, block selection keys, Tab, Enter,
@@ -230,8 +230,10 @@ Platform choices in the defaults, with the conflict each avoids:
 | Cycle Hex View | Mod+Shift+X | Mod+Shift+H is Replace in Results; IBus takes Ctrl+Shift+U (IBus 1.5.29 binds no other Ctrl+Shift letter); Ctrl+Alt+letter is AltGr on Windows |
 | Minimize | Cmd+M on macOS only | The macOS Window menu key; elsewhere the item is in the title bar |
 
-Other defaults: Find Mod+F; F6 focuses the other split view; Fold and Unfold
-Mod+Shift+[ and ], as editor bindings;
+Other defaults: Find Mod+F; Focus Next Region and Focus Previous Region F6 and
+Shift+F6 on every platform, which call `MainView.cycleFocus` (the window picks
+the regions and their order); Fold and Unfold Mod+Shift+[ and ], as editor
+bindings;
 bookmarks Mod+F2 (toggle), F2 and Shift+F2 (next, previous); Go to and Select
 to Matching Bracket Mod+B and Mod+Shift+B; Command Palette Mod+Shift+P;
 HyperSearch Mod+Shift+F, Next and Previous Result F4 and Shift+F4; Quick Open

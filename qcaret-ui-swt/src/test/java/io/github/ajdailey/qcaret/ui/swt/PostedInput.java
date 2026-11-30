@@ -16,8 +16,10 @@ import org.eclipse.swt.widgets.Event;
 /**
  * Posts pointer clicks and key chords as a user's input on GTK: through {@link Display#post} on GTK
  * 3, and through XTest from {@code python3} with {@code libXtst} on GTK 4, where {@code
- * Display.post} fails. Skips the test where neither reaches the display. Posted pointer events end
- * the test JVM on cocoa and miss native geometry on win32, so callers run on GTK only.
+ * Display.post} fails. {@link #xtestClick} clicks through XTest on GTK 3 too, since a posted mouse
+ * event does not reach a {@code CTabFolder} under Xvfb. Skips the test where neither reaches the
+ * display. Posted pointer events end the test JVM on cocoa and miss native geometry on win32, so
+ * callers run on GTK only.
  */
 final class PostedInput {
   private static final Duration SETTLE = Duration.ofMillis(20);
@@ -66,6 +68,41 @@ final class PostedInput {
       return;
     }
     xtest(display, "click", String.valueOf(at.x), String.valueOf(at.y));
+  }
+
+  /**
+   * Clicks the primary button at a display point through XTest on GTK 3 and GTK 4.
+   *
+   * @param display the Display
+   * @param at the point in display coordinates
+   */
+  static void xtestClick(Display display, Point at) {
+    xtest(display, "click", String.valueOf(at.x), String.valueOf(at.y));
+  }
+
+  /**
+   * Presses F6, with Shift when asked, then releases the keys.
+   *
+   * @param display the Display
+   * @param shift true for Shift+F6
+   */
+  static void f6(Display display, boolean shift) {
+    if (gtk4()) {
+      if (shift) {
+        xtest(display, "keys", "ffe1", "ffc3");
+      } else {
+        xtest(display, "keys", "ffc3");
+      }
+      return;
+    }
+    if (shift) {
+      post(display, key(SWT.KeyDown, SWT.SHIFT, 0));
+    }
+    post(display, key(SWT.KeyDown, SWT.F6, 0));
+    post(display, key(SWT.KeyUp, SWT.F6, 0));
+    if (shift) {
+      post(display, key(SWT.KeyUp, SWT.SHIFT, 0));
+    }
   }
 
   /**
@@ -163,7 +200,7 @@ final class PostedInput {
       Thread.currentThread().interrupt();
       throw new AssertionError(e);
     }
-    assumeTrue(exit == 0, "no python3 with libXtst for posted input under GTK 4");
+    assumeTrue(exit == 0, "no python3 with libXtst for posted input");
     settle(display);
   }
 

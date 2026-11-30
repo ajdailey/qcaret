@@ -193,7 +193,7 @@ final class WorkspaceDock {
   }
 
   /**
-   * Returns the tree, for tests.
+   * Returns the tree.
    *
    * @return the tree
    */

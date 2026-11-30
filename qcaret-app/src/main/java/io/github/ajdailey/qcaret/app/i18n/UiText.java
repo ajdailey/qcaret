@@ -2190,6 +2190,10 @@ public enum UiText {
   COMMAND_SAVE_RECORDED_MACRO,
   /** Command label. */
   COMMAND_MANAGE_MACROS,
+  /** Command label. */
+  COMMAND_FOCUS_NEXT_REGION,
+  /** Command label. */
+  COMMAND_FOCUS_PREVIOUS_REGION,
   /** A saved macro's row in the palette, Keyboard Shortcuts and Preferences; its name. */
   MACRO_ROW,
   /** Refused macro key: Ctrl+Alt, which Windows sends for AltGr; the key. */

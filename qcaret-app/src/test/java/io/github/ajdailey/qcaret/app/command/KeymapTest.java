@@ -155,11 +155,10 @@ class KeymapTest {
   }
 
   /**
-   * Add Caret avoids Ctrl+Alt+Up and Down (workspace switching on Linux) and macOS's block keys; F6
-   * focuses the other view as a window key, so its menu item shows it.
+   * Add Caret avoids Ctrl+Alt+Up and Down (workspace switching on Linux) and macOS's block keys.
    */
   @Test
-  void addCaretAndFocusOtherViewKeys() {
+  void addCaretKeys() {
     for (boolean linux : new boolean[] {false, true}) {
       Keymap keymap = Keymap.defaults(false, linux);
       assertEquals("Ctrl+Shift+Up", keymap.keysText(CommandId.ADD_CARET_ABOVE));
@@ -177,11 +176,27 @@ class KeymapTest {
         CommandId.BLOCK_UP,
         mac.editorCommand(
             new KeyStroke(KeyStroke.PRIMARY | KeyStroke.ALT | KeyStroke.SHIFT, KeyStroke.UP)));
-    for (boolean onMac : new boolean[] {false, true}) {
-      Keymap keymap = Keymap.defaults(onMac);
-      KeyStroke f6 = new KeyStroke(0, KeyStroke.F1 + 5);
-      assertEquals(f6, keymap.accelerator(CommandId.FOCUS_OTHER_VIEW));
-      assertEquals("F6", keymap.keysText(CommandId.FOCUS_OTHER_VIEW));
+  }
+
+  /**
+   * Focus Next and Previous Region are the window keys F6 and Shift+F6 on every platform, so their
+   * menu items show them, and no other command holds either; Focus Other View has no key.
+   */
+  @Test
+  void focusRegionsTakeF6AndShiftF6AndCollideWithNothing() {
+    KeyStroke f6 = new KeyStroke(0, KeyStroke.F1 + 5);
+    KeyStroke shiftF6 = new KeyStroke(KeyStroke.SHIFT, KeyStroke.F1 + 5);
+    for (boolean mac : new boolean[] {false, true}) {
+      for (boolean linux : new boolean[] {false, true}) {
+        Keymap keymap = Keymap.defaults(mac, linux);
+        assertEquals(f6, keymap.accelerator(CommandId.FOCUS_NEXT_REGION));
+        assertEquals(shiftF6, keymap.accelerator(CommandId.FOCUS_PREVIOUS_REGION));
+        assertEquals("F6", keymap.keysText(CommandId.FOCUS_NEXT_REGION));
+        assertEquals("Shift+F6", keymap.keysText(CommandId.FOCUS_PREVIOUS_REGION));
+        assertNull(keymap.holder(f6, CommandId.FOCUS_NEXT_REGION));
+        assertNull(keymap.holder(shiftF6, CommandId.FOCUS_PREVIOUS_REGION));
+        assertEquals("", keymap.keysText(CommandId.FOCUS_OTHER_VIEW));
+      }
     }
   }
 

@@ -265,6 +265,8 @@ class CommandStatesTest {
           "RUN_MACRO_MULTIPLE -- -- --",
           "SAVE_RECORDED_MACRO -- -- --",
           "MANAGE_MACROS -e -e -e",
+          "FOCUS_NEXT_REGION -e -e -e",
+          "FOCUS_PREVIOUS_REGION -e -e -e",
           "reopen - e -",
           "saveEncoding - e -");
 

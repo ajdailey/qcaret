@@ -477,7 +477,10 @@ public final class MenuTable {
             null,
             CommandId.NEXT_TAB,
             CommandId.PREVIOUS_TAB,
-            CommandId.SWITCH_DOCUMENT));
+            CommandId.SWITCH_DOCUMENT,
+            null,
+            CommandId.FOCUS_NEXT_REGION,
+            CommandId.FOCUS_PREVIOUS_REGION));
     m.put(
         CommandGroup.HELP,
         Arrays.asList(

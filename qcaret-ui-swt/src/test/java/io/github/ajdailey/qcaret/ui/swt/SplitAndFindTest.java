@@ -173,8 +173,8 @@ class SplitAndFindTest {
     drain();
     assertSame(first, window.activeEditor());
     MenuItem focusOther = window.menuBar().item(CommandId.FOCUS_OTHER_VIEW);
-    assertEquals(SWT.F6, focusOther.getAccelerator());
-    assertTrue(focusOther.getText().endsWith("\tF6"), focusOther.getText());
+    assertEquals(0, focusOther.getAccelerator());
+    assertFalse(focusOther.getText().contains("\t"), focusOther.getText());
     assertTrue(focusOther.getEnabled());
     focusOther.notifyListeners(SWT.Selection, new Event());
     drain();

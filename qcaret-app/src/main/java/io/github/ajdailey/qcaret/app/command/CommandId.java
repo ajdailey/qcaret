@@ -527,7 +527,11 @@ public enum CommandId {
   /** Save the recorded macro under a name, with an optional key. */
   SAVE_RECORDED_MACRO(CommandGroup.MACROS, UiText.COMMAND_SAVE_RECORDED_MACRO, false, null),
   /** Run, rename, delete and set the keys of the saved macros. */
-  MANAGE_MACROS(CommandGroup.MACROS, UiText.COMMAND_MANAGE_MACROS, false, null);
+  MANAGE_MACROS(CommandGroup.MACROS, UiText.COMMAND_MANAGE_MACROS, false, null),
+  /** Move keyboard focus to the window's next region: editor views, tab row, docks. */
+  FOCUS_NEXT_REGION(CommandGroup.WINDOW, UiText.COMMAND_FOCUS_NEXT_REGION, false, null),
+  /** Move keyboard focus to the window's previous region. */
+  FOCUS_PREVIOUS_REGION(CommandGroup.WINDOW, UiText.COMMAND_FOCUS_PREVIOUS_REGION, false, null);
 
   private final CommandGroup group;
   private final UiText label;

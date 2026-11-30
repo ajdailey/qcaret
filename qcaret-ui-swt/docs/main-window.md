@@ -1,9 +1,9 @@
 # Main window
 
 `MainWindow` and the controls around the editors: layout, tabs and tab moves,
-menus, the toolbar, the status bar, fonts, placement, Always on Top, file drop,
-the macOS application menu and the platform traits, in `ui.swt` of
-[qcaret-ui-swt](../README.md).
+focus regions, menus, the toolbar, the status bar, fonts, placement, Always on
+Top, file drop, the macOS application menu and the platform traits, in `ui.swt`
+of [qcaret-ui-swt](../README.md).
 
 ## Layout
 
@@ -133,6 +133,38 @@ lies over the row from any control in the folder's shell and cancels it for
 that control, so the row acts on hover and the editor under focus does not
 scroll.
 
+### Focus regions
+
+Window > Focus Next Region (`F6`) and Focus Previous Region (`Shift+F6`) call
+`MainView.cycleFocus`, because Tab and Shift+Tab stay in the editor.
+`MainWindow.cycleFocus` builds a `WindowFocusCycle` (interface `FocusCycle`)
+from what the window shows, in this order: the selected tab's views
+(`EditorTab.addRegions`: each editor, then the Basic or Browser preview, then
+the hex pane), the file tab row, Workspace Browser, Search Results, Bookmarks,
+Outline. `move` goes to the region after or before the one holding focus and
+wraps; from outside every region, such as the find bar or the toolbar, it goes
+to the first or the last.
+
+- A region is skipped while its control is disposed, hidden or disabled, or
+  has zero size itself or in a parent (a pane behind
+  `SashForm.setMaximizedControl`), and the tab row while it has no tab. So a
+  Markdown tab in Source has no preview stop, and in Preview no editor stop.
+- The first region holding the focus is the current one; an editor lies
+  inside the tab row's `CTabFolder` and comes before it.
+- The tab row takes focus through `forceFocus`, since `CTabFolder.setFocus`
+  passes it to a child such as the chevron's tool bar. The focused folder
+  marks its selected tab, so Shift+F10 opens that tab's menu.
+- Left and Right on the focused row select the neighbor (`CTabFolder`), and
+  the strip's `Selection` listener leaves the focus on the row.
+- A click that selects another tab focuses that tab's view from any region
+  (`TabClick.afterSelect`, then `EditorTab.focusShown`: the preview in Preview,
+  the hex pane in Hex, else the focused editor). `CTabFolder` selects inside
+  its own `SWT.MouseDown` listener, before any listener added later, so
+  `TabClick` records the selection in a display filter and compares it in a
+  folder listener. A click on the selected tab focuses the row (`CTabFolder`).
+- `move` does nothing while focus is in another shell: on macOS a tool window
+  in front keeps the main window's menu bar and its `F6`.
+
 ## Menus
 
 `MainMenuBar` builds one menu per `CommandGroup` from `MenuTable` and applies
@@ -221,8 +253,8 @@ and delivers no key for the Menu key (measured), so each site calls
 shows the control's menu. cocoa sends one only for a non-mouse
 `menuForEvent`, such as VoiceOver's menu command (read in the source). The tab
 strip takes keyboard focus through Ctrl+Shift+Tab from the editor (measured on
-win32); a click or Ctrl+Tab leaves focus in the editor, and selecting a tab
-focuses its editor.
+win32) and through F6 ([Focus regions](#focus-regions)); Ctrl+Tab leaves focus
+in the editor.
 
 On cocoa SWT lists `AXShowMenu` (VO+Shift+M) for every control with a menu or a
 `MenuDetect` listener. It opens nothing for the Basic preview's `StyledText`,

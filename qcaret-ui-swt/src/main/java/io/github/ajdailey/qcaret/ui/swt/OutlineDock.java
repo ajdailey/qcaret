@@ -330,7 +330,7 @@ final class OutlineDock {
   }
 
   /**
-   * Returns the tree, for tests.
+   * Returns the tree.
    *
    * @return the tree
    */

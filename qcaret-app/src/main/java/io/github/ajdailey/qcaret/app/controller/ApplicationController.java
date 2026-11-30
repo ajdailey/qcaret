@@ -979,6 +979,8 @@ public final class ApplicationController {
       case SPLIT_VERTICAL -> documents.split(true);
       case UNSPLIT -> documents.unsplit();
       case FOCUS_OTHER_VIEW -> documents.focusOtherView();
+      case FOCUS_NEXT_REGION -> view.cycleFocus(true);
+      case FOCUS_PREVIOUS_REGION -> view.cycleFocus(false);
       case RELOAD_GRAMMARS -> grammars.reload(view);
       case FIND -> find.open(false);
       case FIND_NEXT -> find.findNext();

@@ -393,6 +393,41 @@ final class EditorTab implements TabView, SelectionListener {
     };
   }
 
+  /** Focuses the preview in Preview, the hex pane in Hex, else the tab's focused editor. */
+  void focusShown() {
+    if (preview != null && preview.mode() == MarkdownViewMode.PREVIEW) {
+      preview.focus();
+    } else if (hex != null && hex.mode() == HexMode.HEX) {
+      hex.pane().focus();
+    } else {
+      pane.focus();
+    }
+  }
+
+  /**
+   * Adds the tab's views to a focus cycle in frame order: each editor, then the preview and the hex
+   * pane. The cycle skips a view the tab's mode hides.
+   *
+   * @param cycle the cycle
+   */
+  void addRegions(FocusCycle cycle) {
+    for (EditorPane each : panes) {
+      cycle.addRegion(each.control(), each.text());
+    }
+    if (preview != null) {
+      BrowserPane browser = preview.browserPane();
+      MarkdownPane basic = preview.created();
+      if (browser != null) {
+        cycle.addRegion(browser.control(), browser.browser());
+      } else if (basic != null) {
+        cycle.addRegion(basic.control(), basic.text());
+      }
+    }
+    if (hex != null) {
+      cycle.addRegion(hex.pane().control(), hex.pane().canvas());
+    }
+  }
+
   @Override
   public EditorView firstView() {
     return views.get(0);

@@ -931,6 +931,24 @@ public final class MainWindow implements MainView {
   }
 
   /**
+   * Regions in order: the selected tab's views, the file tab row, Workspace Browser, Search
+   * Results, Bookmarks, Outline.
+   */
+  @Override
+  public void cycleFocus(boolean forward) {
+    FocusCycle cycle = new WindowFocusCycle(shell);
+    tabStrip.addRegions(cycle);
+    cycle.addTabRow(tabs);
+    if (workspaceDock != null) {
+      cycle.addRegion(workspaceDock.control(), workspaceDock.tree());
+      cycle.addRegion(resultsDock.control(), resultsDock.table());
+      cycle.addRegion(bookmarksDock.control(), bookmarksDock.table());
+      cycle.addRegion(outlineDock.control(), outlineDock.tree());
+    }
+    cycle.move(forward);
+  }
+
+  /**
    * Returns the last dialog that asked before opening a preview link.
    *
    * @return the dialog, or null before one opened

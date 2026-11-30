@@ -161,7 +161,10 @@ final class TabStrip {
                 && !removingTab
                 && event.item != null
                 && event.item.getData() instanceof EditorTab tab) {
-              tab.pane.focus();
+              // Arrow keys on the focused row keep the focus there; TabClick handles a click.
+              if (!tabs.isFocusControl()) {
+                tab.pane.focus();
+              }
               tab.input.activated();
               host.scheduleStatus();
             }
@@ -202,6 +205,16 @@ final class TabStrip {
             if (item != null && item.getData() instanceof EditorTab tab) {
               event.doit = false;
               showTabMenu(tab, event.x, event.y);
+            }
+          }
+        });
+    TabClick.afterSelect(
+        tabs,
+        new Runnable() {
+          @Override
+          public void run() {
+            if (tabs.getSelection().getData() instanceof EditorTab tab) {
+              tab.focusShown();
             }
           }
         });
@@ -294,6 +307,18 @@ final class TabStrip {
     return item != null && item.getData() instanceof EditorTab tab
         ? new ArrayList<EditorPane>(tab.panes)
         : new ArrayList<EditorPane>();
+  }
+
+  /**
+   * Adds the selected tab's views to a focus cycle ({@link EditorTab#addRegions}).
+   *
+   * @param cycle the cycle
+   */
+  void addRegions(FocusCycle cycle) {
+    CTabItem item = tabs.getSelection();
+    if (item != null && item.getData() instanceof EditorTab tab) {
+      tab.addRegions(cycle);
+    }
   }
 
   /**

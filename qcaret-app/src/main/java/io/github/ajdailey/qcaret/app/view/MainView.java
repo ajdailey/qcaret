@@ -404,4 +404,12 @@ public interface MainView
    * @param open runs on Open; Cancel and closing the dialog run nothing
    */
   void askOpenUrl(String url, Runnable open);
+
+  /**
+   * Moves keyboard focus to the window's next or previous region that is shown and can take focus,
+   * wrapping at the ends. A window builds the region order from what it shows.
+   *
+   * @param forward true for the next region, false for the previous one
+   */
+  void cycleFocus(boolean forward);
 }

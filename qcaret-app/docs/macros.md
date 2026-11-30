@@ -41,7 +41,7 @@ with no `default`:
 | `COMMAND` | caret, selection and block moves, multi-caret, line, case, comment, indent, sort, codec, format, fold and bookmark commands, Cut, Copy, Paste, Delete, Newline, Tab, Undo, Redo, Undo and Redo Selection, line-ending conversions, tab widths 2, 4 and 8, Indent with Spaces, Column Mode, Esc | a `command` step |
 | `OWN_STEP` | Find, Replace, Find Next, Find Previous, Go to Line, Tab Width > Other, Insert Date and Time, Insert Number Sequence, Complete Word | the step its result produces |
 | `NOTICE` | file, print, export, compare, HyperSearch and results, checksum, tab and window switching, Read Only, Preferences, Play Recorded Macro, Run Multiple Times, Save Recorded Macro, Manage Macros | nothing; the status bar names the command |
-| `SILENT` | view, theme, zoom, split, Markdown mode, palette and help commands, Record Macro | nothing |
+| `SILENT` | view, theme, zoom, split, focus region, Markdown mode, palette and help commands, Record Macro | nothing |
 
 An `incremental` find replays forward from the primary selection's start, where
 the bar searches from the position the selection started at when the bar

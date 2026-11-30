@@ -1527,6 +1527,15 @@ final class FakeView implements MainView {
     }
   }
 
+  /** Each {@link #cycleFocus} direction, {@code next} or {@code previous}. */
+  final List<String> focusCycles = new ArrayList<String>();
+
+  @Override
+  public void cycleFocus(boolean forward) {
+    ui.checkUiThread();
+    focusCycles.add(forward ? "next" : "previous");
+  }
+
   @Override
   public Runnable askUnfinishedCopies(List<String> targets, Runnable quit, Runnable wait) {
     ui.checkUiThread();

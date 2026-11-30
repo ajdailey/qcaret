@@ -263,7 +263,9 @@ public enum Recordability {
           HEX_TEXT,
           HEX_SPLIT,
           HEX_HEX,
-          RECORD_MACRO ->
+          RECORD_MACRO,
+          FOCUS_NEXT_REGION,
+          FOCUS_PREVIOUS_REGION ->
           SILENT;
     };
   }

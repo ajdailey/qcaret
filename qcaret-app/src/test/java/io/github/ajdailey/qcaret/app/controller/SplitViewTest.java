@@ -82,6 +82,13 @@ class SplitViewTest {
   }
 
   @Test
+  void focusRegionCommandsReachTheView() {
+    harness.application.execute(CommandId.FOCUS_NEXT_REGION);
+    harness.application.execute(CommandId.FOCUS_PREVIOUS_REGION);
+    assertEquals(List.of("next", "previous"), harness.view.focusCycles);
+  }
+
+  @Test
   void unsplitKeepsTheFocusedViewAndStopsTheOther() {
     EditorController first = documents.activeEditor();
     harness.application.execute(CommandId.SPLIT_VERTICAL);

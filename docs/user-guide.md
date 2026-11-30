@@ -379,11 +379,20 @@ apply (measured on Linux, one million lines):
   that item. On Linux with GTK 4 only `Shift+F10` does; macOS has no such key,
   and VoiceOver's `VO+Shift+M` opens the same menus. `Ctrl+Shift+Tab` from the
   editor moves the keyboard focus to the tab strip.
+- `F6` and `Shift+F6` (Window > Focus Next Region, Focus Previous Region) move
+  the keyboard focus to the next or previous region: each editor view of the
+  selected tab and the Markdown preview or hex view beside them, the tab
+  strip, then the shown Workspace Browser, Search Results, Bookmarks and
+  Outline. On a Mac keyboard press `Fn+F6` unless the function keys are set to
+  act as standard function keys. On the focused tab strip the arrow keys select
+  a tab and keep the focus there, and `Shift+F10` opens its menu. Clicking
+  another tab focuses its editor; clicking the selected tab focuses the strip.
 - The overview strip beside the scroll bar marks find matches, HyperSearch
   matches, bookmarks and an XML or JSON format error across the whole
   document; a click or drag scrolls there.
 - View > Split shows a document in two views, side by side or one above the
-  other, each with its own carets and scroll position. `F6` moves between them.
+  other, each with its own carets and scroll position. View > Split > Focus
+  Other View moves between them.
   View > Split > Unsplit returns to one view.
 - View > Workspace Browser, Search > Search Results, Search > Bookmarks >
   Bookmarks List and View > Markdown View > Outline show the docks around the
@@ -1413,7 +1422,7 @@ parentheses. Help > Keyboard Shortcuts lists the keys.
 | Encoding | Reopen with Encoding (Automatic Detection; the common encodings; Other), Save with Encoding (the common encodings; Other); Line Endings (Windows CR LF, Unix LF, Classic Mac CR) |
 | Tools | MD5, SHA-1, SHA-256, SHA-512 (each: Generate, Generate from Files, Generate from Selection into Clipboard); Verify Checksums; Document Statistics; Preferences |
 | Macros | Record Macro, Play Recorded Macro, Run Multiple Times; Save Recorded Macro, Manage Macros; the saved macros |
-| Window | (macOS: Minimize `Cmd+M`, Zoom;) New Window, Move to New Window; Next Tab, Previous Tab, Switch Document; the open windows and documents |
+| Window | (macOS: Minimize `Cmd+M`, Zoom;) New Window, Move to New Window; Next Tab, Previous Tab, Switch Document; Focus Next Region, Focus Previous Region; the open windows and documents |
 | Help | User Guide, Keyboard Shortcuts, Command-Line Options, Tip of the Day; Show Log, Debug Log File, Open Log Folder, Open Settings Folder; Report an Issue, Check for Updates; About QCaret |
 
 On macOS, About QCaret, Preferences and Exit (as Quit) are in the QCaret menu.
