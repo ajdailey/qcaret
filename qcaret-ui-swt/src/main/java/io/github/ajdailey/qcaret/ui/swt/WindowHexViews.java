@@ -18,7 +18,6 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Font;
-import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
@@ -36,7 +35,7 @@ final class WindowHexViews {
   private final ChromeColors chrome;
   private final List<HexPane> panes = new ArrayList<HexPane>();
   private final List<HexWindow> windows = new ArrayList<HexWindow>();
-  private Map<HexInput, Rectangle> reopenAt = Map.of();
+  private Map<HexInput, Shell> reopenAt = Map.of();
   private Palette palette;
   private Font font;
   private Keymap keymap;
@@ -124,7 +123,7 @@ final class WindowHexViews {
       return null;
     }
     final HexWindow window = new HexWindow(shell, title, input, palette, font, keymap, timers);
-    Rectangle bounds = reopenAt.get(input);
+    Shell replaced = reopenAt.get(input);
     windows.add(window);
     window
         .shell()
@@ -136,17 +135,18 @@ final class WindowHexViews {
                 windows.remove(window);
               }
             });
-    window.open(bounds);
+    window.open(replaced);
     return window.pane();
   }
 
   /**
-   * Sets the bounds the windows of given inputs open at, for a rebuild's reopened Hex Viewers.
+   * Sets the windows whose bounds the windows of given inputs open at, for a rebuild's reopened Hex
+   * Viewers.
    *
-   * @param bounds each input's bounds; empty after the reopen
+   * @param replaced each input's replaced window; empty after the reopen
    */
-  void reopenAt(Map<HexInput, Rectangle> bounds) {
-    reopenAt = bounds;
+  void reopenAt(Map<HexInput, Shell> replaced) {
+    reopenAt = replaced;
   }
 
   /** Repaints every pane and window with a palette. */

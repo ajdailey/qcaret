@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt.platform;
 
+import java.util.List;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Shell;
 
@@ -24,9 +25,12 @@ class NativeWindowPlacement implements WindowPlacement {
   }
 
   @Override
-  public void restore(Shell shell, Rectangle bounds) {
-    shell.setBounds(bounds);
+  public void restore(Shell shell, Shell source) {
+    shell.setBounds(source.getBounds());
   }
+
+  @Override
+  public void restack(List<Shell> topFirst) {}
 
   @Override
   public void redrawFrame(Shell shell) {}

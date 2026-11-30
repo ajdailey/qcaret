@@ -12,7 +12,6 @@ import java.util.function.Predicate;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.Point;
-import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Event;
@@ -99,17 +98,17 @@ final class HexWindow {
   }
 
   /**
-   * Opens the window over its owner, or at given bounds.
+   * Opens the window over its owner, or at the bounds of a window it replaces.
    *
-   * @param bounds the window's bounds, or null for its default size centered over the owner
+   * @param replaced the replaced window, or null for the default size centered over the owner
    */
-  void open(Rectangle bounds) {
+  void open(Shell replaced) {
     shell.layout(true, true);
-    if (bounds == null) {
+    if (replaced == null) {
       int width = shell.computeTrim(0, 0, pane.preferredWidth(), HEIGHT).width;
       Dialogs.center(shell, width, HEIGHT);
     } else {
-      WindowPlacement.PLATFORM.restore(shell, bounds);
+      WindowPlacement.PLATFORM.restore(shell, replaced);
     }
     shell.open();
     pane.focus();

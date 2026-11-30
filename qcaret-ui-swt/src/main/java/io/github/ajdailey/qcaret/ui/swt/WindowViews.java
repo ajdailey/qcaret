@@ -102,6 +102,7 @@ public final class WindowViews implements WindowRebuild {
   private final SwtUiDispatcher ui;
   private final Factory factory;
   private final ShownMenus menus;
+  private final ActivationOrder order;
   private final List<Entry> entries = new ArrayList<Entry>();
   private final Runnable step =
       new Runnable() {
@@ -145,6 +146,7 @@ public final class WindowViews implements WindowRebuild {
     this.ui = new SwtUiDispatcher(display);
     this.factory = factory;
     this.menus = menus;
+    this.order = new ActivationOrder(display);
   }
 
   /**
@@ -342,7 +344,7 @@ public final class WindowViews implements WindowRebuild {
     e.build = null;
     MainWindow old = e.slot.window();
     Shell oldShell = old.shell();
-    RebuildState state = new RebuildState(old);
+    RebuildState state = new RebuildState(old, order);
     int[] side = old.sideWeights();
     int[] docks = old.dockWeights();
     int[] results = old.resultsWeights();

@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -36,6 +37,7 @@ import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.document.Document;
 import io.github.ajdailey.qcaret.core.document.SelectionSet;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
+import io.github.ajdailey.qcaret.ui.swt.platform.Win32Windows;
 import io.github.ajdailey.qcaret.ui.swt.search.ResultsDock;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
@@ -675,6 +677,49 @@ class LiveThemeGuiTest {
     assertFalse(kept.shell().isDisposed());
     assertEquals("theme", kept.filter().getText());
     assertSameRectangle(keyBounds, kept.shell().getBounds());
+  }
+
+  /**
+   * G1 P-PLACE2 on win32: at 150 % the first rebuild moved tool windows by 1 px, and every rebuild
+   * stacked them in reopen order. Each reopened window keeps its window rectangle in pixels, at the
+   * runner's scale, and its place in the stack; the window that was active stays active.
+   */
+  @Test
+  void viewThemeKeepsToolWindowPixelsAndStacking() throws Exception {
+    assumeTrue("win32".equals(SWT.getPlatform()), "the rebuild runs on win32 only");
+    ApplicationController controller = first();
+    MainWindowSlot slot = slots.get(0);
+    slot.showLog("mock log line");
+    slot.window().logWindow().shell().setBounds(41, 40, 401, 301);
+    HexWindow hex = openHexViewer(controller);
+    hex.shell().setBounds(70, 61, 403, 302);
+    controller.execute(CommandId.KEYBOARD_SHORTCUTS);
+    slot.window().shortcutsWindow().shell().setBounds(100, 82, 502, 400);
+    settle();
+    MainWindow old = slot.window();
+    Shell[] before = {old.shortcutsWindow().shell(), hex.shell(), old.logWindow().shell()};
+    assertTrue(Win32Windows.above(before[0], before[1]), "Keyboard Shortcuts above Hex Viewer");
+    assertTrue(Win32Windows.above(before[1], before[2]), "Hex Viewer above Show Log");
+    int[][] pixels = new int[before.length][];
+    for (int i = 0; i < before.length; i++) {
+      pixels[i] = Win32Windows.pixels(before[i]);
+    }
+
+    viewThemeDark(controller);
+    settle();
+
+    MainWindow now = slot.window();
+    Shell[] after = {
+      now.shortcutsWindow().shell(),
+      now.hexViews().windows().get(0).shell(),
+      now.logWindow().shell()
+    };
+    for (int i = 0; i < after.length; i++) {
+      assertArrayEquals(pixels[i], Win32Windows.pixels(after[i]), after[i].getText());
+    }
+    assertTrue(Win32Windows.above(after[0], after[1]), "Keyboard Shortcuts above Hex Viewer");
+    assertTrue(Win32Windows.above(after[1], after[2]), "Hex Viewer above Show Log");
+    assertSame(after[0], display.getActiveShell(), "Keyboard Shortcuts stays active");
   }
 
   /**

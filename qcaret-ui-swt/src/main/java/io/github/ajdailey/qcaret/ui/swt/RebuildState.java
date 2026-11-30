@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Shell;
 
 /**
@@ -22,14 +21,15 @@ import org.eclipse.swt.widgets.Shell;
  * Log and the other text windows with their text, the user guide at its location, comparison
  * windows, replace reports and the Hex Viewers, which {@link
  * io.github.ajdailey.qcaret.app.controller.DocumentController#rebindViews} reopens. Bounds go back
- * through {@link WindowPlacement#restore}, to the pixel. The controllers hold everything else.
- * Confined to the UI thread.
+ * through {@link WindowPlacement#restore}, to the pixel, and the tool windows' stacking through
+ * {@link WindowPlacement#restack}, in the {@link ActivationOrder} read before the swap. The
+ * controllers hold everything else. Confined to the UI thread.
  */
 final class RebuildState {
-  /** An open tool window's shell and bounds. */
-  private record Tool(Shell shell, Rectangle bounds) {
+  /** An open tool window's shell. */
+  private record Tool(Shell shell) {
     static Tool of(Shell shell) {
-      return shell == null || shell.isDisposed() ? null : new Tool(shell, shell.getBounds());
+      return shell == null || shell.isDisposed() ? null : new Tool(shell);
     }
   }
 
@@ -44,7 +44,6 @@ final class RebuildState {
   private final boolean maximized;
   private final boolean fullScreen;
   private final WindowGeometry.Request normal;
-  private final Rectangle bounds;
   private final Shell active;
   private final Tool shortcuts;
   private final Keymap shortcutsKeymap;
@@ -58,20 +57,24 @@ final class RebuildState {
   private final List<Kept<Comparison>> comparisons = new ArrayList<Kept<Comparison>>();
   private final List<Kept<ReportInput>> reports = new ArrayList<Kept<ReportInput>>();
   private final List<Kept<HexInput>> hexViewers = new ArrayList<Kept<HexInput>>();
+  private final ActivationOrder order;
+  private final List<Shell> stack;
+  private final Map<Shell, Shell> reopened = new HashMap<Shell, Shell>();
   private Shell reactivate;
 
   /**
    * Reads a window's state.
    *
    * @param window the window a rebuild replaces
+   * @param order the Display's activation order
    */
-  RebuildState(MainWindow window) {
+  RebuildState(MainWindow window, ActivationOrder order) {
+    this.order = order;
     shell = window.shell();
     minimized = shell.getMinimized();
     maximized = window.windowMaximized();
     fullScreen = window.fullScreen();
     normal = window.windowBounds();
-    bounds = shell.getBounds();
     active = shell.getDisplay().getActiveShell();
     ShortcutsWindow keys = window.shortcutsWindow();
     shortcuts = keys == null ? null : Tool.of(keys.shell());
@@ -100,6 +103,13 @@ final class RebuildState {
     for (HexWindow hex : window.hexViews().windows()) {
       add(hexViewers, hex.input(), hex.shell());
     }
+    List<Shell> tools = new ArrayList<Shell>();
+    for (Shell owned : shell.getShells()) {
+      if (!owned.isDisposed() && owned.isVisible()) {
+        tools.add(owned);
+      }
+    }
+    stack = order.topFirst(tools);
   }
 
   private static <K> void add(List<Kept<K>> tools, K input, Shell shell) {
@@ -120,19 +130,20 @@ final class RebuildState {
       next.place(normal, null);
       next.shell().setMaximized(maximized);
     } else {
-      WindowPlacement.PLATFORM.restore(next.shell(), bounds);
+      WindowPlacement.PLATFORM.restore(next.shell(), shell);
     }
-    Map<HexInput, Rectangle> hexBounds = new HashMap<HexInput, Rectangle>();
+    Map<HexInput, Shell> hexShells = new HashMap<HexInput, Shell>();
     for (Kept<HexInput> hex : hexViewers) {
-      hexBounds.put(hex.input(), hex.tool().bounds());
+      hexShells.put(hex.input(), hex.tool().shell());
     }
-    next.hexViews().reopenAt(hexBounds);
+    next.hexViews().reopenAt(hexShells);
   }
 
   /**
    * Opens the new window with its full screen and tool windows, minimized when the old one was,
-   * hides the old window and the windows it owns, and activates the shell that was active: the main
-   * window or a tool window. A minimized window activates nothing.
+   * hides the old window and the windows it owns, stacks the reopened tool windows as the old ones
+   * were, and activates the shell that was active: the main window or a tool window. A minimized
+   * window activates nothing.
    *
    * @param next the new window, its tabs and Hex Viewers rebound
    */
@@ -150,6 +161,7 @@ final class RebuildState {
       owned.setVisible(false);
     }
     shell.setVisible(false);
+    restack();
     if (minimized) {
       return;
     }
@@ -177,12 +189,28 @@ final class RebuildState {
     }
   }
 
+  /** Stacks the reopened tool windows in the order of the windows they replace. */
+  private void restack() {
+    List<Shell> topFirst = new ArrayList<Shell>();
+    for (Shell old : stack) {
+      Shell next = reopened.get(old);
+      if (next != null && !next.isDisposed()) {
+        topFirst.add(next);
+      }
+    }
+    WindowPlacement.PLATFORM.restack(topFirst);
+    order.raised(topFirst);
+  }
+
   /** Reopens the tool windows at their bounds and keeps the one that was active. */
   private void reopen(MainWindow next) {
     for (HexWindow hex : next.hexViews().windows()) {
       for (Kept<HexInput> kept : hexViewers) {
-        if (kept.input() == hex.input() && kept.tool().shell() == active) {
-          reactivate = hex.shell();
+        if (kept.input() == hex.input()) {
+          reopened.put(kept.tool().shell(), hex.shell());
+          if (kept.tool().shell() == active) {
+            reactivate = hex.shell();
+          }
         }
       }
     }
@@ -221,11 +249,12 @@ final class RebuildState {
     }
   }
 
-  private void restore(Tool tool, Shell reopened) {
-    if (!reopened.isDisposed()) {
-      WindowPlacement.PLATFORM.restore(reopened, tool.bounds());
+  private void restore(Tool tool, Shell next) {
+    if (!next.isDisposed()) {
+      WindowPlacement.PLATFORM.restore(next, tool.shell());
+      reopened.put(tool.shell(), next);
       if (tool.shell() == active) {
-        reactivate = reopened;
+        reactivate = next;
       }
     }
   }
