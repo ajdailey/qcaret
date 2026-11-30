@@ -240,6 +240,7 @@ natives.macos-aarch64=${natives.macos-aarch64}
         <arg value="-I"/>
         <arg file="${java.home}/include"/>
         <arg file="${basedir}/src/windows/launcher/qcaret.c"/>
+        <arg file="${basedir}/src/windows/launcher/vmoptions.c"/>
         <arg file="${dir}/qcaret.res.o"/>
         <arg value="-o"/>
         <arg file="${dir}/qcaret.exe"/>
