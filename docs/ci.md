@@ -292,14 +292,15 @@ repository file again.
 | Other suffix | Nothing, with a notice |
 
 Each cask installs `QCaret.app` from the release's `.dmg` for the Mac's
-architecture, takes the two SHA-256s from the release's `SHA256SUMS`, links a
-shim that runs `QCaret.app/Contents/MacOS/QCaret` onto the PATH as `qcaret`,
+architecture, takes the two SHA-256s from the release's `SHA256SUMS`, links
+`QCaret.app/Contents/Resources/bin/qcaret` onto the PATH as `qcaret` (`binary`),
 conflicts with its sibling, and zaps `~/Library/Application Support/QCaret`,
 `~/Library/Caches/io.github.ajdailey.qcaret` and AppKit's preferences and saved
-state for `io.github.ajdailey.qcaret`. The cask writes the shim, a `sh` script
-that `exec`s the launcher, because a launcher started through a symlink has no
-bundle identity and keeps its preferences in a separate `qcaret` domain.
-`qcaret` follows GitHub's latest release;
+state for `io.github.ajdailey.qcaret`. The link targets that `sh` script, which
+`exec`s `Contents/MacOS/QCaret` by its path in the bundle, not the launcher
+itself: a launcher started through a symlink has no bundle identity and keeps
+its preferences in a separate `qcaret` domain. `qcaret` follows GitHub's latest
+release;
 `qcaret@beta` follows every release tag, pre-releases included. A cask already
 at a later version is left as it is, so publishing an older release never
 downgrades either. The script clones the tap, writes only QCaret's two files,

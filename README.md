@@ -112,8 +112,10 @@ Release candidates and releases, macOS:
 brew install --cask ajdailey/tap/qcaret@beta
 ```
 
-The two casks conflict, and `brew uninstall --zap --cask qcaret` (or
-`qcaret@beta`) removes the app and its settings.
+Each cask links `qcaret` on the path to
+`QCaret.app/Contents/Resources/bin/qcaret`, a script that runs the app. The two
+casks conflict, and `brew uninstall --zap --cask qcaret` (or `qcaret@beta`)
+removes the app and its settings.
 
 | Download | Installs |
 |---|---|
@@ -121,7 +123,7 @@ The two casks conflict, and `brew uninstall --zap --cask qcaret` (or
 | `-setup.exe`, for all users | `C:\Program Files\QCaret`; Windows asks for administrator approval when Next leaves the type page |
 | `-setup.exe`, for me only | `%LOCALAPPDATA%\Programs\QCaret` |
 | `-setup.exe`, portable | A folder you choose and can write to, outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows; delete the folder to remove it |
-| `.dmg` (macOS) | Open it and drag `QCaret.app` onto the `Applications` link beside it. Delete `/Applications/QCaret.app` to remove it; the settings stay in `~/Library/Application Support/QCaret` |
+| `.dmg` (macOS) | Open it and drag `QCaret.app` onto the `Applications` link beside it. Delete `/Applications/QCaret.app` to remove it; the settings stay in `~/Library/Application Support/QCaret`. For `qcaret` on the command line: `sudo ln -s /Applications/QCaret.app/Contents/Resources/bin/qcaret /usr/local/bin/qcaret` |
 
 The all-users and current-user installs add a Start menu shortcut, Open With
 for the extensions `register-associations.cmd` lists (never the default

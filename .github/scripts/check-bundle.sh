@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Unpacks the $TARGET bundle from dist/, checks that a Linux archive holds
-# portable.txt and no qcaret.conf, verifies a macOS bundle's signature,
+# portable.txt and no qcaret.conf, verifies a macOS bundle's signature and that
+# its Contents/Resources/bin/qcaret is executable and matches the source,
 # checks that its runtime reports os.arch $EXPECTED_ARCH, has jdk.charsets,
-# jdk.localedata, java.xml and java.management and no bin/keytool, and starts the bundle's launcher until
-# the main window opens and the grammars are read, with no unhandled failure. A second launch then
-# hands a file to the running bundle and exits 0. Neither launch prints the
-# JDK's native-access warning. The same run follows with the
+# jdk.localedata, java.xml and java.management and no bin/keytool, and starts
+# the bundle's launcher (on macOS through a link to that script) until the main
+# window opens and the grammars are read, with no unhandled failure. A second
+# launch then hands a file to the running bundle and exits 0. Neither launch
+# prints the JDK's native-access warning. The same run follows with the
 # universal zip's bin/qcaret, which has no runtime, on $JAVA_HOME. Linux uses a
 # private Xvfb display.
 #
@@ -26,7 +28,7 @@ case "${QCARET_HOME:+installed-}$TARGET" in
     ;;
   installed-macos-*)
     app="$QCARET_HOME"
-    launcher="$app/Contents/MacOS/QCaret"
+    launcher="$work/path/qcaret"
     runtime="$app/Contents/runtime/Contents/Home"
     ;;
   linux-*)
@@ -39,7 +41,7 @@ case "${QCARET_HOME:+installed-}$TARGET" in
   macos-*)
     unzip -q dist/qcaret-*-"$TARGET".zip -d "$work"
     app="$work/QCaret.app"
-    launcher="$app/Contents/MacOS/QCaret"
+    launcher="$work/path/qcaret"
     runtime="$app/Contents/runtime/Contents/Home"
     ;;
   *)
@@ -52,6 +54,14 @@ runtime="$(cd "$runtime" && pwd -P)"
 if [ "$(uname -s)" = Darwin ]; then
   codesign --verify --deep --strict "$app"
   echo "codesign: $app matches its seal"
+  # The bundle starts through a link to its command-line script, as from the
+  # Homebrew cask's qcaret.
+  script="$app/Contents/Resources/bin/qcaret"
+  [ -x "$script" ] || { echo "FAIL: $script is missing or not executable" >&2; exit 1; }
+  cmp "$script" qcaret-dist/src/macos/qcaret \
+    || { echo "FAIL: $script differs from qcaret-dist/src/macos/qcaret" >&2; exit 1; }
+  mkdir -p "$work/path"
+  ln -s "$script" "$work/path/qcaret"
 fi
 "$runtime/bin/java" --list-modules | grep '^jdk\.charsets@' >/dev/null \
   || { echo "FAIL: runtime lacks jdk.charsets" >&2; exit 1; }
