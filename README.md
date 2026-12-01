@@ -116,8 +116,8 @@ brew install --cask ajdailey/tap/qcaret@beta
 ```
 
 Homebrew 7 loads a cask from a tap outside Homebrew only once it is trusted:
-`brew install --cask` with the full name trusts that one cask, `brew uninstall`
-removes the trust, and `brew trust ajdailey/tap` trusts every cask in the tap.
+`brew install --cask` with the full name trusts that one cask, and `brew trust
+ajdailey/tap` trusts every cask in the tap.
 Each cask links `qcaret` on the path to
 `QCaret.app/Contents/Resources/bin/qcaret`, a script that runs the app. The two
 casks conflict, and `brew uninstall --zap --cask qcaret` (or `qcaret@beta`)
