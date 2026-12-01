@@ -13,8 +13,8 @@ the installation directory `qcaret.home` when it holds `portable.txt`
 (`SettingsLocation.PORTABLE_MARKER`) or `qcaret.conf` (`SETTINGS_FILE`) as a
 regular file (portable), else on Linux `<qcaret.home>/bin` when either sits
 beside the `bin/qcaret` script (portable, `OsTraits.launcherDirectory`), else
-the per-user directory of the OS. The bootstrap applies the
-same order to the SWT native cache. `SettingsLocation.embedsGuide` is false in
+the per-user directory of the OS. The bootstrap applies the same order to the
+SWT native cache. `SettingsLocation.embedsGuide` is false in
 explicit and portable mode on Linux (`FileConfinement.embedsGuide`); there
 `PlatformSetup` moves `user.home` to the settings directory through
 `FileConfinement.confineHome`, and User Guide opens without the embedded
@@ -42,9 +42,8 @@ matches a relative and an absolute key for one file. `ConfigStore` writes only
 changed keys, so `ConfigStore.load` rewrites the file when `InstallPaths.write`
 changes a stored path key: an absolute value under the base, from an earlier
 version, becomes relative, and the rest of the file is written as a save writes
-it. The load runs it because a run is not certain to save. Per-user mode and a
-read-only settings directory leave the file as it is.
-Recovery file and replace backup headers keep absolute paths: after a move the
+it. The load rewrites it because a run is not certain to save. Per-user mode
+and a read-only settings directory leave the file as it is. Recovery file and replace backup headers keep absolute paths: after a move the
 recovery list names the old location.
 
 ## Preferences record
@@ -54,10 +53,8 @@ log file at the next start), `Options` (the Preferences dialog's settings),
 `UiState` (search toggles, histories, recent grammars, dialog sizes, the
 toolbar, right margin, indent guide and modified-line mark choices, the last
 date format, and `ViewDefaults`, the display state a window starts from),
-`ShortcutOverrides`
-and `Appearance` (`editor.fontFamily`, and `ui.editorColors` as a scheme or a
-theme file).
-`TipSettings` holds `help.tipsOnStartup` and `help.nextTip`.
+`ShortcutOverrides` and `Appearance` (`editor.fontFamily`, and
+`ui.editorColors` as a scheme or a theme file). `TipSettings` holds `help.tipsOnStartup` and `help.nextTip`.
 `PreferenceKeys` maps them to and from `qcaret.conf`. A new setting is a record
 component and its lines in `PreferenceKeys`, plus a `PreferencesForm` field when
 the dialog shows it.
@@ -120,11 +117,10 @@ a notice, and the settings stay applied for the run. Every setting applies to
 the running windows; none needs a restart. On the View tab, the six per-window
 boxes change only the defaults, and Toolbar, Right margin, Indent guides,
 Modified line marks and Memory indicator apply to every window, as their View
-menu items do. Apply
-writes only the View boxes changed since the dialog opened or the last Apply
-(Restore Defaults counts), so a View menu toggle made while the dialog shows
-keeps its value. The
-Editor tab's new-file lists leave open documents alone.
+menu items do. Apply writes only the View boxes changed since the dialog opened
+or the last Apply (Restore Defaults counts), so a View menu toggle made while
+the dialog shows keeps its value. The Editor tab's new-file lists leave open
+documents alone.
 
 `clearHistory` empties every `search.history.*.N` list and `SearchController`'s
 last run at once, apart from `apply`, so Cancel does not restore them. It runs
@@ -134,8 +130,8 @@ recovery](sessions-and-recovery.md#clear-history)). An open find bar's list
 follows; its field texts stay. A failed save shows
 `PREFERENCES_HISTORY_NOT_REMOVED`: the lists stay empty for the run and the
 entries stay in the file. `PreferencesController` keeps the settings the file
-holds, and `Settings.setFrom` saves from them on the next press, which `set`
-would skip because the running settings already match.
+holds, and the next press saves from them through `Settings.setFrom`; `set`
+would write nothing, since the running settings already match.
 
 ## Key binding overrides
 
@@ -145,17 +141,17 @@ command without any. `ShortcutOverrides.parse` refuses a value with a stroke
 that does not parse or that types text (`KeyStroke.types`), with one WARN
 naming the key; a key naming no command stays in the file. `KeyStroke.stored`
 is the platform-free form: `Mod+Alt+K`. The dialog refuses a key another
-command or a saved macro holds. A saved macro's key is in its macro file, not in
-`qcaret.conf` ([Macros](macros.md#saved-macros-and-keys)). `Keymap.conflicts`, such as a conflict written by hand, is
-logged at start and on a change and listed at the end of Help > Keyboard
-Shortcuts.
+command or a saved macro holds. A saved macro's key is in its macro file, not
+in `qcaret.conf` ([Macros](macros.md#saved-macros-and-keys)). `Keymap.conflicts`,
+such as a conflict written by hand, is logged at start and on a change and
+listed at the end of Help > Keyboard Shortcuts.
 
 ## Keys
 
 | Key | Values | Default | Set from |
 |---|---|---|---|
-| `ui.theme` | `light`, `dark`, `system` | `light` | View > Theme |
-| `ui.editorColors` | An editor color scheme (`follow`, `light`, `dark`, `sandstone`, `nightwater`, `garden-light`, `garden-dark`, `legal-pad`, `paper`, `midnight`, `phosphor`, `graphite`), or the name of a file in `themes/` without `.theme`, laid over `follow`'s palette. It colors the editors, tab strip, compare windows and replace preview; `follow` takes `ui.theme`'s side. Native controls follow `ui.theme` only. Any other value reads as `follow` with one warning. While it is missing or `follow`, a `ui.themeFile` line names the theme file, and the next save replaces that line with `ui.editorColors` | `follow` | Tools > Preferences, Editor |
+| `ui.theme` | `light`, `dark`, `system` | `light` | View > Theme; Tools > Preferences, Appearance |
+| `ui.editorColors` | An editor color scheme, or a file name in `themes/` without `.theme` (below) | `follow` | Tools > Preferences, Editor |
 | `ui.toolbar` | `true`, `false`: the windows show the main toolbar | `true` | View > Toolbar; Tools > Preferences, View |
 | `ui.rightMargin` | `true`, `false`: the editors show the right margin line | `false` | View > Right Margin; Tools > Preferences, View |
 | `ui.indentGuides` | `true`, `false`: the editors show indent guides | `false` | View > Indent Guides; Tools > Preferences, View |
@@ -184,24 +180,24 @@ Shortcuts.
 | `editor.dateFormat` | A `DateTimeFormatter` pattern, at most 100 chars: Insert Date and Time's first format | `yyyy-MM-dd HH:mm` | Tools > Preferences, Editor |
 | `editor.editorConfig` | `true`, `false`: an opened file takes the settings of its `.editorconfig` files | `true` | Tools > Preferences, Editor |
 | `editor.modelines` | `true`, `false`: an opened file takes the settings of its vim and Emacs modelines | `true` | Tools > Preferences, Editor |
-| `markdown.previewRenderer` | `basic`, `browser`: what draws the Markdown preview of every window; a saved `browser` shows Basic where Browser cannot run | `basic` | View > Markdown View; Tools > Preferences, Appearance; the Markdown actions menu; the status bar's renderer menu |
+| `markdown.previewRenderer` | `basic`, `browser`: what draws the Markdown preview of every window; `browser` shows Basic where Browser cannot run | `basic` | View > Markdown View; Tools > Preferences, Appearance; the Markdown actions and status bar menus |
 | `markdown.syncScroll` | `true`, `false`: in Split, a scroll of the editor or the preview scrolls the other, in every window | `true` | View > Markdown View > Sync Scrolling; Tools > Preferences, Appearance; the Markdown actions menu |
 | `markdown.openMode` | `source`, `split`, `preview`: the mode of a Markdown file the user has picked no mode for; a picked mode is remembered per file and in the session | `split` | Tools > Preferences, Appearance |
-| `markdown.previewZoom` | 50 to 300: the Markdown preview's text size in percent, in every window; images, print and export keep their size | 100 | `Ctrl`+wheel over the preview, View > Zoom In, Zoom Out, Reset Zoom when the preview, not the editor, had the focus last |
-| `hex.bytesPerRow` | `8`, `16`, `32`: bytes per row in hex panes and Hex Viewer windows | `16` | Tools > Preferences |
+| `markdown.previewZoom` | 50 to 300: the preview's text size in percent, in every window; images, print and export keep their size | 100 | `Ctrl`+wheel over the preview; View > Zoom commands when the preview had the focus last |
+| `hex.bytesPerRow` | `8`, `16`, `32`: bytes per row in hex panes and Hex Viewer windows | `16` | Tools > Preferences, Appearance |
 | `editor.strictJson` | `true`, `false`: Edit > Format XML and JSON accepts RFC 8259 JSON only, and a comment is an error | `false` | Tools > Preferences, Editor |
-| `editor.newLineEnding` | `lf`, `crlf`, `platform` (CRLF on Windows, else LF): Enter's line ending in a new document, a missing file opened by path, and a loaded text without line breaks, until per-file settings say otherwise | `lf` | Tools > Preferences, Editor |
-| `editor.newEncoding` | A charset of the Encoding menu, spelled as there (`UTF-8`, `windows-1252`, ...): the encoding of a new document, a missing file opened by path, and a file of 0 bytes, unless forced or set by `.editorconfig` | `UTF-8` | Tools > Preferences, Editor |
+| `editor.newLineEnding` | `lf`, `crlf`, `platform` (CRLF on Windows, else LF): Enter's line ending in a new document, a missing file opened by path and a text without line breaks, unless per-file settings set one | `lf` | Tools > Preferences, Editor |
+| `editor.newEncoding` | An Encoding menu charset, spelled as there: the encoding of a new document, a missing file opened by path and a 0-byte file, unless forced or set by `.editorconfig` | `UTF-8` | Tools > Preferences, Editor |
 | `editor.fontSize` | 0 for the platform's default, or 4 to 72 points | 0 | Tools > Preferences, Appearance |
-| `editor.fontZoom` | 4 to 72: the size zooming chose, drawn in place of `editor.fontSize`; 0 is not zoomed. A new size or family in Preferences sets it to 0 | 0 | `Ctrl`+wheel, View > Zoom In, Zoom Out, Reset Zoom |
-| `editor.fontFamily` | A monospace family, empty for the platform's default. A family that is not installed or measures proportional gives way to the default with one warning and stays saved | empty | Tools > Preferences, Appearance |
+| `editor.fontZoom` | 0 for not zoomed, or 4 to 72: the zoomed size, drawn in place of `editor.fontSize`; a new size or family in Preferences resets it to 0 | 0 | `Ctrl`+wheel, View > Zoom commands |
+| `editor.fontFamily` | A monospace family, empty for the platform's default; one not installed or proportional draws the default with one warning and stays saved | empty | Tools > Preferences, Appearance |
 | `file.pollSeconds` | 1 to 3600: seconds between checks of every open file | 5 | Tools > Preferences, Files |
 | `file.autoReloadClean` | `true`, `false`: a changed file reloads a buffer without unsaved changes | `true` | Tools > Preferences, Files |
 | `recovery.intervalSeconds` | 5 to 600: seconds between writes of each changed unsaved buffer's recovery file | 30 | Tools > Preferences, Files |
 | `recovery.keepDays` | 1 to 365: days a recovery file left by a crash is kept | 30 | Tools > Preferences, Files |
 | `tabs.closeWindowWithLastTab` | `true`, `false`: closing a window's last tab closes the window, and the last window quits; off, an untitled document takes the tab's place | `false` | Tools > Preferences, Files |
-| `session.snapshot` | `true`, `false`: a quit of the instance that owns the session (any start that restored it, with or without files) asks nothing and the next start restores unsaved and untitled buffers; closing a window that is not the last moves its unsaved tabs to the other window activated last | `true` (per-user settings), `false` (portable or `--settings`) | Tools > Preferences, Files |
-| `session.restore` | `true`, `false`: a start that owns the session opens its windows; off, it opens one window and keeps Recent Files and file positions, and `--session` still restores ([Session restore preference](sessions-and-recovery.md#session-restore-preference)) | `true` | Tools > Preferences, Files |
+| `session.snapshot` | `true`, `false`: the session owner's quit asks nothing and the next start restores unsaved and untitled buffers; closing a window that is not the last moves its unsaved tabs to the window activated last ([Quit snapshot](sessions-and-recovery.md#quit-snapshot)) | `true` per-user, `false` portable or explicit | Tools > Preferences, Files |
+| `session.restore` | `true`, `false`: a start that owns the session opens its windows ([Session restore preference](sessions-and-recovery.md#session-restore-preference)) | `true` | Tools > Preferences, Files |
 | `search.maxLineChars` | 10,000 to 100,000,000: HyperSearch and replace skip and count a longer line | 1000000 | Tools > Preferences, Search and Workspace |
 | `replace.backupDays` | 1 to 365: days a replace run's backups are kept | 7 | Tools > Preferences, Search and Workspace |
 | `workspace.excludedDirectories` | Directory names separated by `;`: the browser, Quick Open's index and directory searches skip them | `.git;.svn;.hg;target;node_modules;build` | Tools > Preferences, Search and Workspace |
@@ -212,6 +208,15 @@ Shortcuts.
 | `dialog.<name>.width`, `.height` | A resizable dialog's or tool window's last size, fitted to the monitor's work area when it opens | none | Closing the dialog |
 | `workspace.favorite.N` | The workspace browser's favorite folders in the order added, 20 at most | none | The browser's Favorites menu |
 | `tabs.closeShowsLastUsed` | `true`, `false`: closing the shown tab shows the open tab used most recently; off, the tab after it, else the one before | `false` | Tools > Preferences, Files |
-| `workspace.default` | A folder, empty for none: the workspace folder of a window not restored from the session ([Window display defaults](sessions-and-recovery.md#window-display-defaults)); a value over 4,096 chars or with a control char reads as none with one warning | empty | Tools > Preferences, Search and Workspace |
+| `workspace.default` | A folder, empty for none: the workspace folder of a window not restored from the session ([Window display defaults](sessions-and-recovery.md#window-display-defaults)); over 4,096 chars or with a control char reads as none | empty | Tools > Preferences, Search and Workspace |
 
 A value out of range falls back to its default with one warning naming the key.
+
+`ui.editorColors` names a built-in scheme (`follow`, `light`, `dark`,
+`sandstone`, `nightwater`, `garden-light`, `garden-dark`, `legal-pad`, `paper`,
+`midnight`, `phosphor`, `graphite`) or a theme file laid over `follow`'s
+palette. It colors the editors, tab strip, compare windows and replace preview;
+`follow` takes `ui.theme`'s side, and native controls follow `ui.theme` only.
+Any other value reads as `follow` with one warning. While the key is missing or
+`follow`, a `ui.themeFile` line names the theme file, and the next save
+replaces that line with `ui.editorColors`.

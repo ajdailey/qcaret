@@ -29,15 +29,16 @@ claim in one JVM gets null. On a JDK without `flock`, `claim` throws and the
 launch runs alone. Until `close`, `SafePaths.holdLock` makes every open and
 save of `instance.lock` fail with `INSTANCE_LOCK_REFUSED`, shown as the usual
 open or save failure: a save replaces the file and leaves the lock on the old
-one, so the next launch becomes a second primary (measured on Linux). A `-m`
-process holds no lock and does not refuse the file.
+one, so the next launch becomes a second primary. A `-m` process holds no lock
+and does not refuse the file.
 
 ## Protocol
 
 `InstanceClient.handOff` runs in the launcher before the Display exists. It
-waits up to 2 s for a missing or refused endpoint, then runs one exchange on non-blocking
-channels against one 35 s deadline (`LineChannel`), because the ArchUnit rules
-ban `java.net.Socket` and its timeouts. Lines are printable ASCII, at most 16
+waits up to 2 s (`ENDPOINT_WAIT`) for a missing or refused endpoint, then runs
+one exchange on non-blocking channels against one 35 s deadline
+(`LineChannel`), because the ArchUnit rules ban `java.net.Socket` and its
+timeouts. Lines are printable ASCII, at most 16
 KiB, 256 `OPEN` lines and 1 MiB per connection. A launch naming more than 256
 files is not handed off; it opens its own window as a failed handoff does.
 
@@ -89,9 +90,9 @@ file. `AclCheck` trusts the user, and the owner of the profile directory
 (`USERPROFILE`) and the accounts its allow entries give write, append, delete,
 delete child, write ACL or write owner: `SYSTEM` and `Administrators` on a
 default profile. Windows localizes their names, so they are not looked up by
-name. `user.home` is not used: the test JVMs set it to `target/test-home`, and
-the launcher repoints it on Linux. The file is refused when `USERPROFILE` is
-not an absolute path, an ACL cannot be read or the user name does not resolve.
+name. `user.home` is not used, since the launcher and the tests repoint it. The
+file is refused when `USERPROFILE` is not an absolute path, an ACL cannot be
+read or the user name does not resolve.
 `AtomicFiles.writeOwnerOnly` sets the file's owner to the user, since an
 elevated process creates files owned by `Administrators`.
 
@@ -103,14 +104,14 @@ cannot create a file the user owns. Deleting the endpoint or holding
 holds the lock, as after a refused endpoint, and `ALONE` when the claim fails.
 A launch that takes the lock replaces a refused endpoint. The file type is
 checked before `open`, so an account that swaps a FIFO into place between the
-two blocks the launch in `open` (not tested). The Windows branch runs only on
-the Windows CI lanes.
+two blocks the launch in `open`.
 
 ## Queued launches
 
 Simultaneous launches queue. `InstanceServer` serves `MAX_CONNECTIONS` (4)
 connections at once; further launches wait in the socket backlog (`BACKLOG`,
-128). A connection reads authentication and the request within 5 s. `start`
+128). A connection reads authentication and the request within 5 s
+(`InstanceServer.EXCHANGE_BOUND`). `start`
 runs before the first window and `deliverTo` names the `Receiver` after it, so
 until then each authenticated request stays on its connection, at most 4
 requests of 256 files. `deliverTo` does not block; the first released thread

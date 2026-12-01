@@ -11,41 +11,42 @@ settings), `DocumentsUnder` (workspace browser Rename and Delete),
 `DocumentGrammars` (grammar detection and choice), `DocumentEncodings` (Save
 with Encoding, line-ending conversion), `TabClosing` (close order and the
 unsaved prompt) and `DocumentSessions` (session tabs, remembered file state,
-the closed-file list) take the entries directly. An entry reaches its window only through its constructor
-arguments, the window's `MainView` and selected entry. `add` gives
-every document `editor.tabWidth` and `editor.insertSpaces`; a remembered file
-state or a session tab then replaces them, then the file's declared settings
-([Per-file settings](#per-file-settings)), and a settings change leaves open
-documents alone. Loads, saves and conversions each count as one view activity
-until their worker ends.
+the closed-file list) take the entries directly. An entry reaches its window
+only through its constructor arguments, the window's `MainView` and selected
+entry.
+
+`add` gives every document `editor.tabWidth` and `editor.insertSpaces`; a
+remembered file state or a session tab replaces them, then the file's declared
+settings ([Per-file settings](#per-file-settings)). A settings change leaves
+open documents alone. Loads, saves and conversions each count as one view
+activity until their worker ends.
 
 ## Opening
 
 New opens an untitled document ("Untitled N") in `editor.newEncoding` with
 `editor.newLineEnding`, which `ApplicationController` passes to
-`DocumentController.setNewFile`. The same pair covers the untitled document
-that replaces a closed last tab, a new window's and a start's untitled
-document, a missing file opened by path, a file of 0 bytes
-(`LoadOptions.emptyCharset`) and the ending of a loaded text without line
-breaks (`LoadOptions.empty`); a reload reads the pair current at its start.
-Open goes through `DocumentOpener`:
+`DocumentController.setNewFile`. The same pair covers every other untitled
+document (a closed last tab's replacement, a new window, a start), a missing
+file opened by path, a file of 0 bytes (`LoadOptions.emptyCharset`) and the
+ending of a loaded text without line breaks (`LoadOptions.empty`); a reload
+reads the pair current at its start. Open goes through `DocumentOpener`:
 
 - A missing file opens an empty document for its path; its `.editorconfig`
-  settings then apply over the pair.
+  settings apply over the pair.
 - A file already open selects its tab. The match is by real path, resolved on
   the opener's worker and looked up (`find`) on the UI thread before the file
   is read, so a file reached again through a link or a short name selects its
   tab unread.
 - A document whose text does not encode back to the file's bytes opens
-  read-only with a notice (`bytesGuarded`), and Save refuses it with a notice
-  while it stays read-only. Save As writes a converted copy, and clearing
-  Read-Only lets Save convert the file.
+  read-only with a notice (`bytesGuarded`), and Save refuses it while it stays
+  read-only. Save As writes a converted copy, and clearing Read-Only lets Save
+  convert the file.
 - A binary file asks Open in Hex Viewer (the default), Open as Text or Cancel
   (`HexViews.askBinaryOpen`); Open as Text gives a read-only ISO-8859-1 view
-  whose tab and status bar say so. A file the heap budget refuses shows the
-  refusal with an Open in Hex Viewer button (`HexViews.showTooLarge`). Save and Save As refuse it
-  in the controller, whichever command path calls them, and the editor refuses
-  its edits; the view stays read-only.
+  whose tab and status bar say so. Save and Save As refuse that view in the
+  controller, whatever command path calls them.
+- A file the heap budget refuses shows the refusal with an Open in Hex Viewer
+  button (`HexViews.showTooLarge`).
 
 ### Load progress and cancel
 
@@ -56,37 +57,36 @@ when several run, and the percent of their bytes read. The delay is one
 a time, and only a changed percent reaches the view.
 
 A document of `DocumentOpener.SLOW_PANE_LINES` (500,000) lines or more reaches
-`Listener.opened` one UI turn later: the first turn starts an
+`Listener.opened` one UI turn later. The first turn starts an
 `ActivityIndicator` operation (the busy cursor) and calls
 `Progress.paneStarting`, which `DocumentController` shows as the
-`LOAD_PREPARING` notice, so both paint before the editor's build holds the UI
-thread (`StyledText.setContent`, 963 ms for 3,000,001 lines on a Windows
-host). `paneBuilt`, which clears the notice, and the operation's end follow the
-call; a close between the turns drops the document and releases its
-reservation.
+`LOAD_PREPARING` notice, so both paint before the editor's build
+(`StyledText.setContent`) holds the UI thread. `paneBuilt`, which clears the
+notice, and the operation's end follow the call; a close between the turns
+drops the document and releases its reservation.
 
 `cancelLoads` cancels every load past `resolved`, hides the row at once and
 clears the list, so a load started next gets its own delay. A canceled load
-ends in `Listener.canceled` on the UI thread, whichever it reached: the
-worker's check, or a finished read still in the queue, which drops the document
-and releases the reservation. A session tab counts as done and reports no
-failure, so it leaves the next saved session. An open still resolving its path
-is not canceled.
+ends in `Listener.canceled` on the UI thread, whether the worker's check caught
+it or a finished read was still queued; either way the document is dropped and
+the reservation released. A session tab whose load is canceled counts as done,
+reports no failure and leaves the next saved session. An open still resolving
+its path is not canceled.
 
 ### One Open per load
 
 Each open is one `DocumentController.Open`, the listener of that open alone. It
 holds the open's callback, restore, forced charset, the path the user gave and
-what a reopen replaces, so two loads of one file share nothing and each load
+what a reopen replaces, so two loads of one file share nothing and each load's
 end drops what its open held.
 
-- Every end runs `finishRestore`, because a restore whose `done` never runs
-  holds back `recovery.start` and the session save. An opener closed with a
-  restore running ends in no call, which happens only at quit, since
+- Every end runs `finishRestore`: a restore whose `done` never runs holds back
+  `recovery.start` and the session save. An opener closed with a restore
+  running ends in no call; that happens only at quit, since
   `WindowSet.requestClose` refuses a window's close during a restore.
 - The retry without a remembered encoding reuses the object.
-- Two opens of one file with callbacks each run theirs at their load's end,
-  except that an older open ending after a newer one reached the tab drops its
+- Two opens of one file each run their callback at their load's end, except
+  that an older open ending after a newer one reached the tab drops its
   callback (`OpenDocument.landed`), so the caret stays at the last place asked
   for.
 
@@ -108,49 +108,44 @@ window's.
    reservation lowered to the retained cost.
 4. `UiPacer` hands loaded documents to `Listener.opened` in arrival order, at
    most `OPENED_PER_TURN` (4) per UI task, and posts the rest behind whatever
-   was queued meanwhile. Each call builds a tab (about 20 ms on Linux, mostly
-   `StyledText` creation); 100 handed files queued back to back held every
-   other UI task 2.1-2.4 s on Linux and 1.6 s on macOS, and
-   with the pacer 57-94 ms on Linux (`OpenTabsProbe`). `running` counts the
-   documents still waiting, so `loading() == 0` means every tab exists. A
-   document whose open was closed or canceled while waiting is dropped and its
-   reservation released.
+   was queued meanwhile. Each call builds a tab (about 20 ms on Linux); without
+   the pacer, 100 handed files held every other UI task for over 2 s. `running`
+   counts the documents still waiting, so `loading() == 0` means every tab
+   exists. A document whose open was closed or canceled while waiting is
+   dropped and its reservation released.
 
-An open waiting for the UI thread is ended by `close` too, so a task the
-dispatcher drops still ends its activity. `close` sets a flag and cancels the
-running loads; a load that finishes after it drops its document and releases
-its reservation, whether the worker checks the flag before posting or the
-posted task checks it on the UI thread, so no document reaches a closed window.
-The token `open` returns cancels that open alone, at any step. An unchecked
-failure reports `Listener.failed` from a `finally` at the step it hit, so the
-progress row and a restoring tab end; a load's `Throwable` goes on to the
-worker's handler. `RecoveryController.readSnapshot` ends a tab's restore the
-same way.
+`close` ends an open waiting for the UI thread too, so a task the dispatcher
+drops still ends its activity. `close` sets a flag and cancels the running
+loads; a load finishing after it drops its document and releases its
+reservation, whether the worker checks the flag before posting or the posted
+task checks it, so no document reaches a closed window. The token `open`
+returns cancels that open alone, at any step. An unchecked failure reports
+`Listener.failed` from a `finally` at the step it hit, so the progress row and
+a restoring tab end; a load's `Throwable` goes on to the worker's handler.
+`RecoveryController.readSnapshot` ends a tab's restore the same way.
 
 ## Encodings and line endings
 
 `EncodingChoices` lists `TextEncoding.MENU` first, then every other charset.
-`Charset.availableCharsets` costs 130 to 229 ms cold (measured in QLogg), so
 `ApplicationController.loadEncodings` computes the list once per run on a
-worker.
+worker, since `Charset.availableCharsets` blocks.
 
 - Reopen with Encoding loads a clean document's file again with the chosen
-  charset and replaces the document in its tab once loaded. A failed or refused
-  load shows a notice and leaves it open, and so does a missing file: a reopen
-  adds no tab. `OpenDocument.reopen` holds the running `Open`, with the
-  document, its revision and the load's token: closing the tab cancels the
-  load, and an edit or a Save As during the load keeps the document and drops
-  the load. A plain open of the file meanwhile selects the tab unread. One
-  reopen of a document runs at a time. The load replaces its own tab, not
-  another tab on the same path, and keeps the path the file was opened by, so
-  a file opened through a link keeps the link.
+  charset and replaces the document in its own tab once loaded, keeping the
+  path the file was opened by, so a file opened through a link keeps the link.
+  A failed or refused load, or a missing file, shows a notice, leaves the
+  document open and adds no tab. One reopen of a document runs at a time;
+  `OpenDocument.reopen` holds its `Open`, with the document, its revision and
+  the load's token. Closing the tab cancels the load; an edit or a Save As
+  during the load keeps the document and drops the load; a plain open of the
+  file meanwhile selects the tab unread.
 - `reopenWithDetection` does the same with detection, past a remembered
   charset, and leaves the document's `forced` charset null, so the file state
   and the session hold none.
-- Save with Encoding changes only what the next save writes and makes the
-  document dirty; the byte order mark is dropped for another charset.
+- Save with Encoding in another charset changes only what the next save
+  writes, drops the byte order mark and makes the document dirty.
 - A line-ending conversion builds the new text on a `qcaret-cpu-` worker
-  (`LineConversion`) and applies it as one whole-text replacement and one undo
+  (`LineConversion`), applies it as one whole-text replacement and one undo
   step, then makes the ending the one Enter inserts. A result whose document
   changed or closed meanwhile is dropped. Mixed endings are otherwise kept.
 
@@ -160,8 +155,8 @@ worker.
 modelines ([Per-file
 settings](../../qcaret-core/docs/files-and-encodings.md#per-file-settings)),
 from the sources `editor.editorConfig` and `editor.modelines` turn on;
-`ApplicationController` turns it on with `setFileSettings`. Each
-`.editorconfig` that contributes nothing logs one WARN per read.
+`ApplicationController` passes it to `setFileSettings`. Each `.editorconfig`
+that contributes nothing logs one WARN per read.
 
 On open, `DocumentOpener`'s `qcaret-io-` worker resolves the EditorConfig
 properties before the load, passes their charset as `LoadOptions.configured`,
@@ -170,37 +165,36 @@ result to the UI thread.
 
 | Setting | Order, first wins |
 |---|---|
-| Charset | A charset the user forced (Reopen with Encoding, `-e`, Save with Encoding, the one remembered for the file or the session tab); a BOM; a modeline or in-file declaration; EditorConfig; detection |
+| Charset | A forced charset (Reopen with Encoding, `-e`, Save with Encoding, remembered for the file or the session tab); a BOM; a modeline or in-file declaration; EditorConfig; detection |
 | Width, spaces or tabs | Modeline; EditorConfig; the remembered file state or session tab; `editor.tabWidth` and `editor.insertSpaces` |
 | Ending Enter inserts | Modeline or EditorConfig, only while the text has no line break; the most frequent ending; LF |
 
-`end_of_line` converts no existing ending, so a CR LF file in an `lf` project
+`end_of_line` converts no existing ending: a CR LF file in an `lf` project
 stays CR LF and Enter inserts CR LF. A file that does not exist yet takes the
 declared charset, ending and indentation once a worker has read them, while it
-is empty and clean.
-
-The tab's tool tip adds a line naming the `.editorconfig` files and the
-modeline kind when any contributed.
+is empty and clean. The tab's tool tip names the contributing `.editorconfig`
+files and the modeline kind.
 
 | Event | Settings read again | What changes |
 |---|---|---|
-| Save As to another path | For the target, on the worker that resolves its real path | Width, spaces, Enter's ending, trim and final newline, tool tip, applied once the write succeeds; the encoding written stays |
+| Save As to another path | For the target, on the worker that resolves its real path | Width, spaces, Enter's ending, trim, final newline and tool tip, once the write succeeds; the encoding written stays |
 | Reload, external change | For the file, on the reload worker | The same, from the reloaded text; the EditorConfig charset joins detection |
-| Rename from the workspace browser | For the new path, on a `qcaret-io-` worker; dropped when the document moved again meanwhile | As Save As, applied when the result arrives |
+| Rename from the workspace browser | For the new path, on a `qcaret-io-` worker; dropped when the document moved again meanwhile | As Save As, when the result arrives |
 | Reopen with Encoding | As an open | Everything an open sets; the chosen charset stays forced |
 
 ### Save cleanup
 
 With `trim_trailing_whitespace = true` or `insert_final_newline = true`, a save
-first computes `SaveCleanup.edits` from a snapshot on the bulk pool:
-spaces and tabs at each line's end removed, then the document's line ending
-appended to a text that does not end with a break. The UI thread applies the
-edit as one undo step and the write takes the snapshot after it, so the bytes
-written are the text shown. An edit made while the cleanup ran drops it and
-computes it again, up to 3 times; then the write goes on without it. Esc or a
-close during the cleanup ends the save unwritten. `false`, a missing property
-and a read-only document leave the text alone. Blanks whose removal would join a
-CR and an LF stay, and the editor's notice counts their lines.
+first computes `SaveCleanup.edits` from a snapshot on the `qcaret-bulk-` pool:
+trailing spaces and tabs removed, then the document's line ending appended to a
+text that does not end with a break. The UI thread applies the edit as one undo
+step and the write takes its snapshot after it, so the bytes written are the
+text shown. An edit made while the cleanup ran drops it and computes it again,
+up to `DocumentSettings.CLEANUP_ATTEMPTS` (3) times; then the write goes on
+without it. Esc or a close during the cleanup ends the save unwritten. `false`,
+a missing property and a read-only document leave the text alone. Blanks whose
+removal would join a CR and an LF stay, and the editor's notice counts their
+lines.
 
 ## Saving
 
@@ -227,38 +221,41 @@ worker while editing goes on, then calls `markSaved`.
   reason; the log keeps the exception's message.
 - Each running Save, Save As, Save a Copy As and checksum list Save As lists
   its target in `RunningWrites` until its result reaches the UI thread; a
-  workspace Rename or Delete of a folder holding one refuses.
+  workspace Rename or Delete of a folder holding one is refused.
 - Save writes through the path the user opened, so a symbolic link is followed
   at each save.
 - A target changed on disk since the load, the last save or the last reload is
   not written; the save conflict prompt offers Overwrite, Reload, Compare and
-  Cancel (see [External changes](external-changes.md)). Save As keeps that
-  check when the target's real path, resolved on the save worker, is the
-  document's file, so Save As through a link to it is checked too.
+  Cancel ([External changes](external-changes.md)). Save As keeps that check
+  when the target's real path, resolved on the save worker, is the document's
+  file, so Save As through a link to it is checked too.
 - Save As onto a file another tab holds, in any window (by real path, resolved
-  on a `qcaret-io-` worker), closes that tab once the write succeeds. When that
-  tab has unsaved changes it asks first, and a decline writes nothing. An edit
-  in that tab after the question asks Save, Don't Save or Cancel for it once
-  the write ends; Cancel leaves two tabs on the file, and the external-change
-  check applies to the edited one.
+  on a `qcaret-io-` worker), closes that tab once the write succeeds. A dirty
+  tab there is asked about first, and a decline writes nothing. An edit in that
+  tab after the question asks Save, Don't Save or Cancel for it once the write
+  ends; Cancel leaves two tabs on the file, and the external-change check
+  applies to the edited one.
+
+Close asks Save, Don't Save or Cancel for a dirty document. Save closes once
+the save succeeds; an edit made during the write asks again, with the tab and
+its recovery file kept. A closed document disposes its editor and releases its
+heap reservation.
 
 ### Save a Copy As
 
 `SaveCopy` writes the document's snapshot through `DocumentFiles.save` on a
-`qcaret-io-` worker, with no baseline. The copy takes the document's encoding,
-BOM and line breaks; when the document's declared settings ask for the save
-cleanup, `SaveCleanup.edits` is applied to a `RopeStorage.from` copy of the
-snapshot, so the document's text, undo history and dirty state are untouched.
-The document keeps its path, file check and session entry, and the copy is not
-opened.
+`qcaret-io-` worker, with no baseline, in the document's encoding, BOM and line
+breaks. When the declared settings ask for the save cleanup, `SaveCleanup.edits`
+applies to a `RopeStorage.from` copy of the snapshot, so the document's text,
+undo history and dirty state are untouched. The document keeps its path, file
+check and session entry, and the copy is not opened.
 
-- A target whose real path is the document's file runs Save, and so does a
-  hard link of it (`Files.isSameFile`, on the resolving worker): a copy would
-  write the document's own inode in place, outside `OpenFile.writing` and with
-  its file check running.
+- A target whose real path is the document's file, or a hard link of it
+  (`Files.isSameFile`, on the resolving worker), runs Save instead: a copy
+  would write the document's own inode in place, outside `OpenFile.writing`
+  and with its file check running.
 - A written copy is checked at once in the tab holding that file, in any
-  window, which takes it as an external change, and goes to the top of Recent
-  Files.
+  window, as an external change, and goes to the top of Recent Files.
 - A failed write leaves the target unchanged and shows `SAVE_FAILED` with the
   target's name. Only Esc cancels the write (`SaveCopy.cancel`); a second copy
   of the same document while one runs shows a notice.
@@ -267,56 +264,46 @@ opened.
   shows in the tab's window while it is open, otherwise in the active window.
   The tab does not move to another window while the copy runs
   (`OpenFile.inFlight`).
-- Quit waits for every running copy, the snapshot quit included
-  (`RunningCopies`). A failed copy stops the quit, as a failed save does.
-  After `RunningCopies.BOUND` (30 s) a modal prompt in the active window
-  (`MainView.askUnfinishedCopies`) names each copy still running. Quit goes on
-  and logs the copies at WARN; they may be incomplete. Wait, Esc and the close
-  button wait another bound. A copy ending while the prompt shows closes it and
-  the quit goes on, or stops on a failure, as before.
-
-Close asks Save, Don't Save or Cancel for a dirty document. Save closes once
-the save succeeds, and an edit made during the write asks again, with the tab
-and its recovery file kept. A closed document disposes its editor and releases
-its heap reservation.
+- Quit, the snapshot quit included, waits for every running copy
+  (`RunningCopies`), and a failed copy stops it as a failed save does. After
+  `RunningCopies.BOUND` (30 s) a modal prompt in the active window
+  (`MainView.askUnfinishedCopies`) names each copy still running: Quit goes on
+  and logs the copies at WARN, possibly incomplete; Wait, Esc and the close
+  button wait another bound. A copy ending while the prompt shows closes it.
 
 ## Other document commands
 
 - Save All saves every dirty document in tab order.
-- Reopen Closed Tab opens the file of the last of up to 20 closed tabs again.
+- Reopen Closed Tab opens the newest of up to `REOPEN_LIMIT` (20) closed files
+  again.
 - Open All in Recent Files and Recently Closed (`OpenAll`) checks the listed
-  files on a `qcaret-io-` worker and passes the readable regular files, in list
-  order, to the open, which selects a file already open. The others are
-  named in one status notice and get no tab, where a single open of a missing
-  file opens an empty tab for it. Recently Closed drops each file once its tab
-  shows (`open(Path, Consumer)`), so a skipped file and one whose load fails or
-  is canceled stay listed.
+  files on a `qcaret-io-` worker and opens the readable regular files in list
+  order; a file already open selects its tab. The others are named in one
+  status notice and get no tab, unlike a single open of a missing file.
+  Recently Closed drops each file once its tab shows (`open(Path, Consumer)`),
+  so a skipped file and one whose load fails or is canceled stay listed.
 - Open Path at Caret (`OpenPathAtCaret`) reads the primary caret's line, at
   most `REACH` (4,096) chars each side of the caret, on a `qcaret-io-` worker
   under the window's busy cursor. `PathAtCaret` finds the path and its
-  `:line:column` ([rules](../../qcaret-core/docs/documents.md#path-at-the-caret));
-  a relative path resolves against the document's folder, or
+  `:line:column` ([rules](../../qcaret-core/docs/documents.md#path-at-the-caret)).
+  A relative path resolves against the document's folder, or
   `WorkspaceController.root` for an untitled document, and must name a regular
-  file. A path naming no file is split by `HeadingPath.resolve` into a file
-  and a Markdown heading. The file opens through `open(Path, Consumer)`, so an
-  open file selects its tab and a new one goes through `DocumentOpener`; the
-  caret then goes to the line and visual column, or the heading
-  ([Heading jumps](#heading-jumps)). No path, a URL, no base folder or no
-  regular file shows a notice instead. A path whose text
-  `SafePaths.checkForm` rejects, such as a Windows device name, shows
-  `OPEN_FAILED` with its `PathFormText` reason before any disk check. A newer
-  run drops an older result.
+  file; a path naming no file is split by `HeadingPath.resolve` into a file and
+  a Markdown heading. The file opens through `open(Path, Consumer)`, then the
+  caret goes to the line and visual column or the heading ([Heading
+  jumps](#heading-jumps)). No path, a URL, no base folder or no regular file
+  shows a notice. A path `SafePaths.checkForm` rejects shows `OPEN_FAILED` with
+  its `PathFormText` reason before any disk check. A newer run drops an older
+  result.
 - Read-Only, the tab width and indentation with spaces are per document.
-- Go to Line asks for `line`, `line:column` or `line,column`, from 1, and
-  passes `parsePosition` to the view as the validator that enables OK; other
-  input reaching the answer shows a notice.
+- Go to Line takes `line`, `line:column` or `line,column`, from 1, and passes
+  `parsePosition` to the view as the validator that enables OK; other input
+  reaching the answer shows a notice.
 - A failed open shows `OPEN_FAILED` with the file name and a reason from
-  `OpenFailure`: fixed text for `AccessDeniedException` and
-  `NoSuchFileException`, whose messages are the path alone, and for a
-  `PathFormException`, checked first through `PathFormText` (`Cannot open CON:
-  the path names a Windows device`; the log keeps `Path names a Windows
-  device`), the reason of another
-  `FileSystemException`, else the message.
+  `OpenFailure`: a `PathFormException` first, through `PathFormText` (`Cannot
+  open CON: the path names a Windows device`); fixed text for
+  `AccessDeniedException` and `NoSuchFileException`, whose messages are the
+  path alone; the reason of another `FileSystemException`; else the message.
 - Word wrap, Show Whitespace, Show Line Endings and the completion trigger are
   settings for the window's editors.
 - Each document has one `Bookmarks`, shared by its views and disposed on close.
@@ -331,21 +318,20 @@ Split shows the selected document in a second view, side by side or one above
 the other; with two views, the other arrangement only rearranges them. Each
 view is an `EditorController` with its own `SelectionModel`,
 `DisplayProjection` (copied from the focused view's rows) and scroll position,
-so view state lives per view, not per tab. The focused view is the one menu and
-find commands act on. Unsplit closes every view but the focused one; closing
-the tab disposes every view.
+so view state is per view, not per tab. Menu and find commands act on the
+focused view. Unsplit closes every view but the focused one; closing the tab
+disposes every view.
 
 ### Markdown preview
 
-Each tab has a `MarkdownPreview`, created by `MarkdownPreviews` on first use,
-holding its view mode (`MarkdownViewMode`: Source, Split, Preview) and its
-renders. `DocumentController.setMarkdownMode` and `markdownMode` act on the
-selected tab, and `markdownPreview` hands its pane the `MarkdownPreviewInput`.
-A tab takes Split or Preview only while its grammar is `markdown`;
-`DocumentGrammars` reports each grammar change, and a change away returns the
-tab to Source. A tab moved to another window keeps its mode; closing or moving
-disposes the preview. `MarkdownPreviews.of` attaches the tab's pane
-(`TabView.markdownView`) when it creates the preview.
+Each tab has a `MarkdownPreview`, created by `MarkdownPreviews.of` on first use,
+which attaches the tab's pane (`TabView.markdownView`). It holds the view mode
+(`MarkdownViewMode`: Source, Split, Preview) and the renders.
+`DocumentController.setMarkdownMode` and `markdownMode` act on the selected
+tab, and `markdownPreview` hands the pane its `MarkdownPreviewInput`. A tab
+takes Split or Preview only while its grammar is `markdown`; `DocumentGrammars`
+reports each grammar change, and a change away returns the tab to Source. A tab
+moved to another window keeps its mode; closing or moving disposes the preview.
 
 The session tab and the per-file state keep the mode as `markdown` (`source`,
 `split`, `preview`) only once the user picks one: `setMarkdownMode`, which the
@@ -355,52 +341,51 @@ with no pick keeps an empty value, and its next open or session restore takes
 `markdown.openMode` (`MarkdownPreviews.opened`): at once when its grammar is
 already `markdown`, else when detection applies `markdown`
 (`DocumentGrammars.setMarkdownOpening`). `MarkdownPreviews.restore` applies a
-kept pick
-through `MarkdownRestore` once the grammar is known: at once for a Markdown
-tab, after the detection that runs for a just-opened file, and not at all when
-the grammar is another.
-`MarkdownCommands` runs View > Markdown View and Cycle Markdown View (Source,
-Split, Preview, then Source; nothing on another tab) and gives the status bar
-the renderer's name while a preview shows.
+kept pick through `MarkdownRestore` once the grammar is known, and not at all
+when the grammar is another. `MarkdownCommands` runs View > Markdown View and
+Cycle Markdown View (Source, Split, Preview, then Source; nothing on another
+tab) and gives the status bar the renderer's name while a preview shows.
 
 | Trigger | Render |
 |---|---|
 | Source to Split or Preview | At once, on a `qcaret-cpu-` worker under the busy cursor (`BusyWork`) |
-| An edit while not in Source | Cancels the running render; 300 ms after the last edit, on a worker without the busy cursor |
+| An edit while not in Source | Cancels the running render; 300 ms after the last edit, without the busy cursor |
 | `renderRequested` from the notice | At once, under the busy cursor, at any size |
-| A reload of the grammars while not in Source | As an edit does, without the busy cursor |
+| A grammar reload while not in Source | As an edit |
 | A renderer change (`rendererChanged`) or a Browser failure (`browserFailed`) while not in Source | At once, under the busy cursor |
 
-A document over `LIVE_LIMIT_CHARS` (1 MiB of chars) is not rendered on a switch
-or an edit: the pane shows the size notice instead. A render
+A document over `LIVE_LIMIT_CHARS` (1,048,576 chars) is not rendered on a
+switch or an edit; the pane shows the size notice instead. A render
 (`MarkdownRenderJob`) parses once with `MarkdownRenderer.parse`, renders the
-tree, then colors each code block with a `SyntaxEngine` for the grammar
-`GrammarSet.forLabel` finds for its language (`MarkdownCodeTokens`), on the
-same worker, and flattens the style runs and tokens into `MarkdownSpans`; the
-pane receives all three as `MarkdownPreviewContent`, with the local images to
-decode. While `markdown.previewRenderer` is Browser and
+tree, colors each code block with a `SyntaxEngine` for the grammar
+`GrammarSet.forLabel` finds for its language (`MarkdownCodeTokens`), and
+flattens the style runs and tokens into `MarkdownSpans`, all on the same
+worker; the pane receives the three as `MarkdownPreviewContent`, with the local
+images to decode. While `markdown.previewRenderer` is Browser and
 `MainView.previewBrowserUnavailable` gives no reason, the render also writes
-the tree as HTML (`MarkdownHtmlWriter`, below), wraps it in its page
+the tree as HTML (`MarkdownHtmlWriter`, below) and wraps it in its page
 (`MarkdownPage.page`, held as `MarkdownHtml.page`) in `MarkdownPreviews`'
-palette and zoom, and requests no image
-decode; the pane only calls `setText`. Each render carries a generation, raised
-by every edit, switch, grammar reload and new render, and the revision it read;
-a result whose generation or revision is not current is dropped.
+palette and zoom; no image decode is requested and the pane only calls
+`setText`. Each render carries a generation, raised by every edit, switch,
+grammar reload and new render, and the revision it read; a result whose
+generation or revision is not current is dropped.
+
+A render over the limit reserves 24 bytes per char from the `MemoryBudget`
+through `MarkdownCharge` (assumed, not measured) until a later render replaces
+it or the tab closes; a refused reservation renders nothing and posts
+`MARKDOWN_NO_MEMORY`.
 
 A palette change reaches `MarkdownPreviews.setPalette` through
 `DocumentController.setMarkdownPalette`, from the `ThemeController` listener
-`ApplicationController` registers. `MarkdownRepage` rebuilds the shown Browser
-page on a `qcaret-cpu-` worker without the busy cursor; a page whose request was
-overtaken by a later palette or zoom change or render, or whose content no
-longer shows, is dropped. A render started in a palette or zoom a change
-replaced shows only after its page is rebuilt. A change of `markdown.previewZoom` reaches
-`MarkdownPreviews.setZoom` through `DocumentController.setMarkdownZoom`; each
-`MarkdownPreview.zoomChanged` passes the size to its pane
-(`MarkdownPreviewView.setZoom`) and rebuilds a shown Browser page the same way
-([Markdown preview](../../qcaret-ui-swt/docs/markdown-preview.md#zoom)). A render over the limit
-reserves 24 bytes per char from the `MemoryBudget` through `MarkdownCharge`
-(assumed, not measured) until a later render replaces it or the tab closes; a
-refused reservation renders nothing and posts `MARKDOWN_NO_MEMORY`.
+`ApplicationController` registers; a `markdown.previewZoom` change reaches
+`MarkdownPreviews.setZoom` through `DocumentController.setMarkdownZoom`, and
+each `MarkdownPreview.zoomChanged` passes the size to its pane
+(`MarkdownPreviewView.setZoom`, [Markdown
+preview](../../qcaret-ui-swt/docs/markdown-preview.md#zoom)). Either change
+rebuilds a shown Browser page through `MarkdownRepage` on a `qcaret-cpu-`
+worker without the busy cursor. A page overtaken by a later palette, zoom or
+render, or whose content is not shown, is dropped; a render started in a
+replaced palette or zoom shows only after its page is rebuilt.
 
 `MarkdownImages` decodes the shown render's local images on a `qcaret-io-`
 worker, one after another, each posted as it arrives; the next render, a switch
@@ -410,7 +395,7 @@ attributes (`120`, `120px`, `50%` of the pane's width); an SVG, a file over
 window up to 64 MiB, keyed by path, size, modification time, requested size and
 pane width, so a live render decodes nothing again.
 
-In Split, the focused editor's viewport report calls `sourceScrolled`, and
+In Split, the focused editor's viewport report calls `sourceScrolled`;
 `sourceScrolled` and `previewScrolled` map the top line through the shown
 render's source map and scroll the other side. The scroll a mapping causes is
 not mapped back: `Tab.scrollSource` returns the editor's top line after the
@@ -418,45 +403,44 @@ scroll, which the document's end can hold above the line asked for, and the
 report of that line is ignored. With `markdown.syncScroll` off
 (`MarkdownPreviews.setSyncScroll`, `Tab.syncScroll`), neither call scrolls the
 other side; `revealSource`, a find match and a link still scroll the preview.
-`MarkdownLinks` follows links. A click
-(`clicked`) on Basic text follows its link: an anchor scrolls the preview to
-its heading, a local file opens in the window at the heading its fragment
-names (`HeadingJumps.openLink`), an `http`, `https`, `mailto` or
-`ftp` URL goes to `MainView.askOpenUrl`, whose Open runs `MainView.launchUrl`
-and whose Cancel opens nothing, and any other URL, such as
-`javascript:` or `smb:`, is dropped; a footnote reference scrolls to its
-footnote. A Browser navigation (`linkFollowed`) is followed by its location:
-`about:` with a fragment calls `scrollToAnchor`, a `file:` or `qcaret-file:`
-URL opens in the window, a URL of those four schemes goes to `askOpenUrl`, and
-anything else is dropped. The pane (`MarkdownPreviewView`) only
-applies these requests.
+
+`MarkdownLinks` follows links; the pane (`MarkdownPreviewView`) only applies
+the requests.
+
+| Link | Basic click (`clicked`) | Browser navigation (`linkFollowed`) |
+|---|---|---|
+| Anchor | Scrolls to its heading | `about:` with a fragment: `scrollToAnchor` |
+| Local file | Opens in the window at its fragment's heading (`HeadingJumps.openLink`) | `file:` or `qcaret-file:` URL: the same |
+| `http`, `https`, `mailto`, `ftp` | `MainView.askOpenUrl`; Open runs `MainView.launchUrl` | The same |
+| Footnote reference | Scrolls to its footnote | - |
+| Anything else (`javascript:`, `smb:`) | Dropped | Dropped |
 
 Find, Replace and HyperSearch act on the tab's document and editor in every
 mode. In Preview, `FindController` (Find Next, Find Previous, the incremental
-find, and the match after a Replace) and `ResultsNavigation` (an opened
-HyperSearch result) pass the selected match to
-`DocumentController.revealMarkdownMatch`, which calls the document's
-`MarkdownPreview.revealMatch` in the window holding it. `PreviewMatch` maps
-the match: the preview scrolls to the rendered line of its source line, as
-`revealSource` does, and Basic content also selects the rendered text
+find, the match after a Replace) and `ResultsNavigation` (an opened HyperSearch
+result) pass the match to `DocumentController.revealMarkdownMatch`, which calls
+`MarkdownPreview.revealMatch` in the window holding the document. `PreviewMatch`
+scrolls the preview to the rendered line of the match's source line, as
+`revealSource` does. Basic content also selects the rendered text
 (`MarkdownPreviewView.selectRendered`) when the match's text occurs once in its
-block's source and once in the block's rendered text, outside a table, with
-both texts at most 100,000 chars. The render has no source offsets, so a match in
-markup that does not render, or whose text repeats in its block, only
-scrolls. `HeldMatch` keeps a match found in a revision the shown render does
-not hold, as after a Replace, until the render of that revision shows; an edit
-before then drops it. Split keeps its scroll mapping and Source does nothing.
+block's source and once in its rendered text, outside a table, with both at
+most 100,000 chars. The render has no source offsets, so a match in markup that
+does not render, or whose text repeats in its block, only scrolls. `HeldMatch`
+keeps a match found in a revision the shown render does not hold, as after a
+Replace, until that revision's render shows; an edit before then drops it.
+Split keeps its scroll mapping and Source does nothing.
 
 #### Browser HTML and Export as HTML
 
 `MarkdownHtmlWriter` writes a `MarkdownTree` with commonmark's `HtmlRenderer`
 and the HTML renderers of the table, strikethrough, task list, footnote, alert
-and image attribute extensions; commonmark's URL sanitizer drops
-`javascript:` and similar link targets, the link then has no `href`, and raw
-HTML stays as written. Text, inline and block code and the table of contents
-write each control char but a line break as `ControlChars.visibleKeepingBreaks`
-text, such as `&lt;1B&gt;`, as the Basic render does, since a browser draws the char as nothing or a missing-glyph
-box; attribute values (`title`, `alt`) keep the char. The source is unchanged.
+and image attribute extensions. Commonmark's URL sanitizer drops `javascript:`
+and similar link targets, leaving the link without `href`; raw HTML stays as
+written. Text, inline and block code and the table of contents write each
+control char but a line break as `ControlChars.visibleKeepingBreaks` text, such
+as `&lt;1B&gt;`, as the Basic render does, since a browser draws the char as
+nothing or a missing-glyph box; attribute values (`title`, `alt`) keep the
+char.
 
 | Element | HTML |
 |---|---|
@@ -466,14 +450,14 @@ box; attribute values (`title`, `alt`) keep the char. The source is unchanged.
 | `>>>`, `[[_TOC_]]` | `blockquote`; nested `ul.section-nav` of links to the headings |
 | Local image | `data:` URI when its type is known, it is at most 16 MiB and the document's embedded total stays within 64 MiB; else its alt text |
 | Remote image | A link with its alt text |
-| Link to a local file | Preview: the file's `file:` URL with `qcaret-file:` as the scheme and the fragment kept (`MarkdownLinks.previewFileUrl`; see [Browser pane](../../qcaret-ui-swt/docs/markdown-preview.md#browser-pane)). Export: as written |
+| Link to a local file | Preview: a `qcaret-file:` URL with the fragment kept (`MarkdownLinks.previewFileUrl`, [Browser pane](../../qcaret-ui-swt/docs/markdown-preview.md#browser-pane)); export: as written |
 
 Code colors and image bytes are read in a pass before rendering, so file reads
-stay in `@WorkerThread` methods. `MarkdownPage` (app.editor) wraps a fragment
+stay in `@WorkerThread` methods. `MarkdownPage` (`app.editor`) wraps a fragment
 in the page both use: the content security policy meta, the title and a
-stylesheet resembling GitLab's in a `Palette`'s colors. `InertMeta` renames each
-`<meta` tag in the fragment to `<wbr`, so a raw-HTML meta refresh, which the
-policy does not cover, does not navigate.
+stylesheet resembling GitLab's in a `Palette`'s colors. `InertMeta` renames
+each `<meta` tag in the fragment to `<wbr`, so a raw-HTML meta refresh, which
+the policy does not cover, does not navigate.
 
 File > Export as HTML (`MarkdownExport`, enabled for a Markdown tab) proposes
 the document's name with `.html`, then parses, writes the HTML with the Light
@@ -489,29 +473,26 @@ selected tab's headings while its grammar is `markdown`, empty otherwise. It
 follows the selected tab and focused view (`addActiveListener`) and grammar
 changes (`DocumentController.setGrammarListener`), and reads nothing while the
 dock is hidden. While shown it calls `showOutline` with true for a Markdown tab
-and false otherwise, so the dock collapses on a plain tab and returns on a
-Markdown one, and posts `outlineChanged` only while the dock shows; `shown` stays
-the user's choice, which the session saves.
+and false otherwise, so the dock collapses on a plain tab, and posts
+`outlineChanged`; `shown` stays the user's choice, which the session saves.
 
-- It renders on its own in every mode, so Source lists headings too: at once
-  when it binds a Markdown tab, and 300 ms after the last edit, on a
-  `qcaret-cpu-` worker without the busy cursor. Each render carries a
-  generation, raised by every edit and rebind, and the revision it read; a
-  result whose generation or revision is not current is dropped. A document
-  over `LIVE_LIMIT_CHARS` is not rendered and lists nothing.
+- It renders on its own in every mode, Source included: at once when it binds
+  a Markdown tab, and 300 ms after the last edit, on a `qcaret-cpu-` worker
+  without the busy cursor. Results are dropped by generation and revision as a
+  preview's are. A document over `LIVE_LIMIT_CHARS` lists nothing.
 - `OutlineTree` turns `RenderedMarkdown.headings` into `OutlineEntry` rows: a
   heading's parent is the closest earlier heading with a lower level, so a
-  skipped level nests one step. At most 10,000 entries of 160 chars each are
-  kept; the summary gives the total.
+  skipped level nests one step. At most `MAX_ENTRIES` (10,000) entries of
+  `TEXT_CHARS` (160) chars are kept; the summary gives the total.
 - `selected` is the last heading at or above the focused editor's caret line,
   updated from its `SelectionListener` and posted through `outlineSelected`.
 - `goTo` moves the caret to the heading's line (a jump for Go Back), puts that
   line at the editor's top and, in Split and Preview, calls
-  `MarkdownPreview.revealSource`, which scrolls the preview to the heading's
-  rendered line without mapping the scroll back. Heading lines come from the
-  last finished render, so after an edit they can be off until the next one;
-  the line is clamped to the document. Before a tab's first render shows,
-  `revealSource` holds the line for it; an edit drops the held line.
+  `MarkdownPreview.revealSource`, which scrolls the preview to the heading
+  without mapping the scroll back. Heading lines come from the last finished
+  render, so after an edit they can be off until the next one; the line is
+  clamped to the document. Before a tab's first render shows, `revealSource`
+  holds the line for it; an edit drops the held line.
 
 ### Heading jumps
 
@@ -525,14 +506,14 @@ the document.
   one (`setHeadingWaiting`). A grammar other than `markdown` ignores the id
   and shows `MARKDOWN_NO_HEADING`.
 - A heading pass on a `qcaret-cpu-` worker parses a text snapshot
-  (`MarkdownTree.headingSourceLine`), with the ids a render gives; nothing is
+  (`MarkdownTree.headingSourceLine`) with the ids a render gives; nothing is
   rendered. A document over `LIVE_LIMIT_CHARS` is not parsed and shows
   `MARKDOWN_HEADING_TOO_LARGE`.
 - The UI thread puts the caret at the heading line's start and that line at
   the editor's top, and calls `MarkdownPreview.revealSource`. An unknown id
-  shows `MARKDOWN_NO_HEADING`; it puts the caret on line 0 when the open that
-  ends in the jump read the file (`fresh`: no window held the path before the
-  open), and leaves a file already open with its caret and scroll.
+  shows `MARKDOWN_NO_HEADING`; it puts the caret on the first line when the
+  open that ends in the jump read the file (`fresh`: no window held the path
+  before), and leaves a file already open with its caret and scroll.
 - A tab holds one jump; a later one replaces it. A pass whose tab closed or
   whose document was edited since the snapshot is dropped.
 - `openLink` checks on a `qcaret-io-` worker for a regular file named with the
@@ -602,14 +583,14 @@ attached.
 
 `PrintController` runs File > Print, File > Print Selection and File > Print
 Rendered Markdown, one job per window; a second request shows a notice. Print
-prints the selection when the `PrintTarget` reports `selectionOnly`; Print Selection prints it whatever the
-target reports, and without a selection shows a notice and opens no dialog. A
-page range applies to the pages being printed, the selection's under Print
-Selection. The command captures a `PrintSource`: a text snapshot, the active
-view's selections, the tab width, the grammar and the line-number setting. Edits
-made afterward do not reach the job, and word wrap and folds, which are view
-state, do not affect it. `MainView.choosePrinter` returns a `PrintTarget`, or
-nothing for a canceled dialog; `PrintTarget` is the toolkit seam.
+prints the selection when the `PrintTarget` reports `selectionOnly`; Print
+Selection prints it whatever the target reports, and without a selection shows
+a notice and opens no dialog. A page range applies to the pages being printed,
+the selection's under Print Selection. The command captures a `PrintSource`: a
+text snapshot, the active view's selections, the tab width, the grammar and the
+line-number setting. Later edits do not reach the job, and word wrap and folds,
+which are view state, do not affect it. `MainView.choosePrinter` returns a
+`PrintTarget`, the toolkit seam, or nothing for a canceled dialog.
 
 The job runs on a `qcaret-print-` platform thread: `start` measures a page as
 columns and rows, `PrintLayout.of` paginates, `page` prints each page in the
@@ -642,7 +623,7 @@ empty bytes and prints as a placeholder), then lays out with
 table wider than the body (`MarkdownTableLayout.fit`: each column keeps its
 widest word, the rest is shared by how far its widest cell exceeds that word),
 asks the sheet for each rendered line's row heights, and stacks them on pages of
-the body's height; a table row is one row, as tall as its tallest wrapped cell:
+the body's height. A table row is one row, as tall as its tallest wrapped cell.
 
 | Line | Page break |
 |---|---|

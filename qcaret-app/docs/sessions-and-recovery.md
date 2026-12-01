@@ -41,9 +41,9 @@ A session keeps 1,000 bookmark comments over all tabs, while one document may
 hold 1,000; the first tabs in saved order keep theirs. `SessionStore` writes
 the count a save leaves out as `droppedComments`, because a quit save has no
 window for a notice. The next restore shows one notice in the window activated
-last, and the save `finish` arms clears the key: `Session.droppedComments` is
-part of the record's equality, so the capture differs from the file even with
-no other change. An instance that does not restore leaves the key. Clear
+last, and the save `finish` arms clears the key; `Session.droppedComments` is
+part of the record's equality, so that save writes even with no other change.
+An instance that does not restore leaves the key. Clear
 History from such an instance rewrites the file and keeps the count. A missing
 or malformed key reads as 0. The per-file LRU holds no comments.
 
@@ -71,7 +71,8 @@ taken, whether or not the start names files.
 | Tabs | One at a time in their saved order, then the saved active tab; a tab of a file that does not open, or is too large, is skipped and every name goes in one report |
 | Per view | Selections, top line (kept through the rewraps of a wrapped window), collapsed folds; a fold applies once a region starts on its line, until an edit or a fold command |
 | Per tab | Split arrangement and weights, focused view, tab width, spaces, forced charset, chosen grammar, binary view, bookmarks and comments, read-only state, Markdown view and hex modes |
-| Per window | Workspace folder, browser visibility, the browser's shown folder, filter and Hidden state, sash, expanded directories, results dock and its sash, the sash between the results and Bookmarks docks, Reopen Closed Tab's files, word wrap, whitespace and line-ending marks, overview strip, line numbers, Bookmarks list and Outline dock visibility, Always on Top (`AlwaysOnTop`; kept as saved, not applied, where the platform is unsupported) |
+| Per window: browser and docks | Workspace folder, browser visibility, shown folder, filter, Hidden state, sash and expanded directories; results dock, Bookmarks list and Outline dock visibility and their sashes; Reopen Closed Tab's files |
+| Per window: display | Word wrap, whitespace and line-ending marks, overview strip, line numbers, Always on Top (kept as saved, not applied, where the platform does not support it) |
 | Retained searches | Requests only, as `ResultSet.State.RESTORED` sets that Rerun fills; running every search at start could read whole trees |
 
 A remembered charset the runtime lacks warns and detects; one that no longer
@@ -82,9 +83,8 @@ decodes the file warns and detects too.
 `ViewToggles` sets each new window's word wrap, whitespace and line-ending
 marks, overview strip, line numbers and workspace browser from `UiState.view`
 (`ui.wordWrap` and the other keys in [Settings](settings.md#keys)). A window
-that restores a session entry then
-takes the entry's values; a start without the session and a new window keep the
-keys. A View toggle changes its own window and writes the key; the restore
+that restores a session entry then takes the entry's values; a start without
+the session and a new window keep the keys. A View toggle changes its own window and writes the key; the restore
 writes none. `Gui` loads the session with `SessionStore.load(ViewDefaults)`, so
 an entry that lacks a display key, or holds a value other than `true` or
 `false`, reads the preference.
@@ -128,7 +128,7 @@ process end during a prompt captures the live windows.
 Only the holder of `SessionLock` (`qcaret_session.lock`, a `ProcessLock`)
 writes `qcaret_session.conf`. `Gui` takes it before a start that would restore
 and holds it until `run` returns, after the quit's last save. A start that
-finds it held for 1 s runs as `BESIDE` does: Recent Files only, no restore, no
+finds it still held after 1 s (`SessionLock.WAIT`) runs as `BESIDE` does: Recent Files only, no restore, no
 save, no window placement, one INFO line. This covers every launch that runs
 alone (`Handoff.ALONE`) while another instance owns the session. A lock file
 that cannot be created or locked, as in a read-only settings directory, leaves
@@ -153,8 +153,7 @@ saved unless the restore was running.
 | Restores and owns the session | `Session.withoutWindows`: Recent Files and per-file state | `SESSION_ERROR_EXIT` | Deleted |
 | Any other: `--no-session`, `--diff` without `--session`, `-m`, `BESIDE`, the session lock held elsewhere | Restores none, as usual | `SESSION_ERROR_EXIT_LOG` | `noticeShown` |
 
-A marker holding `noticeShown` shows no notice. `-m` never restores, so no
-start both skips and keeps the marker. A start that skips the windows opens one
+A marker holding `noticeShown` shows no notice. A start that skips the windows opens one
 window as a start over a session without windows does: placed from
 `qcaret.conf`, display toggles from the `ui.*` keys, `workspace.default` from
 `WorkspaceDefault`. Command-line files open in it. Before the Display it moves
@@ -184,9 +183,8 @@ whether or not the dialog is open.
 An owning start with the preference off runs as an error-exit skip does
 ([Error exit](#error-exit)): `Session.withoutWindows`, the snapshot files moved
 to `recovery/snapshot-<ms>/`, one window with the named files or an untitled
-document. It still
-takes the session lock and saves the session, so Recent Files and per-file
-state carry on. An error exit takes precedence and shows its notice.
+document. It still takes the session lock and saves the session, so Recent
+Files and per-file state carry on. An error exit takes precedence and shows its notice.
 
 ### Clear History
 
@@ -215,8 +213,8 @@ A launch that failed its handoff to a live primary gets Recent Files alone from
 `SessionController` keeps the per-file LRU (`FileLru`, `SessionStore.MAX_FILES`,
 500 entries) behind `DocumentController.FileMemory`, keyed by the opened
 document's real path (caret, top line, tab settings, forced charset, chosen
-grammar, Markdown view mode, hex mode); a relative `file.N.path` reads as its resolved path. A closing
-file's state goes in; an opening file's comes out, in
+grammar, Markdown view mode, hex mode); a relative `file.N.path` reads as its
+resolved path. A closing file's state goes in; an opening file's comes out, in
 `DocumentOpener.Listener.options` for the charset and after the load for the
 rest. Reopen Closed Tab therefore lands where the file was. A width or
 indentation the file declares replaces the remembered and session tab settings
@@ -231,22 +229,21 @@ char at a time, because the JDK's coders replace such a char.
 `RecoveryStore` holds `<settings>/recovery/<instance>/`, where `<instance>` is
 the process id, the start time in milliseconds and a count of the instance
 directories the process opened. `owner.lock`, held through a `ProcessLock`,
-decides liveness; `claimDead` gets null for this process's own directory, so two
-window sets of one JVM (tests) opening in one clock tick would skip each other's
-buffers without the count. `claimDead` locks each dead directory until its claim
+decides liveness. `claimDead` gets null for this process's own directory; the
+count keeps two window sets of one JVM opening in one clock tick from sharing a
+directory. `claimDead` locks each dead directory until its claim
 closes, so two starts cannot list one buffer. `open` creates its directory and
 takes its `owner.lock` while holding `<settings>/recovery.lock`, and `claimDead`
 takes directory locks only while holding it: otherwise a sibling's claim locks
-the new, empty directory and deletes it, and the start runs with recovery off
-(observed in 2 of 6 concurrent starts on macOS). Each waits up to 2 s for
+the new, empty directory and deletes it, and the start runs with recovery off.
+Each waits up to 2 s for
 `recovery.lock`; a start that gets none runs with recovery off, a claim that gets
 none lists nothing until the next start. `moveSnapshotsToRecovery` fills its
 new directory under the same lock. On a JDK without `flock`, `open`
 fails and recovery files are off. While the lock is held, `SafePaths.holdLock`
 makes every open and save of that `owner.lock` fail with
 `RECOVERY_LOCK_REFUSED`: a save replaces the file, the lock stays on the old
-one, and a second start lists the live instance's buffers as a crash's
-(measured on Linux).
+one, and a second start lists the live instance's buffers as a crash's.
 
 `RecoveryController` runs one queue on `qcaret-io-` workers under `runLock`, so
 a write cannot land after the delete that follows it. One controller and one
@@ -270,14 +267,13 @@ the dialog shows in the window activated last.
 `addRecovered` opens the buffer dirty and writes nothing. A buffer with no
 session tab takes its file's remembered Markdown pick, else
 `markdown.openMode`, as an open does (`DocumentSessions.applyRecovered`). When
-the original
-still holds the buffer's base, the document takes the file's current baseline;
+the original still holds the buffer's base, the document takes the file's current baseline;
 otherwise, or when the file cannot be read, it keeps the recorded base, so
 `ExternalChanges` shows the change prompt and a save asks first. The recorded
 base's stamp carries a file key no file has (`RecoveryController.RECORDED_KEY`).
 Do not use a null key: Windows gives no file key, so the stamp would equal an
-unreadable original's and `SafeSave` would replace it without asking. A clean tab of
-the file gives way, in the window holding it; a dirty one keeps its text and
+unreadable original's and `SafeSave` would replace it without asking. A clean
+tab of the file gives way, in the window holding it; a dirty one keeps its text and
 the row stays. Any other buffer opens in the window activated last.
 
 ## Quit snapshot

@@ -65,10 +65,10 @@ a macro.
   Replace and Replace All do nothing on it. `ApplicationController.execute`
   runs only `SILENT` commands. Esc (`CANCEL`) in a view of the document stops
   the run and cancels its worker commands; the notice names the awaited
-  command or find step, else the next step to run, which after an iteration's
-  last step is step 1 of the next iteration (a counted run whose count is done
-  ends as completed). The player's own steps pass the
-  hold. The completion list stays closed.
+  command or find step, else the next step to run (step 1 of the next
+  iteration after an iteration's last step; a counted run whose count is done
+  ends as completed). The player's own steps pass the hold. The completion
+  list stays closed.
 - Steps run in UI turns of at most `MacroPlayer.TURN_NANOS` (8 ms), each turn
   posted through the `UiDispatcher`; one step longer than that is not split.
   After a command step the run resumes through `BusyCounter.whenIdle` on the
@@ -78,16 +78,15 @@ a macro.
   as after a tab-width change in wrap mode, the next step waits for
   `FoldScheduling.whenWrapped`, so Up and Down read the new rows.
 - The run's view holds its redraws (`EditorView.holdRedraw`) from start to
-  end and shows the run once every `MacroPlayer.REFRESH_NANOS` (100 ms). The
-  widget's selection and highlight redraws otherwise take most of each turn
-  (measurements in `qcaret-ui-swt/docs/editor.md`). A refresh turn releases
-  the view, runs no step and posts the next turn after the view paints
-  (`EditorView.afterPaint`, at most `MacroPlayer.PAINT_TIMEOUT_MILLIS`, 50 ms,
-  as for a hidden window), which holds it again. While turns follow
-  each other with no idle event loop, cocoa paints neither the editor nor the
-  status bar and win32 leaves the macro progress field unpainted.
-  The window's status fields, title and edit state update in the refresh
-  turns and once after the run (`qcaret-ui-swt/docs/main-window.md`).
+  end, since the widget's selection and highlight redraws otherwise take most
+  of each turn ([redraw hold](../../qcaret-ui-swt/docs/editor.md#redraw-hold)).
+  Every `MacroPlayer.REFRESH_NANOS` (100 ms) a refresh turn releases the view,
+  runs no step and posts the next turn after the view paints
+  (`EditorView.afterPaint`, at most `PAINT_TIMEOUT_MILLIS`, 50 ms, as for a
+  hidden window). Without these turns cocoa paints neither the editor nor the
+  status bar, and win32 leaves the macro progress field unpainted. The
+  window's status fields, title and edit state update in the refresh turns and
+  once after the run.
 - A step fails when its command is disabled, a find or Replace finds no match
   (playback never wraps), a worker command ends with an error notice
   (`EditorMacros.failed`: a stale result, a codec refusal, a format or path
@@ -156,12 +155,11 @@ dialogs' checks are `MacroController.nameProblem` (`MacroNames`) and
 `MacroBindings.keyProblem`; a refused field disables OK and shows the reason.
 A recording's start and stop and a run's start and end call
 `documentStateChanged`, so the window syncs the items: a sync while a run is
-active disables them (the Play item syncs its menu after it runs, the run's
-first edit changes the dirty state), and a disabled item's accelerator does
-not fire.
-IBus 1.5.29 binds only `Ctrl+Shift+U` (Unicode input; emoji input is
-`Super+period`), so Play keeps `Ctrl+Shift+E` on Linux; older IBus releases
-bound it to emoji input.
+active disables them, and a disabled item's accelerator does not fire.
+
+Play keeps `Ctrl+Shift+E` on Linux: IBus 1.5.29 binds only `Ctrl+Shift+U`
+there (emoji input is `Super+period`); older IBus releases bound
+`Ctrl+Shift+E` to emoji input.
 
 `MacroHooks` sets the status bar's macro field (`MacroDialogs.showMacroStatus`):
 `Recording macro` in the recording window while it records, and during a run
@@ -176,9 +174,9 @@ again after Save, Rename, Delete, Set Key and when Manage Macros opens; when
 the readable macros or their keys change, `WindowSet` rebuilds its keymap with
 `Keymap.withMacroKeys(MacroKeys)` and gives every window the new keymap, whose
 menu bar replaces its saved macro items. `Keymap.macros` returns the
-`MacroBindings` that resolve the keys over the keymap's bindings. A set without a macros folder lists nothing. Setting a
-key in Manage Macros writes the file from its parsed steps, so comment lines
-are dropped.
+`MacroBindings` that resolve the keys over the keymap's bindings. A set
+without a macros folder lists nothing. Setting a key in Manage Macros writes
+the file from its parsed steps, so comment lines are dropped.
 
 `MacroKeys` lists the readable macros in menu order, each with its key or none.
 A macro key is a window key: `SavedMacroItems` sets it as the macro's menu item
@@ -193,10 +191,12 @@ accelerator, so the items exist from `MainMenuBar.build` on.
 | otherwise | runs the macro |
 
 `KeyBehavior.windowTarget` returns a `KeyTarget`, a command or a macro name, for
-the main window's Display filter: GTK 4, and win32 in a `Browser`, run every
-window binding there, so they ask `MacroBindings.windowBindingTarget`, which includes
-the macro keys; GTK 3, cocoa and win32 elsewhere run only a command's second
-keys (`MacroBindings.windowTarget`) and leave macro keys to the menu accelerators.
+the main window's Display filter:
+
+| Platform | Filter runs | Through |
+|---|---|---|
+| GTK 4; win32 with focus in a `Browser` | every window binding, macro keys included | `MacroBindings.windowBindingTarget` |
+| GTK 3, cocoa; win32 elsewhere | a command's second keys only; macro keys stay with the menu accelerators | `MacroBindings.windowTarget` |
 
 Help > Keyboard Shortcuts (`Keymap.reference`) lists each macro with a key
 under Macros as `Macros: <name>`. The Preferences Shortcuts page lists every

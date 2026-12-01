@@ -18,19 +18,18 @@ The index and the browser leave out hidden entries and
 
 - View > Workspace Browser shows the shown folder's tree (`BrowserListings`).
   A directory is listed on a `qcaret-io-` worker the first time it expands
-  (`DirectoryListing`), 500 entries at a time behind a "Show N more of M" row. A link to a directory that
-  contains it lists as a row that does not expand.
-- A directory that cannot be listed shows one error row (`BrowserListings.failure`):
-  `Access denied: <folder>` for an `AccessDeniedException`, else `Cannot list:`
-  and the exception's message, never its class name. On Windows the legacy
+  (`DirectoryListing`), 500 entries at a time behind a "Show N more of M" row.
+  A link to a directory that contains it lists as a row that does not expand.
+- A directory that cannot be listed shows one error row
+  (`BrowserListings.failure`): `Access denied: <folder>` for an
+  `AccessDeniedException`, else `Cannot list:` and the exception's message. On Windows the legacy
   junctions in a profile, such as `My Documents` and `Application Data`, deny
   listing; they are hidden and system, so they show only with Hidden checked.
 - Each row carries its Size and Modified texts, built with the listing on the
   worker (`BrowserRows`), so no row reads the disk on the UI thread: a file's
-  size in B, or KiB, MiB or GiB with one decimal, and the date in the default
-  locale's short date format and the default time zone, with the short date
-  and time for the row's tool tip (`WorkspaceNode.modifiedTime`). A directory
-  has no size.
+  size in B, or KiB, MiB or GiB with one decimal, and the default locale's
+  short date, with the short date and time as the tool tip
+  (`WorkspaceNode.modifiedTime`). A directory has no size.
 - Refresh lists every listed directory again, keeping the old rows until the
   new ones arrive, and rebuilds the index. A listing whose rows and their Size
   and Modified texts equal the shown ones calls no `workspaceChanged`
@@ -49,15 +48,18 @@ The index and the browser leave out hidden entries and
   missing or special path stays in, so the open reports it.
 - A file row opens on activation. The row menu is
   `WorkspaceSelectionInput.MENU`: Open, Open in Default Application and Open
-  in Hex Viewer, the file operations below, then Copy Path, Search in Folder and Set as Workspace
-  Folder.
-- Open in Default Application refuses a file the system would run. The
-  controller calls `runsInsteadOfOpening` on a worker, on the `OsTraits` that
-  `WorkspaceView.system` returns: Windows decides by extension
-  (`RunnableTypes.WINDOWS` or a `PATHEXT` entry; `Files.isExecutable` is true
-  for every readable file there), macOS by `RunnableTypes.MAC` or the execute
-  bit, Linux by the execute bit. Both lists are denylists: a program installed
-  later can register another extension to run.
+  in Hex Viewer, the file operations below, then Copy Path, Search in Folder
+  and Set as Workspace Folder.
+
+Open in Default Application refuses a file the system would run, through
+`OsTraits.runsInsteadOfOpening` on a worker. Both extension lists are
+denylists: a program installed later can register another extension to run.
+
+| Platform | Runnable when |
+|---|---|
+| Windows | The extension is in `RunnableTypes.WINDOWS` or `PATHEXT` (`Files.isExecutable` is true for every readable file there) |
+| macOS | The extension is in `RunnableTypes.MAC`, or the execute bit is set |
+| Linux | The execute bit is set |
 
 ## Several selected rows
 
@@ -134,31 +136,31 @@ link or a Windows junction.
 
 - Search in Folder opens HyperSearch with Directory and subdirectories set to
   the row's directory, or a file row's parent; the user still presses Search.
-- A name must be one file name: not blank, `.` or `..`, and without `/`, `\` or
-  NUL, on every platform; `SafePaths.userFile` then rejects a Windows device
-  name, which the failure notice names through `PathFormText`, and on Windows `SafePaths.checkNewName` rejects a name ending in a dot
-  or space, which Windows would drop (`a.` creates `a`). A taken name is
-  refused, so nothing is replaced. New File opens the new
-  file in a tab.
-- Rename keeps the entry in its directory. A name differing only in case from
-  the same entry on a case-insensitive file system renames through a temporary
-  name, since `Files.move` returns without renaming when source and target are
-  one file; a distinct entry with that name is refused.
+- A name must be one file name: not blank, `.` or `..`, and without `/`, `\`
+  or NUL, on every platform. `SafePaths.userFile` then rejects a Windows device
+  name (the notice gives the `PathFormText` reason), and on Windows
+  `SafePaths.checkNewName` rejects a name ending in a dot or space, which
+  Windows would drop (`a.` creates `a`). A taken name is refused, so nothing is
+  replaced. New File opens the new file in a tab.
+- Rename keeps the entry in its directory. A case-only rename on a
+  case-insensitive file system goes through a temporary name, since
+  `Files.move` returns without renaming when source and target are one file; a
+  distinct entry with that name is refused.
 - Rename moves every open document under the entry, in every window
   (`PathMove`, applied by `DocumentsUnder`): real path, opened path, watch, tab
   and window titles, grammar detection, per-file settings ([Per-file
   settings](documents.md#per-file-settings)), Reopen Closed Tab and Recent
   Files entries, and the remembered state of closed files (caret, encoding,
-  grammar).
-  The baseline and the unsaved changes stay, and the session is saved. A failed
+  grammar). The baseline and the unsaved changes stay, and the session is
+  saved. A failed
   rename changes nothing. The hold ends in every window it was taken in and
   every window holding a document at the end, so a tab moved meanwhile leaves
   no hold behind.
 - A rename of the workspace folder or a parent moves the workspace folder and
   a folder browsed to under the entry in every window
-  (`WorkspaceFollow.follow`), with a notice: the index is built again
-  under the new path, the browser lists it again with its expanded
-  directories, and the session is saved.
+  (`WorkspaceFollow.follow`), with a notice: the index is built again under the
+  new path, the browser lists it again with its expanded directories, and the
+  session is saved.
 - A rename or delete of a folder first cancels the directory watches at or
   under it in every window holding a document (`DocumentsUnder.closeWatches`,
   `FileMonitor.suspend`) on the worker, and the UI thread lets them register
@@ -199,8 +201,8 @@ link or a Windows junction.
 ## File index
 
 The file index (`FileIndex`, at most 200,000 files, charged to the
-`MemoryBudget`, held in `FileIndexHolder`) is built on a `qcaret-search-` worker when the folder is set
-and on Refresh; a new build cancels the running one. A folder change drops the
+`MemoryBudget`, held in `FileIndexHolder`) is built on a `qcaret-search-`
+worker when the folder is set and on Refresh; a new build cancels the running one. A folder change drops the
 old index at once; Refresh keeps it until the new one arrives. A dropped,
 replaced or stale index and window close return its charge.
 
@@ -297,8 +299,7 @@ Clean Up (`RecentFiles.cleanUp`) reads each listed path's attributes on a
 `qcaret-io-` worker and drops a path that is gone (`NoSuchFileException`,
 which covers a dangling link) or now a folder. A path under an unmounted mount
 point raises `NoSuchFileException` and is dropped. A path whose read fails
-otherwise, such as access denied or an unreachable share, stays; the share case
-is not run on Windows. A blocked check holds only the worker, and a second
-Clean Up in the same window while one runs does nothing. The
-result applies on the UI thread, with a notice of the count, unless the window
-has closed.
+otherwise, such as access denied or an unreachable share, stays (the share case
+is unverified on Windows). A blocked check holds only the worker, and a second
+Clean Up in the same window while one runs does nothing. The result applies on
+the UI thread, with a notice of the count, unless the window has closed.

@@ -1,6 +1,7 @@
 # Tools and checksums
 
-The Tools menu sits before Window. It holds one cascade per algorithm (MD5,
+The Tools menu sits between Encoding and Macros. It holds one cascade per
+algorithm (MD5,
 SHA-1, SHA-256, SHA-512), each with Generate, Generate from Files and Generate
 from Selection into Clipboard, then Verify Checksums, Document Statistics
 ([Editor](editor.md)) and, off macOS, Preferences. No checksum command has a
@@ -23,7 +24,7 @@ change and is no security check (`ChecksumAlgorithm.collisionResistant`).
 per process and logs a WARN for each one no provider offers, as MD5 under a
 FIPS-only provider set. Its commands stay disabled, and `MainMenuBar` disables
 the cascade with `CommandStates.unavailable` as its tool tip. A Verify line of
-that algorithm reports unreadable. Not tested on a FIPS runtime.
+that algorithm reports unreadable. Unverified on a FIPS runtime.
 
 ## List format
 
@@ -56,9 +57,8 @@ file is refused, and a failed write leaves an existing list whole unless
 writable). A target under a folder a Workspace Browser rename holds
 (`DocumentsUnder.holds`) is refused with a notice. A list written over a file
 open in a tab, in any window, reaches that tab at once as a change by another
-program (`DocumentController.checkWritten`, as Save a Copy As), without waiting
-for a directory event or the poll. The default name is `MD5SUMS`, `SHA1SUMS`, `SHA256SUMS`
-or `SHA512SUMS`. A file that cannot be read gets no line; the status line
+program (`DocumentController.checkWritten`, as Save a Copy As). The default
+name is `MD5SUMS`, `SHA1SUMS`, `SHA256SUMS` or `SHA512SUMS`. A file that cannot be read gets no line; the status line
 counts it and names the first.
 
 ## Verify
@@ -70,8 +70,8 @@ name stands as written. The dialog shows a line per entry in list order, then
 each bad line, then the totals.
 
 `ChecksumCheck.file` checks each name before the size total or the digest
-touches it. On Windows (`OsTraits.deviceNames`, `WindowsDeviceNames`) it refuses a
-name `SafePaths.checkForm` refuses (`CON`, `\\.\`, `\\?\`) and a UNC name whose
+touches it. On Windows (`OsTraits.deviceNames`, `WindowsDeviceNames`) it
+refuses a name `SafePaths.checkForm` refuses (`CON`, `\\.\`, `\\?\`) and a UNC name whose
 `\\server\share` differs from the list folder's, ignoring the case of ASCII
 letters only: opening a UNC name connects to the host with the user's
 credentials. `Checksums.ofFile` then opens only a regular file, so a FIFO
@@ -84,7 +84,10 @@ blocks.
 | OK | The digest matches |
 | FAILED | The digest differs |
 | MISSING | The lookup reports no file at the name (`NoSuchFileException`), a broken link included |
-| unreadable | Any other lookup, open or read failure (access denied, a folder on the way without search permission), not a regular file (a folder, FIFO or device), a name `ChecksumCheck.file` refuses (a refused path's text shows its `PathFormText` reason, such as `the path names a Windows device`) or that is not a valid path here, or the algorithm is unavailable |
+| unreadable | Any other lookup, open or read failure; not a regular file; a name `ChecksumCheck.file` refuses or that is not a valid path here; an unavailable algorithm |
+
+An unreadable line names its reason; a refused name shows its `PathFormText`
+reason, such as `the path names a Windows device`.
 
 A list written on Windows with backslash separators resolves on Linux and
 macOS as one name holding backslashes, so its entries report MISSING.
@@ -120,4 +123,5 @@ closing the dialog cancels it. The worker reports through a `Feed`:
   workers' failure handler.
 
 `Checksums.ofFile` reads 64 KiB at a time and checks the cancel token before
-each read, so Cancel stops mid-file.
+each read, so Cancel stops mid-file; each 1 MiB is digested as a `CpuSteps`
+step on a `qcaret-bulk-` worker.

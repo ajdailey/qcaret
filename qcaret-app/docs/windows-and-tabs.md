@@ -19,8 +19,9 @@ behind the `WindowSet` methods named below.
 `DocumentController`, `HelpController`, `FindController`, `SearchController`,
 `ReplaceController`, `WorkspaceController`, `ThemeController`,
 `CompareController`, `PrintController`, `PreferencesController`,
-`StatisticsController`, `NavigationHistory` and `RecentFiles`, among others. It is confined to
-the UI thread; settings writes run on `qcaret-lifecycle-` workers. Edit
+`StatisticsController`, `NavigationHistory` and `RecentFiles`, among others. It
+is confined to the UI thread; settings writes run on `qcaret-lifecycle-`
+workers. Edit
 commands from the menu go to the selected editor's `EditorController`. Once the
 window stops, `execute` does nothing. `WindowCommands` holds a window's command
 line opens, tab moves out, Window menu list and placement record.
@@ -30,8 +31,7 @@ line opens, tab moves out, Window menu list and placement record.
   A closed window leaves `Settings` and `GrammarLibrary`.
 - Window menu: New Window (an untitled document, the remembered size), Move to
   New Window, Next and Previous Tab, Switch Document, and with several windows
-  one entry each. A window's activation
-  makes it the target of handed files.
+  one entry each. The window activated last is the target of handed files.
 
 ## Handed launches
 
@@ -77,8 +77,8 @@ restore it waits for the restore's end. Otherwise `QuitPrompts` runs:
    counts as saved.
 3. Waits for every running Save a Copy As, in any window or of a closed tab,
    then reads the documents again. A failed copy stops the quit. After
-   `RunningCopies.BOUND` (30 s) a prompt names each copy still running: Quit goes on,
-   Wait waits another bound.
+   `RunningCopies.BOUND` (30 s) a prompt names each copy still running: Quit
+   goes on, Wait waits another bound.
 4. Selects the tabs selected at the start, captures the session, closes every
    document and calls `quit`.
 
@@ -96,14 +96,15 @@ end of the other window activated last through `moveDocument`, so the close
 asks nothing. A tab `canMove` refuses stays and is asked about, with no move
 notice.
 
-`quit` asks nothing and runs once: it logs `Quitting with <n> windows open` at
-INFO, captures the session, queues the last recovery writes, stops every window, records the normal bounds and maximized
-state of the window activated last (those before full screen), hides the windows, then on a
-`qcaret-lifecycle-` worker saves the settings and the session, finishes
+`quit` asks nothing and runs once. On the UI thread it logs `Quitting with <n>
+windows open` at INFO, captures the session, queues the last recovery writes,
+stops every window, records the normal bounds and maximized state of the window
+activated last (those before full screen) and hides the windows. Then on a
+`qcaret-lifecycle-` worker it saves the settings and the session, finishes
 recovery, runs the quit listeners, closes `Workers`, runs the finish listeners
-and posts the disposals. With `Workers` already closed it runs only the listeners
-and the disposals, on the calling thread. With
-`rememberWindow` false (a `--window-*` option or `-m`) it records nothing.
+and posts the disposals. With `Workers` already closed it runs only the
+listeners and the disposals, on the calling thread. With `rememberWindow` false
+(a `--window-*` option or `-m`) it records no placement.
 
 ## Tab commands
 
@@ -115,7 +116,7 @@ and the disposals, on the calling thread. With
 - Close All and Close Others ask for each dirty document in tab order and stop
   at Cancel. Next and Previous Tab wrap around.
 - Open Containing Folder checks the folder on a worker and shows a notice when
-  it is gone; unlike Open Settings Folder it creates nothing.
+  it is gone; it creates nothing.
 - `EditorInput.menuFromView` keeps the selections when a right click lands in a
   non-empty one, ends included, and otherwise leaves one caret at the click.
 
@@ -125,14 +126,14 @@ Closing the shown tab shows the tab after it, else the one before
 (`TabUse.successor`). With `tabs.closeShowsLastUsed` on it shows the open tab
 shown most recently instead. `TabUse` keeps each window's use order: a tab
 moves to its front when it is shown, opened, reopened or moved in, and leaves
-it when it closes or moves out. A tab moved out leaves its source
-window showing the next tab by the same rule.
+it when it closes or moves out. A tab moved out leaves its source window
+showing the next tab by the same rule.
 
-`TabStrip` ignores the folder's `Selection` while it disposes an item, as
-during a tab move, and the controller selects the next tab after the dispose.
-Without that, `CTabFolder`'s own choice (the item before, or in MRU mode the one
-selected last) activates first and wins. `TabList` turns MRU mode on only
-within one strip repair or scroll.
+`TabStrip` (`qcaret-ui-swt`) ignores the folder's `Selection` while it disposes
+an item, and the controller selects the next tab after the dispose; otherwise
+`CTabFolder`'s own choice (the item before, or in MRU mode the one selected
+last) activates first and wins. `TabList` turns MRU mode on only within one
+strip repair or scroll.
 
 Close All, Close Others and Close to the Left or Right close the shown tab last
 while it is clean (`TabUse.nextToClose`), and show the kept tab before closing
@@ -175,7 +176,7 @@ forced charset, the watch, the missing and round-trip state and the running
 save and reload. A late result of the source's entry compares its token and
 `closed` before it writes there, so a canceled save's writer ending after the
 move leaves the target's state alone. `discard` and `moveTo` take the entry out
-through one `detach`. A window left without a tab stays open, empty.
+through one `detach`.
 
 The move is refused with a notice while any `OpenFile.Work` is in flight on the
 tab's file (save, Save a Copy As, reload, change prompt, workspace rename) or

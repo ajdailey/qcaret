@@ -15,8 +15,9 @@ The find bar, HyperSearch and replace across files: `FindController`,
 - Find Next and Previous search from the focused view's selection to the end
   (start), then wrap with a notice; with no text they open the bar.
 - While the bar is open, each view of the selected document highlights the
-  matches in its visible range, at most 5,000 (`FindHighlights`). A text change shifts the shown
-  highlights at once, dropping those it touches, and recomputes them.
+  matches in its visible range, at most 5,000 (`FindHighlights`). A text
+  change shifts the shown highlights at once, dropping those it touches, and
+  recomputes them.
 - Replace replaces the selection when the query matches exactly that range,
   then finds the next match; Replace All replaces every match. Each is one undo
   step, line breaks in the replacement become the document's line ending, and a
@@ -53,9 +54,10 @@ bar when another source changes them.
 
 `SearchController` runs HyperSearch (Search > HyperSearch) and is the results
 dock's `ResultsInput`, forwarding the dock's labels and commands to
-`ResultsDockModel` and the navigation to a match to `ResultsNavigation`. The dialog opens with a one-line selection of up to
-1,000 chars as its text, or the selection scope for a selection over several
-lines, and the last run's options. Texts, directories and include masks are
+`ResultsDockModel` and the navigation to a match to `ResultsNavigation`. The
+dialog opens with a one-line selection of up to 1,000 chars as its text, or the
+selection scope for a selection over several lines, and the last run's
+options. Texts, directories and include masks are
 kept in `UiState`, 20 each, up to 1,000 chars an entry; the texts and the
 toggles are shared with the find bar. A request without text, with a regex or
 mask that does not parse, without a document, selection or workspace folder for
@@ -76,9 +78,9 @@ document holds its file's real path (`SafePaths.userFile`, and Save As records
 the real path), and a search root is resolved to its real path on a
 `qcaret-io-` worker before the search starts, when the dialog submits a
 directory or tree scope and when the workspace folder is set. A rerun uses the
-stored root. Without that, a folder reached through a link (macOS `/var`) or a
-Windows short name holds no open document, the walk reads the file on disk, and
-a link at the root is not walked at all. A root that does not resolve keeps its
+stored root. Without the resolution, a folder reached through a link (macOS
+`/var`) or a Windows short name matches no open document, the walk reads the
+file on disk, and a link at the root is not walked. A root that does not resolve keeps its
 absolute path and reports as unreadable. The worker first checks the entered
 folder's text (`PathFormText.check`); a rejected one, such as a Windows device
 name, shows `SEARCH_DIRECTORY_REFUSED` with its reason and starts no search.
@@ -94,10 +96,10 @@ Each run is an `app.search.HyperSearch` filling a `ResultSet`:
   files by path, once the search ends.
 - At most 100,000 matches per set (`HyperSearch.Limits`): the group crossing
   the limit is cut, and a source left unsearched for lack of room ends the set
-  truncated. So does a group whose heap (`FileResult.bytes`: 256 bytes a group,
-  plus 96 bytes and two bytes per snippet char a match) the `MemoryBudget`
-  refuses. A dropped set returns its
-  reservation, groups that arrived after the drop included.
+  truncated. So does a group whose heap (`FileResult.bytes`: 256 bytes a
+  group, plus 96 bytes and two bytes per snippet char a match) the
+  `MemoryBudget` refuses. A dropped set returns its reservation, groups that
+  arrived after the drop included.
 - Files over 64 MiB, binary files and unreadable files are skipped and counted;
   a line over `search.maxLineChars` (1,000,000 chars by default) is skipped and
   counted. A regex stack overflow ends that source and names its line in its
@@ -140,7 +142,7 @@ joined with the platform line separator. The path is the file's, or an
 untitled document's tab name; the line counts from 1 in the document's current
 revision (`FileResult.rebase`); the snippet is the row's, cut at 500 chars.
 
-- Up to 2,000 matches build on the UI thread, within a millisecond.
+- Up to 2,000 matches build on the UI thread.
 - More build on a `qcaret-cpu-` worker under the busy cursor. The UI thread
   captures each group's path, its immutable hits and a copy of its line
   numbers, so the worker reads nothing a later rebase changes.

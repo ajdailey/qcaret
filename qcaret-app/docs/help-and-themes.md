@@ -12,14 +12,35 @@ The Help commands, the user guide build, UI text and logs (`app.controller`,
 |---|---|
 | Keyboard Shortcuts | Opens the view's filtered table of the `Keymap` |
 | Command-Line Options | Shows the usage text |
-| User Guide | Copies the guide page from the jar to `<settings>/cache/guide.html` on a worker and calls `MainView.showGuide`. When the view has no browser, or closes its window after a browser failure (`showGuideElsewhere`), the system's HTML application opens the copy, else a notice names the file. When `SettingsLocation.embedsGuide` is false for `MainView.system` (`FileConfinement.embedsGuide`: explicit and portable mode on Linux), it skips `showGuide` and runs `showGuideElsewhere`: WebKitGTK writes `~/.cache/QCaret` and `~/.local/share/QCaret` and Mesa `~/.cache/mesa_shader_cache` outside the settings directory |
-| Tip of the Day | Opens one modeless dialog per window, or raises it. `TipList` holds the tips as `UiText` patterns, each with the command it names; the command's first key comes from the window set's `Keymap` at show time, and a command without a key shows none. Each tip shown saves `help.nextTip`, wrapping, so the next show in any window continues the list. With `help.tipsOnStartup` on, the dialog opens after the session restore, once `RecoveryController.afterOffer` reports the recovery offer ended, and waits while `MainView.promptShown` reports a modal dialog in any window, checking every 500 ms. A launch that hands its files to a running instance opens no window, so it shows no tip |
-| Show Log | Shows the `RecentLog` lines and clears the status-bar marker, which a WARN or ERROR line on any thread shows through one posted task at a time |
+| User Guide | Copies the guide page to `<settings>/cache/guide.html` on a worker and shows it (below) |
+| Tip of the Day | Opens one modeless dialog per window, or raises it (below) |
+| Show Log | Shows the `RecentLog` lines and clears the status-bar marker, which a WARN or ERROR line on any thread sets through one posted task at a time |
 | Debug Log File | Attaches or detaches the log file on a worker and saves `log.debugFile`; its check follows `LogFiles.attached` |
 | Open Log Folder, Open Settings Folder | Create the folder owner-only when missing |
-| Report an Issue | Copies the About details to the clipboard and opens the issue page. QCaret opens a web address only when the user picks this, Check for Updates, the project link in About or a Markdown preview's web link, which asks first |
-| Check for Updates | Opens `AboutInfo.RELEASES_URL` through `MainView.launchUrl`, with `NOTICE_LAUNCH_FAILED` when no application takes it; QCaret makes no connection itself |
-| About, Licenses | Read on workers; `showLicenses` reads `LICENSE`, `NOTICE` and `THIRD-PARTY.txt` from the jar and shows them through `MainView.showText` |
+| Report an Issue | Copies the About details to the clipboard and opens the issue page |
+| Check for Updates | Opens `AboutInfo.RELEASES_URL` through `MainView.launchUrl`, with `NOTICE_LAUNCH_FAILED` when no application takes it |
+| About, Licenses | Read on workers; `showLicenses` shows `LICENSE`, `NOTICE` and `THIRD-PARTY.txt` from the jar through `MainView.showText` |
+
+QCaret opens a web address only for Report an Issue, Check for Updates, the
+project link in About and a Markdown preview's web link, which asks first. It
+makes no connection itself.
+
+User Guide calls `MainView.showGuide` with the copied page. When the view has no
+browser, or closes its window after a browser failure (`showGuideElsewhere`),
+the system's HTML application opens the copy, else a notice names the file.
+Where `SettingsLocation.embedsGuide` is false (`FileConfinement.embedsGuide`:
+explicit and portable mode on Linux) it goes straight to `showGuideElsewhere`,
+since WebKitGTK writes `~/.cache/QCaret` and `~/.local/share/QCaret` and Mesa
+`~/.cache/mesa_shader_cache` outside the settings directory.
+
+`TipList` holds the tips as `UiText` patterns, each with the command it names;
+the command's first key comes from the window set's `Keymap` at show time, and
+a command without a key shows none. Each tip shown saves `help.nextTip`,
+wrapping, so the next show in any window continues the list. With
+`help.tipsOnStartup` on, the dialog opens after the session restore once
+`RecoveryController.afterOffer` reports the recovery offer ended, and waits
+while `MainView.promptShown` reports a modal dialog in any window, checking
+every 500 ms. A launch handed to a running instance shows no tip.
 
 ## View settings from the controller
 
@@ -38,8 +59,8 @@ The Help commands, the user guide build, UI text and logs (`app.controller`,
   preview counts as not focused.
 - On the editor (`EditorZoom`) Zoom In and Zoom Out step `editor.fontZoom` one
   point from the size drawn, from 4 to 72; a step back to `editor.fontSize`, or
-  to the platform size when that is 0, stores 0. Reset Zoom sets it to 0, returning to the Preferences size. The view
-  changes the font in place. A change of `editor.fontFamily` reaches the view
+  to the platform size when that is 0, stores 0. Reset Zoom sets it to 0, the
+  Preferences size. The view changes the font in place. A change of `editor.fontFamily` reaches the view
   through `MainView.setFontFamily`.
 - On the preview they step `markdown.previewZoom` 10 percent, from 50 to 300,
   and Reset Zoom sets 100; the previews draw again at that size
@@ -112,16 +133,14 @@ and leaves the palette.
 background, selection and selected text, current line, gutter and line numbers,
 caret, whitespace marks, the find-match, occurrence and bracket backgrounds, the
 overview strip's find and HyperSearch marks, the commented-bookmark mark, the
-comparison window's row backgrounds
-(`diffRemoved`, `diffAdded`, `diffChanged`), the hidden-tab count beside the tab list button
-(`tabText`), the right margin line (`rightMargin`), the indent guides
-(`indentGuide`), the modified-line marks (`lineAdded`, `lineChanged`,
-`lineRemoved`, each at a contrast ratio of 3 on the background and the current
-line), and a `TokenStyle` (color,
-bold, italic, underline) for every `TokenRole`; a grammar names token types,
-never colors, and `TokenCache` paints each type with the role of the same name,
-so a scheme colors every grammar. The light and dark defaults derive from the
-brand navy `#1B2E44`, cyan `#56C1F0` and amber `#F3B65B`.
+comparison window's rows (`diffRemoved`, `diffAdded`, `diffChanged`), the
+hidden-tab count beside the tab list button (`tabText`), the right margin line
+(`rightMargin`), the indent guides (`indentGuide`), the modified-line marks
+(`lineAdded`, `lineChanged`, `lineRemoved`), and a `TokenStyle` (color, bold,
+italic, underline) for every `TokenRole`. A grammar names token types, never
+colors, and `TokenCache` paints each type with the role of the same name, so a
+scheme colors every grammar. The light and dark defaults derive from the brand
+navy `#1B2E44`, cyan `#56C1F0` and amber `#F3B65B`.
 
 `PaletteTest` holds every scheme to these ratios:
 

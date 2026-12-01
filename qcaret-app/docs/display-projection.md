@@ -10,29 +10,28 @@ column metrics and bookmarks.
 model lines split into rows at virtual breaks, one display char each, where
 word wrap ends a row, a line passes `MAX_ROW_CHARS` (16,384) or a row reaches
 `RowBreaks.MAX_ROW_CONTROLS` (128) control chars. A line without breaks maps
-one to one. A display offset on a virtual break maps to the model
-offset of the break; a model offset at a break maps to the start of the next
-row.
+one to one. A display offset on a virtual break maps to the model offset of the
+break; a model offset at a break maps to the start of the next row.
 
 - The projection answers for the text it last reported: during
   `Listener.changing` for the text before a change, during `changed` for the
   text after it.
 - A document change becomes one display change covering the changed lines (all
-  of a batch's edits in one range). `StyledText` shifts its per-line caches
-  once per change, so one change per edited line cost 10,000 spread carets 3
-  to 8 times as much (measured on 1M lines).
+  of a batch's edits in one range), since `StyledText` shifts its per-line
+  caches once per change and a change per edited line multiplies that cost
+  with many carets.
 - `RowBreaks` places a line's breaks: a row ends where the next char would pass
   the wrap column, after the row's last space or tab when it has one, and holds
   at most `MAX_ROW_CHARS` chars and 128 control chars. Columns count from the
   row start (tab stops, wide chars and control chars 2), and a surrogate pair
   is never split. The control cap bounds the paint of a row
   ([editor pane](../../qcaret-ui-swt/docs/editor.md#control-chars)); without
-  wrap, the one scan that finds long lines also counts control chars.
+  wrap, the scan that finds long lines also counts control chars.
 - `RowIndex` keeps only the lines with breaks, sorted, with their breaks in one
   array; edits replace a line range and shift the tail. A batch with several
-  line groups goes through `replaceAll`, one pass over all entries, since a
-  replace per group shifts the tail once per group: on a wrapped document that
-  shifting is most of a 10,000-caret keystroke (profiled).
+  line groups goes through `replaceAll`, one pass over all entries; a replace
+  per group shifts the tail once per group, which dominates a many-caret
+  keystroke on a wrapped document.
 - A document change recomputes the changed lines' rows on the UI thread. A
   change over 1 Mi chars with wrap on gets only the long-line splits there, and
   the projection asks its owner for a rewrap.
@@ -41,7 +40,7 @@ row.
   and each collapsed span skipped by the model offsets its `FoldLayer` position
   gives. `StyledText` on Windows reads every change's replaced and inserted
   text on the UI thread ([editor pane](../../qcaret-ui-swt/docs/editor.md)),
-  and a lookup per row made that 3 s for Fold All on 480,005 lines.
+  so a lookup per row makes Fold All on a large document take seconds.
 
 ### Rewrap
 
@@ -64,8 +63,8 @@ spans they merge into: region `(a, b)` hides lines `a + 1` to `b`, and line `a`
 is followed by line `b`'s delimiter. Each span keeps the chars and rows it
 hides and where its hidden text starts in the unfolded display, so a display
 lookup is a binary search over spans and reads no text. A model offset in
-hidden text maps to the end of the span's first line (`visibleOffset` gives a
-shown offset in either direction).
+hidden text maps to the end of the span's first line; `visibleOffset` gives a
+shown offset in either direction.
 
 | Edit | Collapsed region |
 |---|---|
@@ -78,8 +77,8 @@ Spans after an edit move by the change's char and row deltas; spans inside it
 are measured again. Offered regions follow edits approximately until the next
 `setFoldRegions`. An edit that starts above a region's last line and ends below
 its first expands it, and an offered region inside one edit is dropped, both
-without a lookup in the text, so one edit over the whole text (Sort Lines) costs
-no lookup per region.
+without a text lookup, so an edit over the whole text (Sort Lines) costs no
+lookup per region.
 
 ## Highlight composition
 
@@ -90,7 +89,8 @@ foreground), bracket pair, find match, word occurrence. It returns runs of role
 and background ordinals; the view maps them to its toolkit styles.
 
 `TokenCache` holds the tokens of the last 2,000 painted lines, maps each token
-type to the `TokenRole` of the same name and shifts entries through a change:
+type to the `TokenRole` of the same name and shifts entries through a change;
+`copy` gives a worker the entries held.
 
 | Edit | Cached tokens |
 |---|---|
@@ -98,8 +98,6 @@ type to the `TokenRole` of the same name and shifts entries through a change:
 | Insert with breaks | The line's tokens split around it |
 | A CR and LF joining or parting at an edit (line count off from the edits' sum) | Every line dropped |
 | Any other edit | The lines it touches dropped |
-
-`copy` gives a worker the entries held.
 
 `FoldRegionSource` is the fold layer's input: `{start, end}` line pairs per
 revision, null while that revision's are not computed. `TokenBracketFilter`
@@ -138,10 +136,9 @@ the right margin line use it; text outside printable ASCII, and the indent
 guides, are placed at the widget's measured glyph positions.
 
 `Columns` in core counts a `ControlChars` control char (C0 except TAB, DEL, C1)
-as 2 columns, so the caret column, the status bar, Go to Line, block selection,
-vertical moves and wrap all count it as 2; the editor's box is
-`ColumnMetrics.x(2)` wide. QCaret's model ends a line at every CR and LF, so
-neither sits inside a line.
+as 2 columns for the caret column, the status bar, Go to Line, block selection,
+vertical moves and wrap; the editor's box is `ColumnMetrics.x(2)` wide. The
+model ends a line at every CR and LF, so neither sits inside a line.
 
 ## Bookmarks
 

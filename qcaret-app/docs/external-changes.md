@@ -10,8 +10,9 @@
 `ExternalChanges` checks each open document's file through `FileCheck` on the
 `FileMonitor`'s `qcaret-watch-` thread: every `file.pollSeconds`, on window
 activation (`ApplicationController.windowActivated`), on a directory event
-(none on macOS) and after Restore Run. It checks the path the user opened, kept per document beside
-the real path that names the tab and deduplicates opens.
+(none on macOS) and after Restore Run. It checks the path the user opened,
+kept per document beside the real path that names the tab and deduplicates
+opens.
 
 A result reaches `FileReload` on the UI thread only when the document's
 watch generation is unchanged: a save or a reload pauses the watch and raises
@@ -37,10 +38,10 @@ at once; a rename from it moves their watches to the new path
 
 ## Reload
 
-Reload reads the file on a `qcaret-io-` worker and compares it with the text on
-the bulk pool, block by block, in two passes
-that hold only the changed span (`DocumentFiles.reload`), and replaces the span
-between the common prefix and suffix as one undo step. Each view's caret keeps
+Reload reads the file on a `qcaret-io-` worker and compares it with the text
+on the bulk pool, block by block, in two passes that hold only the changed span
+(`DocumentFiles.reload`), and replaces the span between the common prefix and
+suffix as one undo step. Each view's caret keeps
 its line and column; the views keep their top line. The document is clean
 afterwards, and undo returns to the text before, dirty.
 
@@ -56,8 +57,9 @@ afterwards, and undo returns to the text before, dirty.
 - A file written in place between the passes fails the reload with a notice,
   and the next check reloads again. A transient read failure retries only on a
   new change.
-- A document edited during the read reloads again, at most three times. An edit
-  that made a clean document dirty stops the reload: the text stays and the
+- A document edited during the read reloads again, up to three reads in all
+  (`SaveAndReload.RELOAD_ATTEMPTS`), then stops with a notice. An edit that
+  made a clean document dirty stops the reload: the text stays and the
   change prompt shows, or Reload from Disk's prompt when no check started it.
   An edit undone back to clean reloads. An edit during a reload the user
   confirmed over dirty text is replaced, and undo returns it.
