@@ -270,17 +270,20 @@ in the editor.
 On cocoa SWT lists `AXShowMenu` (VO+Shift+M) for every control with a menu or a
 `MenuDetect` listener. It opens nothing for the Basic preview's `StyledText`,
 opens the editor's menu only while the pointer is over the editor text, and on
-Search Results three calls in a row open the menu twice or not at all
+Search Results three calls in a row open the menu twice or not at all, and on
+Bookmarks and the Workspace Browser 8 of 13 and 10 of 15 calls open nothing
 (measured on macOS 27; every other site opens on each call). SWT's
 `Control.menuForEvent` returns 0 for the event it took last
 (`Display.lastHandledMenuForEventId`), and on the macOS 15 runners a call
 missed when that event did not change (cause unverified).
 `AccessibleLabels.openMenuOnAction` gives the editor's `StyledText`, the
-preview and the results table an accessible action answering `AXShowMenu`
-through `KeyboardMenu.open`, a keyboard `MenuDetect` and the control's menu at
-the event's point; the editor's `MenuDetect` listener shows `EditorMenu` at
-`EditorPane.menuLocation`. SWT adds its own `AXShowMenu` after the action's, so
-the action list names it twice on each.
+preview, the results and Bookmarks tables and the Browser tree an accessible
+action answering `AXShowMenu` through `KeyboardMenu.open`, a keyboard
+`MenuDetect` and the control's menu at the event's point; the editor's
+`MenuDetect` listener shows `EditorMenu` at `EditorPane.menuLocation`, and
+the tables' and the tree's show their menus at `KeyboardMenu.below` of the
+selected row. SWT adds its own `AXShowMenu` after the action's, so the action
+list names it twice on each.
 
 AppKit shows a pop-up menu's first item above the point SWT requests. Each
 keyboard menu requests `MenuBehavior.popupLocation` of the point its top

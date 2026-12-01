@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.view.BookmarksInput;
+import io.github.ajdailey.qcaret.ui.swt.platform.AccessibleLabels;
 import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.KeyboardMenu;
 import org.eclipse.swt.SWT;
@@ -32,7 +33,7 @@ final class BookmarksMenu {
   }
 
   /**
-   * Opens the menu on a table's {@code MenuDetect}.
+   * Opens the menu on a table's {@code MenuDetect} and on a screen reader's show-menu action.
    *
    * @param table a table the dock created
    */
@@ -57,6 +58,7 @@ final class BookmarksMenu {
           }
         });
     KeyBehavior.PLATFORM.hookMenuKey(table);
+    AccessibleLabels.PLATFORM.openMenuOnAction(table);
   }
 
   /** Builds the menu once per table and enables its items for the selected row. */

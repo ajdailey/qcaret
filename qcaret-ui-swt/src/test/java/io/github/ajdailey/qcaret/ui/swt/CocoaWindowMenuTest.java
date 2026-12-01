@@ -43,6 +43,8 @@ import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableItem;
+import org.eclipse.swt.widgets.Tree;
+import org.eclipse.swt.widgets.TreeItem;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -52,19 +54,22 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Keyboard menus in a real window on the macOS runners only: {@code AXShowMenu} on the editor and
  * the Basic preview shows the menu's top left at the caret line's bottom left; the editor, with the
- * pointer off the window, and the Search Results table list the action, and three calls in a row
- * each open the menu. The menu's place is read from its window in {@code NSApp.windows} while it
- * tracks. Each case records the requested point, AppKit's rise above it, and every window frame to
- * {@code target/diagnostics/cocoa-accessible/}. Pins against menus whose top sat 34 pt above the
- * caret line's bottom, a results menu that opened on some calls only, an editor menu that opened
- * only with the pointer over the text, and a results menu about 10 pt above a row the table
- * scrolled 9 pt to show (macOS 27, G2).
+ * pointer off the window, and the Search Results, Bookmarks and Workspace Browser rows list the
+ * action, and three calls in a row each open the menu; on Bookmarks and the Browser ten rapid calls
+ * follow, each menu at the selected row's {@link KeyboardMenu#below}. The menu's place is read from
+ * its window in {@code NSApp.windows} while it tracks. Each case records the requested point,
+ * AppKit's rise above it, and every window frame to {@code target/diagnostics/cocoa-accessible/}.
+ * Pins against menus whose top sat 34 pt above the caret line's bottom, a results menu that opened
+ * on some calls only, an editor menu that opened only with the pointer over the text, Bookmarks and
+ * Browser menus that opened on about half the calls, and a results menu about 10 pt above a row the
+ * table scrolled 9 pt to show (macOS 27, G2).
  */
 @Tag("swt")
 class CocoaWindowMenuTest {
   private static final Duration BOUND = Duration.ofSeconds(30);
   private static final String SHOW_MENU = "AXShowMenu";
   private static final int CALLS = 3;
+  private static final int RAPID_CALLS = 10;
   private static final int TOP_SLACK = 2;
   private static final int LEFT_SLACK = 8;
 
@@ -219,6 +224,69 @@ class CocoaWindowMenuTest {
   }
 
   @Test
+  void bookmarksListsTheShowMenuActionAndOpensAtTheRowOnEachCall() throws Exception {
+    openFile("marks.txt", "zero\none\ntwo\nthree\n");
+    for (int line = 1; line <= 3; line++) {
+      int offset = controller.documents().activeEditor().document().text().offsetOfLine(line);
+      controller.documents().activeEditor().selectFromView(offset, offset);
+      controller.execute(CommandId.TOGGLE_BOOKMARK);
+    }
+    controller.execute(CommandId.BOOKMARKS_LIST);
+    final Table table = window.bookmarksDock().table();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return table.getItemCount() == 3;
+          }
+        },
+        "three bookmarks");
+    table.setSelection(1);
+    table.notifyListeners(SWT.Selection, new Event());
+    table.setFocus();
+    settle(300);
+    int opened = opensAtTheRow("bookmarks", CocoaObjc.view(table), KeyboardMenu.below(table));
+    CocoaObjc.save("window-bookmarks-show-menu", report);
+    assertEquals(CALLS + RAPID_CALLS, opened, report.toString());
+  }
+
+  @Test
+  void theWorkspaceBrowserListsTheShowMenuActionAndOpensAtTheRowOnEachCall() throws Exception {
+    Path root = Files.createDirectories(temp.resolve("ws"));
+    for (String name : List.of("a.txt", "b.txt", "c.txt")) {
+      Files.writeString(root.resolve(name), "mock\n");
+    }
+    final Path real = root.toRealPath();
+    controller.workspace().set(real);
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return real.equals(controller.workspace().root());
+          }
+        },
+        "workspace set");
+    controller.execute(CommandId.WORKSPACE_BROWSER);
+    final Tree tree = window.workspaceDock().tree();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return tree.getItemCount() == 3;
+          }
+        },
+        "three rows");
+    TreeItem row = tree.getItem(1);
+    tree.setSelection(row);
+    tree.notifyListeners(SWT.Selection, new Event());
+    tree.setFocus();
+    settle(300);
+    int opened = opensAtTheRow("browser", CocoaObjc.view(tree), KeyboardMenu.below(tree, row));
+    CocoaObjc.save("window-browser-show-menu", report);
+    assertEquals(CALLS + RAPID_CALLS, opened, report.toString());
+  }
+
+  @Test
   void aSearchResultsRowPastTheBottomGetsItsMenuBelowTheShownRow() throws Exception {
     // AppKit moves a pop-up menu that would pass the screen's visible bottom up to fit (macOS 15
     // runners: 21 pt with the window centered; 125 pt on a 1024x768 screen with it at the top).
@@ -263,15 +331,8 @@ class CocoaWindowMenuTest {
     Rectangle menu = showMenu(CocoaObjc.view(table));
     Point expected = KeyboardMenu.below(table);
     assertTrue(menu != null, report.toString());
-    int screenBottom = screen.y + screen.height;
-    boolean fits = expected.y + menu.height <= screenBottom;
-    boolean near =
-        Math.abs(menu.x - expected.x) <= LEFT_SLACK
-            && (fits
-                ? Math.abs(menu.y - expected.y) <= TOP_SLACK
-                : menu.y < expected.y
-                    && menu.y >= screen.y
-                    && menu.y + menu.height <= screenBottom);
+    boolean fits = expected.y + menu.height <= screen.y + screen.height;
+    boolean near = atThePoint(menu, expected, screen);
     report
         .append("results: expected ")
         .append(expected)
@@ -322,6 +383,49 @@ class CocoaWindowMenuTest {
         "search ends");
     settle(300);
     return window.resultsDock().table();
+  }
+
+  /**
+   * Checks that a view lists {@code AXShowMenu}, performs it three times with a pause and ten times
+   * without one, and returns how many calls showed the menu at a row's point.
+   */
+  private int opensAtTheRow(String label, long view, Point expected) {
+    List<String> actions = CocoaObjc.actionNames(view);
+    report.append(label).append(" actions ").append(actions).append('\n');
+    assertTrue(actions.contains(SHOW_MENU), report.toString());
+    Rectangle screen = display.getPrimaryMonitor().getClientArea();
+    int opened = 0;
+    for (int i = 0; i < CALLS + RAPID_CALLS; i++) {
+      Rectangle menu = showMenu(view);
+      boolean near = menu != null && atThePoint(menu, expected, screen);
+      report
+          .append("call ")
+          .append(i + 1)
+          .append(": expected ")
+          .append(expected)
+          .append(", menu window ")
+          .append(menu)
+          .append(near ? "" : " FAR")
+          .append('\n');
+      opened += near ? 1 : 0;
+      if (i < CALLS) {
+        settle(200);
+      }
+    }
+    return opened;
+  }
+
+  /**
+   * Returns whether a menu's top left sits at a point or, when the menu passes the screen's visible
+   * bottom and AppKit moves it up to fit, above the point and on screen.
+   */
+  private static boolean atThePoint(Rectangle menu, Point expected, Rectangle screen) {
+    int screenBottom = screen.y + screen.height;
+    boolean fits = expected.y + menu.height <= screenBottom;
+    return Math.abs(menu.x - expected.x) <= LEFT_SLACK
+        && (fits
+            ? Math.abs(menu.y - expected.y) <= TOP_SLACK
+            : menu.y < expected.y && menu.y >= screen.y && menu.y + menu.height <= screenBottom);
   }
 
   /** Performs {@code AXShowMenu} once and checks the menu's top left against a point. */
