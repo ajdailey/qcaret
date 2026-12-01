@@ -30,12 +30,15 @@ test-ibus                                     no job needs it
 | `continuous` | `ubuntu-24.04` | Pushes to `main` only, after the same jobs as `release`: writes `SHA256SUMS` over the `package` job's archives and runs `publish-continuous.sh`, which replaces the `continuous` pre-release with them, the SBOM and `SHA256SUMS` and moves the `continuous` tag to the commit |
 | `analyze` (`codeql.yml`) | `ubuntu-24.04`, one job per language | CodeQL code scanning of `java-kotlin` and `actions` ([Code scanning](#code-scanning)) |
 
-The `package` job caches the JDK archives, `rcodesign`, `nfpm` and NSIS under
-`~/.cache/qcaret-build`, keyed on `qcaret-dist/src/build/dist.xml`; the
-`release` job shares that cache. The Maven cache (`~/.m2/repository` and
-`~/.m2/wrapper`, no JDK) has one entry per OS and architecture, keyed on every
-`pom.xml` and `maven-wrapper.properties`; a key miss restores the newest entry
-with the same OS and architecture, so a pom change downloads only what changed.
+The `package` job caches the JDK archives, llvm-mingw, `rcodesign`, `nfpm` and
+NSIS under `~/.cache/qcaret-build`, keyed on `qcaret-dist/src/build/dist.xml`;
+the `release` job shares that cache. `test linux-x86_64` and `test-gtk4`, which
+build the linux-x86_64 bundle, only restore it, taking the newest entry when
+the key misses; `package` runs alongside them and saves the full set. The
+Maven cache (`~/.m2/repository` and `~/.m2/wrapper`, no JDK) has one entry per
+OS and architecture, keyed on every `pom.xml` and `maven-wrapper.properties`;
+a key miss restores the newest entry with the same OS and architecture, so a
+pom change downloads only what changed.
 Only the `test` jobs save it, and `test linux-x86_64` also resolves the
 CycloneDX plugin for `package`. `test-gtk4`, `test-ibus`, `package` and
 `release` only restore it: a cache saved by a job that skips `verify` or builds

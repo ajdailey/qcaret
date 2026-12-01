@@ -78,9 +78,10 @@ toolchain.
 The Temurin JDK archives, llvm-mingw, `rcodesign`, `nfpm` and the `nsis`
 packages are downloaded once into `~/.cache/qcaret-build/`
 (`-Dqcaret.cache.dir` overrides it) and checked against pinned SHA-256
-digests. llvm-mingw (84 MB) is unpacked once, to 621 MB, into
-`llvm-mingw-<version>-<sha256>/` in the same folder; later builds reuse it
-while it holds `.complete`, the file the unpack writes last.
+digests. Each download gets up to 3 attempts, 10 s apart. llvm-mingw (84 MB)
+is unpacked once, to 621 MB, into `llvm-mingw-<version>-<sha256>/` in the same
+folder; later builds reuse it while it holds `.complete`, the file the unpack
+writes last.
 
 With the same JDK (CI's Temurin 21.0.13.1+2), two builds of one commit write
 byte-identical jars, both `qcaret.exe` builds, archives, disk images, installers and
