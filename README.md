@@ -227,8 +227,9 @@ the split gate, coverage, archives and the container build;
   bundles hold no marker.
 - Linux targets need the system GTK 3 libraries. GTK 4 is an experimental
   opt-in on linux-x86_64: start QCaret with `bin/qcaret --gtk4` or
-  `SWT_GTK4=1`; without the GTK 4 libraries it starts on GTK 3 and logs a warning. Under GTK 4 Help > User Guide shows no guide window; a notice
-  names the guide's file instead.
+  `SWT_GTK4=1`; without the GTK 4 libraries it starts on GTK 3 and logs a
+  warning. Under GTK 4 Help > User Guide shows no guide window; a notice names
+  the guide's file instead.
 - On Windows, `qcaret.exe` runs QCaret in its own process, one build per
   architecture, and passes file names as given, also names outside the
   Windows code page for non-Unicode programs. `qcaret.cmd` beside it does the
@@ -238,8 +239,9 @@ the split gate, coverage, archives and the container build;
   setups with Authenticode; `qcaret.cmd` and local builds carry no signature.
   See [First launch](#first-launch).
 - File associations: on Linux run `bin/install-desktop-entry`, on Windows
-  the portable zip's `register-associations.cmd`, each per user; the macOS bundle declares its
-  document types; the installers and packages register them. On Windows the
+  the portable zip's `register-associations.cmd`, each per user; the macOS
+  bundle declares its document types; the installers and packages register
+  them. On Windows the
   script and the setup also add Edit in QCaret to the Explorer right-click
   menu. Details are in
   [qcaret-dist](qcaret-dist/README.md#file-associations).

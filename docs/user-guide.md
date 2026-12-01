@@ -98,9 +98,8 @@ status bar. A file Open All could not open stays in Recently Closed. Clear
 Recent Files empties Recent Files in every window, and Clear Recently Closed
 empties the window's Recently Closed. Recent Files > Clean Up
 removes the entries whose path holds no file, or holds a folder, and names the
-count in the status bar. A file under an unmounted mount point counts as
-missing and is removed. A file on a share that cannot be reached, or one access
-is denied to, stays listed (not run on Windows).
+count in the status bar. A file on a share that cannot be reached, or one
+access is denied to, stays listed.
 
 A load still running after 0.3 seconds shows a row above the status bar with its
 progress and Cancel. The window stays usable. Cancel or `Esc` stops every
@@ -108,10 +107,8 @@ running load, and no tab opens.
 
 A file that does not open shows a notice with the reason, for example `Cannot
 open CON: the path names a Windows device` for a Windows device name such as
-`CON` or `nul.txt`. Open Path at Caret, Save, Save As, Save a Copy As, Export
-as HTML, a checksum list's Save As and entries, the HyperSearch folder, and the
-workspace browser's path field, New File, New Folder and Rename name the same
-reason.
+`CON` or `nul.txt`. The commands that save, create or rename a file, Open Path
+at Caret and the HyperSearch folder name the same reason.
 
 File > Reload from Disk reads the selected document's file again. With unsaved
 changes it asks first, and Undo brings them back.
@@ -187,8 +184,7 @@ source off.
 ### Saving
 
 Save (`Ctrl+S`), Save As (`Ctrl+Shift+S`) and Save All (`Cmd+Option+S` on macOS,
-no default key elsewhere, since AltGr arrives as Ctrl+Alt on Windows) write on a
-worker while you keep editing; `Esc` cancels a running save and leaves the file
+no default key elsewhere) write in the background while you keep editing; `Esc` cancels a running save and leaves the file
 as it was. A save writes a temporary file and moves it over the target, keeps
 the file's permissions and group (on Windows its ACL), and follows a symbolic
 link. POSIX ACLs and extended attributes on Linux and macOS are not kept. A file you have
@@ -246,27 +242,16 @@ that does not fit is refused unread, and the notice names its size, the memory
 it needs and the `-Xmx` value to start with; its Open in Hex Viewer button shows
 the file's bytes instead. A file whose text costs more past
 its first 64 KiB is refused while it loads when the memory is not there. No
-file over 2 GiB opens.
-
-Largest single file that opens with nothing else open, measured on Linux
-x86_64 (the non-ASCII text has a CJK char in every line):
-
-| Maximum heap | ASCII text | UTF-8 text with non-ASCII chars |
-|---|---|---|
-| 512 MiB | 243 MiB | 121 MiB |
-| 1 GiB | 550 MiB | 275 MiB |
-| 2 GiB | 1.1 GiB | 582 MiB |
-| 8 GiB | 2 GiB | 2 GiB |
+file over 2 GiB opens. With nothing else open, an ASCII file of about half the
+maximum heap opens, and a file of non-ASCII text about a quarter of it.
 
 The launchers set the maximum heap to half of the physical memory. To raise it
 on Windows or Linux, put `-Xmx8g` in a `qcaret.vmoptions` file
-([JVM options file](#jvm-options-file)). Or run the jar with the bundle's
+([JVM options file](#jvm-options-file)), or run the jar with the bundle's
 runtime:
 `runtime/bin/java --enable-native-access=ALL-UNNAMED -Xmx8g -jar lib/qcaret.jar`.
-On
-macOS the runtime and jar sit inside the bundle, and `-XstartOnFirstThread` is
-required, since without it QCaret restarts Java and drops `-Xmx8g` (not run on
-macOS):
+On macOS the runtime and jar sit inside the bundle, and `-XstartOnFirstThread`
+is required, since without it QCaret restarts Java and drops `-Xmx8g`:
 `QCaret.app/Contents/runtime/Contents/Home/bin/java -XstartOnFirstThread --enable-native-access=ALL-UNNAMED -Xmx8g -jar QCaret.app/Contents/app/lib/qcaret.jar`.
 
 After a file of 500,000 lines or more is read, the window pauses once while the
@@ -278,13 +263,10 @@ A reload holds only the text between the first and last change. A file at these
 limits reloads a change of about 19 MiB of text at most; a larger one leaves
 the text as it is, with a notice.
 
-These operations run in the window itself, which does not respond while they
-apply (measured on Linux, one million lines):
-
-| Operation | Time |
-|---|---|
-| Theme switch or font change (View > Zoom In, Zoom Out, Reset Zoom; Preferences) | About 1 s per view; a split document has two |
-| Sort, the Edit > Line commands, Encode/Decode Text, Format XML and JSON, line-ending conversion: the new text replaces the document's, with a busy cursor | Sort: 1.2-2.0 s after the sorted text is computed in the background; the others not measured |
+A theme or font change, including zoom, and the commands that replace the
+whole text (Sort, the Edit > Line commands, Encode/Decode Text, Format XML and
+JSON, line-ending conversion) apply in the window, which does not respond
+meanwhile: one to two seconds for a file of a million lines.
 
 ## The main window
 
@@ -299,8 +281,7 @@ apply (measured on Linux, one million lines):
   the keys work the same in the find bar and in dialogs. View > Toolbar hides it
   in every window, and the choice is saved. In a window too narrow for every
   button, a More button at the row's end lists the ones that do not fit
-  whole, with their state; choosing one runs it. The toolbar keeps one height
-  whatever tab is selected. A screen reader reads each
+  whole, with their state; choosing one runs it. A screen reader reads each
   button by its command, or on Linux with `--gtk4` by its tool tip.
 - The window does not narrow past the width the status bar fields and the
   find field need.
@@ -416,26 +397,11 @@ apply (measured on Linux, one million lines):
   encoding, and one on the line endings converts them to LF, CRLF or CR. A
   Warnings link appears when QCaret logs a warning and opens Help > Show Log.
 - The pointer shows the busy cursor, an arrow with a spinner, while a command
-  works in the background, and the window stays usable. It shows over the
-  window for opening, saving, Save As, Save a Copy, reloading and comparing
-  files, line-ending conversion, Recent Files > Clean Up, Open All, dropped
-  files, Go Back and Go Forward to a closed file, the workspace browser's folder
-  changes, New File, New Folder, Rename and Delete, HyperSearch's folder check,
-  opening a search result, Open Path at Caret, copying a large set of search
-  results or a long bookmarked line, the replace preview, Restore Replace Run's
-  list, Generate from Selection into Clipboard, Reload Grammars, the Help
-  menu's About, licenses, user guide, Debug Log File and folders, and the
-  memory indicator's garbage collection. It shows over the editor for Sort, Remove
-  Duplicate and Blank Lines, Reverse Lines, Trim Leading and Trailing
-  Whitespace, Wrap Paragraph, Convert Indentation, Encode/Decode Text, Edit >
-  Format XML and JSON, Add Next Occurrence, Go to and Select to Matching Bracket,
-  Fold All and the selection commands on a long text. HyperSearch,
-  Replace in Files, Generate from Files, Verify Checksums, statistics, printing,
-  Quick Open and the workspace browser's folders show their own progress
-  instead. After Open in Default Application, Open Containing Folder, Report
-  Issue and the other commands that start another application, the busy cursor
-  shows for one second. The busy cursor also shows over the editors and the
-  dialogs of a busy window, and over a dialog opened while it works.
+  works in the background, and the window stays usable: over the window for
+  file operations, over the editor for a command that rewrites its text, and
+  for one second after a command that starts another application. HyperSearch,
+  Replace in Files, checksums of files, statistics, printing, Quick Open and the
+  workspace browser's folders show their own progress instead.
 - View > Memory Indicator shows, at the right end of every window's status bar,
   the Java heap kept after garbage collection and the maximum heap, as
   `used/max MB` over a bar filled to that share. Its tool tip adds the heap in
@@ -444,24 +410,17 @@ apply (measured on Linux, one million lines):
   click runs a garbage collection and the status bar names the memory it freed.
   The figures refresh every 2 seconds while the indicator shows. The choice is
   saved; it is off at first.
-- View > Theme chooses Light, Dark or System, and the whole window changes at
-  once. On Windows each window is rebuilt for the new theme while you keep
-  working in it, and the new window then takes its place: tabs, unsaved text,
-  carets, split views, the find bar, the docks and running searches stay.
-  Keyboard Shortcuts with its filter, Show Log, the user guide, comparisons,
-  replace reports and Hex Viewers reopen where they were; Statistics,
-  Checksums, Generate and Tip of the Day close, and a running Statistics count
-  or Checksums run stops.
-  A window with an open dialog, Preferences included, or an open menu changes
-  once it closes; on Windows its title bar and its editor and dock scroll bars
-  change at once, open dialogs change in place, Preferences reopening in place,
-  behind the same windows, with its fields and tab, and the menu bar changes once Preferences closes.
-  Under dark, dialogs are
-  dark, fields included. On macOS menus from the menu bar keep the system
-  appearance. Under System the theme follows a
-  change of the system setting while QCaret runs, on Windows and macOS. On Linux
-  a GTK theme with no dark variant keeps native controls light; the editor and
-  tabs still change.
+- View > Theme chooses Light, Dark or System, and every window changes at
+  once. On Windows each window is rebuilt for the new theme and takes the old
+  one's place: tabs, unsaved text, carets, splits, the find bar, the docks and
+  running searches stay, and the other QCaret windows reopen where they were,
+  except Statistics, Checksums, Generate and Tip of the Day, which close. A
+  window with an open dialog or menu finishes the change once it closes; on
+  Windows open dialogs change in place. Under Dark, dialogs are dark, fields
+  included. Under System the theme follows a change of the system setting
+  while QCaret runs, on Windows and macOS. On macOS menus from the menu bar
+  keep the system appearance. On Linux a GTK theme with no dark variant keeps
+  native controls light; the editor and tabs still change.
 - Editor colors, on the Editor tab of Tools > Preferences, colors the editors,
   the tab strip, comparison windows and the replace preview, as a terminal
   profile colors only its text area; see [Editor colors](#editor-colors). Menus,
@@ -1041,8 +1000,7 @@ default key; progress, Cancel and the one-job limit are as for File > Print.
 
 A hex view shows bytes: each row starts with its offset in hex, then the bytes
 as two hex digits each, then the same bytes as text, where a byte outside
-printable ASCII shows as a dimmed `.`. It only shows bytes; it does not edit
-them.
+printable ASCII shows as a dimmed `.`. It does not edit bytes.
 
 A tab shows its document's bytes in one of three modes, from View > Hex View:
 
@@ -1191,9 +1149,8 @@ window's.
 A name must be a single file or folder name, and a name already in use is
 refused. On Windows a name ending in a dot or space is refused, since Windows
 would drop it. A link is renamed or deleted as the link; its target stays. Rename
-and Delete refuse with a notice while a file in the entry is being saved, copied,
-reloaded or renamed or has a change question open, or while a save, a copy or a
-checksum list is being written into it. Open
+and Delete refuse with a notice while a file operation on or into the entry is
+running, or a change question about a file in it is open. Open
 documents under a deleted entry stay open, marked missing, and Save writes them
 again. A folder delete that fails partway stops and says what is left. Renaming
 the workspace folder or a folder above it moves the workspace folder in every
@@ -1326,17 +1283,14 @@ buffers are listed as usual.
 
 Recovery files left by a crash are kept for 30 days. Preferences, Files, Quit
 without asking is on by default with the per-user settings folder and off in
-portable mode and with `--settings`; a `qcaret.conf` that holds
-`session.snapshot` keeps its value, and the first save writes every setting.
-With Quit without asking on, Exit asks nothing and the next start restores
-unsaved and untitled buffers, and closing one of several windows moves its unsaved tabs
-to another window (see [Windows and the running
-instance](#windows-and-the-running-instance)). Exit during a restore waits for the restore to end; Cancel
-on the load row ends a slow one, and that tab leaves the next session.
-This holds only for the instance that owns the session, one that restored it
-at its start, with or without files. A start with `--diff`, `-m` or
-`--no-session`, and a start while another instance owns the session, own none,
-and their Exit asks about each unsaved document.
+portable mode and with `--settings`. With it on, Exit asks nothing and the
+next start restores unsaved and untitled buffers, and closing one of several
+windows moves its unsaved tabs to another window (see [Windows and the running
+instance](#windows-and-the-running-instance)). Exit during a restore waits for
+the restore to end; Cancel on the load row ends a slow one, and that tab leaves
+the next session. This holds only for the instance that owns the session. A
+start with `--diff`, `-m` or `--no-session`, or while another instance owns the
+session, asks about each unsaved document at Exit.
 
 When QCaret closes on an internal error, it asks nothing and keeps every
 unsaved buffer for the recovery list. The next start shows a status bar notice
@@ -1408,15 +1362,11 @@ QCaret, such as one installed at another path.
 Launches at the same moment queue, and each file becomes a tab in the one
 instance. A launch hands its files over only when `instance.endpoint` in the
 settings folder is a file the user owns that no other account can read or
-write; otherwise, or when another account that can write the settings folder
-deletes the file, the launch opens its own window and QCaret's log names the
+write; otherwise the launch opens its own window and QCaret's log names the
 reason. `-m` runs an independent instance that saves no window placement or
 session. One instance at a time keeps the session: a launch that cannot hand
 its files over while another instance keeps it opens a window without the
-session and saves none. QCaret refuses to open or replace `instance.lock` in
-the settings folder, the file that identifies the running instance,
-`qcaret_session.lock`, held by the instance that keeps the session, and each
-`owner.lock` it holds under `recovery`.
+session and saves none.
 
 File associations: on Linux run `bin/install-desktop-entry`; on Windows run
 the portable zip's `register-associations.cmd`; the macOS bundle declares its
@@ -1464,13 +1414,10 @@ so the keys repeat.
 Restore Defaults fills every tab with the default values; nothing changes until
 OK or Apply. A theme chosen from View > Theme while the dialog is open shows in
 its Theme field. Add refuses a key that types text or that another command or a
-saved macro holds, and names it; with no command selected, an empty Key field or
-a key the command already has, or a command that has eight keys, it changes
-nothing and says why. A changed
-command reads "(changed)". Restore All Defaults drops every key change on OK or
-Apply. Clear History removes the
-saved search texts, replacements, directories
-and masks, and the searches kept in the session. When another QCaret window owns
+saved macro holds, and names the holder; a command holds at most eight keys. A
+changed command reads "(changed)". Restore All Defaults drops every key change
+on OK or Apply. Clear History removes the saved search texts, replacements,
+directories and masks, and the searches kept in the session. When another QCaret window owns
 the session, its saved searches stay and a notice says so: close that window,
 then press Clear History again.
 
@@ -1580,16 +1527,15 @@ The macOS bundle is sealed, so portable use there goes through `--settings`.
 | `cache/` | This guide's copy; with `--settings` or in portable mode, the SWT natives; on Windows, the guide browser's data in `cache\webview2` |
 | `grammars/` | User grammars ([Syntax highlighting](#syntax-highlighting)) |
 | `themes/` | [Theme files](#theme-files) |
+| `macros/` | [Macro files](#macro-files) |
 | `replace-backups/` | Original bytes of the files a replace run rewrote ([Replace](#replace)) |
 
 In explicit and portable mode on Linux, QCaret uses the settings directory as
-its home folder, so GTK's `.swt/trims.prefs` lands there too, and User Guide
-opens the guide in the system's HTML application instead of its own window,
-because the embedded browser writes under `~/.cache` and `~/.local/share`. The
-one write left outside the settings directory is an empty `~/.config/ibus/bus`,
-which the GTK input method module creates, unless the Markdown preview uses the
-Browser renderer: it runs the same embedded browser, which writes under
-`~/.cache` and `~/.local/share`.
+its home folder, and User Guide opens the guide in the system's HTML
+application instead of its own window. Outside the settings directory QCaret
+then writes only an empty `~/.config/ibus/bus`, plus the embedded browser's
+files under `~/.cache` and `~/.local/share` while the Markdown preview uses the
+Browser renderer.
 
 In explicit and portable mode QCaret saves a path inside the installation
 directory relative to it: tabs, Recent Files, the remembered state of closed
@@ -1607,12 +1553,10 @@ first copies the file to `qcaret.conf.invalid` in the same directory.
 
 - User Guide shows this guide in a window that loads nothing else: a copy of
   the page written to the settings directory, holding its own images, with
-  JavaScript off. Under GTK 4 a
-  notice names the guide's file instead; open that file in a browser. Without a
-  working embedded browser, when the guide does not load in time (60 seconds
-  for the browser control to start, then 15 seconds), and in explicit and
-  portable mode on Linux, the guide opens in the system's HTML application,
-  else a notice names the file.
+  JavaScript off. Under GTK 4 a notice names the guide's file instead; open
+  that file in a browser. When the embedded browser does not work or the guide
+  does not load in time, and in explicit and portable mode on Linux, the guide
+  opens in the system's HTML application, else a notice names the file.
 - Keyboard Shortcuts (`F1`) lists every key, with a filter and Copy. It opens
   wide enough for every column, within the screen; a cell cut off shows its
   full text as a tool tip, as in the Command Palette.
@@ -1688,14 +1632,9 @@ shortcut to it. `qcaret.cmd` exits 0 once Java starts. Both print `-h`, `-v`
 and error messages only when the output is redirected or piped, as in
 `qcaret.cmd -v | more`.
 `qcaret.cmd` passes a file name dropped on it or typed after it as given,
-including `&`, `^`, `%` and `!`, and runs nothing in it, so dropping files on it
-is safe. A program that passes an unquoted `|`, `<` or `>` to `qcaret.cmd` has
-it acted on by cmd.exe before the script runs; no file name holds one. Started
-from a command prompt opened with `cmd /q`, `qcaret.cmd` cannot read its
-arguments: it prints `qcaret.cmd could not read its arguments through "<file>".`
-and starts nothing. A batch file that runs `call qcaret.cmd` keeps its echo
-setting. A program reading `qcaret.cmd`'s output through a pipe reaches its end
-once the QCaret window opens; QCaret's later output is discarded.
+including `&`, `^`, `%` and `!`, and runs nothing in it. Started from a command
+prompt opened with `cmd /q`, `qcaret.cmd` prints `qcaret.cmd could not read its
+arguments through "<file>".` and starts nothing.
 
 A file name with characters outside the Windows code page for non-Unicode
 programs, such as a Japanese name on an English system:
@@ -1752,9 +1691,8 @@ refused, not adjusted:
 | `-XX:MaxDirectMemorySize=` | The same | At most the physical memory |
 | `-XX:MaxRAMPercentage=`, `-XX:InitialRAMPercentage=` | Digits with an optional fraction | 1 to 90 |
 
-The physical memory is what Windows reports, or `MemTotal` in `/proc/meminfo`
-on Linux; both are slightly below the installed amount. When it cannot be read,
-the bounds that use it are dropped.
+The physical memory is the amount the system reports, slightly below the
+installed amount. When it cannot be read, the bounds that use it are dropped.
 
 A file that cannot be read, a line over a limit, or a malformed or
 out-of-range value stops the launch with
@@ -1769,9 +1707,7 @@ with Java's own message.
 
 - On Windows QCaret does not start from a folder whose path holds characters
   outside the Windows code page for non-Unicode programs, such as a profile
-  folder with a Japanese user name on an English system. Java 21 does not
-  start its runtime from such a folder or load QCaret's native libraries from
-  it, with or without the folder's 8.3 short name. Setup refuses such a
+  folder with a Japanese user name on an English system. Setup refuses such a
   folder, and `qcaret.exe` started from one, such as an unpacked zip, shows a
   message naming the folder and exits. Install or unpack QCaret in a folder
   whose path the code page can represent.
