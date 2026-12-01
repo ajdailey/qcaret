@@ -58,6 +58,7 @@ import org.eclipse.swt.graphics.Cursor;
 import org.eclipse.swt.graphics.DeviceData;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Menu;
@@ -165,6 +166,12 @@ class LiveThemeGuiTest {
   @AfterEach
   void close() {
     try {
+      for (MainWindowSlot slot : slots) {
+        PreferencesDialog prefs = slot.window().preferencesDialog();
+        if (prefs != null && !prefs.shell().isDisposed()) {
+          prefs.shell().close();
+        }
+      }
       set.quit();
       runUntil(
           new BooleanSupplier() {
@@ -682,7 +689,10 @@ class LiveThemeGuiTest {
   /**
    * G1 P-PLACE2 on win32: at 150 % the first rebuild moved tool windows by 1 px, and every rebuild
    * stacked them in reopen order. Each reopened window keeps its window rectangle in pixels, at the
-   * runner's scale, and its place in the stack; the window that was active stays active.
+   * runner's scale, and its place in the stack; the window that was active stays active. A replaced
+   * Preferences opened on top and took activation: it keeps its place under the tool windows, the
+   * active Hex Viewer stays active, the replacement's first activation focuses one of its controls,
+   * and an active Preferences hands activation to its replacement.
    */
   @Test
   void viewThemeKeepsToolWindowPixelsAndStacking() throws Exception {
@@ -720,6 +730,72 @@ class LiveThemeGuiTest {
     assertTrue(Win32Windows.above(after[0], after[1]), "Keyboard Shortcuts above Hex Viewer");
     assertTrue(Win32Windows.above(after[1], after[2]), "Hex Viewer above Show Log");
     assertSame(after[0], display.getActiveShell(), "Keyboard Shortcuts stays active");
+
+    // Preferences holds the window's rebuild back and is replaced alone.
+    controller.execute(CommandId.PREFERENCES);
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return now.preferencesDialog() != null;
+              }
+            }),
+        "Preferences open");
+    settle();
+    activate(after[2]);
+    activate(after[0]);
+    activate(after[1]);
+    PreferencesDialog prefs = replacePreferences(now, false);
+    assertTrue(Win32Windows.above(after[1], after[0]), "Hex Viewer above Keyboard Shortcuts");
+    assertTrue(Win32Windows.above(after[0], after[2]), "Keyboard Shortcuts above Show Log");
+    assertTrue(Win32Windows.above(after[2], prefs.shell()), "Show Log above Preferences");
+    assertSame(after[1], display.getActiveShell(), "Hex Viewer stays active");
+    final Shell shown = prefs.shell();
+    activate(shown);
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                Control focus = display.getFocusControl();
+                return focus != null && focus != shown && focus.getShell() == shown;
+              }
+            }),
+        "the first activation focuses a Preferences control");
+    PreferencesDialog next = replacePreferences(now, true);
+    assertSame(next.shell(), display.getActiveShell(), "the active Preferences stays active");
+  }
+
+  /** Switches the theme while Preferences is open and returns the dialog that replaces it. */
+  private PreferencesDialog replacePreferences(final MainWindow window, boolean toDark) {
+    final PreferencesDialog old = window.preferencesDialog();
+    dark = toDark;
+    set.settings().set(set.settings().current().withTheme(dark ? ThemeMode.DARK : ThemeMode.LIGHT));
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return old.shell().isDisposed() && window.preferencesDialog() != old;
+              }
+            }),
+        "Preferences replaced");
+    settle();
+    return window.preferencesDialog();
+  }
+
+  private void activate(final Shell shell) {
+    shell.setActive();
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return display.getActiveShell() == shell;
+              }
+            }),
+        shell.getText() + " active");
   }
 
   /**

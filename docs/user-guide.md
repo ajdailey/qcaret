@@ -452,8 +452,8 @@ apply (measured on Linux, one million lines):
   or Checksums run stops.
   A window with an open dialog, Preferences included, or an open menu changes
   once it closes; on Windows its title bar and its editor and dock scroll bars
-  change at once, open dialogs change in place, Preferences reopening in place
-  with its fields and tab, and the menu bar changes once Preferences closes.
+  change at once, open dialogs change in place, Preferences reopening in place,
+  behind the same windows, with its fields and tab, and the menu bar changes once Preferences closes.
   Under dark, dialogs are
   dark, fields included. On macOS menus from the menu bar keep the system
   appearance. Under System the theme follows a

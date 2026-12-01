@@ -18,6 +18,7 @@ import io.github.ajdailey.qcaret.core.text.TextEncoding;
 import io.github.ajdailey.qcaret.ui.swt.editor.SwtKeys;
 import io.github.ajdailey.qcaret.ui.swt.platform.DialogTabs;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
+import io.github.ajdailey.qcaret.ui.swt.platform.WindowPlacement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -685,8 +686,9 @@ final class PreferencesDialog {
   }
 
   /**
-   * Opens the dialog at another one's bounds with its fields, Keys filter, selected tab and
-   * message, to replace it; the caller disposes the other one.
+   * Opens the dialog at another one's bounds and stacking place ({@link
+   * WindowPlacement#openInPlace}) with its fields, Keys filter, selected tab and message, to
+   * replace it; the caller disposes the other one.
    *
    * @param old the open dialog this one replaces
    */
@@ -697,7 +699,7 @@ final class PreferencesDialog {
     message.setText(old.message.getText());
     shell.setBounds(old.shell.getBounds());
     shell.layout(true, true);
-    shell.open();
+    WindowPlacement.PLATFORM.openInPlace(shell, old.shell);
   }
 
   Shell shell() {

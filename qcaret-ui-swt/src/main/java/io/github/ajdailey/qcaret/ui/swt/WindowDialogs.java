@@ -19,6 +19,7 @@ import io.github.ajdailey.qcaret.app.view.SequenceForm;
 import io.github.ajdailey.qcaret.app.view.TipDisplay;
 import io.github.ajdailey.qcaret.app.view.TipInput;
 import io.github.ajdailey.qcaret.ui.swt.platform.DialogColors;
+import io.github.ajdailey.qcaret.ui.swt.platform.WindowPlacement;
 import io.github.ajdailey.qcaret.ui.swt.search.ReplaceDialog;
 import io.github.ajdailey.qcaret.ui.swt.search.ReportWindow;
 import io.github.ajdailey.qcaret.ui.swt.search.RunChooser;
@@ -187,8 +188,9 @@ final class WindowDialogs {
   }
 
   /**
-   * Opens a new Preferences over the old one with its fields, tab and bounds, then disposes the old
-   * one. Waits while a native or modal dialog runs over it, whose answer the disposal would drop.
+   * Opens a new Preferences over the old one with its fields, tab, bounds and stacking place,
+   * active only when the old one is, then disposes the old one and redraws the new one's frame.
+   * Waits while a native or modal dialog runs over it, whose answer the disposal would drop.
    */
   private final Runnable replacePreferences =
       new Runnable() {
@@ -211,6 +213,7 @@ final class WindowDialogs {
           followSwitch(next);
           preferencesDialog = next;
           old.shell().dispose();
+          WindowPlacement.PLATFORM.redrawFrame(next.shell());
         }
       };
 

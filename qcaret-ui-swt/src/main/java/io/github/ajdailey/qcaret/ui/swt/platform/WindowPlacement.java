@@ -10,17 +10,22 @@ import org.eclipse.swt.widgets.Shell;
  * <table>
  *   <caption>Implementation per platform</caption>
  *   <tr><th>Platform</th><th>Class</th><th>Position</th><th>Trim</th><th>After open</th>
- *       <th>Restore</th><th>Frame redraw</th><th>Restack</th></tr>
+ *       <th>Restore</th><th>Open in place</th><th>Frame redraw</th><th>Restack</th></tr>
  *   <tr><td>win32</td><td>{@link Win32WindowPlacement}</td>
  *       <td>applied, then fitted into the monitor's work area</td>
  *       <td>computed, then measured from the sized shell</td><td>nothing</td>
- *       <td>to the pixel</td><td>{@code SWP_FRAMECHANGED}</td><td>{@code moveAbove}</td></tr>
+ *       <td>to the pixel</td>
+ *       <td>inactive above the replaced shell unless that one is active</td>
+ *       <td>{@code SWP_FRAMECHANGED}</td><td>{@code moveAbove}</td></tr>
  *   <tr><td>cocoa</td><td>{@link NativeWindowPlacement}</td><td>applied</td><td>computed</td>
- *       <td>nothing</td><td>{@code setBounds}</td><td>nothing</td><td>nothing</td></tr>
+ *       <td>nothing</td><td>{@code setBounds}</td><td>{@code open}</td><td>nothing</td>
+ *       <td>nothing</td></tr>
  *   <tr><td>GTK 3</td><td>{@link GtkWindowPlacement}</td><td>skipped under Wayland</td>
- *       <td>computed</td><td>nothing</td><td>{@code setBounds}</td><td>nothing</td><td>nothing</td></tr>
+ *       <td>computed</td><td>nothing</td><td>{@code setBounds}</td><td>{@code open}</td><td>nothing</td>
+ *       <td>nothing</td></tr>
  *   <tr><td>GTK 4</td><td>{@link Gtk4WindowPlacement}</td><td>skipped</td><td>computed</td>
- *       <td>maximizes again</td><td>{@code setBounds}</td><td>nothing</td><td>nothing</td></tr>
+ *       <td>maximizes again</td><td>{@code setBounds}</td><td>{@code open}</td><td>nothing</td>
+ *       <td>nothing</td></tr>
  * </table>
  */
 public interface WindowPlacement {
@@ -55,6 +60,19 @@ public interface WindowPlacement {
    * @param source the shell it replaces
    */
   void restore(Shell shell, Shell source);
+
+  /**
+   * Opens a shell that replaces another one, which stays open until the call returns: at the
+   * other's place in the stacking order, and active only when the other is the active shell. On
+   * win32 an inactive replacement shows through {@code setVisible} ({@code SW_SHOWNOACTIVATE}),
+   * {@code moveAbove} puts it directly above the other, and the first focus on the shell itself
+   * moves to its first control, as {@code Shell.open} does at once. Elsewhere {@code Shell.open}:
+   * only win32 replaces a dialog at a live theme switch.
+   *
+   * @param shell the shell, not yet open, with the same parent as {@code source}
+   * @param source the open shell it replaces
+   */
+  void openInPlace(Shell shell, Shell source);
 
   /**
    * Stacks shells in a given order without activating them: on win32 through {@code moveAbove},

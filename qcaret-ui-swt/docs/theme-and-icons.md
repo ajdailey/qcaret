@@ -277,8 +277,9 @@ side of its creation: the light editor track `#f0f0f0` until the rebuild,
   (`WindowDialogs`): its tab folder (`DialogTabs`) is a `CTabFolder` or the
   native `TabFolder` by the side it was created on, and an unreplaced one reads
   light after a switch to dark (G1, page `#f9f9f9`). On a later UI turn a new
-  dialog opens at the old bounds with the old one's fields, applied or not,
-  Keys filter, tab and message, and the old one is disposed; it waits, checked
+  dialog opens at the old bounds and stacking place, active only when the old
+  one is (`WindowPlacement.openInPlace`), with the old one's fields, applied or
+  not, Keys filter, tab and message, and the old one is disposed; it waits, checked
   every 250 ms, while a native dialog (`NativeDialogs`) or a child shell, such
   as Clear History, runs over it. Every other dialog is recolored in place
   (`restyle`), keeping what it holds: each control follows, takes `style` or
