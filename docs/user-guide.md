@@ -56,8 +56,9 @@ setup's command-line switches and exit codes in `docs/installing.md`, at
 Running a newer setup or package upgrades QCaret in place. On Windows, setup
 and the uninstaller ask you to close QCaret when it is running from the install
 folder: close every QCaret window and click Retry, or click Cancel to leave
-QCaret as it is. Installed apps lists an install for all users as QCaret and one for you only
-as QCaret (current user); each uninstalls only itself. Uninstalling keeps
+QCaret as it is. They ask the same, naming the file, when another program has a
+file in the install folder open. Installed apps lists an install for all users
+as QCaret and one for you only as QCaret (current user); each uninstalls only itself. Uninstalling keeps
 your settings, and an upgrade of a portable copy keeps the settings in its
 folder. Installing QCaret does not set it as the default program for any file
 type. Where one of those file types has programs but no default chosen,

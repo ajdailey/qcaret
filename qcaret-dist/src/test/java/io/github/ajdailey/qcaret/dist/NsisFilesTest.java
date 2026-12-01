@@ -53,6 +53,21 @@ class NsisFilesTest {
     assertEquals(expected, nsh.substring(start, nsh.indexOf("!macroend\n", start) + 10));
   }
 
+  @Test
+  void findHeldCallsTheFunctionForEachFileByRelativePath() throws Exception {
+    String nsh = generate();
+    int start = nsh.indexOf("!macro QCARET_FIND_HELD FUNC\n");
+    assertTrue(start >= 0, nsh);
+    String expected =
+        "!macro QCARET_FIND_HELD FUNC\n"
+            + held("$$mock.txt")
+            + held("lib\\qcaret.jar")
+            + held("qcaret.exe")
+            + held("runtime\\bin\\java.exe")
+            + "!macroend\n";
+    assertEquals(expected, nsh.substring(start, nsh.indexOf("!macroend\n", start) + 10));
+  }
+
   /** Runs {@code NsisFiles.java} on a small bundle tree and returns the include it writes. */
   private String generate() throws Exception {
     Path bundle = Files.createDirectory(temp.resolve("bundle"));
@@ -75,6 +90,10 @@ class NsisFilesTest {
     assertTrue(process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS), command.toString());
     assertEquals(0, process.exitValue(), Files.readString(log.toPath()));
     return Files.readString(out, StandardCharsets.UTF_8);
+  }
+
+  private static String held(String path) {
+    return "  Push \"" + path + "\"\n" + "  Call ${FUNC}\n";
   }
 
   private static String owned(String name) {

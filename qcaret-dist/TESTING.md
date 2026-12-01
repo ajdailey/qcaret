@@ -25,7 +25,7 @@ The module's other test classes and probes:
 | `MacCommandLineScriptTest` (POSIX) | `src/macos/qcaret` run against a stub `Contents/MacOS/QCaret` through an absolute link inside a linked folder, a relative link chain and directly runs the stub by its real path in the bundle with the arguments unchanged |
 | `VmOptionsTest` (Linux, macOS) | Compiles `vmoptions.c` with `src/test/c/vmoptions_probe.c` by the host `cc` under AddressSanitizer and UndefinedBehaviorSanitizer, and runs it on generated files: order, comments, blank lines, trimming, BOM, CRLF, UTF-8 to UTF-16, the three limits at and over each, invalid UTF-8 in an option and a comment, and each memory bound with 16 GiB and with unknown physical memory, with the exact reason text |
 | `LauncherScriptVmOptionsTest` (Linux) | `src/bin/qcaret` under `/bin/sh`, `dash` and `bash`, each where installed, against a stub `runtime/bin/java` printing `LC_ALL` and its arguments: both files and their order, `XDG_CONFIG_HOME` unset or relative, the portable markers, quotes, `$`, backquotes and backslashes passed as written, byte lengths under a UTF-8 `LC_ALL`, which reaches Java unchanged, the limits, an unreadable file, and the memory bounds against the host's `MemTotal`; a fault prints one line and Java does not run |
-| `NsisFilesTest` | Runs `src/build/NsisFiles.java` with the source launcher on a mock bundle tree and checks the `QCARET_OWNED_NAME` macro: one test per top-level entry, sorted by name, `$` written `$$`; and `QCARET_UNINSTALL_FILES`: a `Delete /REBOOTOK` per file, then an `RMDir /REBOOTOK` per folder, deepest first |
+| `NsisFilesTest` | Runs `src/build/NsisFiles.java` with the source launcher on a mock bundle tree and checks the `QCARET_OWNED_NAME` macro: one test per top-level entry, sorted by name, `$` written `$$`; `QCARET_FIND_HELD`: one call per file by relative path, sorted by name; and `QCARET_UNINSTALL_FILES`: a `Delete /REBOOTOK` per file, then an `RMDir /REBOOTOK` per folder, deepest first |
 | `CharsetProbe` | Run by the bundle's `java`; fails unless every encoding in `SmokeTest.ENCODINGS` is supported |
 | `LauncherProbe` | Run as `lib\qcaret.jar` under `qcaret.cmd` by `check-bundle.ps1`; writes `java.home`, the class path, the JVM options and the arguments, as the bundle's `CmdArguments` reads them, to the file `QCARET_PROBE_OUT` names |
 
@@ -102,18 +102,17 @@ runner:
   shortcut to that scope's desktop only.
 - Running QCaret: with `qcaret.exe` started from the folder, `setup /S` with
   the scope's switch and `uninstall.exe /S _?=<folder>` each exit 7 with the
-  message on standard error and change nothing. Once QCaret has stopped, a
-  silent uninstall removes the folder, shortcuts and keys and keeps
-  `%APPDATA%\QCaret`.
-- Held file: an all-users uninstall with `LICENSE` held open without delete
-  sharing removes the entry and Start menu shortcut and leaves the remaining
-  files and the folder in `PendingFileRenameOperations`, which the check then
-  restores.
+  message on standard error and change nothing.
+- Held file: with `LICENSE` held open (share Read), both exit 8 the same way.
+  Once QCaret has stopped and `LICENSE` is released, a silent uninstall
+  removes the folder, shortcuts and keys and keeps `%APPDATA%\QCaret`.
 - Side by side: the per-user install over a seeded `HKCU` `QCaret` key deletes
   that key; `HKLM` `QCaret` and `HKCU` `QCaret.User` hold their names and
   folders, and each uninstaller removes only its own folder and key.
 - Standard user: `/S /USER` with the caller's profile variables exits 3 and
   writes nothing; with its own it installs at medium integrity, unelevated;
+  `uninstall.exe /S _?=<folder>` with `LICENSE` held exits 8 with the message
+  and keeps `qcaret.exe`, the entry, the verb and the Start menu shortcut;
   `/S /MACHINE` exits 5 with the message on standard error and writes nothing
   to Program Files; the uninstall around a `qcaret.vmoptions` of its own keeps
   that file with no 10 s wait for the folder.

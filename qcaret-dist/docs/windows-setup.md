@@ -69,8 +69,21 @@ then all users (the current user for `/S`).
   setup again.`, or the `QCaret uninstall:` line, to standard error. An
   uninstaller started without `_?=<folder>` runs from a copy in `%TEMP%` and
   returns at once, so only `uninstall.exe /S _?=<folder>` returns the code.
-  The WinGet manifests map setup's exit 7 to `packageInUse`
-  ([WinGet](../../docs/distribution.md#winget)); a winget uninstall gets no code.
+  The WinGet manifests map setup's exit 7 to `packageInUse` and exit 8 to
+  `fileInUse` ([WinGet](../../docs/distribution.md#winget)); a winget
+  uninstall gets no code.
+- After the running check, `CloseHeld` checks the same folders, in every
+  scope, for a file another program holds open: `HeldFile` opens the file
+  through `CreateFileW` with full sharing and treats `ERROR_SHARING_VIOLATION`
+  as held. The uninstaller requests `DELETE` for each file it deletes
+  (`QCARET_FIND_HELD` in `files.nsh`); setup requests `GENERIC_WRITE` and
+  `DELETE` for each file it writes and, on an upgrade, every file under `lib\`
+  and `runtime\`. The prompt and Cancel are as for a running QCaret; a silent
+  run exits 8 and writes `QCaret setup: another program has <file> open in
+  <folder>. Close that program and run setup again.`, or the `QCaret
+  uninstall:` line. Without the check a silent run exits 0 and leaves the
+  file: NSIS skips a `File` it cannot write (silent default Ignore), and an
+  unelevated uninstaller cannot schedule a restart delete.
 - The directory page refuses a regular install into a folder holding
   `portable.txt` or `qcaret.conf`, which would run portable, and a portable
   copy into a folder holding `uninstall.exe`, under `$PROGRAMFILES64`,
@@ -102,16 +115,18 @@ then all users (the current user for `/S`).
   double-click and ShellExecute's `open` keep each type's handler. Explorer
   starts `qcaret.exe` once per selected file, and each launch hands its file to
   the running instance.
-- `NsisFiles.java` writes `files.nsh`: a `File` per bundle file and a
+- `NsisFiles.java` writes `files.nsh`: a `File` per bundle file, a
   `Delete /REBOOTOK` and `RMDir /REBOOTOK` per file and folder for the
-  uninstaller, sorted by name. The uninstaller removes exactly those,
+  uninstaller, and a `Push`/`Call` per file for the held-file check, sorted by
+  name. The uninstaller removes exactly those,
   `uninstall.exe`, the shortcuts and then the registry keys; the settings under
   `%APPDATA%\QCaret` stay. Deleting `uninstall.exe` and the install folder
   retries for up to 10 s, as shortcuts do; the folder retry stops at once when
   the folder holds an entry the install did not write, such as
-  `qcaret.vmoptions`, which stays. A file or folder still held after that is
-  deleted at the next restart (`PendingFileRenameOperations`, which needs an
-  elevated uninstaller; unverified for an unelevated per-user one). Run in
+  `qcaret.vmoptions`, which stays. A file held open after the held-file check,
+  or a held folder, which the check does not cover, is deleted at the next
+  restart (`PendingFileRenameOperations`, which needs an elevated uninstaller;
+  an unelevated one leaves it). Run in
   place (`_?=`), as setup runs the uninstaller of an install it replaces, the
   uninstaller leaves `uninstall.exe` and the folder to its caller.
 - The file properties carry the version, `QCaret` as company and the

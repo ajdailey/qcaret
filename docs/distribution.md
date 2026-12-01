@@ -140,7 +140,8 @@ keys, so winget finds an install made by setup or by winget. Machine scope
 carries `ElevationRequirement: elevationRequired`: silent `/MACHINE` from an
 unelevated caller exits 5 instead of asking for elevation. Every installer
 entry maps exit 7, setup refusing while QCaret runs from the folder, to
-`ExpectedReturnCodes` `packageInUse`. The locale manifest names Adam Dailey as publisher and Apache-2.0 as license;
+`ExpectedReturnCodes` `packageInUse`, and exit 8, setup refusing while another
+program holds a file it would change open, to `fileInUse`. The locale manifest names Adam Dailey as publisher and Apache-2.0 as license;
 `AppsAndFeaturesEntries` carry Publisher `QCaret`, the value setup writes.
 
 Job `test` runs on `windows-2025` and `windows-11-arm`:
