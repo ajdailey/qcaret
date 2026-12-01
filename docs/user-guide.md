@@ -1680,8 +1680,11 @@ On Windows `qcaret` is `qcaret.exe`, or `qcaret.cmd` where Windows blocks the
 `.exe`. `qcaret.exe` runs QCaret in its own process and exits with the statuses
 above; a batch file that runs it waits until QCaret closes, unless the launch
 hands its files to a running QCaret, and `start "" qcaret.exe` returns at once.
-`qcaret.cmd` exits 0 once Java starts. Both print `-h`, `-v` and error messages
-only when the output is redirected or piped, as in `qcaret.cmd -v | more`.
+`qcaret.exe` copied out of its folder shows `QCaret cannot find
+<folder>\lib\qcaret.jar.` and exits 1; run it from the QCaret folder or a
+shortcut to it. `qcaret.cmd` exits 0 once Java starts. Both print `-h`, `-v`
+and error messages only when the output is redirected or piped, as in
+`qcaret.cmd -v | more`.
 `qcaret.cmd` passes a file name dropped on it or typed after it as given,
 including `&`, `^`, `%` and `!`, and runs nothing in it, so dropping files on it
 is safe. A program that passes an unquoted `|`, `<` or `>` to `qcaret.cmd` has

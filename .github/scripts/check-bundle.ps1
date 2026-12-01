@@ -230,6 +230,36 @@ function Test-NoJava([string] $Exe, [string] $Machine, [string] $Name) {
   Write-Output "PASS: $Name qcaret.exe without Java showed [$texts]"
 }
 
+# A copy of $Exe alone in a folder, started with JAVA_HOME naming $JavaHome, shows a dialog naming
+# the missing lib\qcaret.jar and exits 1; with a lib\qcaret.jar that is no jar, a dialog that it
+# could not load it, exit 1.
+function Test-LoneExe([string] $Exe, [string] $JavaHome) {
+  $folder = Join-Path $work 'lone-exe'
+  New-Item -ItemType Directory -Path $folder -Force | Out-Null
+  Copy-Item -LiteralPath $Exe -Destination $folder
+  $lone = Join-Path $folder 'qcaret.exe'
+  $jar = Join-Path $folder 'lib\qcaret.jar'
+  $cases = @(
+    @{ Label = 'with no jar'; Want = "QCaret cannot find $jar." },
+    @{ Label = 'with a mock jar'; Want = "QCaret could not load $jar." })
+  $savedHome = $env:JAVA_HOME
+  try {
+    $env:JAVA_HOME = $JavaHome
+    foreach ($case in $cases) {
+      if ($case.Label -eq 'with a mock jar') {
+        New-Item -ItemType Directory -Path (Split-Path $jar) -Force | Out-Null
+        Set-Content -LiteralPath $jar -Value 'mock'
+      }
+      $dialog = Get-ExeDialog $lone $case.Want
+      if ($dialog.Texts.IndexOf($case.Want, [StringComparison]::OrdinalIgnoreCase) -lt 0) { throw "lone qcaret.exe $($case.Label) showed [$($dialog.Texts)], expected [$($case.Want)]" }
+      if (-not $dialog.Ended -or $dialog.ExitCode -ne 1) { throw "lone qcaret.exe $($case.Label) ended $($dialog.Ended), exit $($dialog.ExitCode) after its dialog closed" }
+      Write-Output "PASS: lone qcaret.exe $($case.Label) and Java in JAVA_HOME showed [$($dialog.Texts)] and exited 1"
+    }
+  } finally {
+    $env:JAVA_HOME = $savedHome
+  }
+}
+
 # Starts qcaret.cmd on the mock text file and checks the javaw.exe child of its cmd.exe: its image
 # must be $Javaw with PE machine $env:EXPECTED_MACHINE and --enable-native-access=ALL-UNNAMED on
 # its command line. Its log must show the main window and every grammar read. A second launch
@@ -908,6 +938,7 @@ $handed = Join-Path $work 'handed.txt'
 Set-Content -Path $handed -Value 'mock line'
 Test-Exe (Join-Path $bundle 'qcaret.exe') (Join-Path $bundle 'runtime') $env:EXPECTED_MACHINE 'bundle'
 Test-NoJava (Join-Path $bundle 'qcaret.exe') $env:EXPECTED_MACHINE 'bundle'
+Test-LoneExe (Join-Path $bundle 'qcaret.exe') (Join-Path $bundle 'runtime')
 Test-CmdLauncher (Join-Path $bundle 'qcaret.cmd') (Join-Path $bundle 'runtime\bin\javaw.exe') 'bundle-cmd'
 
 $jdk = (Resolve-Path $env:JAVA_HOME).Path
