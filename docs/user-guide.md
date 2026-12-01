@@ -52,8 +52,10 @@ package repository, which the system's updates then keep current. On macOS,
 release candidates. The commands are under Installing in the README at
 `github.com/ajdailey/qcaret`.
 
-Running a newer setup or package upgrades QCaret in place. On Windows,
-Installed apps lists an install for all users as QCaret and one for you only
+Running a newer setup or package upgrades QCaret in place. On Windows, setup
+and the uninstaller ask you to close QCaret when it is running from the install
+folder: close every QCaret window and click Retry, or click Cancel to leave
+QCaret as it is. Installed apps lists an install for all users as QCaret and one for you only
 as QCaret (current user); each uninstalls only itself. Uninstalling keeps
 your settings, and an upgrade of a portable copy keeps the settings in its
 folder. Installing QCaret does not set it as the default program for any file

@@ -21,6 +21,40 @@ class NsisFilesTest {
 
   @Test
   void ownedNameMatchesEachTopLevelEntryOnce() throws Exception {
+    String nsh = generate();
+    int start = nsh.indexOf("!macro QCARET_OWNED_NAME\n");
+    assertTrue(start >= 0, nsh);
+    String expected =
+        "!macro QCARET_OWNED_NAME\n"
+            + "  StrCpy $R1 0\n"
+            + owned("$$mock.txt")
+            + owned("lib")
+            + owned("qcaret.exe")
+            + owned("runtime")
+            + "!macroend\n";
+    assertEquals(expected, nsh.substring(start));
+  }
+
+  @Test
+  void uninstallListDeletesEachFileThenEachFolderDeepestFirstWithRebootFallback() throws Exception {
+    String nsh = generate();
+    int start = nsh.indexOf("!macro QCARET_UNINSTALL_FILES\n");
+    assertTrue(start >= 0, nsh);
+    String expected =
+        "!macro QCARET_UNINSTALL_FILES\n"
+            + "  Delete /REBOOTOK \"$INSTDIR\\$$mock.txt\"\n"
+            + "  Delete /REBOOTOK \"$INSTDIR\\lib\\qcaret.jar\"\n"
+            + "  Delete /REBOOTOK \"$INSTDIR\\qcaret.exe\"\n"
+            + "  Delete /REBOOTOK \"$INSTDIR\\runtime\\bin\\java.exe\"\n"
+            + "  RMDir /REBOOTOK \"$INSTDIR\\runtime\\bin\"\n"
+            + "  RMDir /REBOOTOK \"$INSTDIR\\runtime\"\n"
+            + "  RMDir /REBOOTOK \"$INSTDIR\\lib\"\n"
+            + "!macroend\n";
+    assertEquals(expected, nsh.substring(start, nsh.indexOf("!macroend\n", start) + 10));
+  }
+
+  /** Runs {@code NsisFiles.java} on a small bundle tree and returns the include it writes. */
+  private String generate() throws Exception {
     Path bundle = Files.createDirectory(temp.resolve("bundle"));
     Files.createDirectories(bundle.resolve("runtime").resolve("bin"));
     Files.writeString(bundle.resolve("runtime").resolve("bin").resolve("java.exe"), "mock");
@@ -40,19 +74,7 @@ class NsisFilesTest {
         new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log).start();
     assertTrue(process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS), command.toString());
     assertEquals(0, process.exitValue(), Files.readString(log.toPath()));
-
-    String nsh = Files.readString(out, StandardCharsets.UTF_8);
-    int start = nsh.indexOf("!macro QCARET_OWNED_NAME\n");
-    assertTrue(start >= 0, nsh);
-    String expected =
-        "!macro QCARET_OWNED_NAME\n"
-            + "  StrCpy $R1 0\n"
-            + owned("$$mock.txt")
-            + owned("lib")
-            + owned("qcaret.exe")
-            + owned("runtime")
-            + "!macroend\n";
-    assertEquals(expected, nsh.substring(start));
+    return Files.readString(out, StandardCharsets.UTF_8);
   }
 
   private static String owned(String name) {

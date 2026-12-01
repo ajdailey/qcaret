@@ -154,7 +154,10 @@ refused, 3 for the current user when Windows gives the account no
 the code page. `/MACHINE` needs an elevated caller, such as an administrator command
 prompt; otherwise setup exits 5 and writes the reason to standard error,
 without a UAC prompt. `"<folder>\uninstall.exe" /S` uninstalls silently, with
-the same rule for an all-users install.
+the same rule for an all-users install. While QCaret runs from the folder,
+setup and the uninstaller change nothing: silent, they exit 7 with the reason
+on standard error; `uninstall.exe` returns the code only when run as
+`"<folder>\uninstall.exe" /S _?=<folder>`.
 
 Package versions replace `-` with `~`, so `0.2.0-rc1` is `0.2.0~rc1` and sorts
 before `0.2.0`.
