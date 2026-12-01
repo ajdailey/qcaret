@@ -18,8 +18,8 @@
 # qcaret.exe hands the name to a running instance. A batch file calls qcaret.cmd: its echo state
 # holds and its pipe ends while QCaret runs. The CJK name typed after each launcher under the OEM
 # console code page is recorded. For the zip only: qcaret.exe copied to a folder outside the ANSI
-# code page with no short name must load qcaret.jar; what Java starts there is recorded. The
-# universal zip, which has no runtime and no qcaret.exe, then runs the qcaret.cmd launch check
+# code page with no short name must show a dialog naming the folder, write it to a redirected
+# stderr and exit 1; what Java does there is recorded. The universal zip, which has no runtime and no qcaret.exe, then runs the qcaret.cmd launch check
 # with $env:JAVA_HOME.
 $ErrorActionPreference = 'Stop'
 
@@ -707,10 +707,10 @@ function Measure-Window([string] $Exe, [string[]] $Arguments, [string] $Name) {
 
 # The bundle copied to C:\gate\<CJK>\qcaret. First, with the folder's 8.3 short name, javaw.exe
 # runs the jar with the runtime and jar both named by their short paths. Then, with the short names
-# on that path removed so no form of it is in the ANSI code page: the runtime's java.exe -version
-# and qcaret.exe -v and a window start with the runtime in the folder, then the same through
-# JAVA_HOME naming $Bundle's runtime with the copy's runtime moved aside. qcaret.exe must print its
-# version from the folder; the rest is recorded.
+# on that path removed so no form of it is in the ANSI code page, the runtime's java.exe -version
+# is recorded, and qcaret.exe started with the runtime in the folder, then with the runtime moved
+# aside, JAVA_HOME naming $Bundle's runtime and stderr redirected, must show the dialog naming the
+# folder and exit 1 once it closes; the redirected stderr must hold the message as UTF-8.
 function Test-NonAnsiFolder([string] $Bundle) {
   $gate = 'C:\gate'
   $tree = Join-Path $gate "$([char]0x65E5)$([char]0x672C)\qcaret"
@@ -733,31 +733,32 @@ function Test-NonAnsiFolder([string] $Bundle) {
     Write-Output "MEASURED: java.exe -version from the runtime in $tree exited $LASTEXITCODE`n$($java -join "`n")"
     # The step's exit status is the last native command's.
     $global:LASTEXITCODE = 0
-    $v = Invoke-ExeVersion $exe 'non-ansi-runtime'
-    Write-Output "MEASURED: qcaret.exe -v with the runtime in $tree ended $($v.Ended), exit $($v.ExitCode), stdout [$($v.Stdout)], stderr [$($v.Stderr)], windows [$($v.Windows)]"
-    if ($v.Stdout -ceq "qcaret $version") { Measure-Window $exe @() 'non-ansi-runtime' }
+    $want = "$tree holds characters that Windows cannot represent in the system code page, and QCaret cannot start from such a folder. Move QCaret to a folder without those characters."
+    $dialog = Get-ExeDialog $exe $want
+    if ($dialog.Texts.IndexOf($want, [StringComparison]::OrdinalIgnoreCase) -lt 0) { throw "qcaret.exe with the runtime in $tree showed [$($dialog.Texts)], expected [$want]" }
+    if (-not $dialog.Ended -or $dialog.ExitCode -ne 1) { throw "qcaret.exe with the runtime in $tree ended $($dialog.Ended), exit $($dialog.ExitCode) after its dialog closed" }
 
     Move-Item -LiteralPath $runtime -Destination (Join-Path $tree 'runtime-aside')
+    $err = Join-Path $work 'non-ansi.err'
     $savedHome = $env:JAVA_HOME
     $env:JAVA_HOME = Join-Path $Bundle 'runtime'
-    try {
-      $v = Invoke-ExeVersion $exe 'non-ansi'
-      Write-Output "MEASURED: qcaret.exe -v in $tree with JAVA_HOME ended $($v.Ended), exit $($v.ExitCode), stdout [$($v.Stdout)], stderr [$($v.Stderr)], windows [$($v.Windows)]"
-      if ($v.Stdout -cne "qcaret $version") { throw "qcaret.exe in $tree printed [$($v.Stdout)] [$($v.Stderr)], expected qcaret $version" }
-      Measure-Window $exe @() 'non-ansi'
-    } finally {
-      $env:JAVA_HOME = $savedHome
-    }
-    Write-Output "PASS: qcaret.exe in $tree, which has no short name, loaded qcaret.jar and printed qcaret $version"
+    try { $dialog = Get-ExeDialog $exe $want $err }
+    finally { $env:JAVA_HOME = $savedHome }
+    $stderr = [IO.File]::ReadAllText($err, [Text.Encoding]::UTF8).Trim()
+    if ($dialog.Texts.IndexOf($want, [StringComparison]::OrdinalIgnoreCase) -lt 0) { throw "qcaret.exe in $tree with JAVA_HOME showed [$($dialog.Texts)], expected [$want]" }
+    if (-not $dialog.Ended -or $dialog.ExitCode -ne 1) { throw "qcaret.exe in $tree with JAVA_HOME ended $($dialog.Ended), exit $($dialog.ExitCode) after its dialog closed" }
+    if ($stderr -ne $want) { throw "qcaret.exe in $tree wrote [$stderr] to stderr, expected [$want]" }
+    Write-Output "PASS: qcaret.exe in $tree, which has no short name, showed [$want] with the runtime in the folder and through JAVA_HOME, wrote it to stderr and exited 1"
   } finally {
     Remove-Item -LiteralPath $gate -Recurse -Force -ErrorAction SilentlyContinue
   }
 }
 
-# Starts $Exe with no arguments and returns the text of its windows once they hold $Want, waiting
-# up to 30 s. Closes the dialog and returns its exit code, or kills the process when it stays.
-function Get-ExeDialog([string] $Exe, [string] $Want) {
-  $process = Start-Process -FilePath $Exe -PassThru
+# Starts $Exe with no arguments, standard error redirected to $ErrFile when given, and returns
+# the text of its windows once they hold $Want, waiting up to 30 s. Closes the dialog and returns
+# its exit code, or kills the process when it stays.
+function Get-ExeDialog([string] $Exe, [string] $Want, [string] $ErrFile) {
+  $process = if ($ErrFile) { Start-Process -FilePath $Exe -RedirectStandardError $ErrFile -PassThru } else { Start-Process -FilePath $Exe -PassThru }
   $null = $process.Handle
   $texts = ''
   try {

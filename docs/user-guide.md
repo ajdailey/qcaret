@@ -1770,7 +1770,9 @@ with Java's own message.
   folder with a Japanese user name on an English system. Java 21 does not
   start its runtime from such a folder or load QCaret's native libraries from
   it, with or without the folder's 8.3 short name. Setup refuses such a
-  folder; install QCaret in a folder whose path the code page can represent.
+  folder, and `qcaret.exe` started from one, such as an unpacked zip, shows a
+  message naming the folder and exits. Install or unpack QCaret in a folder
+  whose path the code page can represent.
 - On Windows a folder above the folder of an open file cannot be renamed
   outside QCaret while QCaret runs: Windows reports it in use. Rename it from
   the Workspace Browser, or close the file first.
