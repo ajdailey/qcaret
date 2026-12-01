@@ -136,7 +136,10 @@ install as QCaret (current user). Uninstalling removes them and keeps the
 settings in `%APPDATA%\QCaret`.
 Running setup again upgrades in place, release candidates included; over a
 portable folder it keeps `portable.txt` and the settings. A regular install
-refuses a folder holding `portable.txt` or `qcaret.conf`. Setup starts without
+refuses a folder holding `portable.txt` or `qcaret.conf`. Every choice refuses
+a folder whose path holds characters outside the Windows code page for
+non-Unicode programs, such as a profile folder with a Japanese user name on an
+English system, because QCaret cannot start from it. Setup starts without
 administrator rights, and per-user and portable installs never ask for them.
 The finish page starts QCaret as the signed-in user, without administrator
 rights. The pages are shown in the [user guide](docs/user-guide.md#installing).
@@ -146,8 +149,9 @@ for the desktop shortcut (ignored for portable), `/NOEXPLORERMENU` to leave out
 Edit in QCaret, and `/D=<folder>` last and unquoted. `/S` alone installs for
 the current user, or upgrades the all-users install when the caller is
 elevated and one exists. It never starts QCaret. It exits 2 when the folder is
-refused, and 3 for the current user when Windows gives the account no
-`%LOCALAPPDATA%`. `/MACHINE` needs an elevated caller, such as an administrator command
+refused, 3 for the current user when Windows gives the account no
+`%LOCALAPPDATA%`, and 6 with the reason on standard error for a folder outside
+the code page. `/MACHINE` needs an elevated caller, such as an administrator command
 prompt; otherwise setup exits 5 and writes the reason to standard error,
 without a UAC prompt. `"<folder>\uninstall.exe" /S` uninstalls silently, with
 the same rule for an all-users install.

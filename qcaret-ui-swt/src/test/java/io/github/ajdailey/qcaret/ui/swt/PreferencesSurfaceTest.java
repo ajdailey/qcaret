@@ -573,6 +573,22 @@ class PreferencesSurfaceTest {
     again.shell().dispose();
   }
 
+  // A GTK 4 TabFolder can report a wrapping label's one-line width as its own, which opened
+  // QLogg's Preferences over 1024 px wide. The work area clamps the shell, so the preferred width
+  // is checked too.
+  @Test
+  void preferencesOpensNarrowerThan1024() {
+    PreferencesDialog dialog = dialog();
+    int preferred = dialog.shell().computeSize(SWT.DEFAULT, SWT.DEFAULT).x;
+    assertTrue(preferred < 1024, "preferred width " + preferred);
+    assertTrue(dialog.shell().getSize().x < 1024, "width " + dialog.shell().getSize().x);
+    for (int i = 0; i < dialog.folder().count(); i++) {
+      int page = dialog.folder().page(i).computeSize(SWT.DEFAULT, SWT.DEFAULT).x;
+      assertTrue(page < 1024, "page " + i + " width " + page);
+    }
+    dialog.shell().dispose();
+  }
+
   @Test
   void screenshotsWhenAsked() {
     String dir = System.getProperty("qcaret.screenshots");
