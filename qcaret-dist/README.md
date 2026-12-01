@@ -116,132 +116,12 @@ widths and the background colors for `qcaret.nsi`.
 
 ### Windows setup
 
-`qcaret.nsi` builds an `amd64-unicode` installer for both Windows targets; on
-arm64 it runs under x64 emulation and installs the arm64 runtime.
-
-Setup and its uninstaller run unelevated (`RequestExecutionLevel user`,
-manifest `asInvoker`); per-user and portable installs never raise UAC. When
-setup is not elevated, Next on the type page with All users selected starts
-setup again through `ExecShell` with the `runas` verb, which raises UAC, and
-exits. The new instance gets `/MACHINE /ELEVATED`, plus `/DESKTOP`,
-`/NOEXPLORERMENU` and `/D=<folder>` when given or chosen, and `/ELEVATED`
-skips the welcome, license and type pages: it opens on the components page
-with Back disabled. A declined prompt keeps the type page and says so.
-`ExecShell` is stock NSIS, so setup needs no UAC plugin. An all-users
-uninstaller started unelevated starts `uninstall.exe` again the same way.
-A silent all-users install (`/MACHINE`) or uninstall from an unelevated
-caller exits 5 and writes the reason to standard error (the inherited
-handle, else the calling console). Without elevation the default choice is an existing
-per-user install, then an existing all-users one (not for `/S`), then the
-current user; elevated, an existing all-users install, then a per-user one,
-then all users (the current user for `/S`).
-
-| Choice | Folder | Writes |
-|---|---|---|
-| All users (`/MACHINE`) | `$PROGRAMFILES64\QCaret` | `uninstall.exe`; `HKLM` Installed apps entry `...\Uninstall\QCaret`, DisplayName "QCaret" (`DisplayIcon` `qcaret.exe`, publisher, version, size), Start menu `QCaret.lnk` for all users, `QCaret.File` ProgID listed in the `OpenWithProgids` of each extension `register-associations.cmd` lists, `Applications\qcaret.exe`, and the Explorer menu verb |
-| Current user (`/USER`) | `$LOCALAPPDATA\Programs\QCaret` | The same under `HKCU` and the user's Start menu, except the Installed apps entry: `...\Uninstall\QCaret.User`, DisplayName "QCaret (current user)" (the `UserEntryName` string) |
-| Portable (`/PORTABLE`) | `$DOCUMENTS\QCaret` by default | `portable.txt`, the archives' marker, unless one exists; nothing else |
-
-- The license page shows `LICENSE` (Apache-2.0) with a Next button and asks
-  for no acceptance; the line above the text reads "Press Page Down to see the
-  rest of the license."
-- The finish page has Run QCaret, checked, and Create a desktop shortcut,
-  unchecked and hidden for portable; `/DESKTOP` selects the shortcut in a
-  silent install. The shortcut goes on the common desktop for all users and on
-  the user's desktop for the current user. Setup never removes one; the
-  uninstaller does, retrying each shortcut for up to 10 s while another
-  process holds it open. Run QCaret executes `explorer.exe <folder>\qcaret.exe`:
-  Explorer hands the file to the running shell, which starts it with the
-  signed-in user's unelevated token, so an all-users install started as
-  administrator does not run QCaret elevated. A silent install starts nothing.
-- An existing install sets the default folder and the default choice. A
-  regular install in another folder of the same scope is uninstalled first.
-  Each scope reads only its own key (`UNINSTKEY`, `USER_UNINSTKEY`), and so
-  does the uninstaller, which takes its scope from whether `HKLM` `QCaret`
-  names its folder. Windows merges two Installed apps entries with the same
-  key name, DisplayName and version into one, which then runs only the
-  all-users uninstaller. A per-user install also reads the `HKCU` `QCaret` key
-  that earlier versions wrote, and deletes it.
-- A per-user install needs `$LOCALAPPDATA`, which NSIS reads from the shell
-  and which is empty when the profile variables name another user's profile.
-  The type page refuses For me only
-  with a message; silent setup exits 3 and writes the reason to standard
-  error. `/D` does not lift the refusal.
-- When `lib\qcaret.jar` exists, setup deletes `lib\` and `runtime\` before
-  copying, so an upgrade leaves no file of the older version. Settings,
-  `logs\`, `portable.txt` and `qcaret.conf` in a portable folder stay.
-- Before changing anything, setup checks the install folder and the folder of
-  an install it replaces, and the uninstaller its own folder, for a running
-  QCaret (`IsRunning`): opening `qcaret.exe` or `runtime\bin\server\jvm.dll` for
-  write fails with `ERROR_SHARING_VIOLATION` while a process has it loaded,
-  whatever the sharing mode, so either launcher counts and a scanner's handle
-  does not. `CloseRunning` then asks the user to close QCaret, with Retry and
-  Cancel; Cancel exits 1 and changes nothing. A silent run exits 7 instead and
-  writes `QCaret setup: QCaret is running from <folder>. Close QCaret and run
-  setup again.`, or the `QCaret uninstall:` line, to standard error. An
-  uninstaller started without `_?=<folder>` runs from a copy in `%TEMP%` and
-  returns at once, so only `uninstall.exe /S _?=<folder>` returns the code.
-  The WinGet manifests map setup's exit 7 to `packageInUse`
-  ([docs/ci.md](../docs/ci.md)); a winget uninstall gets no code.
-- The directory page refuses a regular install into a folder holding
-  `portable.txt` or `qcaret.conf`, which would run portable, and a portable
-  copy into a folder holding `uninstall.exe`, under `$PROGRAMFILES64`,
-  `$PROGRAMFILES32` or `$WINDIR`, or one it cannot write. Silent setup exits 2
-  instead.
-- `CheckCodePage` refuses, for every choice, a folder whose path does not
-  convert to the system ANSI code page: `WideCharToMultiByte(CP_ACP,
-  WC_NO_BEST_FIT_CHARS)` through the `System` plugin fails or sets the
-  used-default flag. Java 21 and SWT cannot start from such a folder (the
-  `qcaret.exe` row under [Launchers](#launchers)). Under ANSI code page 65001
-  every path passes. The check runs before anything is written: Next on the
-  directory page shows a message suggesting all users or another folder, also
-  for the per-user default under a profile folder with such a name; silent
-  setup exits 6 and writes the reason to standard error.
-- `qcaret.nsi` repeats the extension list of `register-associations.cmd`;
-  `check-installer.ps1` reads the `.cmd` list and fails on an extension setup
-  did not register. Neither list holds `.bat` or `.cmd`: with `QCaret.File` in
-  their `OpenWithProgids`, ShellExecute fails to run a batch file (measured on
-  both Windows CI runners).
-- The components page holds one choice, "Add to Explorer right-click menu"
-  (the `ExplorerMenu` string), checked; portable skips the page, and
-  `/NOEXPLORERMENU` clears it in a silent install. It writes the static verb
-  `Software\Classes\*\shell\QCaret.Edit` (`MUIVerb` "Edit in QCaret", `Icon`
-  `"<folder>\qcaret.exe",0`, `command` `"<folder>\qcaret.exe" "%1"`). Every
-  regular install deletes the key before the section runs, so clearing the
-  choice on an upgrade removes it, and the uninstaller always deletes it.
-  Either then deletes `*\shell` and `*` when they hold no value or subkey
-  (`DeleteRegKey /ifempty`). A verb under `*` is no type's default verb, so
-  double-click and ShellExecute's `open` keep each type's handler. Explorer
-  starts `qcaret.exe` once per selected file, and each launch hands its file to
-  the running instance.
-- `NsisFiles.java` writes `files.nsh`: a `File` per bundle file and a
-  `Delete /REBOOTOK` and `RMDir /REBOOTOK` per file and folder for the
-  uninstaller, sorted by name. The uninstaller removes exactly those,
-  `uninstall.exe`, the shortcuts and then the registry keys; the settings under
-  `%APPDATA%\QCaret` stay. Deleting `uninstall.exe` and the install folder
-  retries for up to 10 s, as shortcuts do; the folder retry stops at once when
-  the folder holds an entry the install did not write, such as
-  `qcaret.vmoptions`, which stays. A file or folder still held after that is
-  deleted at the next restart (`PendingFileRenameOperations`, which needs an
-  elevated uninstaller; unverified for an unelevated per-user one). Run in
-  place (`_?=`), as setup runs the uninstaller of an install it replaces, the
-  uninstaller leaves `uninstall.exe` and the folder to its caller.
-- The file properties carry the version, `QCaret` as company and the
-  copyright. The installer and uninstaller use `qcaret.ico`.
-- Bitmaps: setup is DPI-aware (`ManifestDPIAware`), so the image controls
-  grow with the display scale, and MUI stretches its 100% bitmap to fit, which
-  blurs it. `SetWelcomeArt` and `SetHeaderArt` (`SCALED_ART`), called from the
-  welcome and finish show functions and from `HeaderArtGuiInit` (setup's and
-  the uninstaller's GUI init), replace it with the scale whose bitmap width is
-  nearest the control's client width, a tie taking the larger, extracted to
-  `$PLUGINSDIR` and loaded at its own size. `SS_CENTERIMAGE` and the bitmap's
-  background color on the control center a smaller or clip a larger bitmap
-  without resizing the control.
-- Signing: with `-Dqcaret.sign=<cmd>`, dist.xml passes the command as
-  `-DSIGN_UNINSTALLER` and `-DSIGN_INSTALLER`, which turn on
-  `!uninstfinalize` and `!finalize`: makensis runs it on the uninstaller
-  before storing it in the setup, then on the finished setup. Without the
-  property neither is defined and the setup is unsigned.
+`qcaret.nsi` builds one setup for both Windows targets, with three choices:
+all users (`/MACHINE`, `$PROGRAMFILES64\QCaret`, `HKLM`), the current user
+(`/USER`, `$LOCALAPPDATA\Programs\QCaret`, `HKCU`) and portable (`/PORTABLE`,
+`portable.txt` only). Elevation, upgrades, refusals and exit codes, the
+Explorer verb, uninstall and the bitmaps are in [Windows
+setup](docs/windows-setup.md).
 
 ### Linux packages
 
@@ -285,7 +165,7 @@ file and link records and the volume icon flags; `UdifTest` the `koly` fields
 and checksums and the chunk table, with a zlib and a raw chunk inflated or
 compared against the device; `DmgImageTest` that the same tree, listed in any
 order, gives the same bytes. `HfsReader` is their parser. On macOS CI,
-`check-dmg.sh` checks the mounted image ([CI bundle check](#ci-bundle-check)).
+`check-dmg.sh` checks the mounted image ([CI bundle check](TESTING.md#ci-bundle-check)).
 
 ## Reproducible output
 
@@ -360,131 +240,17 @@ drops out of the report without an error. Running the profile is in
 
 | Launcher | Behavior |
 |---|---|
-| `bin/qcaret` (POSIX sh) | Java from `<home>/runtime`, else `$JAVA_HOME`, else `PATH`; `--enable-native-access=ALL-UNNAMED`, `-XX:MaxRAMPercentage=50`, plus `-XstartOnFirstThread` on Darwin, elsewhere the [JVM options file](#jvm-options-file). Follows `$0` symlinks with plain `readlink`. `--gtk4` before `--` exports `SWT_GTK4=1` and is dropped; after `--` it is a file name. Runs only `uname` and `readlink` besides Java |
-| `qcaret.exe` (C, GUI subsystem) | Runs Java in its own process through `jvm.dll` ([below](#qcaretexe)) |
-| `qcaret.cmd` (cmd.exe) | Runs `lib\qcaret.jar` with `javaw.exe` ([below](#qcaretcmd)) |
+| `bin/qcaret` (POSIX sh) | Java from `<home>/runtime`, else `$JAVA_HOME`, else `PATH`; `--enable-native-access=ALL-UNNAMED`, `-XX:MaxRAMPercentage=50`, plus `-XstartOnFirstThread` on Darwin, elsewhere the [JVM options file](docs/launchers.md#jvm-options-file). Follows `$0` symlinks with plain `readlink`. `--gtk4` before `--` exports `SWT_GTK4=1` and is dropped; after `--` it is a file name. Runs only `uname` and `readlink` besides Java |
+| `qcaret.exe` (C, GUI subsystem) | Runs Java in its own process through `jvm.dll` ([qcaret.exe](docs/launchers.md#qcaretexe)) |
+| `qcaret.cmd` (cmd.exe) | Runs `lib\qcaret.jar` with `javaw.exe` ([qcaret.cmd](docs/launchers.md#qcaretcmd)) |
 | `QCaret.app/Contents/MacOS/QCaret` | The `jpackageapplauncher` binary from the target JDK's `jdk.jpackage` module. It reads `Contents/app/QCaret.cfg` and starts `Contents/runtime` with `-XstartOnFirstThread`, `--enable-native-access=ALL-UNNAMED` and `-XX:MaxRAMPercentage=50`; the layout copies jpackage's |
 | `QCaret.app/Contents/Resources/bin/qcaret` (POSIX sh, from `src/macos/qcaret`) | Follows `$0` symlinks with plain `readlink`, then `exec`s `Contents/MacOS/QCaret` by its path in the bundle, so a process started through a link (the Homebrew cask's `qcaret`) keeps the bundle's identity and preferences domain; a launcher started through a symlink has neither. Same bytes in both macOS bundles |
 
 `qcaret.cmd` and `java -jar` do not start from an install path holding `;`,
 which splits the class path.
 
-### qcaret.exe
-
-`src/windows/launcher/qcaret.c` is compiled once per Windows target by the
-pinned llvm-mingw (`dist.xml` target `exe`) and ships in that target's portable
-zip and setup. `qcaret.rc` adds the icon, the version resource and
-`qcaret.manifest` (`asInvoker`, the DPI awareness of Temurin's `javaw.exe`);
-`jni.h` comes from the build JDK and `jni_md.h` from the launcher source.
-
-- Java: `jvm.dll` of the first Java 21 or later of the exe's architecture in
-  `runtime`, `%JAVA_HOME%`, then each `%PATH%` folder holding `javaw.exe`. A
-  `jvm.dll` of another architecture fails to load, and
-  `JNI_GetDefaultJavaVMInitArgs` rejects `JNI_VERSION_21` below Java 21.
-  Task Manager shows `qcaret.exe` with QCaret's icon and description.
-- JVM options: `--enable-native-access=ALL-UNNAMED`, `-XX:MaxRAMPercentage=50`
-  and `-Djava.class.path=<system directory>\qcaret-none.jar`, a missing file,
-  so the application class loader never searches the current directory; then
-  the [JVM options file](#jvm-options-file).
-- Class loading: the bootstrap's `Main` loads through a `URLClassLoader` over
-  `lib\qcaret.jar`, whose path reaches Java as UTF-16 with no 8.3 form; its
-  parent is the platform class loader, and it is the thread's context class
-  loader. `main` runs on the first thread. The exit status is Java's, or 1
-  when `main` throws.
-- Arguments: the C runtime's split of `GetCommandLineW`, passed as Java
-  strings with no ANSI step and no wildcard expansion.
-- Folder check: before it reads `qcaret.vmoptions` or looks for Java,
-  `qcaret.exe` refuses a folder whose path does not convert to the system ANSI
-  code page (`WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS)` sets the
-  used-default flag; ANSI code page 65001 passes). It shows `<folder> holds
-  characters that Windows cannot represent in the system code page, and QCaret
-  cannot start from such a folder. Move QCaret to a folder without those
-  characters.`, writes the same line in UTF-8 to a redirected standard error,
-  and exits 1. The text matches setup's `CheckCodePage`. Java 21 converts its
-  paths to that code page: with `runtime` in the folder HotSpot exits with
-  `Failed setting boot class path.`, and with Java elsewhere SWT's
-  `System.load` fails on the path with `?`. 8.3 short names do not help:
-  `javaw.exe -jar` through them stops with `A JNI error has occurred`, as CI's
-  bundle check records.
-- Errors, each a dialog and exit 1: no Java (`QCaret needs an <x64|ARM64> Java
-  21 or later. None was found in the runtime folder beside qcaret.exe, in
-  JAVA_HOME or on PATH.`), a missing jar (`QCaret cannot find <jar>.`) and a
-  jar the bootstrap's `main` does not load from (`QCaret could not load
-  <jar>.`), each naming the full path.
-- A batch file that runs `qcaret.exe` waits until QCaret exits, unless the
-  launch hands its files to a running instance; `start ""` returns at once.
-
-### qcaret.cmd
-
-`qcaret.cmd` runs `lib\qcaret.jar` with `runtime\bin\javaw.exe`, else
-`%JAVA_HOME%\bin\javaw.exe`, else `javaw.exe` on `PATH`, with no version or
-64-bit check, and with `--enable-native-access=ALL-UNNAMED` and
-`-XX:MaxRAMPercentage=50`. Without Java it prints a message, pauses and exits
-1.
-
-- Arguments: started as `cmd.exe /c ""<qcaret.cmd>" ..."` (Explorer, a
-  shortcut, PowerShell, another program), it takes the arguments from
-  `%cmdcmdline%` as the caller wrote them and ends that cmd.exe with `exit`,
-  so a command after an unquoted `&` never runs. From a command prompt or a
-  batch file it reads `%*` back from an echoed `rem` line through a file in
-  `%TEMP%`; where that fails, as under `cmd /q`, it prints `qcaret.cmd could
-  not read its arguments through "<file>".` and exits 1. The calling cmd.exe
-  acts on an unquoted `|`, `<` or `>` before the script runs; no file name
-  holds one.
-- Hand-over: the script sets `QCARET_CMDLINE` to the argument text through
-  delayed expansion, which follows parsing, and starts Java with
-  `-Dqcaret.launcher=cmd` and no arguments; the bootstrap splits the variable
-  by the C runtime rules ([qcaret-bootstrap](../qcaret-bootstrap/README.md)).
-  Java reads the environment in UTF-16, so a name outside the ANSI code page
-  arrives intact and the Java launcher expands no wildcard. At a prompt the
-  read-back uses the console code page
-  ([Names outside the ANSI code page](#names-outside-the-ansi-code-page)).
-- Echo: every line starts with `@`, so a calling batch keeps its echo state,
-  and the prompt path restores echo on after its read-back.
-- Console: `start "" /b` returns at once and gives Java the console's output:
-  `-v`, `-h` and errors print when it is redirected or piped, and not in an
-  interactive console, as with `qcaret.exe`. Once its window opens QCaret
-  closes both handles (`CmdStreams`), so a caller reading a pipe reaches its
-  end while QCaret runs. A double-clicked `qcaret.cmd` leaves no console open.
-
-### JVM options file
-
-`qcaret.exe` and, outside Darwin, `bin/qcaret` append the options of
-`qcaret.vmoptions` to their own. File locations, format and bounds are in the
-user guide's [JVM options file](../docs/user-guide.md#jvm-options-file).
-
-| | `qcaret.exe` | `bin/qcaret` |
-|---|---|---|
-| Files | `<exe folder>\qcaret.vmoptions` | `<home>/qcaret.vmoptions`, then `${XDG_CONFIG_HOME:-$HOME/.config}/qcaret/qcaret.vmoptions` (an `XDG_CONFIG_HOME` that is not absolute takes the default), skipped when `portable.txt` or `qcaret.conf` is in `<home>` or `<home>/bin`, as `SettingsLocation` marks portable mode |
-| Parser | `vmoptions_parse` and `vmoptions_check` in `src/windows/launcher/vmoptions.c`, plain C11 with no Windows header; `read_vmoptions` in `qcaret.c` reads the file with `CreateFileW` and converts each option to the ANSI code page, in which HotSpot reads an option string (`WC_NO_BEST_FIT_CHARS`; a character outside it refuses the line) | Shell functions `read_vmoptions` and `vmoptions_memory`, builtins only; lengths are bytes under `LC_ALL=C`, which the script restores before Java starts; UTF-8 is not validated and an option passes as its bytes |
-| Physical memory | `GlobalMemoryStatusEx` `ullTotalPhys` | `MemTotal` in `/proc/meminfo` |
-| Fault | Dialog `QCaret cannot read <file>[, line <n>]: <reason>.`, exit 1, Java not loaded | The same text on stderr, exit 1, Java not started |
-| Option Java rejects | `JNI_CreateJavaVM` fails: dialog `QCaret could not start Java with the options in <file>.`, exit 1 | Java's message and exit status |
-
-The options are passed to `JNI_CreateJavaVM` or `exec` only after the whole of
-each file is read and checked, so a fault passes none of them.
-`JNI_CreateJavaVM` returns an error for an unknown option, a malformed size and
-an out-of-range flag; an option HotSpot refuses after parsing ends the process
-itself (`vm_exit_during_initialization`), with its message on stderr, exit 1
-and no dialog. The jpackage launcher of `QCaret.app` ignores
-`JDK_JAVA_OPTIONS`, so the macOS app reads no options file.
-
-### Names outside the ANSI code page
-
-`qcaret.exe` passes a name outside the ANSI code page to QCaret unchanged, and
-so does `qcaret.cmd` unless the name is typed at a prompt under a console code
-page other than 65001. The Java launcher (`java -jar`, `javaw -jar`) reads its
-arguments in the ANSI code page. Explorer's drop and ShellExecute pass the long
-name, unquoted unless it holds a space; "Open with" quotes it. The table is
-for ANSI code page 1252, a CJK name and a fullwidth `a` (U+FF41); CI's bundle
-check covers the `qcaret.exe` and `qcaret.cmd` columns.
-
-| Launch | `qcaret.exe`, `qcaret.cmd` | `javaw -jar qcaret.jar` |
-|---|---|---|
-| Drop or ShellExecute, CJK | Opens the name | Java receives `??.txt` and expands it to every matching file; QCaret opens no file named at that launch and shows a message naming the pattern |
-| Open with or quoted, CJK | Opens the name | Not opened; the message names `??.txt` |
-| Any form, U+FF41 | Opens the name | Java receives `?.txt`, as in the CJK rows |
-| Typed at a prompt under console code page 437, CJK | `qcaret.exe` opens the name; `qcaret.cmd` reads `%*` back in that code page, so QCaret receives `??.txt` and opens nothing (65001 opens it) | Not measured |
+`qcaret.exe`, `qcaret.cmd`, the JVM options file and file names outside the ANSI
+code page are in [Launchers](docs/launchers.md).
 
 ### Signing
 
@@ -525,142 +291,6 @@ icons and installer bitmaps are rendered at build time
 
 ## Testing
 
-`SmokeTest` (tag `swt`) runs at `integration-test` against the built jar and,
-on linux-x86_64, the extracted bundle:
-
-| Case | Checks |
-|---|---|
-| `java -jar qcaret.jar -v` | Prints the manifest version as its first line |
-| `-v` through `ExeLoaderProbe` | Started as `qcaret.exe` starts it, through a `URLClassLoader` over a copy of the jar in a folder with a CJK name, prints the same line; skipped where file names cannot hold CJK |
-| Jar content | Digests hold no CR and each `natives.` list is in name order |
-| Jar notices | `META-INF/` holds `LICENSE`, `NOTICE` and `THIRD-PARTY.txt` |
-| `java -jar qcaret.jar` | Opens a 900 x 600 window at 50,40 (within one point at a fractional zoom, the location clamped into the work area as placement clamps it, and not checked under GTK 4, which cannot move a window) and writes no `logs` folder |
-| Linux bundle with `-l`, `PATH` holding only `uname` and `readlink` | Reports its own `runtime/` as `java.home`, opens the same window, logs `First paint of file text` (the line `qcaret-bench` times), and after SIGTERM leaves one `qcaret-<pid>.log` holding the shutdown hook's line and no other file in `logs` |
-| Linux bundle runtime | `runtime/release` lists `jdk.charsets`, `jdk.localedata` and `java.management`; `runtime/bin` holds no `keytool`; every encoding in `SmokeTest.ENCODINGS` is supported (`CharsetProbe`) |
-| Linux bundle `bin/qcaret`, stub `runtime/bin/java` | `qcaret -m --gtk4 -- --gtk4` passes `SWT_GTK4=1`, the JVM options, `-jar <home>/lib/qcaret.jar`, `-m`, `--`, `--gtk4` |
-
-The module's other test classes and probes:
-
-| Class | Covers |
-|---|---|
-| `DesktopEntryTest` (POSIX) | `install-desktop-entry` run from install folders whose names hold a space, `%`, `\`, `"`, `$`, a backtick, `&`, `\|`, `;`, `'` and `(` writes an `Exec` that decodes, by the Desktop Entry rules, to the folder's `bin/qcaret` and `%F`, and that `desktop-file-validate` accepts where installed; `--uninstall` removes the entry |
-| `MacCommandLineScriptTest` (POSIX) | `src/macos/qcaret` run against a stub `Contents/MacOS/QCaret` through an absolute link inside a linked folder, a relative link chain and directly runs the stub by its real path in the bundle with the arguments unchanged |
-| `VmOptionsTest` (Linux, macOS) | Compiles `vmoptions.c` with `src/test/c/vmoptions_probe.c` by the host `cc` under AddressSanitizer and UndefinedBehaviorSanitizer, and runs it on generated files: order, comments, blank lines, trimming, BOM, CRLF, UTF-8 to UTF-16, the three limits at and over each, invalid UTF-8 in an option and a comment, and each memory bound with 16 GiB and with unknown physical memory, with the exact reason text |
-| `LauncherScriptVmOptionsTest` (Linux) | `src/bin/qcaret` under `/bin/sh`, `dash` and `bash`, each where installed, against a stub `runtime/bin/java` printing `LC_ALL` and its arguments: both files and their order, `XDG_CONFIG_HOME` unset or relative, the portable markers, quotes, `$`, backquotes and backslashes passed as written, byte lengths under a UTF-8 `LC_ALL`, which reaches Java unchanged, the limits, an unreadable file, and the memory bounds against the host's `MemTotal`; a fault prints one line and Java does not run |
-| `NsisFilesTest` | Runs `src/build/NsisFiles.java` with the source launcher on a mock bundle tree and checks the `QCARET_OWNED_NAME` macro: one test per top-level entry, sorted by name, `$` written `$$`; and `QCARET_UNINSTALL_FILES`: a `Delete /REBOOTOK` per file, then an `RMDir /REBOOTOK` per folder, deepest first |
-| `CharsetProbe` | Run by the bundle's `java`; fails unless every encoding in `SmokeTest.ENCODINGS` is supported |
-| `LauncherProbe` | Run as `lib\qcaret.jar` under `qcaret.cmd` by `check-bundle.ps1`; writes `java.home`, the class path, the JVM options and the arguments, as the bundle's `CmdArguments` reads them, to the file `QCARET_PROBE_OUT` names |
-
-### CI bundle check
-
-The CI `bundle` job runs each archive on its own runner through
-`.github/scripts/check-bundle.sh` (Linux, macOS) or `check-bundle.ps1`
-(Windows). A Linux or Windows archive must hold `portable.txt` and no
-`qcaret.conf`. For the target's bundle and then the universal zip, which runs
-on setup-java's JDK (on Windows through `qcaret.cmd`, whose `javaw.exe` child
-must be that JDK's):
-
-| Check | Linux, macOS | Windows |
-|---|---|---|
-| Runtime | `os.arch`, `jdk.charsets`, `jdk.localedata`, `java.xml`, `java.management`, no `bin/keytool`; on a macOS bundle `codesign --verify --deep --strict`, and `Resources/bin/qcaret` executable and equal to `src/macos/qcaret`, both launches starting through a link to it | The same, with no `keytool.exe`. `qcaret.exe`: its PE machine, `java.home` in its log (the bundle's `runtime`), a main window owned by the `qcaret.exe` process and no child process. `qcaret.cmd`: the `javaw.exe` child's image (the bundle's `runtime\bin\javaw.exe`, or the JDK's) and PE machine |
-| Log read | `-d 1` on stderr | `-l`, `logs\qcaret.log`: neither launcher's output is captured |
-| Started | `Main window open`, `Grammars read: 0 skipped`, no `Unhandled failure` or `UI task failed` | The same |
-| Handoff | A second `bin/qcaret`, or on macOS the link to `Resources/bin/qcaret`, exits 0; the primary logs `Handoff of 1 files taken` | The same; for `qcaret.cmd` the second launch goes through `javaw.exe`, because `qcaret.cmd` returns before Java ends |
-| Native access | No `WARNING: A restricted` in either launch's output | The second `qcaret.exe` prints no `restricted method` on stderr; the `qcaret.cmd` child's command line holds `--enable-native-access=ALL-UNNAMED`; two more handoffs through `java.exe` with standard error captured: with the flag no `restricted method`, without it the warning, which shows the foreground grant linked |
-| `qcaret.cmd` | None | Started and Handoff through `qcaret.cmd`, and the argument cases below the table |
-| Names outside the ANSI code page | None | A CJK name beside a decoy `zz.txt` and a U+FF41 name beside `a.txt`, through `qcaret.exe` and `qcaret.cmd`, unquoted and quoted, by ShellExecute and from a console batch file under code page 65001, with `-l -d 2`: the log shows `Command-line file: <the name>` and names no decoy. With an instance running, an unquoted `qcaret.exe` launch of the CJK name exits 0, the instance takes the handoff and its title names the file. The CJK name typed after each launcher in a new console under its OEM code page (`cmd /k` running the line given in UTF-16) is recorded, not checked |
-| Non-ANSI folder | None | The bundle in `C:\gate\<CJK>\qcaret`, with the short names on that path removed (`fsutil file setshortname`; the volume setting is unchanged): `qcaret.exe` with the runtime in the folder, then with it moved aside and `JAVA_HOME` naming the bundle's runtime, shows the dialog naming the folder and exits 1 once it closes; the second start's redirected standard error holds the same line in UTF-8. Recorded, not checked: a window start through the short paths before the removal and the runtime's `java.exe -version` |
-| JVM options file | None | `qcaret.vmoptions` beside the bundle's `qcaret.exe`, UTF-8 with a BOM and CRLF, holding a comment, a blank line, an indented `-Xmx1280m` and `-XX:+PrintFlagsFinal`: `qcaret.exe -v` prints `MaxHeapSize` 1342177280 and then the version. A line over 4096 bytes, `-Xmx64m` and an unknown `-XX` option each show the dialog naming the file, and closing it exits 1. A `qcaret.vmoptions` in the current directory is not read |
-| No Java | None | The bundle's `qcaret.exe` alone in a folder, with no `JAVA_HOME` and only `System32` on `PATH`: the dialog names its architecture and the places searched |
-| No jar | None | The bundle's `qcaret.exe` alone in a folder, with `JAVA_HOME` naming the bundle's runtime: `QCaret cannot find <jar>.`; with a `lib\qcaret.jar` holding text, `QCaret could not load <jar>.`; closing either exits 1 |
-| `call qcaret.cmd` | None | Batch files with echo on and with echo off call `qcaret.cmd` with output captured through a pipe: echo keeps its state after the call, and the pipe ends while QCaret runs |
-
-`qcaret.cmd` argument cases, each name arriving unchanged and `mark.cmd` never
-running:
-
-- In the bundle, over `LauncherProbe`, from folders named `with space` and
-  `amp & pct 100%`: the folder's `runtime` and `lib\qcaret.jar`,
-  `--enable-native-access=ALL-UNNAMED`, `-XX:MaxRAMPercentage=50`,
-  `-Dqcaret.launcher=cmd` and 11 quoted arguments holding a space, `&`, `^`,
-  `%`, `!`, `(`, `)`, `'` or nothing.
-- Through ShellExecute, as Explorer drops them: unquoted `<folder>\a&mark`,
-  `c^d.txt`, `e!f.txt`, `g%h%.txt` with `h` defined, `(p).txt`, `café.txt`,
-  and a quoted `"x y&mark.txt"`.
-- At a command prompt: `a^&mark`, `c^^d.txt`, `e!f.txt`, `g%q9z%.txt`,
-  `i^|mark`, `k^>l.txt`, `"x&y.txt"`, `(p).txt` and the 11 quoted arguments.
-- Without `runtime`, `JAVA_HOME` before `PATH`, and exit 1 without either;
-  `-v` prints the version.
-
-A failed handoff opens its own window and does not exit, so each script bounds
-the second launch at 60 s.
-
-The same job then checks the installers, disk images and packages on that
-runner:
-
-| Script | Checks |
-|---|---|
-| `check-dmg.sh` | `hdiutil verify`, then `hdiutil attach -readonly -nobrowse`: the volume is named `QCaret`, is `hfs` and passes `fsck_hfs -n`, and holds only `QCaret.app`, `Applications`, a link to `/Applications`, and `.VolumeIcon.icns`, identical to `QCaret.app`'s `QCaret.icns`; Finder flags (`xattr -px com.apple.FinderInfo`) `0x4000` (invisible) on `.VolumeIcon.icns` and `0x0400` (custom icon) on the root folder. Every entry of `QCaret.app` has the zip's type, mode and link target (`stat`) and every file its SHA-256. Runs `check-bundle.sh` with `QCARET_HOME` set to the mounted `QCaret.app`, then detaches |
-| `check-linux-packages.sh` | Installs the `.deb` with `apt`: version, `/usr/bin/qcaret` link, no `qcaret.conf` or `portable.txt`, `desktop-file-validate`, `StartupWMClass=QCaret`, every icon. Runs `check-bundle.sh` with `QCARET_HOME=/opt/qcaret` through `/usr/bin/qcaret`, which also requires a main window with `WM_CLASS` `"QCaret", "QCaret"`. Removes the package and checks the files are gone. Then, in `fedora:44` pinned by digest: `dnf install` of the `.rpm`, `rpm -V`, `qcaret -v`, no `qcaret.conf` or `portable.txt`, `dnf remove` |
-| `check-notarized.sh` | On a push to `main` or a `v*` tag, the zip's `QCaret.app`: `codesign --verify --deep --strict`, a Developer ID Application authority for team `66629G7K4U`, `spctl -a -vv -t exec` with source `Notarized Developer ID`, `xcrun stapler validate`; the disk image: `codesign --verify --strict`, `spctl -a -vv -t open --context context:primary-signature` with the same source, `xcrun stapler validate`. Other runs print the skip reason |
-| `check-signatures.ps1` | The setup and the portable zip's `qcaret.exe`: on a push to `main` or a `v*` tag Valid, signed by the certificate profile's subject ([Signing setup](../docs/ci.md#signing-setup)), timestamped; otherwise `NotSigned`. Lists the signatures of the runtime's `bin` files without failing |
-| `installer-screenshots.ps1` | Walks the setup's pages by window message (all-users install with the desktop shortcut ticked, its uninstaller, a portable install) and saves each with `PrintWindow` to `installer-screenshots\`, uploaded as `installer-screenshots-<target>`. After each install an `explorer.exe` must have started `qcaret.exe`, and QCaret must have the shell's token elevation (0 for an unelevated shell; the hosted runners' shell is elevated); the all-users walk must write the common desktop shortcut and the `HKLM` `QCaret.Edit` verb and its uninstaller remove both, and the portable walk writes no shortcut. A fourth walk starts `/MACHINE /ELEVATED /NOEXPLORERMENU`, which must open on the components page with Back disabled and write no verb. Every page must show a bitmap control, each with `SS_CENTERIMAGE`; the log gives each control's client size and the window DPI |
-| `check-installer.ps1` | The setup's bitmaps and manifests, install, upgrade and uninstall in each scope, the refusals and their exit codes, and the file associations ([below](#check-installerps1)) |
-
-#### check-installer.ps1
-
-- Art and manifests: 7-Zip extracts one `welcome-<scale>.bmp` and one
-  `header-<scale>.bmp` per scale from the setup, at the sizes `InstallerArt`
-  renders. The setup and each installed `uninstall.exe` request `asInvoker`;
-  each installed `uninstall.exe` is Valid and timestamped on a signed run,
-  else `NotSigned`.
-- Each scope, `/MACHINE` then `/USER`: the Installed apps entry with its
-  scope's key and DisplayName and no other scope's key, the shortcut target,
-  no desktop shortcut, `QCaret.File` in the `OpenWithProgids` of every
-  extension `register-associations.cmd` lists with each default handler
-  unchanged, a `.cmd` that ShellExecute still runs, no `qcaret.conf` or
-  `portable.txt`, no QCaret process from the folder 5 s after setup exits, and
-  `check-bundle.ps1` against the installed folder. An install over it with
-  `/DESKTOP` removes a stale runtime file, adds no `qcaret.conf` and writes the
-  shortcut to that scope's desktop only.
-- Running QCaret: with `qcaret.exe` started from the folder, `setup /S` with
-  the scope's switch and `uninstall.exe /S _?=<folder>` each exit 7 with the
-  message on standard error and change nothing. Once QCaret has stopped, a
-  silent uninstall removes the folder, shortcuts and keys and keeps
-  `%APPDATA%\QCaret`.
-- Held file: an all-users uninstall with `LICENSE` held open without delete
-  sharing removes the entry and Start menu shortcut and leaves the remaining
-  files and the folder in `PendingFileRenameOperations`, which the check then
-  restores.
-- Side by side: the per-user install over a seeded `HKCU` `QCaret` key deletes
-  that key; `HKLM` `QCaret` and `HKCU` `QCaret.User` hold their names and
-  folders, and each uninstaller removes only its own folder and key.
-- Standard user: `/S /USER` with the caller's profile variables exits 3 and
-  writes nothing; with its own it installs at medium integrity, unelevated;
-  `/S /MACHINE` exits 5 with the message on standard error and writes nothing
-  to Program Files; the uninstall around a `qcaret.vmoptions` of its own keeps
-  that file with no 10 s wait for the folder.
-- Portable, `/PORTABLE /DESKTOP`: a one-line `portable.txt`, no `qcaret.conf`,
-  registry entry, shortcut or started QCaret; QCaret writes its `-l` log in the
-  folder, and an install over it keeps `portable.txt`, `qcaret.conf` and
-  `logs\`.
-- Refusals: exit 2 for `/USER` into the portable folder or a folder holding
-  only `qcaret.conf`, and for `/PORTABLE` under Program Files. Exit 6 with the
-  message on standard error for `C:\gate\<CJK>\qcaret` with no choice,
-  `/USER`, `/MACHINE` and `/PORTABLE`, writing no folder or entry;
-  `/USER` into `C:\gate\ascii\qcaret` installs.
-- Explorer verb: each regular install and uninstall checks the `QCaret.Edit`
-  key, its `Icon` and `command`, and that each listed extension's default verb
-  (`AssocQueryString` `ASSOCSTR_COMMAND`) is the one read before any install.
-  While installed it may also be `OpenWith.exe`, or QCaret's command where the
-  type had no command or `OpenWith.exe` before: with no user choice, a type
-  whose `OpenWithProgids` gains `QCaret.File` resolves to the Windows app
-  picker when it has a program of its own and to `QCaret.File` when it has
-  none. `/NOEXPLORERMENU` over a per-user install removes the key, keeps Open
-  With and leaves the default verbs as they read with the key.
-- `register-associations.cmd` from the portable zip, unpacked into
-  `Q & Caret (zip)`: its keys under `HKCU` only, default verbs unchanged, a
-  `.cmd` still runs, Edit in QCaret on a `.log`, the verb on a two-file
-  selection (`FolderItems.InvokeVerbEx`) hands both files to the running
-  QCaret, and `/u` removes every key.
-- No uninstall, `/NOEXPLORERMENU` install or `/u` leaves a
-  `Software\Classes\*` or `*\shell` key absent before the first install.
+`SmokeTest` runs the built jar and bundle, and the CI `bundle` job runs each
+archive, setup, disk image and package on its own runner
+([TESTING.md](TESTING.md)).

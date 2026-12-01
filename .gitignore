@@ -32,6 +32,8 @@ desktop.ini
 !/README.md
 !/docs/building.md
 !/docs/ci.md
+!/docs/distribution.md
+!/docs/installing.md
 !/docs/user-guide.md
 !/qcaret-app/README.md
 !/qcaret-app/TESTING.md
@@ -62,6 +64,9 @@ desktop.ini
 !/qcaret-core/docs/search.md
 !/qcaret-core/docs/threads-and-memory.md
 !/qcaret-dist/README.md
+!/qcaret-dist/TESTING.md
+!/qcaret-dist/docs/launchers.md
+!/qcaret-dist/docs/windows-setup.md
 !/qcaret-launcher/README.md
 !/qcaret-ui-swt/README.md
 !/qcaret-ui-swt/TESTING.md
@@ -74,6 +79,7 @@ desktop.ini
 !/qcaret-ui-swt/docs/printing.md
 !/qcaret-ui-swt/docs/theme-rebuild.md
 !/qcaret-ui-swt/docs/theme-and-icons.md
+!/qcaret-ui-swt/docs/win32-dark.md
 
 # Packaging output
 /dist/

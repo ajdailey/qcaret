@@ -128,7 +128,8 @@ BOM is not text, and a save writes it back. BOM-sensing `UTF-16` and `UTF-32`
 are taken as their big-endian forms. `TextEncoding.forName` returns null for a
 name this Java lacks, so a remembered encoding the runtime does not have reads
 as none. `TextEncoding.MENU` lists the Encoding menu's charsets; the bundle
-checks that the runtime has them are in [qcaret-dist](../../qcaret-dist/README.md).
+checks that the runtime has them are in [qcaret-dist
+testing](../../qcaret-dist/TESTING.md).
 
 `TextEncoding` replaces any charset named `windows-1252` with `Windows1252`, as
 `Charsets.forName` and `Charsets.available`, the only charset lookups (an

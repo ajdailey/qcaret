@@ -67,6 +67,12 @@ and Help > Keyboard Shortcuts every key binding.
 The installers, packages and disk images hold the same tree as the target's
 bundle ([Targets](#targets)).
 
+Each release offers a Windows setup, portable zip and tar.gz archives,
+`.deb` and `.rpm` packages and a macOS disk image. Each download, the
+Windows setup choices, silent setup and its exit codes, Homebrew trust and
+switching package repositories are in
+[docs/installing.md](docs/installing.md).
+
 On Debian and Ubuntu, or Fedora and RHEL, install from the signed package
 repository, amd64 or arm64, and upgrade with the system's updates. apt needs
 version 2.0 or later (Ubuntu 20.04, Debian 11).
@@ -101,13 +107,6 @@ Release candidates and releases, Fedora and RHEL:
 sudo curl -fsSLo /etc/yum.repos.d/ajdailey.repo https://ajdailey.github.io/packages/ajdailey-testing.repo && sudo dnf install qcaret
 ```
 
-Each testing file is saved under the release file's local name, so running
-one command replaces the other's repository. After a switch back to
-releases, an installed release candidate stays until the next release
-upgrades it. To remove the repository, remove `qcaret`,
-then delete `/etc/apt/sources.list.d/ajdailey.sources` and
-`/etc/apt/keyrings/ajdailey-packages.asc`, or `/etc/yum.repos.d/ajdailey.repo`.
-
 Releases, macOS:
 
 ```sh
@@ -121,58 +120,6 @@ Release candidates and releases, macOS:
 brew tap ajdailey/tap && brew trust ajdailey/tap
 brew install --cask ajdailey/tap/qcaret@beta
 ```
-
-Homebrew 7 loads a cask from a tap outside Homebrew only once it is trusted:
-`brew install --cask` with the full name trusts that one cask, and `brew trust
-ajdailey/tap` trusts every cask in the tap.
-Each cask links `qcaret` on the path to
-`QCaret.app/Contents/Resources/bin/qcaret`, a script that runs the app. The two
-casks conflict, and `brew uninstall --zap --cask qcaret` (or `qcaret@beta`)
-removes the app and its settings.
-
-| Download | Installs |
-|---|---|
-| `.deb` (Debian, Ubuntu), `.rpm` (Fedora, RHEL) | `/opt/qcaret`, `/usr/bin/qcaret`, a desktop entry with the icon at every size, and Open With for the text and source types its `MimeType` lists. Needs GTK 3: `libgtk-3-0t64` or `libgtk-3-0`, or `gtk3`. Removing the package removes them and keeps the settings in `~/.config/qcaret` |
-| `-setup.exe`, for all users | `C:\Program Files\QCaret`; Windows asks for administrator approval when Next leaves the type page |
-| `-setup.exe`, for me only | `%LOCALAPPDATA%\Programs\QCaret` |
-| `-setup.exe`, portable | A folder you choose and can write to, outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows; delete the folder to remove it |
-| `.dmg` (macOS) | Open it and drag `QCaret.app` onto the `Applications` link beside it. Delete `/Applications/QCaret.app` to remove it; the settings stay in `~/Library/Application Support/QCaret`. For `qcaret` on the command line: `sudo ln -s /Applications/QCaret.app/Contents/Resources/bin/qcaret /usr/local/bin/qcaret` |
-
-The all-users and current-user installs add a Start menu shortcut, Open With
-for the extensions `register-associations.cmd` lists (never the default
-program), an Installed apps entry, Edit in QCaret on the Explorer right-click
-menu of every file unless the components page clears it (on Windows 11 under
-Show more options), and a desktop shortcut when chosen on the finish page.
-Installed apps lists an all-users install as QCaret and a current-user
-install as QCaret (current user). Uninstalling removes them and keeps the
-settings in `%APPDATA%\QCaret`.
-Running setup again upgrades in place, release candidates included; over a
-portable folder it keeps `portable.txt` and the settings. A regular install
-refuses a folder holding `portable.txt` or `qcaret.conf`. Every choice refuses
-a folder whose path holds characters outside the Windows code page for
-non-Unicode programs, such as a profile folder with a Japanese user name on an
-English system, because QCaret cannot start from it. Setup starts without
-administrator rights, and per-user and portable installs never ask for them.
-The finish page starts QCaret as the signed-in user, without administrator
-rights. The pages are shown in the [user guide](docs/user-guide.md#installing).
-
-Silent setup takes `/S` with `/MACHINE`, `/USER` or `/PORTABLE`, `/DESKTOP`
-for the desktop shortcut (ignored for portable), `/NOEXPLORERMENU` to leave out
-Edit in QCaret, and `/D=<folder>` last and unquoted. `/S` alone installs for
-the current user, or upgrades the all-users install when the caller is
-elevated and one exists. It never starts QCaret. It exits 2 when the folder is
-refused, 3 for the current user when Windows gives the account no
-`%LOCALAPPDATA%`, and 6 with the reason on standard error for a folder outside
-the code page. `/MACHINE` needs an elevated caller, such as an administrator command
-prompt; otherwise setup exits 5 and writes the reason to standard error,
-without a UAC prompt. `"<folder>\uninstall.exe" /S` uninstalls silently, with
-the same rule for an all-users install. While QCaret runs from the folder,
-setup and the uninstaller change nothing: silent, they exit 7 with the reason
-on standard error; `uninstall.exe` returns the code only when run as
-`"<folder>\uninstall.exe" /S _?=<folder>`.
-
-Package versions replace `-` with `~`, so `0.2.0-rc1` is `0.2.0~rc1` and sorts
-before `0.2.0`.
 
 ### First launch
 
@@ -293,17 +240,20 @@ the files.
 | `docker/`, `compose.yaml`, `scripts/` | Container build |
 | `.github/` | CI, CodeQL, dependency-check, package repository, sign-check and WinGet workflows, the scripts their steps run, the CodeQL configuration, Dependabot configuration |
 | `tools/icons.sh` | Renders the application icon from `qcaret-dist/src/icons/*.svg` |
-| `docs/building.md`, `docs/ci.md` | Building, CI and releases |
+| `docs/installing.md` | Downloads, Windows setup, silent setup |
+| `docs/building.md`, `docs/ci.md`, `docs/distribution.md` | Building, CI, releases, package repository, Homebrew tap, WinGet |
 | `docs/user-guide.md`, `docs/images/guide/` | The user guide; the build converts it to the page Help > User Guide shows |
-| `tools/screenshots.sh`, `docs/images/` | Writes the light and dark screenshots and the user guide's images under Xvfb from generated mock files. `tools/screenshots.sh installer [<run-id>]` runs separately: it needs `gh` and network, and copies the user guide's Windows setup pages from the `installer-screenshots-windows-x86_64` artifact of a CI run, by default the latest successful one on `main` |
+| `tools/screenshots.sh`, `docs/images/` | Writes the light and dark screenshots and the user guide's images under Xvfb from generated mock files |
 
 ## Documents
 
 | Document | Covers |
 |---|---|
 | `<module>/README.md` | The module's packages, contracts and links to its topic documents under `<module>/docs/` |
-| `qcaret-core/TESTING.md`, `qcaret-app/TESTING.md`, `qcaret-ui-swt/TESTING.md` | Test harness and coverage by class |
+| `qcaret-core/TESTING.md`, `qcaret-app/TESTING.md`, `qcaret-ui-swt/TESTING.md`, `qcaret-dist/TESTING.md` | Test harness and coverage by class |
 | `docs/user-guide.md` | The user guide |
-| `docs/building.md` | Build commands, GUI tests, split gate, coverage, archives, container build |
-| `docs/ci.md` | CI jobs, signing and its setup, releases, package repository, Homebrew tap, WinGet, code scanning, dependency checks |
+| `docs/installing.md` | Each download, Windows setup choices, silent setup and exit codes, Homebrew trust, switching package repositories |
+| `docs/building.md` | Build commands, GUI tests, split gate, coverage, archives, container build, screenshots |
+| `docs/ci.md` | CI jobs, signing and its setup, releases, code scanning, dependency checks |
+| `docs/distribution.md` | Package repository, Homebrew tap, WinGet |
 | `NOTICE`, `qcaret-dist/src/dist/THIRD-PARTY.txt` | Licenses of shipped components |

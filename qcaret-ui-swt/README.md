@@ -12,7 +12,7 @@ which `ArchitectureTest` in `qcaret-launcher` excepts by name:
 |---|---|
 | `Gtk4ToolItemSizing`, `Win32Stacking`, `CocoaStacking`, `GtkX11Stacking`, `CocoaPrintJobNaming`, `Gtk3NativeNames`, `Win32BrowserBehavior`, `Win32ListBox`, `Win32FieldTheme` | SWT internals, by reflection |
 | `Win32MenuThemes` | uxtheme, through the foreign-function API |
-| `Win32HeaderLines` | The Display data key `org.eclipse.swt.internal.win32.Table.headerLineColor` ([Dialog colors](docs/theme-and-icons.md#dialog-colors)) |
+| `Win32HeaderLines` | The Display data key `org.eclipse.swt.internal.win32.Table.headerLineColor` ([Dialog colors](docs/win32-dark.md#dialog-colors)) |
 
 ---
 
@@ -28,7 +28,7 @@ which `ArchitectureTest` in `qcaret-launcher` excepts by name:
 | `ui.swt`, `ui.swt.markdown` | `PrintJob`, `PdfPrinter`, `MarkdownPrinting`, `PrintMeasurer` | [Printing](docs/printing.md) |
 | `ui.swt.markdown`, `ui.swt` | `MarkdownPane`, `MarkdownStyler`, `MarkdownPainter`, `BrowserPane`, `BrowserPreview`, `PreviewSlot` | [Markdown preview](docs/markdown-preview.md) |
 | `ui.swt.hex`, `ui.swt` | `HexPane`, `HexCanvas`, `HexWindow`, `BinaryDialog` | [Hex view](docs/hex-view.md) |
-| `ui.swt`, `ui.swt.platform` | `SwtThemeService`, `ChromeColors`, `DialogColors`, `DialogTabs`, `CocoaChrome`, `ToolIcons`, `MenuIcons` | [Theme and icons](docs/theme-and-icons.md) |
+| `ui.swt`, `ui.swt.platform` | `SwtThemeService`, `ChromeColors`, `DialogColors`, `DialogTabs`, `CocoaChrome`, `ToolIcons`, `MenuIcons` | [Theme and icons](docs/theme-and-icons.md), [Win32 dark mode](docs/win32-dark.md) |
 
 ## UI thread
 

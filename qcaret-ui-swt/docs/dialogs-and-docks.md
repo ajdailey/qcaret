@@ -87,7 +87,7 @@ packed columns need, within the screen (`TableFit.dialogWidth`), unless a size
 is remembered. A cut-off cell shows its full text as the tool tip
 (`TableFit.cellTips`). Its table and the Preferences Keys table take their grid
 lines from `Dialogs.gridLines`, dark in a dark win32 dialog ([Dialog
-colors](theme-and-icons.md#dialog-colors)).
+colors](win32-dark.md#dialog-colors)).
 
 Tools > Preferences (the application menu on macOS) opens `PreferencesDialog`, a
 modeless window with one tab per `PreferencesForm.Group`, over
