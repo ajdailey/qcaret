@@ -13,6 +13,7 @@ import io.github.ajdailey.qcaret.app.config.Preferences;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.controller.ApplicationController;
+import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.ResultsInput;
@@ -30,10 +31,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
@@ -56,13 +59,16 @@ import org.junit.jupiter.api.io.TempDir;
  * the Basic preview shows the menu's top left at the caret line's bottom left; the editor, with the
  * pointer off the window, and the Search Results, Bookmarks and Workspace Browser rows list the
  * action, and three calls in a row each open the menu; on Bookmarks and the Browser ten rapid calls
- * follow, each menu at the selected row's {@link KeyboardMenu#below}. The menu's place is read from
- * its window in {@code NSApp.windows} while it tracks. Each case records the requested point,
- * AppKit's rise above it, and every window frame to {@code target/diagnostics/cocoa-accessible/}.
- * Pins against menus whose top sat 34 pt above the caret line's bottom, a results menu that opened
- * on some calls only, an editor menu that opened only with the pointer over the text, Bookmarks and
- * Browser menus that opened on about half the calls, and a results menu about 10 pt above a row the
- * table scrolled 9 pt to show (macOS 27, G2).
+ * follow, each menu at the selected row's {@link KeyboardMenu#below}. Every file tab lists QCaret's
+ * {@code AXShowMenu} as its only action, described as {@code ACCESSIBLE_SHOW_MENU}, and the
+ * selected tab's action opens its menu below it. The menu's place is read from its window in {@code
+ * NSApp.windows} while it tracks. Each case records the requested point, AppKit's rise above it,
+ * and every window frame to {@code target/diagnostics/cocoa-accessible/}. Pins against menus whose
+ * top sat 34 pt above the caret line's bottom, a results menu that opened on some calls only, an
+ * editor menu that opened only with the pointer over the text, Bookmarks and Browser menus that
+ * opened on about half the calls, a results menu about 10 pt above a row the table scrolled 9 pt to
+ * show, and a tab whose only action, an undescribed {@code AXPress}, VoiceOver named "action 1"
+ * (macOS 27, G2).
  */
 @Tag("swt")
 class CocoaWindowMenuTest {
@@ -284,6 +290,41 @@ class CocoaWindowMenuTest {
     int opened = opensAtTheRow("browser", CocoaObjc.view(tree), KeyboardMenu.below(tree, row));
     CocoaObjc.save("window-browser-show-menu", report);
     assertEquals(CALLS + RAPID_CALLS, opened, report.toString());
+  }
+
+  @Test
+  void eachFileTabsShowMenuActionIsDescribedAndOpensTheSelectedTabsMenu() throws Exception {
+    openFile("first.txt", "one\n");
+    openFile("second.txt", "two\n");
+    CTabFolder tabs = window.tabs();
+    tabs.setSelection(0);
+    tabs.forceFocus();
+    settle(300);
+    List<Long> elements = CocoaObjc.children(CocoaObjc.view(tabs));
+    List<List<String>> actions = new ArrayList<List<String>>();
+    List<String> descriptions = new ArrayList<String>();
+    // AXChildren lists the tabs, then the folder's child controls (listChildControls).
+    int count = Math.min(tabs.getItemCount(), elements.size());
+    for (int i = 0; i < count; i++) {
+      long tab = elements.get(i).longValue();
+      actions.add(CocoaObjc.actionNames(tab));
+      descriptions.add(CocoaObjc.actionDescription(tab, SHOW_MENU));
+    }
+    report.append("children ").append(elements.size()).append(", tab actions ").append(actions);
+    report.append(", described ").append(descriptions).append('\n');
+    CocoaObjc.save("window-file-tab-action-names", report);
+    assertEquals(tabs.getItemCount(), count, report.toString());
+    for (int i = 0; i < count; i++) {
+      assertEquals(List.of(SHOW_MENU), actions.get(i), report.toString());
+      assertEquals(UiText.ACCESSIBLE_SHOW_MENU.text(), descriptions.get(i), report.toString());
+    }
+    boolean placed =
+        placed(
+            "file tab",
+            KeyboardMenu.below(tabs, tabs.getSelection()),
+            elements.get(tabs.getSelectionIndex()).longValue());
+    CocoaObjc.save("window-file-tab-action-place", report);
+    assertTrue(placed, report.toString());
   }
 
   @Test

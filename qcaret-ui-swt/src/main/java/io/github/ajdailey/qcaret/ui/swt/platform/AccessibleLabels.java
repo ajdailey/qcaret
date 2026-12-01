@@ -39,7 +39,9 @@ public interface AccessibleLabels {
    * through {@link KeyboardMenu#open}. On cocoa an accessible action answers {@code AXShowMenu}
    * (VoiceOver's VO+Shift+M). SWT lists its own {@code AXShowMenu} for the control too, which opens
    * nothing for the Basic preview's {@code setMenu}-only text and opens the Search Results table's
-   * menu on some calls only. Elsewhere nothing is added.
+   * menu on some calls only. SWT's action event carries no child id, so on a {@code CTabFolder}
+   * every tab lists the action in place of its {@code AXPress}, and each opens the menu its
+   * keyboard {@code MenuDetect} opens: the selected tab's. Elsewhere nothing is added.
    *
    * @param control the control
    */

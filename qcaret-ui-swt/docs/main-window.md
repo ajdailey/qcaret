@@ -283,7 +283,12 @@ action answering `AXShowMenu` through `KeyboardMenu.open`, a keyboard
 `MenuDetect` listener shows `EditorMenu` at `EditorPane.menuLocation`, and
 the tables' and the tree's show their menus at `KeyboardMenu.below` of the
 selected row. SWT adds its own `AXShowMenu` after the action's, so the action
-list names it twice on each.
+list names it twice on each. `TabStrip` gives its `CTabFolder` the same action,
+so VoiceOver names a tab's action "show menu"; a tab without it lists only
+`AXPress` with no description, which VoiceOver reads as "action 1" (macOS 27,
+G2). SWT's action event carries no child id, so every tab lists the action in
+place of `AXPress`, and each opens the selected tab's menu below it, as the
+menu key does.
 
 AppKit shows a pop-up menu's first item above the point SWT requests. Each
 keyboard menu requests `MenuBehavior.popupLocation` of the point its top
@@ -830,7 +835,7 @@ default method carries behavior.
 | `WindowStacking` (`stacking()`) | `Win32Stacking` | `CocoaStacking` | `GtkX11Stacking` on X11, else `WindowManagerStacking`; both explain a disabled item | `WindowManagerStacking` | `MainWindow` (Always on Top, Minimize), `MainMenuBar` (tool tip); see [Always on Top](#always-on-top) |
 | `WindowPlacement` | `Win32WindowPlacement`: placed again with the trim measured from the sized shell, then fitted into the work area | `NativeWindowPlacement` | `GtkWindowPlacement`: no position under Wayland | `Gtk4WindowPlacement`: no position; maximized again after `open` | `MainWindow.place`, `MainWindow.open` (see [Placement](#placement)) |
 | `NativeNames` | `NoNativeNames` | `NoNativeNames` | `Gtk3NativeNames`: names native widgets through ATK | `NoNativeNames` | `ToolBarNames`, `OutlineDock` (see [Accessible names](#accessible-names)) |
-| `AccessibleLabels` | `NativeAccessibleLabels` | `CocoaAccessibleLabels`: the name is also the description; group role | `NativeAccessibleLabels` | `NativeAccessibleLabels` | `AccessibleName` (see [Accessible names](#accessible-names)) |
+| `AccessibleLabels` | `NativeAccessibleLabels` | `CocoaAccessibleLabels`: the name is also the description; group role; the show-menu action; the tab strip's child controls | `NativeAccessibleLabels` | `NativeAccessibleLabels` | `AccessibleName` (see [Accessible names](#accessible-names)); `EditorPane`, `MarkdownPane`, `ResultsMenu`, `BookmarksMenu`, `WorkspaceDock`, `TabStrip` (see [Keyboard context menus](#keyboard-context-menus)) |
 | `LaunchDocuments` | `NativeLaunchDocuments` | `CocoaLaunchDocuments`: collects open-document events at start and before a handoff (`DocumentEventLoop`) | `NativeLaunchDocuments` | `NativeLaunchDocuments` | `Gui`, `HandoffDocuments` (see [qcaret-launcher](../../qcaret-launcher/README.md#startup-and-exit)) |
 | `ComboListSelection` | `Win32ComboListSelection`: paints a drop-down combo's open list selection in a dialog created dark; under the dark native setting, in a main window, and in the light selection colors in a dialog created light; clears SWT's dark list theme after a switch to light | `NativeComboListSelection` | `NativeComboListSelection` | `NativeComboListSelection` | `Dialogs.combo` (see [win32](theme-and-icons.md#win32)) |
 | `ListSelection` | `Win32ListSelection`: paints a single-selection list's selected row in a dialog created dark | `NativeListSelection` | `NativeListSelection` | `NativeListSelection` | `Dialogs.list` (see [win32](theme-and-icons.md#win32)) |

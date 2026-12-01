@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
@@ -18,6 +19,7 @@ import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
+import io.github.ajdailey.qcaret.ui.swt.platform.KeyboardMenu;
 import io.github.ajdailey.qcaret.ui.swt.platform.MenuBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import java.nio.charset.StandardCharsets;
@@ -35,6 +37,7 @@ import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Shell;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,8 +46,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The tab strip's close button, its context menu requests from the pointer and the keyboard, and
- * tab drags released where nothing moves, through events sent to the folder under Xvfb.
+ * The tab strip's close button, its context menu requests from the pointer, the keyboard and {@link
+ * KeyboardMenu#open} (the show-menu action's path), and tab drags released where nothing moves,
+ * through events sent to the folder under Xvfb.
  */
 @Tag("swt")
 class TabStripGuiTest {
@@ -230,6 +234,33 @@ class TabStripGuiTest {
     assertFalse(event.doit);
     Point shift = MenuBehavior.PLATFORM.popupLocation(new Point(0, 0));
     Point at = tabs.toControl(event.x - shift.x, event.y - shift.y);
+    assertSame(tabs.getItem(1), tabs.getItem(new Point(at.x + 1, at.y - 1)), "menu at " + at);
+  }
+
+  @Test
+  void aKeyboardOpenOfTheTabRowOpensTheSelectedTabsMenuBelowIt() {
+    assumeFalse("cocoa".equals(SWT.getPlatform()), "cocoa runs the tab menu in a modal loop");
+    final CTabFolder tabs = window.tabs();
+    tabs.setSelection(1);
+    final Event[] seen = {null};
+    Listener after =
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            seen[0] = event;
+          }
+        };
+    tabs.addListener(SWT.MenuDetect, after);
+    try {
+      KeyboardMenu.open(tabs);
+    } finally {
+      tabs.removeListener(SWT.MenuDetect, after);
+    }
+    assertNotNull(seen[0]);
+    assertEquals(SWT.MENU_KEYBOARD, seen[0].detail);
+    assertFalse(seen[0].doit, "the strip shows its own menu");
+    Point shift = MenuBehavior.PLATFORM.popupLocation(new Point(0, 0));
+    Point at = tabs.toControl(seen[0].x - shift.x, seen[0].y - shift.y);
     assertSame(tabs.getItem(1), tabs.getItem(new Point(at.x + 1, at.y - 1)), "menu at " + at);
   }
 
