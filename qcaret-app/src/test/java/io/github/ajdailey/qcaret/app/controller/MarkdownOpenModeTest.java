@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.app.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import io.github.ajdailey.qcaret.app.config.MarkdownOpenMode;
 import io.github.ajdailey.qcaret.app.config.Preferences;
@@ -154,6 +155,33 @@ class MarkdownOpenModeTest {
     awaitMode(MarkdownViewMode.SOURCE);
     closeTab();
     assertEquals("source", keptFor(file).markdown());
+  }
+
+  /** Source picked before the grammar is detected stays when the grammar arrives. */
+  @Test
+  void aSourcePickBeforeTheGrammarIsKept() throws Exception {
+    final int before = documents.count();
+    documents.open(List.of(write("a.md")));
+    harness.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return documents.count() == before + 1;
+          }
+        },
+        "tab shown");
+    assertFalse(documents.activeMarkdown(), "grammar detected before the pick");
+    documents.setMarkdownMode(MarkdownViewMode.SOURCE);
+    harness.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return documents.activeMarkdown();
+          }
+        },
+        "grammar detected");
+    harness.awaitIdle("grammar");
+    assertEquals(MarkdownViewMode.SOURCE, documents.markdownMode());
   }
 
   @Test

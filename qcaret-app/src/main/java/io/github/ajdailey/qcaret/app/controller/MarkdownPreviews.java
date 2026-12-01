@@ -250,13 +250,14 @@ final class MarkdownPreviews {
 
   /**
    * Applies the open mode to a tab waiting for it, once its grammar is applied; any grammar ends
-   * the wait.
+   * the wait. A mode the user picked during the wait is kept.
    *
    * @param d the tab
    */
   void grammarApplied(OpenDocument d) {
     d.markdownOpening = false;
     if (MARKDOWN.equals(d.grammar)
+        && !d.markdownPicked
         && openMode != MarkdownViewMode.SOURCE
         && HexPanes.mode(d) == HexMode.TEXT) {
       of(d).setMode(openMode);
