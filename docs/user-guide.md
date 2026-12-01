@@ -48,8 +48,8 @@ Preferences, Keys changes them.
 On Debian, Ubuntu, Fedora and RHEL, QCaret also installs from a signed
 package repository, which the system's updates then keep current. On macOS,
 `brew install --cask ajdailey/tap/qcaret` installs QCaret from Homebrew, puts
-`qcaret` on the path and upgrades with `brew upgrade`; `qcaret@beta` adds the
-release candidates. The commands are under Installing in the README at
+`qcaret` on the path and upgrades with `brew upgrade` once `brew trust
+ajdailey/tap` has trusted the tap; `qcaret@beta` adds the release candidates. The commands are under Installing in the README at
 `github.com/ajdailey/qcaret`.
 
 Running a newer setup or package upgrades QCaret in place. On Windows, setup
