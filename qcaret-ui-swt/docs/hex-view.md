@@ -50,8 +50,8 @@ its length, kept fractional, and `HexGrid` puts column `c` at
 a group of 8 bytes as one `drawString` at its first cell's x. The glyphs of a
 run advance by the font's own advance, the one the grid is measured from, so
 each glyph lands within half a pixel of the cell the selection and the caret
-are drawn at. One `drawString` per cell takes about four times the 8 ms a UI
-turn may take for 60 full rows on GTK 3; `HexPaintTimeTest`
+are drawn at. One `drawString` per cell takes about four times the 8 ms budget
+of a UI turn for 60 full rows on GTK 3; `HexPaintTimeTest`
 (`-Dqcaret.hex.paint=<file>`) times a paint. `HexCanvasSurfaceTest` checks
 every column against the extent of a run of zeros, also at
 `-Dswt.autoScale=150`.
@@ -74,8 +74,7 @@ every column against the extent of a run of zeros, also at
 select variants extending), so the macOS keys and the user's overrides apply
 with no platform check. Tab switches the column (the `Traverse` is canceled so
 the key arrives), and the editor bindings of Copy, Select All and Esc go to the
-controller. A press, Shift+press and drag
-hit-test through `HexGrid.offsetAt`; a drag held above or below the rows
+controller. A press, Shift+press and drag hit-test through `HexGrid.offsetAt`; a drag held above or below the rows
 scrolls a row every 50 ms on a `UiDispatcher` timer, stopped on release and
 focus loss. The context menu is built on its first `MenuDetect`; a keyboard
 request opens it below the caret's cell.
@@ -100,5 +99,4 @@ While the canvas is narrower than a full row, `HexCanvas` shows a horizontal
 or hit-tests is shifted by it, so painting and clicks need no other change. A
 selection change scrolls the caret's cell in its column into view; a cell left
 of the view that fits from the left edge scrolls back to it, offset column
-included. Widening
-the canvas past a row hides the slider and scrolls back to the left edge.
+included. Widening the canvas past a row hides the slider and scrolls back to the left edge.
