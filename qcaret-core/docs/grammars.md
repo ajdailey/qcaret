@@ -50,7 +50,7 @@ The format grammars use the token set as follows:
 | Grammar | Tokens |
 |---|---|
 | `csv`, `tsv` | Columns cycle through `keyword2`, `type`, `number`, `preprocessor`, `string`: a separator match pops the column context and pushes the next, and a zero-width `$` match pops it at the line's end, so a CSV quoted field keeps its column across a line break |
-| `log` | Levels: FATAL and ERROR `invalid`, WARN `escape`, INFO `type`, DEBUG `keyword2`, TRACE `comment`, as upper-case words, logfmt `level=` and JSON `"level":` values, and one-letter forms (`[E]`, Android `E/Tag`, glog `E0102`). Timestamps `number`, bracketed thread names `delimiter`, `package.Class` logger names `function`, exception names and `Caused by:` `keyword`, `at` and `... N more` lines `comment`, URLs `link`, keys of `key=value` `attribute` |
+| `log` | Levels FATAL and ERROR `invalid`, WARN `escape`, INFO `type`, DEBUG `keyword2`, TRACE `comment`, as words, logfmt and JSON values and one-letter forms (`[E]`, `E/Tag`, `E0102`); timestamps `number`, logger names `function`, exceptions `keyword`, stack lines `comment` |
 | `diff` | File headers `heading`, hunk headers `keyword`, added lines `type`, removed lines `escape`, context-format changed lines `constant`; inside a unified hunk a `---` line is a removed line, and a line starting with any other char ends the hunk |
 
 ## Folding
@@ -114,14 +114,14 @@ groups.
   of a line every 1,024 lines or more, the skipped lines and the scan's
   `Tokenizer`, whose interned state ids no other tokenizer reads;
   `SymbolScan.bytes` is the heap the app charges to the `MemoryBudget` while it
-  keeps the scan. `rescan` consumes one after edits, given the chars they left
-  unchanged at the start and the end. It scans from the last checkpoint at or before the line above
-  the first changed line; past the changed lines, at a checkpoint where the
-  state equals the recorded one, it takes the rest with the lines shifted
-  unless that reaches the count. A truncated scan is never taken: the rescan
-  reads on to the end or the count, or returns it unchanged when every edit
-  follows the line it stopped in. The result equals `scanAll` of the edited
-  text.
+  keeps the scan.
+- `rescan` consumes a `SymbolScan` after edits, given the chars they left
+  unchanged at the start and the end, and returns what `scanAll` of the edited
+  text returns. It scans from the last checkpoint at or before the line above
+  the first changed line. Past the changed lines, at a checkpoint whose state
+  equals the recorded one, it takes the rest shifted, unless that reaches the
+  count. The rest of a truncated scan is never taken: the rescan reads on, or
+  returns the scan unchanged when every edit follows the line it stopped in.
 - A rule sees one line. A definition whose name follows its keyword on a later
   line is not found, nor is a Markdown setext heading. C, C++ and Objective-C
   functions are found when defined at column 0 with the name and `(` on one

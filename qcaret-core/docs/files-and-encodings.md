@@ -10,10 +10,14 @@ Every path from outside the process goes through `SafePaths`.
 
 | Method | Rule |
 |---|---|
-| `userFile` | Rejects empty, NUL and, on Windows, device forms (`\\.\`, `\\?\`, `CON`, `NUL`, `COM1`...) with `PathFormException`, whose `reason()` is `EMPTY`, `NUL`, `DEVICE` or `INVALID` (text `Path.of` refuses); its message stays the log's wording. Made absolute and normalized. An existing path resolves to its real path and must be a regular file: a FIFO blocks the reader and a device never ends. A missing path needs an existing parent directory |
+| `userFile` | Refuses empty, NUL and, on Windows, device forms (`\\.\`, `\\?\`, `CON`, `COM1`...) with a `PathFormException` naming the `reason()`. An existing path resolves to its real path and must be a regular file; a missing one needs an existing parent directory |
 | `settingsDirectory` | Absolute, normalized, created with POSIX `rwx------` where supported, resolved to its real path, must be a directory |
 | `child` | A fixed name matching `[A-Za-z0-9._-]+`, resolved inside the directory |
-| `holdLock`, `releaseLock` | Name and forget a lock file the process holds, any number at once, compared by real path and file key, so a hard link matches. `userFile` and `SafeSave.save` then reject it under any name: a save replaces the file, the lock stays on the old one, and the next process to try the lock takes the new one |
+| `holdLock`, `releaseLock` | Name and forget a lock file the process holds, compared by real path and file key, so a hard link matches; `userFile` and `SafeSave.save` refuse it under any name |
+
+A regular file is required because a FIFO blocks the reader and a device never
+ends. A held lock file is refused because a save replaces the file: the lock
+stays on the old one, and the next process to try the lock takes the new one.
 
 An editor opens whatever file its user names, so a user file path is
 canonicalized and type-checked, not contained.
@@ -38,9 +42,7 @@ A JDK that lacks a name, has a different signature or denies native access
 fails the link, and `tryAcquire` throws `IOException`. Do not fall back to
 `FileChannel.tryLock` on Linux or macOS: it takes a POSIX record lock, which
 any closing channel drops and which does not conflict with `flock` on local
-Linux, so two launches could both hold the file. The bundles run Java 21; the
-universal jar on JDK 22 or later has not been run, and a difference there takes
-this path.
+Linux, so two launches could both hold the file.
 
 ## Atomic writes
 
@@ -125,10 +127,8 @@ against its file. The Tools menu built on them is in
 BOM is not text, and a save writes it back. BOM-sensing `UTF-16` and `UTF-32`
 are taken as their big-endian forms. `TextEncoding.forName` returns null for a
 name this Java lacks, so a remembered encoding the runtime does not have reads
-as none. `TextEncoding.MENU` lists the Encoding menu's charsets; `SmokeTest`
-runs `CharsetProbe` in the linux-x86_64 bundle's runtime to check that it has
-them, and the CI `bundle` job checks that every bundle runtime lists
-`jdk.charsets`.
+as none. `TextEncoding.MENU` lists the Encoding menu's charsets; the bundle
+checks that the runtime has them are in [qcaret-dist](../../qcaret-dist/README.md).
 
 `TextEncoding` replaces any charset named `windows-1252` with `Windows1252`, as
 `Charsets.forName` and `Charsets.available`, the only charset lookups (an
@@ -273,12 +273,12 @@ system's answers from `OsTraits.of(name)`.
 |---|---|---|---|---|
 | `fileNamesIgnoreCase` | `NameFilter.PLATFORM_IGNORES_CASE` | true | true | false |
 | `fileLock` | `ProcessLock`, `Flock.Constants` | `CHANNEL` | `FLOCK_MACOS` | `FLOCK_LINUX` |
-| `deviceNames` | `SafePaths.checkNewName` and its device-form check, `ChecksumCheck.file` | `WindowsDeviceNames`: refuses a new name ending in a dot or space, a device path, a UNC entry off the list's share | `FileNames`: refuses nothing | `FileNames` |
+| `deviceNames` | `SafePaths`, `ChecksumCheck.file` | `WindowsDeviceNames`: refuses device paths, a new name ending in a dot or space, a UNC entry off the list's share | `FileNames`: refuses nothing | `FileNames` |
 | `userSettings` | `SettingsLocation` per-user mode | `%APPDATA%\QCaret` | `~/Library/Application Support/QCaret` | `$XDG_CONFIG_HOME/qcaret`, else `~/.config/qcaret` |
 | `launcherDirectory` | `SettingsLocation` portable marker beside `bin/qcaret` | null | null | `<qcaret.home>/bin` |
-| `macMajorVersion` | `CocoaMenuBehavior.POPUP_RISE` | 0 | the major version in `os.version`, read once; 0 where it does not parse | 0 |
-| `fileConfinement` | `PlatformSetup`, `SettingsLocation.embedsGuide` | `WindowsFileConfinement`: WebView2's data in `<settings>\cache\webview2` | `MacFileConfinement`: nothing moves | `LinuxFileConfinement`: in explicit and portable mode `user.home` moves to the settings directory and the guide opens outside the process |
-| `foregroundRights` | `Launcher.handOff`, before the handoff | `WindowsForegroundRights`: user32 `AllowSetForegroundWindow(ASFW_ANY)` through `java.lang.foreign` by reflection, linked at the first call | `NoForegroundRights`: nothing | `NoForegroundRights` |
+| `macMajorVersion` | `CocoaMenuBehavior.POPUP_RISE` | 0 | The major version in `os.version`; 0 where it does not parse | 0 |
+| `fileConfinement` | `PlatformSetup`, `SettingsLocation.embedsGuide` | `WindowsFileConfinement`: WebView2's data in `<settings>\cache\webview2` | `MacFileConfinement`: nothing moves | `LinuxFileConfinement`: in explicit and portable mode, `user.home` in the settings directory and the guide opened outside the process |
+| `foregroundRights` | `Launcher.handOff` | `WindowsForegroundRights`: user32 `AllowSetForegroundWindow(ASFW_ANY)` | `NoForegroundRights` | `NoForegroundRights` |
 | `fontDirectories` | `FontFiles.installedFamilies` | `%WINDIR%\Fonts`, `%LOCALAPPDATA%\Microsoft\Windows\Fonts` | `/System/Library/Fonts`, `/Library/Fonts`, `~/Library/Fonts` | `~/.fonts`, the XDG data `fonts` folders |
 | `hidden` | `HiddenFiles` | the entry's own DOS hidden attribute, not a junction's or link's target's | `Files.isHidden` | `Files.isHidden` |
 | `runsInsteadOfOpening` | `WorkspaceController` Open in Default Application | `RunnableTypes.windows` with `PATHEXT` | `RunnableTypes.mac`, or the execute bit | the execute bit |

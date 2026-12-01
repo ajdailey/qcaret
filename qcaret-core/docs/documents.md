@@ -72,7 +72,7 @@ shows, since the batch's offsets would include it, so callers run
 
 | Rule | Behavior |
 |---|---|
-| Step | One batch, or every batch between `beginGroup` and the outermost `endGroup`, composed into one batch when the group closes (`ChangeComposer`), so undo and redo apply a group as one change: one revision, one `DocumentChange`, one view update. Edits that overlap or touch across batches merge |
+| Step | One batch, or every batch between `beginGroup` and the outermost `endGroup`, which `ChangeComposer` composes into one batch: one revision and one `DocumentChange` on undo and redo |
 | Coalescing | A `TYPING`, `BACKSPACE` or `DELETE` batch merges into the previous step of its kind when it continues it at every caret, within 1 s, with no caret move (`SelectionModel.set`), command, undo, redo or save in between. Typed whitespace after a non-whitespace char starts a new step |
 | Multi-caret | A batch is one step whatever its replacement count |
 | Redo | Discarded by any new step |
@@ -94,7 +94,13 @@ clear it. `Document.markUnsaved` makes a document dirty until the next
 | `Selection` | Anchor, caret and preferred visual column; empty is a caret |
 | `SelectionSet` | Immutable, sorted, with one primary; selections that overlap or touch merge when the set is built. A set from `apart` (the occurrence commands) keeps two non-empty selections that only touch apart, and so does every set mapped from it |
 | `SelectionModel` | One view's selections, from `Document.newSelectionModel()`, mapped through every change: a caret moves past an insert at it, a range does not grow at either end. `set` is a user move and ends typing coalescing. An offset that `set` or a change leaves inside a CR LF or a surrogate pair moves to the pair's start, so no selection reaches the widget there |
-| `BlockSelection` | Lines and visual columns (`Columns`: tabs to the next stop, East Asian wide chars and `ControlChars` control chars 2). `rows` gives one `BlockRow` per line with the spaces typing must insert to reach the left column on a short line; a column edge inside a tab, wide char or control char takes that char whole; a block as wide as nothing has empty rows, before a tab or wide char its column falls inside; in block mode the model maps the block's lines and rebuilds its selections |
+| `BlockSelection` | Lines and visual columns (`Columns`: tabs to the next stop, East Asian wide chars and `ControlChars` control chars 2); `rows` gives one `BlockRow` per line |
+
+A `BlockRow` carries the spaces typing must insert to reach the left column on
+a short line. A column edge inside a tab, wide char or control char takes that
+char whole. A block as wide as nothing has empty rows, placed before a tab or
+wide char its column falls inside. In block mode the `SelectionModel` maps the
+block's lines and rebuilds its selections.
 
 ### Line endings and encoding
 
@@ -159,10 +165,8 @@ and U+009D and encode back ([Encodings](files-and-encodings.md#encodings)).
   encoder never round-trips.
 - `LoadedFile.baseline` holds the stamp read before the bytes and the SHA-256
   of the bytes read.
-- `x-JISAutoDetect` reads the file as one block, charged to the reservation: it
-  gives another result on split input. Of the 173 charsets of JDK 21.0.12,
-  measured at blocks of 1 to 16 bytes on encoded text and random bytes, it is
-  the only one.
+- `x-JISAutoDetect` reads the file as one block, charged to the reservation:
+  it is the one JDK 21 charset measured to decode split input differently.
 
 ### Reload
 
@@ -203,30 +207,49 @@ save and the snapshot to `markSaved`.
 
 `core.edit` holds functions from a `TextContent` and a `SelectionSet` to an
 `Edit` (the batch and the selections after it, or null to map them), so a
-controller applies each as one `Document.apply`. `Edit.unchanged` counts the
-lines a line command left as they were because changing them would put a CR
-directly before an LF; when nothing else changes, the batch is empty. A line a
-selection touches holds part of it; a range ending at a line's start leaves
-that line out.
+controller applies each as one `Document.apply`. A line a selection touches
+holds part of it; a range ending at a line's start leaves that line out. Each
+class's Javadoc gives its commands' rules.
 
 | Class | Commands |
 |---|---|
-| `LineEdits` | Duplicate (each range after itself, or each caret's lines below them), move lines up or down (touching blocks move together; nothing moves at the edge or when a CR and an LF would become neighbors, which joins two breaks), delete lines (the last line takes the break before it; nothing is deleted when a CR and an LF would become neighbors), join (break and the next line's indentation become one space, or none after an empty line or whitespace), upper and lower case through `CaseEdits`, indent and outdent (empty lines skipped; outdent removes a tab or up to a tab width of spaces), the Tab key (indents the touched lines when a range holds a line break, a whole line with its break included, else a tab or spaces to the next stop), split a range into one selection per line |
-| `BlockEdits` | Typing, Backspace, Delete and paste in a `BlockSelection` (Notepad++ column mode): a row that ends left of the block is padded with spaces; the block stays a block, as wide as nothing after typing; paste gives each row one line |
-| `Moves`, `Words` | Steps by char (a CR LF and a surrogate pair are one) and, for Left and Right, by grapheme cluster (`Clusters`), smart Home, End, and word moves that stop at runs of word chars, of other non-blank chars and at line breaks. `Words` walks clusters, a code point and the combining marks after it, which take its kind; caret word moves, double-click, Add Next Occurrence, the occurrence highlight and Delete Word share it |
-| `CommentEdits` | Toggle line comments on the touched lines (removed when every non-blank line has one after its indentation, else added at the block's smallest indentation; a block comment per block of lines without a line comment) and block comments around each selection or a caret's trimmed line; a range keeps text inserted at its ends |
-| `Occurrences` | The next exact occurrence of a text at or after an offset, wrapping, every occurrence without overlap, and the whole-word occurrences of a word in a range; a match starting or ending between a CR and its LF is skipped. Cancelable, for a worker |
-| `CaseEdits` | Upper, lower, title and swap case, one code point at a time (the word at a caret). Title case starts each run of letters, digits and combining marks; an apostrophe between letters joins them |
-| `WordDeletes` | Delete Word Back and Forward at each caret over the span a word move crosses; a line break goes alone, a CR LF as one |
-| `Transpose` | Each caret swaps the grapheme clusters (`Clusters`: `BreakIterator` over 64 chars each side) on its sides and moves past them, or the two before it at a line end; never across a line break. Two or more ranges rotate their texts instead; a rotation that would put a CR before an LF changes nothing and counts the touched lines unchanged |
-| `SelectionExpansion` | Expand Selection (word, quotes, brackets through a `Brackets.Filter`, lines, text; `null` when the bracket scan bound ended the search) and Select Line |
-| `LineTransforms` | Sort (code unit, descending, ignoring case, numeric), reverse, remove duplicate lines (keeps the first), remove blank lines (empty, or spaces and tabs only), trim leading or trailing spaces and tabs, and indentation to spaces or tabs, over each range's touched lines or, when every selection is a caret, every line but an empty last one. A sort or reverse leaves each break in its place, so offsets and selections stay, and `SelectionModel` moves one that lands inside a pair; a removed last line takes the break before it. A sorted or reversed block, a removed run of lines or a trimmed line that would put a CR before an LF stays as it is. `NumericKeys` keys a numeric sort on the number at a line's start after blanks (optional sign, ASCII digits, optional fraction, compared as `BigDecimal`); lines without one follow, in their order. Indentation conversion counts a tab to the next stop at the document's tab width; to tabs, columns short of a stop stay spaces. Cancelable, for a worker |
-| `CodecEdits`, `TextCodec` | Encode/Decode on each non-empty selection: Base64 and RFC 3986 percent-encoding of UTF-8 bytes, XML entities, JSON string escapes. Every selection converts or `CodecException` names the first refused one (1-based among the ranges) and nothing changes. A decode to bytes that are not UTF-8 is refused, never decoded with replacement chars; so is an encode of an unpaired surrogate. Base64 decode skips blanks and line breaks and takes missing padding; URL decode keeps `+`. `XmlEntities` unescapes the five XML entities, the 252 HTML 4.01 names and decimal and hex references, and leaves any other `&` text as it is. `JsonStrings` refuses a malformed escape or an escaped surrogate without its escaped pair. A converted range stays selected over its new text. Cancelable, for a worker |
-| `ParagraphWrap` | Wrap Paragraph at a column: every paragraph in the lines a selection touches, else the paragraph at each caret. A paragraph is a run of non-blank lines that all start with the grammar's line comment after their indent, or none of which does; each wrapped line takes the first line's indent and comment prefix. Words join with one space, tabs count to the next stop, and a word longer than the column takes a line of its own. Cancelable |
-| `AutoClose`, `Pairs` | Typing with auto-closed pairs at each caret: an open char inserts its pair before a line end, blank, close bracket, `,` or `;` (a quote also needs no word char or same quote before it), a close char before the same char moves over it, Backspace between a pair deletes both. Returns null when no caret uses a pair, so plain typing applies. `Pairs.DEFAULT` is `() [] {} "" ''` |
-| `Brackets` | The bracket beside a caret (the char before first) and its partner within bounds: same-pair brackets nest, other chars are ignored, and a `Filter` leaves out brackets (the app passes the ones in strings and comments); `NONE` when the text holds no partner, `BEYOND` when the bounds ended the search |
-| `NumberSequence` | Insert Number Sequence's numbers: start, step, a zero-padded width that counts the minus sign as `%0Nd` does, decimal or hex in either case (sign and magnitude, never two's complement). `values` throws `ArithmeticException` when a number leaves `long`; `parse` reads a field's decimal or `0x` hex number, null outside `long` |
-| `WordIndex` | The distinct words of a text for completion (letter or `_` first, 2 to 100 chars, at most 100,000), sorted by lower case; prefix lookup ignoring case. A word is copied only the first time it is seen |
+| `LineEdits` | Duplicate, move lines (touching blocks move together), delete lines, join, upper and lower case, indent and outdent, the Tab key, split a range into one selection per line |
+| `LineTransforms` | Sort (code unit, descending, ignoring case, numeric), reverse, remove duplicate or blank lines, trim, indentation to spaces or tabs |
+| `BlockEdits` | Typing, Backspace, Delete and paste in a `BlockSelection`: a short row is padded with spaces, and paste gives each row one line |
+| `Moves`, `Words` | Caret steps by char (a CR LF and a surrogate pair are one) and by grapheme cluster (`Clusters`), smart Home and End, word moves. `Words` is the word rule for moves, double-click, occurrences and Delete Word |
+| `CommentEdits` | Toggle line comments, or a block comment per block of lines when the grammar has no line comment; toggle block comments |
+| `Occurrences` | The next exact occurrence of a text, wrapping, every occurrence without overlap, whole-word occurrences in a range; none starts or ends inside a CR LF |
+| `CaseEdits` | Upper, lower, title and swap case, one code point at a time (the word at a caret) |
+| `WordDeletes` | Delete Word Back and Forward at each caret; a line break goes alone, a CR LF as one |
+| `Transpose` | Each caret swaps the grapheme clusters on its sides, never across a line break; two or more ranges rotate their texts |
+| `SelectionExpansion` | Expand Selection (word, quotes, brackets, lines, text; null when the bracket scan bound ended the search) and Select Line |
+| `CodecEdits`, `TextCodec` | Encode/Decode on each non-empty selection: Base64 and RFC 3986 percent-encoding of UTF-8 bytes, XML entities, JSON string escapes |
+| `ParagraphWrap` | Wrap Paragraph at a column |
+| `AutoClose`, `Pairs` | Auto-closed pairs per caret (`Pairs.DEFAULT` `() [] {} "" ''`); null when no caret uses a pair, so plain typing applies |
+| `Brackets` | The partner of the bracket beside a caret within bounds; a `Filter` leaves out brackets (the app passes those in strings and comments); `NONE` or `BEYOND` |
+| `NumberSequence` | Insert Number Sequence's numbers; `values` throws `ArithmeticException` when a number leaves `long` |
+| `WordIndex` | The distinct words of a text for completion (letter or `_` first, 2 to 100 chars, at most 100,000); prefix lookup ignoring case |
+
+`LineTransforms`, `CodecEdits`, `Occurrences`, `ParagraphWrap`, `Brackets`,
+`SelectionExpansion` and `WordIndex` check a `CancellationToken`, for a worker.
+
+A line command never puts a CR directly before an LF, which would join two
+breaks into one. Lines it would change that way stay as they are, and
+`Edit.unchanged` counts them; when nothing else changes, the batch is empty.
+Move Lines, Delete Lines, the `LineTransforms` commands and a `Transpose`
+rotation follow this rule. A sort or reverse leaves each break in its place, so
+offsets and selections stay, and `SelectionModel` moves one that lands inside a
+pair. `NumericKeys` keys a numeric sort on the number at a line's start
+(optional sign, ASCII digits, optional fraction, compared as `BigDecimal`);
+lines without one follow in their order.
+
+Encode/Decode converts every selection or none: `CodecException` names the
+first refused range (1-based). A decode to bytes that are not UTF-8 is refused,
+never decoded with replacement chars, and so is an encode of an unpaired
+surrogate. `XmlEntities` unescapes the five XML entities, the 252 HTML 4.01
+names and numeric references, and leaves any other `&` text as it is.
+`JsonStrings` refuses a malformed escape or an escaped surrogate without its
+pair.
 
 ## Path at the caret
 
