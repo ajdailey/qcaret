@@ -143,5 +143,3 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qcaret-ui-s
   older image left root-owned stays writable.
 - The service is `linux/amd64`, because packaging runs the x86-64 Linux
   llvm-mingw toolchain; an arm64 host runs it under its engine's emulation.
-  The `qcaret-build-tools` volume caches the llvm-mingw archive and its
-  unpacked toolchain with the other downloads.

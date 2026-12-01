@@ -170,8 +170,8 @@ xvfb-run -a env GDK_BACKEND=x11 ./mvnw -pl qcaret-ui-swt -am package \
   whole tree. The page cache is warm after the first run.
 - `SearchBenchmark` and `SearchHarness` pump HyperSearch on a `ManualUiDispatcher`,
   which runs the 100 ms flush timer without its delay.
-- `ASCII` and `MIXED` generate the same text as when the storage was chosen,
-  so their results compare with that run.
+- Keep the `ASCII` and `MIXED` generators unchanged: their results compare
+  with the run that chose the storage.
 
 ## Testing
 
