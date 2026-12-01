@@ -10,6 +10,7 @@ import io.github.ajdailey.qcaret.app.controller.ApplicationController;
 import io.github.ajdailey.qcaret.app.controller.CommandStates;
 import io.github.ajdailey.qcaret.app.controller.EncodingChoices;
 import io.github.ajdailey.qcaret.app.editor.DisplayProjection;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.PaletteListener;
@@ -1415,7 +1416,7 @@ public final class MainWindow implements MainView {
     if (notice.isDisposed()) {
       return;
     }
-    notice.setText(message.replace("&", "&&"));
+    notice.setText(Mnemonics.literal(message));
     statusBar.layout(new Control[] {notice});
     final long shown = ++noticeGeneration;
     dispatcher.timerExec(

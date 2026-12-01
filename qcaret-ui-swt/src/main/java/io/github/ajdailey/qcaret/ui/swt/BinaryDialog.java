@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.BinaryChoice;
 import java.util.function.Consumer;
@@ -25,7 +26,7 @@ final class BinaryDialog {
   BinaryDialog(Shell parent, String name, Consumer<BinaryChoice> answer) {
     this.answer = answer;
     shell = Dialogs.shell(parent, UiText.BINARY_TITLE.text(), true);
-    Label label = Dialogs.label(shell, UiText.BINARY_HEX_MESSAGE.format(name.replace("&", "&&")));
+    Label label = Dialogs.label(shell, UiText.BINARY_HEX_MESSAGE.format(Mnemonics.literal(name)));
     ((GridData) label.getLayoutData()).widthHint = 420;
     Composite row = Dialogs.buttonRow(shell, 1);
     Button hex =

@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.ChangeChoice;
 import java.util.function.Consumer;
@@ -26,7 +27,7 @@ final class ChangeDialog {
   ChangeDialog(Shell parent, String name, boolean saving, Consumer<ChangeChoice> answer) {
     this.answer = answer;
     shell = Dialogs.shell(parent, UiText.CHANGE_TITLE.text(), SWT.DIALOG_TRIM);
-    String escaped = name.replace("&", "&&");
+    String escaped = Mnemonics.literal(name);
     Label label =
         Dialogs.label(
             shell,

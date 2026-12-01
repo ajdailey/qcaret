@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt.hex;
 
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.command.Keymap;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.view.HexInput;
 import io.github.ajdailey.qcaret.app.view.HexScroll;
@@ -351,7 +352,7 @@ public final class HexPane implements HexView {
     }
     boolean shown = message != null;
     if (shown) {
-      noticeText.setText(message.replace("&", "&&"));
+      noticeText.setText(Mnemonics.literal(message));
       noticeButton.setVisible(action != null);
       ((GridData) noticeButton.getLayoutData()).exclude = action == null;
       if (action != null) {

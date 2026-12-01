@@ -5,6 +5,7 @@ import io.github.ajdailey.qcaret.app.command.Keymap;
 import io.github.ajdailey.qcaret.app.command.MacroKeys;
 import io.github.ajdailey.qcaret.app.controller.ApplicationController;
 import io.github.ajdailey.qcaret.app.controller.CommandStates;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.ui.swt.editor.SwtKeys;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Event;
@@ -39,7 +40,7 @@ final class SavedMacroItems {
       final String name = entry.name();
       MenuItem item = new MenuItem(menu, SWT.PUSH);
       String keys = keymap.macros().keyText(name);
-      String label = name.replace("&", "&&");
+      String label = Mnemonics.literal(name);
       item.setText(keys.isEmpty() ? label : label + "\t" + keys);
       KeyStroke accelerator = keymap.macros().accelerator(name);
       if (accelerator != null) {

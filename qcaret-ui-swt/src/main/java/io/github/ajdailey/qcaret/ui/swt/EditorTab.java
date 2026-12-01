@@ -5,6 +5,7 @@ import io.github.ajdailey.qcaret.app.editor.DisplayProjection;
 import io.github.ajdailey.qcaret.app.editor.LineChanges;
 import io.github.ajdailey.qcaret.app.editor.OverviewMarks;
 import io.github.ajdailey.qcaret.app.editor.TokenSource;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.view.EditorInput;
 import io.github.ajdailey.qcaret.app.view.EditorView;
@@ -320,8 +321,8 @@ final class EditorTab implements TabView, SelectionListener {
     toolTip = tip;
     ViewNames.apply(panes, value, sideBySide());
     if (!item.isDisposed()) {
-      item.setText(value.replace("&", "&&"));
-      item.setToolTipText(tip.replace("&", "&&"));
+      item.setText(Mnemonics.literal(value));
+      item.setToolTipText(Mnemonics.literal(tip));
     }
   }
 

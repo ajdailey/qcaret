@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.command.Keymap;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.SaveMacroForm;
 import java.util.function.Consumer;
@@ -101,7 +102,7 @@ final class SaveMacroDialog {
 
   private void check() {
     String text = problem.apply(values());
-    problemLabel.setText(text == null ? "" : text);
+    problemLabel.setText(text == null ? "" : Mnemonics.literal(text));
     ok.setEnabled(text == null);
     shell.layout(true, true);
   }

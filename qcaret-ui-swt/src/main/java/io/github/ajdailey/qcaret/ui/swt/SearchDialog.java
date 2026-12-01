@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.SearchForm;
 import io.github.ajdailey.qcaret.app.view.SearchScope;
@@ -75,7 +76,7 @@ final class SearchDialog {
     workspace.setText(
         form.workspace().isEmpty()
             ? UiText.SEARCH_WORKSPACE_NONE.text()
-            : UiText.SEARCH_WORKSPACE.format(form.workspace()).replace("&", "&&"));
+            : Mnemonics.literal(UiText.SEARCH_WORKSPACE.format(form.workspace())));
     workspace.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false, 3, 1));
     directory =
         history(

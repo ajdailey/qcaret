@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import java.util.List;
 import org.eclipse.swt.SWT;
@@ -27,7 +28,7 @@ final class UnfinishedCopiesDialog {
     ((GridData) label.getLayoutData()).widthHint = 420;
     StringBuilder files = new StringBuilder();
     for (String target : targets) {
-      files.append(files.length() == 0 ? "" : "\n").append(target.replace("&", "&&"));
+      files.append(files.length() == 0 ? "" : "\n").append(Mnemonics.literal(target));
     }
     Dialogs.label(shell, files.toString());
     Composite row = Dialogs.buttonRow(shell, 1);

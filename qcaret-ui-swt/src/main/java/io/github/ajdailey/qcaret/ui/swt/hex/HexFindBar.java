@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt.hex;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.HexInput;
 import org.eclipse.swt.SWT;
@@ -114,7 +115,7 @@ final class HexFindBar {
 
   /** Shows a find message, showing the bar for a message that is not empty. */
   void showMessage(String text) {
-    message.setText(text);
+    message.setText(Mnemonics.literal(text));
     boolean any = !text.isEmpty();
     message.setVisible(any);
     if (any) {

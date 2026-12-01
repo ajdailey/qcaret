@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.WorkspaceBrowseInput;
 import java.util.List;
@@ -225,7 +226,7 @@ final class BrowseBar {
     }
     for (final String folder : folders) {
       MenuItem item = new MenuItem(menu, SWT.PUSH);
-      item.setText(folder.replace("&", "&&"));
+      item.setText(Mnemonics.literal(folder));
       item.addListener(
           SWT.Selection,
           new Listener() {

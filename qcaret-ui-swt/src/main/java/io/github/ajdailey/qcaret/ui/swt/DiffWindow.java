@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.Rgb;
@@ -139,7 +140,7 @@ final class DiffWindow {
     layout.marginHeight = 0;
     box.setLayout(layout);
     Label label = new Label(box, SWT.NONE);
-    label.setText(title.replace("&", "&&"));
+    label.setText(Mnemonics.literal(title));
     label.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
     final StyledText view =
         new StyledText(box, SWT.READ_ONLY | SWT.BORDER | SWT.V_SCROLL | SWT.H_SCROLL);

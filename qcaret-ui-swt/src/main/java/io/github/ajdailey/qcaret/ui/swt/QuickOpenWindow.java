@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.QuickOpenInput;
 import io.github.ajdailey.qcaret.app.view.QuickOpenRow;
@@ -141,7 +142,7 @@ final class QuickOpenWindow {
     } finally {
       table.setRedraw(true);
     }
-    summary.setText(input.summary());
+    summary.setText(Mnemonics.literal(input.summary()));
     path.setText(input.detailHeading());
   }
 

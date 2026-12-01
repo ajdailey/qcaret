@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
@@ -101,7 +102,7 @@ final class ProgressRow {
   /** Shows the row, or updates it, with what Cancel runs. */
   void show(String text, int percent, Runnable cancelRun) {
     action = cancelRun;
-    label.setText(text.replace("&", "&&"));
+    label.setText(Mnemonics.literal(text));
     bar.setSelection(percent);
     if (!root.getVisible()) {
       setShown(true);

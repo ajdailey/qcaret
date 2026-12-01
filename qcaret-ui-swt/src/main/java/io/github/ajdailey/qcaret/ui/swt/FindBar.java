@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.controller.FindController;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.FindListener;
 import io.github.ajdailey.qcaret.app.view.FindState;
@@ -338,7 +339,7 @@ final class FindBar {
     replaceAllButton.setEnabled(state.replaceEnabled());
     String text = state.running() ? UiText.FIND_SEARCHING.text() : state.notice();
     if (!notice.getText().equals(text)) {
-      notice.setText(text.replace("&", "&&"));
+      notice.setText(Mnemonics.literal(text));
       notice.getParent().layout(new Control[] {notice});
     }
     if (!state.open() || !state.replace()) {

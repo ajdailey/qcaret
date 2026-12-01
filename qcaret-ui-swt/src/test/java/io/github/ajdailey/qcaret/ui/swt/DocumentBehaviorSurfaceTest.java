@@ -467,6 +467,18 @@ class DocumentBehaviorSurfaceTest {
   }
 
   @Test
+  void anAmpersandInAFileNameShowsAsWrittenInTheTabAndRecentFiles() throws Exception {
+    openFile("R&D.txt", "r\n");
+    int last = window.tabs().getItemCount() - 1;
+    assertEquals("R&&D.txt", window.tabs().getItem(last).getText());
+    controller.execute(CommandId.CLOSE_ALL);
+    drain();
+    window.menuBar().sync(CommandGroup.FILE);
+    MenuItem[] items = window.menuBar().item(CommandId.CLEAR_RECENT_FILES).getParent().getItems();
+    assertTrue(items[0].getText().endsWith("R&&D.txt"), items[0].getText());
+  }
+
+  @Test
   void theTabWidthPromptAnswersItsSpinner() throws Exception {
     openFile("a.txt", "\ta\n");
     final AtomicInteger answer = new AtomicInteger();

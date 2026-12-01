@@ -7,6 +7,7 @@ import io.github.ajdailey.qcaret.app.command.Keymap;
 import io.github.ajdailey.qcaret.app.command.MacroKeys;
 import io.github.ajdailey.qcaret.app.command.ShortcutAdd;
 import io.github.ajdailey.qcaret.app.command.ShortcutOverrides;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.EditorSchemes;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
@@ -537,7 +538,7 @@ final class PreferencesDialog {
    */
   boolean apply() {
     PreferencesForm.Problem problem = input.apply(form());
-    message.setText(problem == null ? "" : problem.message());
+    message.setText(problem == null ? "" : Mnemonics.literal(problem.message()));
     if (problem != null) {
       folder.select(problem.group().ordinal());
     }
@@ -580,7 +581,7 @@ final class PreferencesDialog {
     ShortcutAdd add =
         ShortcutAdd.of(command, captured, working(), PlatformTraits.PLATFORM.macKeys());
     if (add.strokes() == null) {
-      keyMessage.setText(add.message());
+      keyMessage.setText(Mnemonics.literal(add.message()));
       keyMessage.getParent().layout(true);
       return;
     }

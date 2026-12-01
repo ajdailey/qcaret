@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.command.Keymap;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.MacroManagerDisplay;
 import io.github.ajdailey.qcaret.app.view.MacroManagerInput;
@@ -164,7 +165,7 @@ final class ManageMacrosDialog implements MacroManagerDisplay {
   }
 
   private void setMessage(String text) {
-    message.setText(text == null ? "" : text.replace("&", "&&"));
+    message.setText(text == null ? "" : Mnemonics.literal(text));
     shell.layout(true, true);
   }
 

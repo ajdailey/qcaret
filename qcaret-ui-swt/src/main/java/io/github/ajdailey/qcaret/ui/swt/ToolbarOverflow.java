@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.controller.CommandStates;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.ui.swt.platform.MenuBehavior;
 import java.util.ArrayList;
@@ -190,7 +191,7 @@ final class ToolbarOverflow {
     for (final ToolItem item : hidden()) {
       if (item.getData() instanceof ToolMenu drop) {
         MenuItem holder = new MenuItem(menu, SWT.CASCADE);
-        holder.setText(drop.title().replace("&", "&&"));
+        holder.setText(Mnemonics.literal(drop.title()));
         Menu cascade = new Menu(menu);
         holder.setMenu(cascade);
         holder.setData(drop);
@@ -206,7 +207,7 @@ final class ToolbarOverflow {
       String label = command.title();
       String reason = item.getEnabled() ? null : states.unavailable(command);
       label = MenuBehavior.PLATFORM.label(label, reason);
-      entry.setText(label.replace("&", "&&"));
+      entry.setText(Mnemonics.literal(label));
       entry.setToolTipText(reason);
       entry.setEnabled(item.getEnabled());
       entry.setData(command);

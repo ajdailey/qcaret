@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.editor.MarkdownPage;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewContent;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewInput;
@@ -348,7 +349,7 @@ final class BrowserPane {
   private void setNotice(String message) {
     boolean shown = message != null;
     if (shown) {
-      noticeText.setText(message);
+      noticeText.setText(Mnemonics.literal(message));
     }
     if (notice.getVisible() != shown) {
       notice.setVisible(shown);

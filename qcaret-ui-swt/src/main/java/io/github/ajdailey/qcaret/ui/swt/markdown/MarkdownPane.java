@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.ui.swt.markdown;
 import io.github.ajdailey.qcaret.app.editor.BlockSpacing;
 import io.github.ajdailey.qcaret.app.editor.MarkdownDisplayMap;
 import io.github.ajdailey.qcaret.app.editor.MarkdownSpans;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.view.DecodedImage;
@@ -422,7 +423,7 @@ public final class MarkdownPane {
   private void setNotice(String message) {
     boolean shown = message != null;
     if (shown) {
-      noticeText.setText(message);
+      noticeText.setText(Mnemonics.literal(message));
     }
     if (notice.getVisible() != shown) {
       notice.setVisible(shown);

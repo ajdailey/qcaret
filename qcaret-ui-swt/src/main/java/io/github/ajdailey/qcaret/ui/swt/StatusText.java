@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -65,7 +66,7 @@ final class StatusText {
     boolean fits = true;
     for (int i = 0; i < labels.size(); i++) {
       Label label = labels.get(i);
-      String text = texts.get(i).replace("&", "&&");
+      String text = Mnemonics.literal(texts.get(i));
       if (label.getText().equals(text)) {
         continue;
       }
@@ -121,7 +122,7 @@ final class StatusText {
     GridData data = (GridData) label.getLayoutData();
     bar.setRedraw(false);
     try {
-      label.setText(text.replace("&", "&&"));
+      label.setText(Mnemonics.literal(text));
       label.setVisible(visible);
       data.exclude = !visible;
       data.widthHint = SWT.DEFAULT;

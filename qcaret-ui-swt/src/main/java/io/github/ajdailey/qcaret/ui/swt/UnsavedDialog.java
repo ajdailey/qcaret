@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.UnsavedChoice;
 import java.util.function.Consumer;
@@ -24,7 +25,7 @@ final class UnsavedDialog {
   UnsavedDialog(Shell parent, String name, Consumer<UnsavedChoice> answer) {
     this.answer = answer;
     shell = Dialogs.shell(parent, UiText.UNSAVED_TITLE.text(), true);
-    Label label = Dialogs.label(shell, UiText.UNSAVED_MESSAGE.format(name.replace("&", "&&")));
+    Label label = Dialogs.label(shell, UiText.UNSAVED_MESSAGE.format(Mnemonics.literal(name)));
     ((GridData) label.getLayoutData()).widthHint = 380;
     Composite row = Dialogs.buttonRow(shell, 1);
     Button save = Dialogs.button(row, UiText.BUTTON_SAVE.text(), choose(UnsavedChoice.SAVE));

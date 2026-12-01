@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt.search;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.ReportInput;
 import org.eclipse.swt.SWT;
@@ -124,7 +125,7 @@ public final class ReportWindow {
     if (shell.isDisposed()) {
       return;
     }
-    summary.setText(input.summary().replace("&", "&&"));
+    summary.setText(Mnemonics.literal(input.summary()));
     table.setItemCount(input.rowCount());
     table.clearAll();
     stop.setEnabled(input.running());

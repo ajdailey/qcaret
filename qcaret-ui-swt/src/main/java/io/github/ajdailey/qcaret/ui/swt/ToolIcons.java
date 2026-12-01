@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.ui.swt.platform.ChromeColors;
 import io.github.ajdailey.qcaret.ui.swt.platform.MenuBehavior;
@@ -368,7 +369,7 @@ final class ToolIcons implements ChromeColors.Icons {
     ToolBar bar = new ToolBar(parent, SWT.FLAT);
     ToolItem item = new ToolItem(bar, SWT.PUSH);
     if (!apply(item, name)) {
-      item.setText(label.replace("&", "&&"));
+      item.setText(Mnemonics.literal(label));
     }
     item.setToolTipText(label);
     bar.getAccessible()

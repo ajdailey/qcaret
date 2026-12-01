@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.controller.ApplicationController;
 import io.github.ajdailey.qcaret.app.controller.CommandStates;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import java.util.List;
 import org.eclipse.swt.SWT;
@@ -44,7 +45,7 @@ final class RecentMenus {
     for (int i = 0; i < paths.size(); i++) {
       final int index = i;
       MenuItem item = new MenuItem(menu, SWT.PUSH, i);
-      String text = UiText.RECENT_FILE.format(i + 1, paths.get(i).replace("&", "&&"));
+      String text = UiText.RECENT_FILE.format(i + 1, Mnemonics.literal(paths.get(i)));
       item.setText(i < 9 ? text : text.substring(1));
       item.setData(RECENT);
       item.addListener(
@@ -76,7 +77,7 @@ final class RecentMenus {
     for (int i = 0; i < paths.size(); i++) {
       final int index = i;
       MenuItem item = new MenuItem(menu, SWT.PUSH, i);
-      String text = UiText.RECENT_FILE.format(i + 1, paths.get(i).replace("&", "&&"));
+      String text = UiText.RECENT_FILE.format(i + 1, Mnemonics.literal(paths.get(i)));
       item.setText(i < 9 ? text : text.substring(1));
       item.setData(CLOSED);
       item.addListener(

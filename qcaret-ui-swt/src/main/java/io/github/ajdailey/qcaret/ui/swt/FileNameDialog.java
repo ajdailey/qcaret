@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import java.util.function.Consumer;
 import org.eclipse.swt.SWT;
@@ -32,7 +33,7 @@ final class FileNameDialog {
       final Consumer<String> answer) {
     this.selectEnd = selectEnd;
     shell = Dialogs.shell(parent, title, true);
-    Dialogs.label(shell, message.replace("&", "&&"));
+    Dialogs.label(shell, Mnemonics.literal(message));
     field = new Text(shell, SWT.SINGLE | SWT.BORDER);
     field.setText(name);
     field.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));

@@ -384,8 +384,7 @@ final class WindowDialogs {
       return;
     }
     ReportWindow window =
-        new ReportWindow(
-            Dialogs.shell(shell, input.title().replace("&", "&&"), SWT.SHELL_TRIM), input);
+        new ReportWindow(Dialogs.shell(shell, input.title(), SWT.SHELL_TRIM), input);
     reportWindows.add(window);
     window.open();
     rememberSize(window.shell(), "report");

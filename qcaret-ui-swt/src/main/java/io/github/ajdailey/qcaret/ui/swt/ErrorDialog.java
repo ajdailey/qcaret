@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
@@ -30,7 +31,7 @@ final class ErrorDialog {
    */
   ErrorDialog(Shell parent, String title, String message, String label, final Runnable action) {
     shell = Dialogs.shell(parent, title, true);
-    Label text = Dialogs.label(shell, message.replace("&", "&&"));
+    Label text = Dialogs.label(shell, Mnemonics.literal(message));
     GridData data = (GridData) text.getLayoutData();
     data.widthHint = 420;
     Composite row = Dialogs.buttonRow(shell, 1);

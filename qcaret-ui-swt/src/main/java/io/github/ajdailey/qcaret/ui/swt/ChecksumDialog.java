@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.ChecksumDisplay;
 import io.github.ajdailey.qcaret.app.view.ChecksumInput;
@@ -159,7 +160,7 @@ final class ChecksumDialog implements ChecksumDisplay {
   @Override
   public void clear(String text) {
     if (!shell.isDisposed()) {
-      source.setText(text.replace("&", "&&"));
+      source.setText(Mnemonics.literal(text));
       lines.setText("");
       status.setText("");
       shell.layout(true, true);
@@ -197,7 +198,7 @@ final class ChecksumDialog implements ChecksumDisplay {
   public void showStatus(String text) {
     if (!shell.isDisposed()) {
       progress.hide();
-      status.setText(text.replace("&", "&&"));
+      status.setText(Mnemonics.literal(text));
       shell.layout(true, true);
     }
   }

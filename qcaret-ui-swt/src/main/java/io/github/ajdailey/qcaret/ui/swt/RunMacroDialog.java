@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.RunMacroForm;
 import java.util.function.Consumer;
@@ -52,7 +53,7 @@ final class RunMacroDialog {
     new Label(form, SWT.NONE).setText(UiText.RUN_MACRO_MACRO.text());
     macro = Dialogs.combo(form, false);
     for (String name : initial.macros()) {
-      macro.add(name.replace("&", "&&"));
+      macro.add(name);
     }
     macro.select(initial.macro());
     macro.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
@@ -103,7 +104,7 @@ final class RunMacroDialog {
   private void check() {
     count.setEnabled(times.getSelection());
     String text = problem.apply(values());
-    problemLabel.setText(text == null ? "" : text);
+    problemLabel.setText(text == null ? "" : Mnemonics.literal(text));
     ok.setEnabled(text == null);
     shell.layout(true, true);
   }

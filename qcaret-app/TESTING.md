@@ -239,6 +239,7 @@ after the change.
 `StartupRequestTest` (session ownership), `SettingsLocationTest`,
 `WindowGeometryTest`, `ThemeControllerTest`, `PaletteTest`,
 `ThemeColorsTest`, `FontFilesTest`, `AboutInfoTest`, `UiTextTest`,
+`MnemonicsTest` (`Mnemonics.literal` doubling every `&`),
 `PseudoBundleTest` (the `en-XA` pseudo bundle), `RecentLogTest` and
 `EventLoopWatchdogTest` cover the rest, and `ManualUiDispatcherTest` the
 harness dispatcher.

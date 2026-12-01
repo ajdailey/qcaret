@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.editor.TextStatistics;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.StatisticsDisplay;
 import io.github.ajdailey.qcaret.app.view.StatisticsInput;
@@ -161,7 +162,8 @@ final class StatisticsDialog implements StatisticsDisplay {
     if (shell.isDisposed()) {
       return;
     }
-    heading.setText(UiText.STATISTICS_HEADING.format(report.name(), report.encoding()));
+    heading.setText(
+        Mnemonics.literal(UiText.STATISTICS_HEADING.format(report.name(), report.encoding())));
     fill(document, report.document());
     fill(selection, report.selection());
     status.setText("");

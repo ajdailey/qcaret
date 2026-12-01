@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.about.AboutInfo;
 import io.github.ajdailey.qcaret.app.command.CommandId;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.ClipboardService;
 import org.eclipse.swt.SWT;
@@ -83,7 +84,7 @@ final class AboutDialog {
         });
     line(text, UiText.ABOUT_COPYRIGHT.text());
     line(text, UiText.ABOUT_LICENSE.text());
-    Label details = line(text, String.join("\n", info.details()));
+    Label details = line(text, Mnemonics.literal(String.join("\n", info.details())));
     final Font small = derived(details, -1, SWT.NORMAL);
     details.setFont(small);
     Composite buttons = new Composite(shell, SWT.NONE);

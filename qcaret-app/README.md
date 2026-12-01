@@ -33,7 +33,7 @@ toolkit reuses all of it and supplies `MainView` (with its tabs and editors),
 | `app.controller` | Tools menu: `ChecksumTools` and its runs | [Tools](docs/tools.md) |
 | `app.config`, `app.controller` | Settings directory, `qcaret.conf`, `Settings`, key binding overrides, `ViewPreferences`, `InstallPaths` | [Settings](docs/settings.md) |
 | `app.session`, `app.recovery`, `app.controller` | Session file, per-file state, window defaults, recovery files, quit snapshot, `ErrorExitMarker` | [Sessions and recovery](docs/sessions-and-recovery.md) |
-| `app.about`, `app.i18n`, `app.log`, `app.theme` | Help commands, the user guide build, `UiText`, About, the log ring; themes and font discovery | [Help and themes](docs/help-and-themes.md) |
+| `app.about`, `app.i18n`, `app.log`, `app.theme` | Help commands, the user guide build, `UiText`, `Mnemonics`, About, the log ring; themes and font discovery | [Help and themes](docs/help-and-themes.md) |
 
 ## Controller threading
 

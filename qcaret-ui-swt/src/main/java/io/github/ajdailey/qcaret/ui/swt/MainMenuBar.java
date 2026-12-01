@@ -9,6 +9,7 @@ import io.github.ajdailey.qcaret.app.controller.ApplicationController;
 import io.github.ajdailey.qcaret.app.controller.CommandStates;
 import io.github.ajdailey.qcaret.app.controller.EncodingChoices;
 import io.github.ajdailey.qcaret.app.controller.SyntaxMenu;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.ui.swt.editor.SwtKeys;
 import io.github.ajdailey.qcaret.ui.swt.platform.MenuBehavior;
@@ -333,7 +334,7 @@ final class MainMenuBar {
 
   /** Returns a Window menu entry numbered from 1, the first nine as mnemonics. */
   private static String listed(int index, String text) {
-    String numbered = UiText.RECENT_FILE.format(index + 1, text.replace("&", "&&"));
+    String numbered = UiText.RECENT_FILE.format(index + 1, Mnemonics.literal(text));
     return index < 9 ? numbered : numbered.substring(1);
   }
 
@@ -400,7 +401,7 @@ final class MainMenuBar {
 
   private MenuItem syntaxItem(Menu menu, int index, final CommandStates.SyntaxChoice choice) {
     MenuItem item = new MenuItem(menu, SWT.RADIO, index);
-    item.setText(choice.name().replace("&", "&&"));
+    item.setText(Mnemonics.literal(choice.name()));
     item.setSelection(choice.checked());
     item.setData(SYNTAX);
     item.addListener(

@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
@@ -19,7 +20,7 @@ final class DeleteDialog {
 
   DeleteDialog(Shell parent, String message, final Runnable confirmed) {
     shell = Dialogs.shell(parent, UiText.DELETE_TITLE.text(), true);
-    Label label = Dialogs.label(shell, message.replace("&", "&&"));
+    Label label = Dialogs.label(shell, Mnemonics.literal(message));
     ((GridData) label.getLayoutData()).widthHint = 460;
     Composite row = Dialogs.buttonRow(shell, 1);
     delete =

@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.BookmarkRow;
 import io.github.ajdailey.qcaret.app.view.BookmarksInput;
@@ -209,7 +210,7 @@ final class BookmarksDock {
     if (selected >= 0 && count > 0) {
       table.setSelection(Math.min(selected, count - 1));
     }
-    summary.setText(input == null ? "" : input.summary());
+    summary.setText(input == null ? "" : Mnemonics.literal(input.summary()));
     root.layout(new Control[] {summary});
     syncButtons();
   }

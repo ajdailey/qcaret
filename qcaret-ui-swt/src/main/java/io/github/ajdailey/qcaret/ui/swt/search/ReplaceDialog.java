@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt.search;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.Rgb;
@@ -84,7 +85,7 @@ public final class ReplaceDialog {
     this.shell = shell;
     ((GridLayout) shell.getLayout()).numColumns = 2;
     Label header = new Label(shell, SWT.NONE);
-    header.setText(input.title().replace("&", "&&"));
+    header.setText(Mnemonics.literal(input.title()));
     header.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false, 2, 1));
     Label withLabel = new Label(shell, SWT.NONE);
     withLabel.setText(UiText.REPLACE_WITH_LABEL.text());
@@ -222,7 +223,7 @@ public final class ReplaceDialog {
             if (event.index >= input.fileCount()) {
               return;
             }
-            item.setText(input.file(event.index).replace("&", "&&"));
+            item.setText(input.file(event.index));
             item.setChecked(input.fileChecked(event.index));
           }
         });
@@ -326,7 +327,7 @@ public final class ReplaceDialog {
       matches.clearAll();
     }
     showPreview(input.preview());
-    summary.setText(input.summary().replace("&", "&&"));
+    summary.setText(Mnemonics.literal(input.summary()));
     apply.setEnabled(input.canApply());
     shell.layout(new Control[] {summary});
   }

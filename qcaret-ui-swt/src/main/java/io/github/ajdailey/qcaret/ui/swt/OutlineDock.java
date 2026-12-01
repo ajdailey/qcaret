@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.OutlineEntry;
 import io.github.ajdailey.qcaret.app.view.OutlineInput;
@@ -138,7 +139,7 @@ final class OutlineDock {
     if (input == null || tree.isDisposed()) {
       return;
     }
-    summary.setText(input.summary());
+    summary.setText(Mnemonics.literal(input.summary()));
     root.layout(new Control[] {summary});
     List<OutlineEntry> next = input.entries();
     int keep = 0;

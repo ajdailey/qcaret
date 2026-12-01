@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.controller.ApplicationController;
 import io.github.ajdailey.qcaret.app.editor.DisplayProjection;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.Rgb;
 import io.github.ajdailey.qcaret.app.view.EditorInput;
@@ -434,8 +435,8 @@ final class TabStrip {
     CTabItem item = new CTabItem(tabs, SWT.CLOSE, index);
     item.setControl(tab.frame);
     item.setData(tab);
-    item.setText(tab.title.replace("&", "&&"));
-    item.setToolTipText(tab.toolTip.replace("&", "&&"));
+    item.setText(Mnemonics.literal(tab.title));
+    item.setToolTipText(Mnemonics.literal(tab.toolTip));
     return item;
   }
 

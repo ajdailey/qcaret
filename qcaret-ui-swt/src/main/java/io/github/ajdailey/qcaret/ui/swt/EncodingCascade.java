@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.controller.ApplicationController;
 import io.github.ajdailey.qcaret.app.controller.EncodingChoices;
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
@@ -128,7 +129,7 @@ final class EncodingCascade {
 
   private void item(Menu menu, final Charset charset) {
     MenuItem item = new MenuItem(menu, reopens ? SWT.PUSH : SWT.RADIO);
-    item.setText(charset.name().replace("&", "&&"));
+    item.setText(Mnemonics.literal(charset.name()));
     item.addListener(
         SWT.Selection,
         new Listener() {
