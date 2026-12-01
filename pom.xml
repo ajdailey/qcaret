@@ -105,6 +105,8 @@
         <!-- The test JVM's user.home under target; the gtk4 profile gives
              GTK 4 its own, since SWT caches shell trims per home. -->
         <qcaret.test.home>test-home</qcaret.test.home>
+        <!-- The test JVM's GTK_IM_MODULE. -->
+        <qcaret.test.im>gtk-im-context-simple</qcaret.test.im>
         <qcaret.config.dir>${maven.multiModuleProjectDirectory}/config</qcaret.config.dir>
     </properties>
 
@@ -473,8 +475,13 @@
                         <!-- GTK prefers Wayland when WAYLAND_DISPLAY is set, which
                              puts test windows on the desktop session instead of
                              the X server DISPLAY names (Xvfb). -->
+                        <!-- GTK's ibus input method holds each key until the desktop
+                             session's ibus-daemon answers, so a slow daemon delays
+                             posted keys past a test's bound. The simple input method
+                             handles keys in process. -->
                         <environmentVariables>
                             <GDK_BACKEND>x11</GDK_BACKEND>
+                            <GTK_IM_MODULE>${qcaret.test.im}</GTK_IM_MODULE>
                         </environmentVariables>
                     </configuration>
                 </plugin>

@@ -30,7 +30,8 @@ import org.junit.jupiter.api.io.TempDir;
  * variables, and an {@code XDG_DATA_DIRS} whose entries mirror the system ones without {@code
  * applications}, so no application opens the guide and the notice names it. GLib reads {@code HOME}
  * from the environment, which is why the run is a separate process. The empty {@code
- * .config/ibus/bus} the GTK input-method module creates is allowed.
+ * .config/ibus/bus} that GTK's ibus input method creates, where {@code GTK_IM_MODULE} selects it,
+ * is allowed.
  */
 @Tag("swt")
 @EnabledOnOs(OS.LINUX)

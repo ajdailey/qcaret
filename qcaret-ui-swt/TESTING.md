@@ -57,6 +57,13 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
 - `-Dqcaret.screenshots=<dir>` makes the surface tests write PNGs of their
   windows; `-Dqcaret.shots=<dir>` does the same for `TabMoveGuiTest` and
   `TabStripButtonsTest`.
+- The root POM sets `GTK_IM_MODULE` from `qcaret.test.im`, by default
+  `gtk-im-context-simple`. Under the ibus input method the desktop session's
+  `ibus-daemon` holds each key until it answers, so a slow daemon delays
+  posted keys past a test's bound (16 s per key with the daemon stopped,
+  measured in QLogg on GTK 3). Posted Alt mnemonics, `MacroShotsTest`'s Alt+M
+  included, fire under the simple input method. `IBusSession` sets `ibus` for
+  its driver JVM.
 
 ### GTK theme
 

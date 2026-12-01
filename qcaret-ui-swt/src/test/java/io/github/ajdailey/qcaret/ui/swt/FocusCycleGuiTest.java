@@ -229,7 +229,7 @@ class FocusCycleGuiTest {
   void shiftF10AfterF6ToTheFileTabRowOpensTheSelectedTabsMenu() throws IOException {
     PostedInput.assumeGtk();
     openTwoFiles();
-    // Shown in each failure message: QLogg's copy of this test failed intermittently in its gate.
+    // Shown in each failure message, to name a posted key that did not arrive.
     List<String> events = recordInput();
     CTabFolder tabs = window.tabs();
     PostedInput.f6(display, true);
