@@ -35,11 +35,13 @@ browser, or closes its window after a browser failure (`showGuideElsewhere`),
 the system's HTML application opens the copy, else a notice names the file.
 Where `SettingsLocation.embedsGuide` is false (`FileConfinement.embedsGuide`:
 explicit and portable mode on Linux) it goes straight to `showGuideElsewhere`,
-since WebKitGTK writes `~/.cache/QCaret` and `~/.local/share/QCaret` and Mesa
-`~/.cache/mesa_shader_cache` outside the settings directory. Do not move them
-through `XDG_CACHE_HOME` and `XDG_DATA_HOME`: set before the Display, that hides
-`~/.local/share/fonts` and passes to launched programs; set later, it moves
-nothing because GLib caches both.
+since WebKitGTK writes `~/.cache/QCaret` and `~/.local/share/QCaret` outside
+the settings directory. Do not move them through `XDG_CACHE_HOME` and
+`XDG_DATA_HOME`: set before the Display, that hides `~/.local/share/fonts` and
+passes to launched programs; set later, it moves nothing because GLib caches
+both. The shader caches move: `bin/qcaret` sets `MESA_SHADER_CACHE_DIR` and
+`__GL_SHADER_DISK_CACHE_PATH`, which only the graphics drivers read, to
+`<settings>/cache/shaders`, and programs QCaret launches inherit them.
 
 `TipList` holds the tips as `UiText` patterns, each with the command it names;
 the command's first key comes from the window set's `Keymap` at show time, and

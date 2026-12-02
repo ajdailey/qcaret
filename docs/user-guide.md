@@ -1565,7 +1565,7 @@ inside the signed bundle; portable use there goes through `--settings`.
 | `qcaret_session.lock` | Held by the instance that restores and saves the session |
 | `qcaret_error.flag` | Written by a quit after an internal error; the next start that restores the session skips its windows ([Sessions and recovery](#sessions-and-recovery)) |
 | `logs/` | Debug log files |
-| `cache/` | This guide's copy; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Windows, the guide browser's data in `cache\webview2` |
+| `cache/` | This guide's copy; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Linux, the graphics driver's shader cache in `cache/shaders` (explicit and portable mode, started by `bin/qcaret`); on Windows, the guide browser's data in `cache\webview2` |
 | `grammars/` | User grammars ([Syntax highlighting](#syntax-highlighting)) |
 | `themes/` | [Theme files](#theme-files) |
 | `macros/` | [Macro files](#macro-files) |
@@ -1574,10 +1574,12 @@ inside the signed bundle; portable use there goes through `--settings`.
 In explicit and portable mode on Linux, QCaret uses the settings directory as
 its home folder, so GTK's `.swt/trims.prefs` lands there too, and User Guide
 opens the guide in the system's HTML application instead of its own window.
-Outside the settings directory QCaret then writes only an empty
-`~/.config/ibus/bus`; with `--gtk4`, the graphics driver's shader cache in
-`~/.cache/mesa_shader_cache`; and while the Markdown preview uses the Browser
-renderer, the embedded browser's files under `~/.cache` and `~/.local/share`.
+`bin/qcaret` sets `MESA_SHADER_CACHE_DIR` and `__GL_SHADER_DISK_CACHE_PATH` to
+`cache/shaders` in the settings directory, unless either is already set, so the
+graphics driver's shader cache lands there too; programs QCaret starts inherit
+both. Outside the settings directory QCaret then writes only an empty
+`~/.config/ibus/bus` and, while the Markdown preview uses the Browser renderer,
+the embedded browser's files under `~/.cache` and `~/.local/share`.
 
 In explicit and portable mode QCaret saves a path inside the installation
 directory relative to it: tabs, Recent Files, the remembered state of closed
