@@ -84,9 +84,12 @@ be a regular file, not a link, opened with `NOFOLLOW_LINKS`. Beyond that:
 | ACLs without POSIX (Windows) | `AclCheck`: an owner other than the current user, or an ACL entry for an untrusted account |
 | Neither | Never; the owner is not checked |
 
-Java reads no owner or ACL through an open channel, so the checks run before
-and after the read; a changed file key, size or modification time refuses the
-file. `AclCheck` trusts the user, and the owner of the profile directory
+Java reads no owner or ACL through an open channel, so the checks run by path
+before `open` and again while the file is open, after the read, and both must
+name the file read. Windows opens it without delete sharing, so it cannot be
+renamed or deleted while open. On POSIX a changed file key, `ctime`, size or
+modification time refuses the file: a rename sets `ctime`, so a file renamed
+away and back while open is refused. `AclCheck` trusts the user, and the owner of the profile directory
 (`USERPROFILE`) and the accounts its allow entries give write, append, delete,
 delete child, write ACL or write owner: `SYSTEM` and `Administrators` on a
 default profile. Windows localizes their names, so they are not looked up by

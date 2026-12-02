@@ -25,7 +25,7 @@ permission skip where the user writes every file.
 | Class | Covers |
 |---|---|
 | `HandoffTest` | Client and server over loopback in one JVM: what a handoff carries, token checks, stale endpoints with and without a live lock, a killed child JVM releasing the lock, 16 concurrent launches, `ERR` replies, an owner-only endpoint in a shared settings directory (POSIX and Windows) |
-| `EndpointCheckTest` | The owner-only check on `instance.endpoint`: each group or other bit (POSIX), a link, a directory, a broad ACL entry and an `Administrators` owner (Windows) refused with the reason |
+| `EndpointCheckTest` | The owner-only check on `instance.endpoint`: each group or other bit (POSIX), a link, a directory, a file renamed away and back while open (POSIX `ctime`; Windows refuses the rename), a broad ACL entry and an `Administrators` owner (Windows) refused with the reason |
 | `HandoffLimitsTest` | Each bound on a peer (`MAX_LINE`, `MAX_REQUEST`, `MAX_OPEN`, `EXCHANGE_BOUND`, `MAX_CONNECTIONS`), a malformed line, and the next launch taken after a dropped peer |
 | `EndpointTest` | `instance.endpoint` round trip and every malformed field refused, with the 4,096-byte cap |
 | `InstanceServerInterruptTest` | The accept loop and a held handoff returning on an interrupted thread with the flag still set |

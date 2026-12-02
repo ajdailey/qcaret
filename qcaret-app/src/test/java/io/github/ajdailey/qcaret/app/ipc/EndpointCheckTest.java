@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.app.ipc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -112,6 +113,43 @@ class EndpointCheckTest {
       assumeTrue(false, "no symbolic links: " + e);
     }
     assertRefused("instance.endpoint is a symbolic link");
+  }
+
+  /**
+   * Renaming the endpoint away and back while it is open restores its path, file key, size and
+   * modification time. POSIX refuses it by {@code ctime}; Windows refuses the rename, since the
+   * file is open without delete sharing.
+   */
+  @Test
+  void anEndpointRenamedAwayAndBackWhileOpenIsRefused() throws Exception {
+    final Path file = writeOwnerOnly();
+    final Path aside = temp.resolve("aside");
+    final boolean[] renamed = {false};
+    EndpointCheck.Step swap =
+        new EndpointCheck.Step() {
+          @Override
+          public void run() throws IOException {
+            Files.move(file, aside);
+            renamed[0] = true;
+            Files.move(aside, file);
+          }
+        };
+    // A rename sets ctime from a clock that can be coarser than the write's time stamp.
+    Thread.sleep(50);
+    Executable read =
+        new Executable() {
+          @Override
+          public void execute() throws Throwable {
+            EndpointCheck.read(file, USER, 4096, swap);
+          }
+        };
+    if (posix()) {
+      EndpointCheck.Refused refused = assertThrows(EndpointCheck.Refused.class, read);
+      assertEquals("instance.endpoint changed while it was read", refused.getReason());
+    } else {
+      assertThrows(IOException.class, read);
+      assertFalse(renamed[0]);
+    }
   }
 
   @Test
