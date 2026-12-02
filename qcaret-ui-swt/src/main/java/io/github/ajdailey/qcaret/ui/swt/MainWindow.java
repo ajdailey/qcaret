@@ -65,6 +65,7 @@ import io.github.ajdailey.qcaret.ui.swt.editor.EditorPane;
 import io.github.ajdailey.qcaret.ui.swt.editor.SwtKeys;
 import io.github.ajdailey.qcaret.ui.swt.markdown.MarkdownPane;
 import io.github.ajdailey.qcaret.ui.swt.platform.ChromeColors;
+import io.github.ajdailey.qcaret.ui.swt.platform.ElevatedDrop;
 import io.github.ajdailey.qcaret.ui.swt.platform.FullScreen;
 import io.github.ajdailey.qcaret.ui.swt.platform.GuideDisplay;
 import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
@@ -607,8 +608,8 @@ public final class MainWindow implements MainView {
   }
 
   /**
-   * Opens files dropped on the window. A drop always copies: accepting a move would have the source
-   * delete the file.
+   * Opens files dropped on the window, through the {@code DropTarget} and {@link ElevatedDrop}. A
+   * drop always copies: accepting a move would have the source delete the file.
    */
   private void acceptDroppedFiles() {
     DropTarget target = new DropTarget(shell, DND.DROP_COPY | DND.DROP_MOVE | DND.DROP_DEFAULT);
@@ -632,6 +633,7 @@ public final class MainWindow implements MainView {
             }
           }
         });
+    ElevatedDrop.PLATFORM.register(shell, this::dropped);
   }
 
   /**

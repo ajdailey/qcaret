@@ -29,6 +29,7 @@ import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.document.Selection;
 import io.github.ajdailey.qcaret.core.document.SelectionSet;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
+import io.github.ajdailey.qcaret.ui.swt.platform.Win32Windows;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -63,6 +64,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -194,6 +197,17 @@ class DocumentBehaviorSurfaceTest {
     Set<String> names =
         Set.of(window.tabs().getItem(1).getText(), window.tabs().getItem(2).getText());
     assertEquals(Set.of("a.txt", "b.txt"), names);
+  }
+
+  /** The GitHub runners run elevated, so the window takes the classic drop there. */
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void anElevatedWindowOpensAFileDroppedThroughWmDropfiles() throws Exception {
+    assumeTrue(Win32Windows.takesClassicDrop(window.shell()), "elevated");
+    Path a = file("a.txt", "a\n");
+    Win32Windows.postDrop(window.shell(), a);
+    await(tabs(1), "the dropped file");
+    assertEquals("a.txt", window.tabs().getItem(0).getText());
   }
 
   @Test

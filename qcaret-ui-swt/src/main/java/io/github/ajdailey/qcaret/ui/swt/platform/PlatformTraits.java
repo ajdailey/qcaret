@@ -247,6 +247,13 @@ public interface PlatformTraits {
   LaunchDocuments launchDocuments();
 
   /**
+   * Returns the classic file drop beside a main window's {@code DropTarget}.
+   *
+   * @return {@link Win32ElevatedDrop} on win32, else {@link NativeElevatedDrop}
+   */
+  ElevatedDrop elevatedDrop();
+
+  /**
    * Returns where an editor's carets go.
    *
    * @return the placement

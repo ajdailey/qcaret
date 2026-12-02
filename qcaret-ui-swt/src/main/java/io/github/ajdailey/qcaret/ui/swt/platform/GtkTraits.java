@@ -112,6 +112,11 @@ abstract class GtkTraits implements PlatformTraits {
   }
 
   @Override
+  public final ElevatedDrop elevatedDrop() {
+    return new NativeElevatedDrop();
+  }
+
+  @Override
   public final CaretPlacement caretPlacement() {
     return new NativeCaretPlacement();
   }

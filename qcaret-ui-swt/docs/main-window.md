@@ -596,11 +596,21 @@ platforms pass a drop over a child to the nearest target above it.
   ([workspace folder and browser](../../qcaret-app/docs/workspace-and-navigation.md#workspace-folder-and-browser)).
 - The editor has no `DragSource`: a drag in the text selects.
 
+UIPI blocks an OLE drop from unelevated Explorer into an elevated QCaret.
+`ElevatedDrop.register` gives each main window the classic drop beside the
+`DropTarget`: on win32, when the process token is elevated,
+`Win32ElevatedDrop` subclasses the shell's window, lets `WM_DROPFILES`,
+`WM_COPYDATA` and `WM_COPYGLOBALDATA` through the message filter, calls
+`DragAcceptFiles`, and passes the names of a `WM_DROPFILES` to `dropped`. An
+unelevated window gets none of this, so a drop arrives once, through OLE. A
+failure logs one WARN and leaves the `DropTarget` alone.
+
 | Platform | Drop |
 |---|---|
 | GTK 3 | Measured with an XDND source in another process: a drop over an empty window and over the `StyledText` opens a tab with a copy, and a text drag is refused. A drag from the workspace browser opens over the `StyledText` and the tab strip (`WorkspaceDockLayoutTest`) |
 | GTK 4 (`SWT_GTK4=1`) | A drop from another process reaches no target. A drag from the workspace browser opens over the `StyledText` and the tab strip (`WorkspaceDockLayoutTest`) |
-| win32, cocoa | Unverified |
+| win32 | Elevated: a posted `WM_DROPFILES` opens its files (`DocumentBehaviorSurfaceTest`, on the elevated CI runners). A drop from Explorer is unverified |
+| cocoa | Unverified |
 
 A `ProgressRow` shows what `DocumentsView.showLoadProgress` passes, above the
 status bar, and takes no room while hidden. While it shows, a Display `KeyDown`

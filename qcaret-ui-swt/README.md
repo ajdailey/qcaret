@@ -12,6 +12,7 @@ which `ArchitectureTest` in `qcaret-launcher` excepts by name:
 |---|---|
 | `Gtk4ToolItemSizing`, `Win32Stacking`, `CocoaStacking`, `GtkX11Stacking`, `CocoaPrintJobNaming`, `Gtk3NativeNames`, `Win32BrowserBehavior`, `Win32ListBox`, `Win32FieldTheme`, `GtkX11Raise` | SWT internals, by reflection |
 | `Win32MenuThemes` | uxtheme, through the foreign-function API |
+| `Win32ElevatedDrop` | SWT internals, by reflection; shell32, user32, advapi32 and kernel32, through the foreign-function API |
 | `Win32HeaderLines` | The Display data key `org.eclipse.swt.internal.win32.Table.headerLineColor` ([Dialog colors](docs/win32-dark.md#dialog-colors)) |
 
 ---

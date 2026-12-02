@@ -151,6 +151,11 @@ final class Win32Traits implements PlatformTraits {
   }
 
   @Override
+  public ElevatedDrop elevatedDrop() {
+    return new Win32ElevatedDrop();
+  }
+
+  @Override
   public GuideDisplay guideDisplay() {
     return new BrowserGuideDisplay();
   }

@@ -57,6 +57,7 @@ class PlatformTraitsTest {
     seams.add(traits.accessibleLabels().getClass().getSimpleName());
     seams.add(traits.guideDisplay().getClass().getSimpleName());
     seams.add(traits.launchDocuments().getClass().getSimpleName());
+    seams.add(traits.elevatedDrop().getClass().getSimpleName());
     return seams;
   }
 
@@ -94,7 +95,8 @@ class PlatformTraitsTest {
             "NoNativeNames",
             "NativeAccessibleLabels",
             "BrowserGuideDisplay",
-            "NativeLaunchDocuments"),
+            "NativeLaunchDocuments",
+            "Win32ElevatedDrop"),
         seams(WIN32));
     assertEquals(
         List.of(
@@ -109,7 +111,8 @@ class PlatformTraitsTest {
             "NoNativeNames",
             "CocoaAccessibleLabels",
             "BrowserGuideDisplay",
-            "CocoaLaunchDocuments"),
+            "CocoaLaunchDocuments",
+            "NativeElevatedDrop"),
         seams(COCOA));
     assertEquals(
         List.of(
@@ -124,7 +127,8 @@ class PlatformTraitsTest {
             "Gtk3NativeNames",
             "NativeAccessibleLabels",
             "BrowserGuideDisplay",
-            "NativeLaunchDocuments"),
+            "NativeLaunchDocuments",
+            "NativeElevatedDrop"),
         seams(GTK3));
     assertEquals(
         List.of(
@@ -139,7 +143,8 @@ class PlatformTraitsTest {
             "NoNativeNames",
             "NativeAccessibleLabels",
             "NoticeGuideDisplay",
-            "NativeLaunchDocuments"),
+            "NativeLaunchDocuments",
+            "NativeElevatedDrop"),
         seams(GTK4));
     assertInstanceOf(WindowManagerStacking.class, GTK4.stacking());
     for (PlatformTraits traits : List.of(WIN32, COCOA, GTK4)) {

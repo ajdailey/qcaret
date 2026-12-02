@@ -141,6 +141,11 @@ final class CocoaTraits implements PlatformTraits {
   }
 
   @Override
+  public ElevatedDrop elevatedDrop() {
+    return new NativeElevatedDrop();
+  }
+
+  @Override
   public GuideDisplay guideDisplay() {
     return new BrowserGuideDisplay();
   }
