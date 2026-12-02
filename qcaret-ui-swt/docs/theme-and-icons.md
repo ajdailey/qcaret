@@ -13,16 +13,17 @@ dark mode](win32-dark.md).
 `SwtThemeService` reports `Display.isSystemDarkTheme` with a change event from
 `SWT.Settings`, and sets native controls' theme through `ThemeFollow`
 (`ui.swt.platform`, one class per platform). On win32 and cocoa
-(`ThemeFollow.watch`) it also reads the setting every 500 ms: cocoa SWT sends no
-`SWT.Settings` for an appearance change, and win32 SWT sends it 2 s after
-`WM_SETTINGCHANGE` (`Display.SETTINGS_DELAY`). The service reports a change of
-the value only, so the poll and a later `SWT.Settings` apply it once. Listeners
-on `SWT.Settings` itself, such as `ToolIcons.reink`, still run at the event.
+(`ThemeFollow.watch`) `NativeTheme.poll` also reads the setting every 500 ms:
+cocoa SWT sends no `SWT.Settings` for an appearance change, and win32 SWT sends
+it 2 s after `WM_SETTINGCHANGE` (`Display.SETTINGS_DELAY`). The service reports
+a change of the value only, so the poll and a later `SWT.Settings` apply it
+once. Listeners on `SWT.Settings` itself, such as `ToolIcons.reink`, still run
+at the event.
 
 | Platform | Native controls | A switch at runtime |
 |---|---|---|
 | GTK | `setDarkThemePreferred` before the first Shell for light and dark, and at every switch; under System the GTK theme's own setting | Applies at once. The system setting is read once at Display creation, so a desktop change applies at the next start |
-| win32 | `setDarkThemePreferred` before the first Shell, under System from `Display.isSystemDarkTheme` at start (`Win32ThemeFollow.start`); controls read it only when created | `Win32ThemeFollow.showOnWindows` brings open windows and dialogs over, then rebuilds every main window ([live switch](#live-switch), [theme rebuild](main-window.md#theme-rebuild)) |
+| win32 | `setDarkThemePreferred` before the first Shell, under System from `Display.isSystemDarkTheme` at start (`Win32ThemeFollow.start`); controls read it only when created | `Win32ThemeFollow.showOnWindows` brings open windows and dialogs over, then rebuilds every main window ([live switch](#live-switch), [theme rebuild](theme-rebuild.md)) |
 | cocoa | `setDarkThemePreferred` pins the application appearance to the side `ui.theme` resolves to, before the first Shell and at each change, System included (`CocoaThemeFollow`) | Applies at once: `CocoaChrome` recolors every shell from the pinned side. Under System the pin follows a system change on the next 500 ms poll |
 
 Pin the cocoa appearance only together with `CocoaChrome`. Cocoa SWT reads its
@@ -39,11 +40,13 @@ GTK SWT refreshes its system colors, repaints every shell and sends
 `SWT.Settings` on the first `Display.sleep` after a theme change, so a loop
 that never sleeps keeps the startup colors. `Gui`'s loop sleeps when idle.
 
-A `Link` keeps the color of its creation through that refresh, so
-`GtkThemeFollow` sets each link's color on `SWT.Settings`. Its `colorLink`
-(through `SwtThemeService.colorLink`) also moves that color toward white or
-black until it reaches 4.5:1 on the link's background (Adwaita's dark link color is 3.25:1 on
-its window background). Every new `Link` calls it.
+A GTK `Link` keeps the link color of its creation through a theme change, and
+Adwaita's dark link color has 3.25:1 on its window background. Each new `Link`
+calls `SwtThemeService.colorLink`, and `SwtThemeService` calls
+`ThemeFollow.settingsChanged` at each `SWT.Settings`; `GtkThemeFollow` then
+gives every link the system link color raised to 4.5:1 on its background
+(`Contrast.readable`, moved toward white or black). win32 and cocoa do nothing
+there.
 
 A GTK theme with no dark variant ignores `setDarkThemePreferred`, and so does a
 named theme that is not installed: GTK falls back to light Adwaita, as on an
@@ -54,19 +57,17 @@ because both read the native background.
 
 ### win32
 
-Under the dark native setting win32 SWT 3.135.0 draws only these dark
-(`Win32DarkInkTest` saves the window and readings to
-`target/diagnostics/win32-dark/`):
+Under the dark native setting win32 SWT 3.135.0 draws only these dark:
 
 | Drawn dark | Drawn light |
 |---|---|
 | Title bar, menu bar (`#303030`), push button faces (`#333333`) with white labels, read-only `Combo` | `ToolBar`, `Composite`, `Label`, `Link`, `Group`, check box and radio button panels, `Text` and a drop-down `Combo`'s field, `List`, `Table`, `Tree`, `Spinner`, `ProgressBar` |
 
 `ChromeColors` colors the main window's surfaces and `DialogColors` the dialogs
-to cover the rest. The classes below fix what colors alone do not reach. Each
-one that reaches SWT internals does so through `Win32ListBox`'s members; if an
-SWT upgrade drops a member, one WARN is logged, the native drawing stays, and
-the named test fails on win32.
+to cover the rest ([win32 dark mode](win32-dark.md)). The classes below fix
+what colors alone do not reach. Each one that reaches SWT internals does so
+through `Win32ListBox`'s members; if an SWT upgrade drops a member, one WARN is
+logged, the native drawing stays, and the named test fails on win32.
 
 #### Popup menus
 
@@ -79,14 +80,6 @@ until `FlushMenuThemes` runs, which SWT never calls and no public API reaches.
 `java.lang.foreign` by reflection (a preview API in Java 21), linked once per
 process. A link or call that fails logs one WARN, and menus keep the start side
 (`NativeTheme.startDark`).
-
-#### List and combo selection
-
-Under the dark native setting Windows 11 draws the selected row of a `List` and
-of a combo's open list solid `#ffffff` under white text, so
-`Win32ListSelection` and `Win32ComboListSelection` paint the selected row
-([combo list selection](win32-dark.md#combo-list-selection), [list
-selection](win32-dark.md#list-selection)).
 
 #### Unfocused selection
 
@@ -127,10 +120,10 @@ docks](dialogs-and-docks.md#workspace-browser)).
 
 A check box is a plain `Button` with `SWT.CHECK`. Under the dark native setting
 win32 draws the box dark and its label near-white; the light chrome gives the
-label system text ([chrome colors](#chrome-colors)).
+label system text ([chrome colors](win32-dark.md#chrome-colors)).
 
 A window switched to the other side waits for its rebuild while modal
-Preferences is open ([theme rebuild](main-window.md#theme-rebuild)). SWT sets a
+Preferences is open ([theme rebuild](theme-rebuild.md)). SWT sets a
 control's theme at creation, so that window's push buttons, check boxes and
 field borders keep the old side; a bordered `Text` created under the dark
 setting has `WS_BORDER`, under the light one `WS_EX_CLIENTEDGE`.
@@ -146,9 +139,6 @@ first use and keeps it as the theme of the window's fields and buttons until
 - A window built or themed dark, now light under the light setting:
   `Win32FieldTheme.clear` removes the theme and restores `WS_EX_CLIENTEDGE`.
   Without it a themed field draws `#212121` under light colors.
-
-`Win32FindRowTest` reads the find row behind Preferences after a light and a
-dark start.
 
 The history arrow beside a find field is an owner-drawn `Button` that SWT draws
 with the scroll bar theme of the current native setting at each paint
@@ -198,14 +188,15 @@ a scroll bar keeps the side of its creation until the rebuild.
   shell under the dark setting. `Win32TitleBars.follow` calls
   `Shell.setDarkThemePreferred` on every open shell (main windows, Hex Viewers,
   dialogs, tool windows), then redraws its frame (`SWP_FRAMECHANGED`).
-  `Win32TitleBarsTest` checks whether the title bar turns without that redraw.
 - Dialogs: `Win32DialogColors.switched` brings each open dialog of the other
   side over. Preferences registers through `DialogColors.replaceOnSwitch`
   (`WindowDialogs`), because its tab folder (`DialogTabs`) is a `CTabFolder` or
   the native `TabFolder` by the side it was created on. On a later UI turn a
   new Preferences opens at the old bounds and stacking place, active only when
-  the old one is (`WindowPlacement.openInPlace`), with the old one's fields,
-  applied or not, Shortcuts filter, tab and message, and the old one is disposed.
+  the old one is (`WindowPlacement.openInPlace`), with the old one's fields
+  (applied or not), shortcut overrides, Shortcuts filter, tab and message, and
+  the old one is disposed. Not carried: focus, the Shortcuts tab's selected
+  command and a captured key not yet added.
   The replacement waits, checked every 250 ms, while a native dialog
   (`NativeDialogs`) or a child shell such as Clear History runs over it. Every
   other dialog is recolored in place (`restyle`), keeping its content: each
@@ -219,20 +210,6 @@ Not followed until the window or dialog is rebuilt or reopened: the menu bar
 creation; a `Spinner`'s arrows; a colored push button's corner radius, which SWT
 reads at creation (`Button.useDarkModeExplorerTheme`); the Guide's page, which
 its HTML colors.
-
-#### Chrome colors
-
-`Win32ChromeColors` colors the main window's surfaces in neutral grays while
-`ui.theme` resolves to dark; `NativeChromeColors` (cocoa) sets nothing and
-`GtkChromeColors` sets only the faded disabled icons. The control table and the
-checked tool item colors are in [win32 dark mode](win32-dark.md#chrome-colors).
-
-#### Dialog colors
-
-`DialogColors.apply` runs on every dialog shell. Under the dark native setting
-`Win32DialogColors` colors the dialog, its grid lines and header dividers; GTK
-and cocoa (`NativeDialogColors`) change nothing. The color table is in [win32
-dark mode](win32-dark.md#dialog-colors).
 
 #### Dialog tabs
 
@@ -254,8 +231,6 @@ selected tab, separates unselected ones and draws its selection bar in system
 colors, read in package-private renderer code. Ctrl+PageDown and Ctrl+PageUp
 from a page control reach either folder and wrap at the ends; Ctrl+Tab changes
 no tab in either, and a mnemonic reaches the shown page's buttons only.
-`DialogTabsTest` posts these keys to both folders on win32 and fails where they
-differ.
 
 On cocoa SWT hides the old page on a tab change, and when no ancestor of the
 focused control takes focus, AppKit's first responder becomes the window
@@ -277,7 +252,8 @@ pinned one; `showOnWindows` pins each new side and passes it to
 (read-only `Combo` excepted, below) to the pinned side, at the change, at
 `SWT.Show` of a shell and at `SWT.Skin` of a new control, since the docks
 replace their tables while open. On the side SWT read it sets those colors to
-null, check boxes included.
+null, check boxes included. A `TabFolder` stops the shell's forced background,
+so its check boxes get a transparent background and its titles the text color.
 
 SWT sends `SWT.Skin` from `readAndDispatch` and layout, neither of which runs
 while a menu tracks, so a control a timer creates then keeps the cached side
@@ -320,6 +296,8 @@ once.
 - AppKit draws menus and the menu bar whole, so they stay readable. Menus from
   the menu bar follow the macOS appearance setting, not the QCaret theme:
   pinning them takes internal SWT members and a deprecated AppKit selector.
+- `Display.getSystemColor` returns the cached side for the life of the
+  process (unverified on macOS).
 
 ## Palette application
 
@@ -331,8 +309,8 @@ tab's take it when the tab is next selected (`EditorTab.setPalette`, on
 `SWT.Show` of the tab's frame, before it paints). Each `StyledText` color
 change resets the widget's line cache over the whole document, so recoloring
 hidden tabs would lengthen a theme switch by their length; a window a rebuild
-replaces recolors no tab unless the rebuild waits ([theme
-rebuild](main-window.md#theme-rebuild)).
+replaces recolors no tab unless the rebuild waits
+([theme rebuild](theme-rebuild.md)).
 
 `ui.editorColors` can put the palette on the other side from native controls,
 so every surface takes its colors from one of the two, never a mix:
@@ -353,9 +331,10 @@ when that changes. It also listens to `SWT.Settings`, from the Display or from
 `CocoaChrome` on the owner. On GTK `getBackground` is stale until that event,
 and `MainWindow`'s `reink` runs on the turn before it, so `reink` reads the
 background through `PlatformTraits.shownBackground`, which on GTK prints the
-visible owner and reads a pixel; a hidden toolbar re-inks when it shows. GTK's
-disabled effect brightens an icon on a dark background, so there `showState`
-gives a disabled item a copy at 40% opacity.
+visible owner into a 2 px image and reads its corner pixel; a hidden owner, or
+a `print` that fails (GTK 4), falls back to `getBackground`. GTK's disabled
+effect brightens an icon on a dark background, so there `showState` gives a
+disabled item a copy at 40% opacity.
 
 The tab strip's buttons (`TabStripButtons`) sit on the palette's `gutter`, so
 their `ToolIcons(owner, palette)` takes the palette's ink, and

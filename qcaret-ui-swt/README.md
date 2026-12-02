@@ -20,7 +20,8 @@ which `ArchitectureTest` in `qcaret-launcher` excepts by name:
 
 | Package | Main classes | Detail |
 |---|---|---|
-| `ui.swt` | `MainWindow`, `TabStrip`, `EditorTab`, `MainMenuBar`, `MainToolBar`, status bar, `WindowViews`, `MainWindowSlot`, `FocusCycle`, file drop | [Main window](docs/main-window.md) |
+| `ui.swt` | `MainWindow`, `TabStrip`, `EditorTab`, `MainToolBar`, status bar, `WindowViews`, `MainWindowSlot`, `FocusCycle`, file drop | [Main window](docs/main-window.md) |
+| `ui.swt` | `MainMenuBar`, `EncodingCascade`, `RecentMenus`, `SavedMacroItems`, `AppMenu`, `ToolMenuBars` | [Menus](docs/menus.md) |
 | `ui.swt` | `WindowDialogs`, `PreferencesDialog`, `CommandPaletteWindow`, `QuickOpenWindow`, `WorkspaceDock`, `FindBar`, `SearchDialog`, `BookmarksDock`, `OutlineDock`, `DiffWindow`, `GuideWindow`, the macro dialogs | [Dialogs and docks](docs/dialogs-and-docks.md) |
 | `ui.swt.search` | `ResultsDock`, `ReplaceDialog`, `ReportWindow` | [Dialogs and docks](docs/dialogs-and-docks.md#results-dock) |
 | `ui.swt.editor` | `EditorPane`, `ContentAdapter`, `EditorGestures`, `EditorLayout`, `CompletionPopup`, the painters | [Editor pane](docs/editor.md) |

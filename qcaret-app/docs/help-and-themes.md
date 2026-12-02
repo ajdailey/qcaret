@@ -6,9 +6,14 @@ The Help commands, the user guide build, UI text and logs (`app.controller`,
 
 ## Help commands
 
-`HelpController` runs the Help commands; `TipOfTheDay` runs Tip of the Day.
+`HelpController` runs the Help commands; `TipOfTheDay` runs Tip of the Day. A
+result that arrives after the window began closing is dropped. Every launch of
+a file, folder or address goes through `LaunchCursor`: when an application takes
+it, the busy cursor shows for `LaunchCursor.MILLIS` (1,000 ms) on a
+`UiDispatcher` timer, since nothing reports when that application's window
+appears.
 
-| Command | Effect |
+| Item | Behavior |
 |---|---|
 | Keyboard Shortcuts | Opens the view's filtered table of the `Keymap` |
 | Command-Line Options | Shows the usage text |
@@ -17,7 +22,7 @@ The Help commands, the user guide build, UI text and logs (`app.controller`,
 | Show Log | Shows the `RecentLog` lines and clears the status-bar marker, which a WARN or ERROR line on any thread sets through one posted task at a time |
 | Debug Log File | Attaches or detaches the log file on a worker and saves `log.debugFile`; its check follows `LogFiles.attached` |
 | Open Log Folder, Open Settings Folder | Create the folder owner-only when missing |
-| Report an Issue | Copies the About details to the clipboard and opens the issue page |
+| Report an Issue | Collects the About details on a worker, puts them on the clipboard and opens `AboutInfo.ISSUES_URL` through `MainView.launchUrl` |
 | Check for Updates | Opens `AboutInfo.RELEASES_URL` through `MainView.launchUrl`, with `NOTICE_LAUNCH_FAILED` when no application takes it |
 | About, Licenses | Read on workers; `showLicenses` shows `LICENSE`, `NOTICE` and `THIRD-PARTY.txt` from the jar through `MainView.showText` |
 
@@ -31,7 +36,10 @@ the system's HTML application opens the copy, else a notice names the file.
 Where `SettingsLocation.embedsGuide` is false (`FileConfinement.embedsGuide`:
 explicit and portable mode on Linux) it goes straight to `showGuideElsewhere`,
 since WebKitGTK writes `~/.cache/QCaret` and `~/.local/share/QCaret` and Mesa
-`~/.cache/mesa_shader_cache` outside the settings directory.
+`~/.cache/mesa_shader_cache` outside the settings directory. Do not move them
+through `XDG_CACHE_HOME` and `XDG_DATA_HOME`: set before the Display, that hides
+`~/.local/share/fonts` and passes to launched programs; set later, it moves
+nothing because GLib caches both.
 
 `TipList` holds the tips as `UiText` patterns, each with the command it names;
 the command's first key comes from the window set's `Keymap` at show time, and
@@ -49,7 +57,7 @@ every 500 ms. A launch handed to a running instance shows no tip.
   restyles the controls in place, cocoa sets the application appearance, and
   win32 rebuilds each main window, moving its tabs through
   `DocumentController.stageViews` and `rebindViews`
-  ([Theme rebuild](../../qcaret-ui-swt/docs/main-window.md#theme-rebuild)).
+  ([Theme rebuild](../../qcaret-ui-swt/docs/theme-rebuild.md)).
 - `Settings` queues each change for a worker; see
   [Settings](settings.md#running-settings).
 - Zoom In, Zoom Out and Reset Zoom (`ZoomCommands`) act on the Markdown
@@ -94,9 +102,10 @@ message) set on a menu item, label, button, tab or tab tooltip goes through
 and takes the next character as the mnemonic. `AboutInfo` collects the version, Java, OS,
 toolkit and settings directory for About and Copy Details.
 
-`RecentLog` keeps the last log lines for the launcher's `RecentHandler`,
-`LogFiles` is the debug log file's contract, and `EventLoopWatchdog` reports
-UI-thread stalls at `-d 2` and above.
+`RecentLog` holds the last 500 log lines, each cut at 2,000 chars, for the
+launcher's `RecentHandler`. `LogFiles` is the debug log file's contract.
+`EventLoopWatchdog` reports UI-thread stalls at `-d 2` and above, or with the
+debug log file attached at start.
 
 ## User guide build
 

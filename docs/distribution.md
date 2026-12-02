@@ -77,10 +77,11 @@ and zaps `~/Library/Application Support/QCaret`,
 state for `io.github.ajdailey.qcaret`. `qcaret` follows GitHub's latest
 release; `qcaret@beta` follows every release tag, pre-releases included. A cask
 already at a later version is left as it is, so publishing an older release
-never downgrades either. The script writes only QCaret's two files, commits as
-Adam Dailey with a one-line subject (`Update qcaret and qcaret@beta to 0.2.0`)
-and pushes to `main`; an unchanged cask pushes nothing, and a push that loses a
-race with another app's push rebases and retries.
+never downgrades either. The script clones the tap, writes only QCaret's two
+files, commits as Adam Dailey with a one-line subject
+(`Update qcaret and qcaret@beta to 0.2.0`) and pushes to `main`; an unchanged
+cask pushes nothing, and a push that loses a race with another app's push
+rebases and retries.
 
 Step `Push the casks` reads the `HOMEBREW_TAP_TOKEN` repository secret and ends
 with a notice, passing, when it is missing. A release published before the

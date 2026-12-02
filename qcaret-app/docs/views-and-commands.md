@@ -170,8 +170,9 @@ cascade; a separator before a cascade's first command sits in the parent menu.
 The editor menu shares the Edit menu's Format, Encode/Decode and Convert Case
 lists, and only those form cascades there (`MenuTable.editorSubmenu`).
 `ResultsInput.MENU` and `BookmarksInput.MENU` order the docks' row menus.
-Every item of every menu has a mnemonic (`&` before the letter, `&&` a literal
-ampersand), unique within its menu (`MenuTableTest`, `ToolbarAndMenusTest`).
+Every `MenuTable` item has a mnemonic (`&` before the letter, `&&` a literal
+ampersand), unique within its menu. Listed entries have none: grammars,
+charsets, saved macros, and Recent and Window entries past the ninth.
 
 | Menu | Holds, `\|` between groups |
 |---|---|
@@ -318,11 +319,11 @@ the open documents' reservation against that budget and the `-Xmx` hint.
 ## Command palette
 
 View > Command Palette opens the view's palette over `CommandPalette`: every
-menu command and saved macro with its menu, keys and enabled state,
-filtered with `Fuzzy` on the title, then on the menu and title. `Fuzzy` scores
-the query's chars in order, ignoring case, more for runs and word starts. Rows
-sort by score, then enabled before disabled, then menu order, so a disabled
-command with a strictly better score still ranks first. Choosing an enabled row
+menu command and saved macro with its menu, keys and enabled state. A query
+matches when its non-blank chars appear in order in the title, ignoring case,
+else in the menu path and title; a char scores 1, 3 more right after the
+previous match, 5 more at a word start (`Fuzzy`). Rows sort by score, then
+enabled before disabled, then menu order. Choosing an enabled row
 runs the command.
 
 The palette, Keyboard Shortcuts and the Preferences Shortcuts tab show

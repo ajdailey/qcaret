@@ -100,9 +100,8 @@ then all users (the current user for `/S`).
   setup exits 6 and writes the reason to standard error.
 - `qcaret.nsi` repeats the extension list of `register-associations.cmd`;
   `check-installer.ps1` reads the `.cmd` list and fails on an extension setup
-  did not register. Neither list holds `.bat` or `.cmd`: with `QCaret.File` in
-  their `OpenWithProgids`, ShellExecute fails to run a batch file (measured on
-  both Windows CI runners).
+  did not register. Neither list holds `.bat` or `.cmd`: a ProgID in their
+  `OpenWithProgids` stops ShellExecute running batch files.
 - The components page holds one choice, "Add to Explorer right-click menu"
   (the `ExplorerMenu` string), checked; portable skips the page, and
   `/NOEXPLORERMENU` clears it in a silent install. It writes the static verb

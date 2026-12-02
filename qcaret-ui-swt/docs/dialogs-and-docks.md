@@ -22,12 +22,12 @@ takes `NativeDialogs::open` as its opener.
 
 ## Dialog placement
 
-`Dialogs.open` centers a dialog over its owner, and `Dialogs.center` places a
-size the same way. Both clamp the size to the work area of the owner's monitor
-(`Monitor.getClientArea`) and move the window inside it (`WindowGeometry.fit`),
-so the buttons stay on screen. `WindowDialogs.rememberSize` places a window
-through `Dialogs.center` after it opens, at its remembered size or its own;
-this covers the `ui.swt.search` windows that open themselves (`ReplaceDialog`,
+`Dialogs.open` packs a dialog and centers it over its owner, and
+`Dialogs.center` places a given size the same way. Both clamp the size to the
+work area of the owner's monitor and move the window inside it
+(`WindowGeometry.fit`). `WindowDialogs.rememberSize` places a window through
+`Dialogs.center` after it opens, at its remembered size or its own; this covers
+the `ui.swt.search` windows that open themselves (`ReplaceDialog`,
 `ReportWindow`). `DiffWindow` and the replace run chooser go through
 `Dialogs.center` too.
 
@@ -113,7 +113,7 @@ place ([live switch](theme-and-icons.md#live-switch)).
 - A theme setting changed elsewhere, such as View > Theme, reaches the open
   dialog through `MainView.showThemeMode`, which selects it in the Theme list
   and leaves the other fields' edits. A win32 theme rebuild waits while the
-  dialog is open ([theme rebuild](main-window.md#theme-rebuild)).
+  dialog is open ([theme rebuild](theme-rebuild.md)).
 - Clear History on the Search and Workspace tab asks through
   `ClearHistoryDialog`, then clears the saved histories, HyperSearch's last run
   and the session's retained searches at once; Cancel on the dialog does not

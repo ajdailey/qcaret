@@ -1311,18 +1311,18 @@ positions are kept.
 
 Window > New Window opens another window. Settings, the theme, key bindings,
 grammars and Recent Files are shared; each window has its own tabs, find bar,
-workspace folder and search results. A document is open in one tab of one window
-at a time.
+workspace folder and search results. A document is open in one tab of one
+window at a time.
 
 On macOS the Window menu starts with Minimize (`Cmd+M`) and Zoom, which
-switches the window between its size and filling the screen. Elsewhere the
-title bar has both and the Window menu leaves them out; the command palette and
-Tools > Preferences, Shortcuts still list them, and they act on the window in front.
-While a tool window such as Preferences, Statistics or a comparison is in front,
-the menu bar keeps the main menus, and their commands act on the window that
-opened it; Close (`Cmd+W`), Minimize and Zoom act on the tool window, and
-minimizing a tool window, from the menu or its title bar, leaves the
-main window on screen.
+switches the window between its size and filling the screen; while a tool
+window such as Preferences, Statistics or a comparison is in front, the menu
+bar keeps the main window's menus and shortcuts, which act on the window that
+opened it, and File > Close (`Cmd+W`), Minimize and Zoom act on the tool
+window. Minimizing a tool window, from the menu or its title bar, leaves the
+main window on screen. Elsewhere the title bar has Minimize and Zoom and the
+Window menu leaves them out; the command palette and Tools > Preferences,
+Shortcuts still list them, and they act on the window in front.
 
 View > Always on Top keeps a window above other applications' windows, with its
 dialogs above it; the session restores it per window. It has no default key. On
@@ -1330,10 +1330,11 @@ Linux it needs GTK 3 on X11; under Wayland or GTK 4 the item is disabled, and
 the window manager's window menu (`Alt+Space` on most desktops) offers the same.
 
 View > Full Screen (`F11`; `Ctrl+Cmd+F` on macOS) fills the screen with the
-window; the same command returns it. On Linux and Windows the menu bar stays;
-on macOS the window moves to its own space, the menu bar shows at the top edge,
-and the window's green button does the same. `Esc` does not leave full screen.
-A restart opens the window at its size before full screen.
+window; the same command returns it. Each window has its own state, and none is
+saved. On Linux and Windows the menu bar stays; on macOS the window moves to its
+own space, the menu bar shows at the top edge, and the window's green button
+does the same. `Esc` does not leave full screen. A restart opens each window at
+its size before full screen.
 
 Dialogs and tool windows open centered over their window and inside the
 screen, shrunk to fit when the screen is smaller. HyperSearch, Preferences,
@@ -1341,43 +1342,47 @@ Keyboard Shortcuts, the command palette, Quick Open, Show Log, text windows,
 the replace preview and report, comparisons and the Guide reopen at the size
 they last closed with.
 
-Drag a tab out of every QCaret window to open it in a new window, or onto another
-window's tab strip to dock it there; Window > Move to New Window and the tab
-menu do the first. A dragged-out tab's window opens with its top-left corner at
-the drop point, moved onto the screen where it does not fit there. The document
-moves live and nothing is read again: undo
-history, unsaved changes, carets, scroll, folds, bookmarks and its recovery file
-go with it. A tab with a save, copy, reload, conversion, Reopen with Encoding or
-workspace browser rename running, or with a change question open, does not move,
-and a notice says so.
-Search results stay in their window and still lead to the moved tab.
-
 File > Exit (Quit in the application menu on macOS) asks about unsaved documents
 in every window before anything closes; Cancel leaves everything as it was, and
 a save that fails stops the quit. Closing a window asks about its own documents;
 closing the last one quits. With Quit without asking on, closing a window that
 is not the last asks nothing: its unsaved tabs, untitled ones included, move to
 the window used last, as a tab move does, and its saved tabs close. A tab whose
-save or other file operation is running stays and is asked about. While Exit runs, closing a window does nothing. A
-document edited while its save from a close prompt runs stays open and asks
-again.
-
-A second launch on the same settings directory passes its files to the running
-QCaret and exits. They open in the window activated last, or a new one with `-n`.
-On macOS this holds for Finder's Open With too when it starts another copy of
-QCaret, such as one installed at another path.
-Launches at the same moment queue, and each file becomes a tab in the one
-instance. A launch hands its files over only when `instance.endpoint` in the
-settings folder is a file the user owns that no other account can read or
-write; otherwise the launch opens its own window and QCaret's log names the
-reason. `-m` runs an independent instance that saves no window placement or
-session. One instance at a time keeps the session: a launch that cannot hand
-its files over while another instance keeps it opens a window without the
-session and saves none.
+save or other file operation is running stays and is asked about. While Exit
+runs, closing a window does nothing. A document edited while its save from a
+close prompt runs stays open and asks again.
 
 File associations: on Linux run `bin/install-desktop-entry`; on Windows run
 the portable zip's `register-associations.cmd`; the macOS bundle declares its
 document types itself.
+
+### Moving tabs between windows
+
+Drag a tab out of every QCaret window to open it in a new window, or onto
+another window's tab strip to dock it there; Window > Move to New Window and the
+tab menu do the first. A dragged-out tab's window opens with its top-left corner
+at the drop point, moved onto the screen where it does not fit there. The
+document moves live and nothing is read again: undo history, unsaved changes,
+carets, scroll, folds, bookmarks and its recovery file go with it. A tab with a
+save, copy, reload, conversion, Reopen with Encoding or workspace browser rename
+running, or with a change question open, does not move, and a notice says so.
+Search results stay in their window and still lead to the moved tab.
+
+### Launching QCaret again
+
+A second launch on the same settings directory passes its files to the running
+QCaret and exits. They open in the window activated last, or a new one with
+`-n`. On macOS this holds for Finder's Open With too when it starts another copy
+of QCaret, such as one installed at another path. Launches at the same moment
+queue, and each file becomes a tab in the one instance. A launch hands its files
+over only when `instance.endpoint` in the settings folder is a file the user
+owns that no other account can read or write; otherwise the launch opens its own
+window and QCaret's log names the reason. Another account that can write to the
+settings directory, as with a portable installation in a shared folder, can
+delete that file and so make the next launch open its own window. `-m` runs an
+independent instance that saves no window placement or session. One instance at
+a time keeps the session: a launch that cannot hand its files over while another
+instance keeps it opens a window without the session and saves none.
 
 ## Menus
 
@@ -1404,19 +1409,47 @@ The editor's and a tab's context menus are in [The main window](#the-main-window
 
 ![Preferences on the Editor tab](images/guide/preferences.png)
 
-Tools > Preferences (`Ctrl+,`; the application menu on macOS) applies to the
+Tools > Preferences (`Ctrl+,`; on macOS, QCaret > Preferences) applies to the
 running windows without a restart. `Ctrl+PageDown` and `Ctrl+PageUp` from a
 field select the next and previous tab; on macOS focus moves into the new tab,
 so the keys repeat.
 
-| Tab | Holds |
-|---|---|
-| Editor | Completion trigger, auto-close, longest line with syntax colors, tab width and spaces for new documents, right margin column, date and time format, `.editorconfig` files and modelines on or off, strict JSON, line ending and encoding for new documents, editor colors |
-| View | What a new window starts with: word wrap, whitespace and line-ending marks, overview strip, line numbers, workspace browser. What every window shows: toolbar, right margin, indent guides, modified line marks, memory indicator |
-| Files | Seconds between file checks, reload without asking, recovery interval and keep time, quit without asking, restore the session at start, close the window with its last tab, show the last used tab after a close |
-| Search and Workspace | Longest line searched, days a replace run's backups are kept, excluded directories, default workspace folder, Clear History |
-| Appearance | Theme, editor font size, editor font, Markdown preview renderer, Sync Scrolling, the mode Markdown files open in |
-| Shortcuts | Every command's keys, with a filter: Clear, Add, Remove, Default Keys, Restore All Defaults; each saved macro's key, which Manage Macros sets |
+| Tab | Setting | Default | Effect |
+|---|---|---|---|
+| Editor | Word chars before completion opens | 0, never | Word completion opens after this many typed word chars, 0 to 20 |
+| Editor | Auto-close brackets and quotes | On | Typing an opener inserts its closer |
+| Editor | Longest line with syntax colors | 10,000 | A longer line shows without syntax colors, 1,000 to 1,000,000 |
+| Editor | Tab width for new documents | 4 | Columns per tab stop of a document without saved settings, 1 to 16 |
+| Editor | Indent new documents with spaces | Off | Such a document indents with spaces |
+| Editor | Right margin column | 80 | Where the right margin line sits and the widest line Wrap Paragraph makes, 1 to 1,000 |
+| Editor | Date and time format | `yyyy-MM-dd HH:mm` | Insert Date and Time's first format |
+| Editor | Use .editorconfig files, Use vim and Emacs modelines | On | [Per-file settings](#per-file-settings) |
+| Editor | Format only strict JSON | Off | [Formatting XML and JSON](#formatting-xml-and-json) treats a comment as an error |
+| Editor | Line ending for new documents | LF | Also for a missing file opened by path, unless per-file settings set one |
+| Editor | Encoding for new documents | UTF-8 | Also for a missing file opened by path and an empty file |
+| Editor | Editor colors | Follow theme | [Editor colors](#editor-colors) |
+| View | New windows start with: Word wrap, Whitespace marks, Line ending marks, Workspace browser | Off | What a window not restored from the session starts with |
+| View | New windows start with: Overview strip, Line numbers | On | As above |
+| View | Every window shows: Toolbar | On | As the View menu item |
+| View | Every window shows: Right margin, Indent guides, Modified line marks, Memory indicator | Off | As the View menu items |
+| Files | Seconds between checks of open files | 5 | 1 to 3,600 ([External changes](#external-changes)) |
+| Files | Reload a changed file without asking when the buffer has no unsaved changes | On | [External changes](#external-changes) |
+| Files | Write recovery files every (seconds), Keep recovery files for (days) | 30, 30 | 5 to 600 seconds; 1 to 365 days ([Sessions and recovery](#sessions-and-recovery)) |
+| Files | Quit without asking; restore unsaved and untitled buffers at the next start | On per user; Off in portable and explicit mode | [Sessions and recovery](#sessions-and-recovery) |
+| Files | Restore the session at start | On | [Sessions and recovery](#sessions-and-recovery) |
+| Files | Close the window with its last tab | Off | Closing the last tab closes the window; in the last window, QCaret quits |
+| Files | After closing the shown tab, show the last used tab | Off | Closing the shown tab shows the tab you used before it, not the next tab |
+| Search and Workspace | Longest line searched (chars) | 1,000,000 | HyperSearch and replace skip and count a longer line, 10,000 to 100,000,000 |
+| Search and Workspace | Days a replace run's backups are kept | 7 | 1 to 365 ([Replace](#replace)) |
+| Search and Workspace | Excluded directories | `.git;.svn;.hg;target;node_modules;build` | The workspace browser, Quick Open and directory searches skip them |
+| Search and Workspace | Default workspace folder | None | The workspace folder of a window not restored from the session |
+| Appearance | Theme | Light | Light, Dark or System, as View > Theme |
+| Appearance | Editor font size, Editor font | Platform default | 4 to 72 points; [Editor font](#editor-font) |
+| Appearance | Markdown preview | Basic | Basic or Browser ([Markdown preview](#markdown-preview)) |
+| Appearance | Sync Markdown scrolling in Split | On | A scroll of the editor or the preview scrolls the other |
+| Appearance | Markdown files open in | Split | Source, Split or Preview, for a Markdown file without a remembered mode |
+| Appearance | Bytes per row in hex views | 16 | 8, 16 or 32 ([Hex view](#hex-view)) |
+| Shortcuts | The command list, with a filter | Built-in keys | Clear, Add, Remove, Default Keys and Restore All Defaults change the keys; a saved macro's key is set in Manage Macros |
 
 Restore Defaults fills every tab with the default values; nothing changes until
 OK or Apply. A theme chosen from View > Theme while the dialog is open shows in
@@ -1532,7 +1565,7 @@ inside the signed bundle; portable use there goes through `--settings`.
 | `qcaret_session.lock` | Held by the instance that restores and saves the session |
 | `qcaret_error.flag` | Written by a quit after an internal error; the next start that restores the session skips its windows ([Sessions and recovery](#sessions-and-recovery)) |
 | `logs/` | Debug log files |
-| `cache/` | This guide's copy; with `--settings` or in portable mode, the SWT natives; on Windows, the guide browser's data in `cache\webview2` |
+| `cache/` | This guide's copy; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Windows, the guide browser's data in `cache\webview2` |
 | `grammars/` | User grammars ([Syntax highlighting](#syntax-highlighting)) |
 | `themes/` | [Theme files](#theme-files) |
 | `macros/` | [Macro files](#macro-files) |
@@ -1564,13 +1597,13 @@ first copies the file to `qcaret.conf.invalid` in the same directory.
 |---|---|
 | User Guide | This guide, in a window that loads nothing else: a copy of the page in the settings directory, holding its own images, with JavaScript off. When the embedded browser does not work or the guide does not load in time, and on Linux in explicit and portable mode, in the system's HTML application, else a notice names the file. Under GTK 4 a notice names the guide's file instead |
 | Keyboard Shortcuts (`F1`) | Every key, with a filter and Copy; opens wide enough for every column, within the screen; a cell cut off shows its full text as a tool tip |
-| Command-Line Options | The usage text |
+| Command-Line Options | The `--help` text |
 | Tip of the Day | A short tip about a feature, with its menu path and key; Next Tip shows the next one, and the next show, in any window, continues the list. Show tips on startup, off by default, opens it at each start after the session restore and the recovery prompt |
 | Show Log | QCaret's recent log lines; clears the Warnings link |
 | Debug Log File | Writes the log at DEBUG to `qcaret.log` in the settings directory's `logs` folder until turned off; a QCaret started with `-m`, or one that could not reach the running instance, writes `qcaret-<pid>.log` there, and the running instance deletes those older than 7 days when it starts with this on |
 | Open Log Folder, Open Settings Folder | The folder in the file manager |
-| Report an Issue | Copies the About details, then opens the project's issue page in the system browser |
-| Check for Updates | Opens the project's latest release page in the system browser; QCaret itself connects to nothing |
+| Report an Issue | Copies the About details, then opens the project's issue page in the browser |
+| Check for Updates | Opens the project's latest release page in the browser; QCaret itself connects to nothing |
 | About QCaret | Version, runtime and settings directory; Licenses shows the license notices and Copy Details copies the details |
 
 QCaret opens a web address only when you pick Report an Issue, Check for
@@ -1589,7 +1622,7 @@ java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
 | `-h`, `--help` | Print usage and exit 0 |
 | `-v`, `--version` | Print `qcaret <version>` and exit 0 |
 | `-d`, `--debug <level>` | Log level on stderr: `1` INFO, `2` DEBUG, `3` or more TRACE, or `error`, `warn`, `info`, `debug`, `trace`; WARN by default. Show Log (INFO) and the `-l` file (DEBUG) take it when it is finer. It applies to QCaret's own loggers; the Java runtime's stay at INFO |
-| `-l`, `--log` | Also write the log at DEBUG to `logs/qcaret.log` in the settings directory for this run; a QCaret that is not the running instance writes `logs/qcaret-<pid>.log` |
+| `-l`, `--log` | Also write the log at DEBUG to `logs/qcaret.log` in the settings directory for this run; a QCaret that is not the running instance (`-m`, or a failed handoff) writes `logs/qcaret-<pid>.log` |
 | `-m`, `--multi` | Run as an independent instance: no handoff, no session, and the window placement is not saved |
 | `-n`, `--new-window` | Open in a new window of the running instance, placed by any `--window-*` option; cannot be combined with `-m` |
 | `-r`, `--read-only` | Open the following files read-only; also applies to a file already open |
@@ -1601,7 +1634,7 @@ java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
 | `--window-width <px>`, `--window-height <px>` | Client-area size for this run, each independently, not saved; without them, the remembered size, else 1024 x 768 |
 | `--window-x <px>`, `--window-y <px>` | Window position for this run; ignored on Wayland, where the compositor places windows, and under GTK 4, which cannot move a window |
 | `--settings <dir>` | [Settings directory](#settings-directory), created owner-only when missing; holds `qcaret.conf` and QCaret's SWT native cache |
-| `--gtk4` | Linux, `bin/qcaret` only: start with the experimental GTK 4 backend by setting `SWT_GTK4=1`; without the GTK 4 libraries QCaret starts with GTK 3 and logs a warning. It is not passed to Java, so `java -jar`, `qcaret.exe` and `qcaret.cmd` reject it; after `--` it is a file name |
+| `--gtk4` | Linux, `bin/qcaret` only: start with the experimental GTK 4 backend (linux-x86_64) by setting `SWT_GTK4=1`; without the GTK 4 libraries QCaret starts on GTK 3 and logs a warning. It is not passed to Java, so `java -jar`, `qcaret.exe` and `qcaret.cmd` reject it; after `--` it is a file name |
 | `--` | End of options; the remaining arguments are files, a `+<line>` too |
 | `file` | Opened in a tab; a missing file opens an empty document that saves to that path. Without a file, an untitled document opens. Without `-m` the files go to the [running instance](#windows-and-the-running-instance) for the same settings directory |
 

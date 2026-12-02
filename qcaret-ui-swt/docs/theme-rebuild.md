@@ -60,6 +60,9 @@ unsplit, or was moved out of the staged tabs' order, and stages it again later;
 a tab opened during the build is staged at its place. The swap adds views for
 a tab still without staged ones, so no tab is lost or shown twice.
 
+A hidden window takes the side without a rebuild, a window whose controller is
+quitting gets none, and a build under way for either is canceled.
+
 ## Holds
 
 The swap waits, checked every 250 ms (`RECHECK_MILLIS`), while

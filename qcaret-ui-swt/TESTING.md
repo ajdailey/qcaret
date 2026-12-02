@@ -79,13 +79,8 @@ image with a Paint event where `Control.print` fails.
 
 CI runs Xvfb at `-screen 0 1280x1024x24`. The first `EventLoop.runUntil` in a
 test JVM (`UiLoop.runUntil` in `qcaret-launcher`) prints `Screen: primary
-monitor` with the bounds and client area. On a 640x480 screen these fail for
-want of room: `MainWindowTest.opensAtTheRequestedClientSizeAndLocation`,
-`PreferencesSurfaceTest.aNewSizeIsRememberedAtClose`,
-`ToolbarAndMenusTest.viewToolbarHidesTheRowAndSavesTheChoice`,
-`WorkspaceSurfaceTest.theBrowserButtonsShowInOneRowAtTheDefaultWidth`,
-`EditorAdditionsSurfaceTest.theLineSitsAtItsColumnThroughScrollZoomWrapAndThemes`,
-and four placement cases of the launcher's `GuiTest`.
+monitor` with the bounds and client area. On a 640x480 screen, tests that open
+a window at a set size or position fail for want of room.
 
 ### Skips
 
@@ -154,7 +149,7 @@ guards; the test methods hold the cases.
 | `PlatformTraitsTest` | Every value and seam class of the four `PlatformTraits` classes on any host, the running platform's class, no boolean method but the value traits, an unknown platform refused |
 | `PlatformBehaviorTest` | Each view-layer platform branch on the running platform against a value derived from `SWT.getPlatform` and `SWT_GTK4` |
 | `Win32HeaderTextTest` | Header text shortened with `...` for a narrow column, the whole text as tip, on every toolkit |
-| `Win32MenuInkTest` | `Win32MenuBehavior.ink` following the native side the Display started with, then the flushed side after `Win32MenuThemes.flush`. The other side's ink measured 1.31 and 1.41 contrast on win32 popup menus |
+| `Win32MenuInkTest` | `Win32MenuBehavior.ink` following the native side the Display started with, then the flushed side after `Win32MenuThemes.flush` |
 | `Win32MenuThemesTest` | Every `java.lang.foreign` name and uxtheme ordinal 136 that `Win32MenuThemes` uses resolving, and `flush` each way. Fails after a JDK or Windows change removes one |
 | `Win32BrowserBehaviorTest` | `Win32BrowserBehavior.mnemonic`'s key rule, its reflected SWT members, and Alt+F in a `Browser` posting one menu request. The menu itself is not opened: a win32 menu loop would block the test |
 | `WindowPlacementTest` | `Gtk4WindowPlacement.afterOpen` maximizing; `Win32WindowPlacement.fit`, `pixels` (recovering 150 % rectangles from SWT's whole-point round trip), `restore` and `restack`; each platform's `openInPlace` |
@@ -294,8 +289,8 @@ show the window or list.
 | `CaretPlacementTest` | A caret after a combining mark placed where the precomposed char's caret is, and the cocoa placement on every toolkit. Regression: SWT 3.135 cocoa drew it one char right |
 | `ChromeColorsTest` | `ChromeColors` from the win32 traits on any platform: dark colors and native restore, fields holding text and empty with their hints, read-only combos, checked items, selected rows at 4.5:1, a window waiting for its rebuild, and the cocoa and GTK classes changing nothing |
 | `Win32DarkBrowserTest` | win32: the Workspace Browser's tree and fields following each switch, the filter field printed in system colors on the light side, its hint at 4.5:1. Regression: a field built dark holding text stayed `#2b2b2b` after Dark -> Light |
-| `Win32DarkInkTest` | win32: toolbar and browser icons standing out under dark, after a switch and under light |
-| `Win32DarkDialogsTest` | win32: every control class, About and each Preferences page on the dark body under dark and System-dark starts; disabled buttons below and enabled above text contrast. Regression: disabled buttons read as enabled under dark |
+| `Win32DarkInkTest` | win32: toolbar and browser icons standing out under dark, after a switch and under light. Writes the window and readings to `target/diagnostics/win32-dark/` |
+| `Win32DarkDialogsTest` | win32: every control class, About and each Preferences page on the dark body under dark and System-dark starts; disabled buttons below and enabled above text contrast. Regression: disabled buttons read as enabled under dark. Writes each dialog to `target/diagnostics/win32-dialogs/` |
 | `Win32ComboListTest` | win32: an open `Combo` list's selected row readable at 4.5:1 under each start and switch, also after Down moves it. The fill is read at the band's middle and the ink away from the focus outline's edges. Regression: the selected row drew `#ffffff` with no visible text on Windows 11 under dark, on open and after a keyboard move |
 | `Win32ComboListSelectionTest` | win32: the combo list's window procedure subclassed in a dark or light dialog and restored on dispose; `SWT.SIMPLE` left alone |
 | `Win32ListSelectionTest` | win32: `Win32ListBox`'s reflected members, and a dark dialog's single-selection list subclassed and restored |

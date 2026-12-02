@@ -1,9 +1,9 @@
 # Main window
 
 `MainWindow` and the controls around the editors: layout, tabs and tab moves,
-focus regions, menus, the toolbar, the status bar, fonts, placement, Always on
-Top, full screen, file drop, the macOS application menu and accessible names, in
-`ui.swt` of [qcaret-ui-swt](../README.md). The theme rebuild and the platform
+focus regions, context menus, the toolbar, the status bar, fonts, placement,
+Always on Top, full screen, file drop and accessible names, in `ui.swt` of
+[qcaret-ui-swt](../README.md). The menu bar, the theme rebuild and the platform
 traits have their own docs.
 
 ## Layout
@@ -167,76 +167,9 @@ to the first or the last.
 
 ## Menus
 
-`MainMenuBar` builds one menu per `CommandGroup` from `MenuTable` and applies
-`CommandStates`; it reads no controller getter for item state.
-
-- Each item shows every key of its command from the `Keymap`; only the first
-  window binding becomes an accelerator (`SwtKeys.accelerator`, `SWT.MOD1` for
-  Ctrl or Command), so editor keys never fire from another control.
-- A disabled item's accelerator does not fire on win32 or GTK, so enablement
-  syncs on every `documentStateChanged` and on shell activation, not only on a
-  menu's `Show`. Showing a menu or running one of its items syncs that menu's
-  checks.
-- A Display key filter runs window bindings that are not accelerators (Ctrl
-  plus keypad +), when enabled, whichever control of the shell has focus;
-  `KeyBehavior.windowTarget` names the command, or a saved macro, which
-  `ApplicationController.runMacro` runs.
-  - On GTK 4 (`Gtk4KeyBehavior`) the filter also runs the accelerators and the
-    saved macros' keys and consumes the key: SWT runs a GTK 4 accelerator from
-    the window's shortcut controller after the focused control, so the
-    editor's `StyledText` inserted the CR that Ctrl+Shift+M carries.
-  - On win32 (`Win32KeyBehavior`) it does the same for a key in a `Browser`:
-    SWT's Edge sends a key with Ctrl or Alt, or one that types no character, to
-    the `Browser` from WebView2's `AcceleratorKeyPressed`, and the window's
-    native accelerators never see it. The consumed key is marked handled, so
-    WebView2 does not also act on it (Ctrl+F would open WebView2's find box).
-- Alt and a letter or digit in the Markdown preview's `Browser` reaches no
-  menu bar mnemonic on win32 either: SWT's Edge never sends it to the shell as
-  `WM_SYSCHAR`. `BrowserBehavior.menuMnemonics` (`Win32BrowserBehavior`)
-  consumes such a key that the window filter left and posts `WM_SYSCOMMAND`
-  with `SC_KEYMENU` and the key to the shell, through SWT's `Control.handle`
-  and `internal.win32.OS.SendMessage` by reflection. A member that does not
-  resolve logs one WARN, and the key opens nothing.
-- A `MenuTable.RADIO` command is a radio item. SWT sends `Selection` to the
-  item it deselects too, so the listener runs the command only for the item
-  selected.
-- The Encoding menu holds Reopen with Encoding and Save with Encoding cascades
-  (`EncodingCascade`): the common charsets from the start, and an Other
-  cascade disabled until `EncodingChoices` arrives from a worker, filled again
-  when a keymap change rebuilds the menus. `EncodingCascade.fill` adds
-  `SLICE` (5) charsets per posted task and enables Other after the last: on
-  GTK 4 each `MenuItem` walks SWT's nested popover models, and one fill of
-  every charset blocks the UI thread for 1.4 to 2 s. A disposed Other or a
-  later `build` stops a running fill. Reopen with Encoding starts with
-  Automatic Detection, which calls `ApplicationController.reopenWithDetection`.
-- The Macros menu lists the saved macros after a separator (`SavedMacroItems`),
-  each with its key as the item's accelerator, built with the menu bar rather
-  than on `Show` so the keys work before the menu first opens. The items are
-  enabled from `CommandStates.savedMacroEnabled` with the other items.
-- A new keymap, from Preferences or the macros folder, keeps the bar
-  (`MainMenuBar.apply`): each item takes its new keys and accelerator and the
-  saved macro items are replaced. Do not replace the bar: on GTK 4 a replaced
-  bar followed by a dialog closing crashes the JVM in `gtk_widget_has_focus`.
-- The Window menu lists the windows, when there are several, and the open
-  documents, numbered in that order, the first nine as mnemonics. On cocoa it
-  starts with Minimize (`CommandId.MINIMIZE`, `Cmd+M`) and Zoom
-  (`CommandId.ZOOM_WINDOW`, no key), then a separator; SWT adds neither to an
-  application-defined Window menu. Elsewhere `MenuBehavior.systemCommands`
-  returns both (`MenuTable.TITLE_BAR_COMMANDS`), so the menu leaves them to the
-  title bar; the command palette and the Shortcuts tab list both on every platform.
-  `MINIMIZE` runs `MainView.minimize` and is enabled while
-  `MainView.minimizeSupported` holds; `ZOOM_WINDOW` runs `MainView.zoom`
-  (toggles `Shell.setMaximized`) and is always enabled. `MainWindow` applies
-  both to the active shell when it owns it at any depth
-  (`ActiveWindow.ownedBy`), else to its own shell.
-- `RecentMenus` lists in File > Recent Files the recent files above Open All,
-  Clean Up and Clear Recent Files, and in File > Recently Closed the closed
-  files above Clear Recently Closed, each rebuilt when its menu shows and
-  numbered as the Window menu is; a path's `&` is doubled.
-- The View menu's Syntax cascade and the status bar's language popup show the
-  app's `SyntaxMenu`: the recently chosen grammars and a separator, Plain Text,
-  then one cascade per category. `MainMenuBar` rebuilds the cascade's entries
-  above Reload Grammars on each show, and the popup on each click.
+`MainMenuBar` builds each window's menu bar from `MenuTable` and the `Keymap`;
+the menu bar, listed entries, the Encoding menu, radio items, the macOS
+application menu and tool window menus are in [Menus](menus.md).
 
 ### Keyboard context menus
 
@@ -288,10 +221,10 @@ editor; and a `MenuDetect` listener on the preview, which passes
 by `POPUP_RISE`, chosen once from `OsTraits.macMajorVersion`; the other
 platforms return it unchanged.
 
-| macOS major version | `POPUP_RISE` |
-|---|---|
-| 1 through 15 (`RISE_THROUGH_15`) | 6 pt, measured on the macOS 15 runners |
-| Any other, unparsable included (`RISE_FROM_26`) | 1 pt, measured on macOS 27; macOS 26 not measured |
+| macOS major version | `POPUP_RISE` | Measured |
+|---|---|---|
+| 1 through 15 (`RISE_THROUGH_15`) | 6 pt | macOS 15 runners |
+| Any other, unparsable included (`RISE_FROM_26`) | 1 pt | macOS 27; macOS 26 not measured |
 
 A JVM built against an older SDK reads 16 to 25 on macOS 26 and later, which
 takes 1 pt. On macOS 27 AppKit adds a native Ask Siri row, about 33 pt tall,
@@ -311,51 +244,6 @@ split it acts on the view clicked; a command the view does not run (the Format
 commands) goes to `ApplicationController.execute`, whose active view is the
 one clicked. The popup holds the view weakly, so it does not keep a closed
 document.
-
-### macOS application menu
-
-`AppMenu.hook` passes the window set's actions to `MenuBehavior.hookAppMenu`,
-which `CocoaMenuBehavior` wires to the system's application menu; elsewhere it
-hooks nothing. `MenuBehavior.systemCommands` names the commands the menu bar
-leaves out: About, Preferences and Quit on cocoa, Minimize and Zoom elsewhere.
-
-- About, Quit and Preferences run `ABOUT`, `QUIT` and `PREFERENCES` in the
-  window activated last and are left out of the menu bar; Hide, Hide Others and
-  Show All stay native. Quit with no target window runs `requestQuit`.
-- A system quit request (Cmd-Q, logout) arrives as a Display `SWT.Close`, which
-  is vetoed and runs `WindowSet.requestQuit`, so the unsaved-changes prompts of
-  every window and the ordered quit always run.
-- A file opened with QCaret (Open With, a Dock drop) arrives as
-  `SWT.OpenDocument` and goes to `WindowSet.openFile`. A null or empty name
-  opens nothing, and a name that does not parse logs a warning, since an
-  exception there reaches the event loop.
-- A cold start gets the files as events in its first event-loop passes. A
-  start that names nothing runs `LaunchDocuments.collect`
-  (`CocoaLaunchDocuments`, `DocumentEventLoop`) right after the Display,
-  before `AppMenu.hook`, and starts with the files it collects as file
-  arguments, keeping the session as a start with file arguments does. A launch
-  that hands off to a running instance takes them with `LaunchDocuments.await`,
-  which waits up to 1 s for the first event and 200 ms after the last
-  ([qcaret-launcher](../../qcaret-launcher/README.md)).
-- The Workspace Browser deletes on Backspace too (`BrowserKeys`): the key
-  labeled delete on a Mac keyboard sends Backspace.
-- A tool window has the main menus. The menu bar shows the key window's menus,
-  and a window without a menu bar shows only the application menu, so
-  `Dialogs.shell`, for each modeless shell, and `DiffWindow` call
-  `MenuBehavior.toolWindowMenus` with `ToolMenuBars.of(owner)`, the main
-  window's `ToolMenuBars` found through the owner chain. On cocoa that builds a
-  `MainMenuBar` over the main window's controller; other platforms build none.
-  - Its items act on the main window, except Close (`Cmd+W`,
-    `MainMenuBar.closesToolWindow`), which closes the tool window, and the
-    `ToolCommands` a tool window passes `Dialogs.shell` (a Hex Viewer's, in
-    [Hex view](hex-view.md)), which run on the tool window. Both stay enabled.
-  - Minimize and Zoom act on the tool window (Minimize through
-    [`WindowStacking.minimize`](#always-on-top)).
-  - The bars sync enablement with the main window's and are rebuilt on a
-    keymap change. A modal dialog gets none, so no command runs in a main
-    window it blocks.
-
-Unverified: the Finder Open With menu, Hide Others and Show All.
 
 ## Toolbar
 
@@ -491,6 +379,10 @@ list lacks, so OK does not drop it.
   shell maps, so `Gtk4WindowPlacement` maximizes the shell again; the other
   classes do nothing. The launcher's first window, every later window
   (`WindowSet.Factory`) and a theme rebuild's new window open through it.
+  Callers must place the shell before `setMaximized(true)`: on win32 a
+  `setBounds` or `setSize` on the hidden maximized shell cancels the maximize.
+- `toFront` unminimizes the shell and calls `Shell.forceActive` for handed
+  files.
 - Every unmaximized move and resize outside full screen records the normal
   bounds, which `windowBounds` returns for the quit to save.
 - `WindowDialogs.rememberSize` gives the resizable windows (`preferences`,

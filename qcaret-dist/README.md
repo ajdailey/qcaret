@@ -224,8 +224,8 @@ unchanged. In CI, `.github/scripts/sbom-components.sh` adds the Temurin
 releases `dist.xml` downloads, the llvm-mingw release whose mingw-w64 runtime
 `qcaret.exe` links, and NSIS.
 
-The archive and SBOM names carry the version `-Drevision` sets. The draft
-Release, `continuous` and the release steps are in
+The archive and SBOM names carry the version `-Drevision` sets. The CI values,
+the draft Release, `continuous` and the release steps are in
 [docs/ci.md](../docs/ci.md#releases).
 
 ## Coverage report

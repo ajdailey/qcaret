@@ -13,12 +13,14 @@ the installation directory `qcaret.home` when it holds `portable.txt`
 (`SettingsLocation.PORTABLE_MARKER`) or `qcaret.conf` (`SETTINGS_FILE`) as a
 regular file (portable), else on Linux `<qcaret.home>/bin` when either sits
 beside the `bin/qcaret` script (portable, `OsTraits.launcherDirectory`), else
-the per-user directory of the OS. The bootstrap applies the same order to the
-SWT native cache. `SettingsLocation.embedsGuide` is false in
-explicit and portable mode on Linux (`FileConfinement.embedsGuide`); there
-`PlatformSetup` moves `user.home` to the settings directory through
-`FileConfinement.confineHome`, and User Guide opens without the embedded
-browser ([Help commands](help-and-themes.md#help-commands)).
+the per-user directory of the OS. A `qcaret.home`, `XDG_CONFIG_HOME` or
+`APPDATA` value that is not an absolute path is ignored (`EnvPaths.absolute`).
+The bootstrap applies the same order to the SWT native cache.
+`SettingsLocation.embedsGuide` is false in explicit and portable mode on Linux
+(`FileConfinement.embedsGuide`); there `PlatformSetup` moves `user.home` to the
+settings directory through `FileConfinement.confineHome`, and User Guide opens
+without the embedded browser
+([Help commands](help-and-themes.md#help-commands)).
 
 ## Saved paths
 
@@ -40,11 +42,11 @@ the session keys are in [Session file](sessions-and-recovery.md#session-file).
 `Preferences` and `Session` hold resolved absolute paths, so per-file state
 matches a relative and an absolute key for one file. `ConfigStore` writes only
 changed keys, so `ConfigStore.load` rewrites the file when `InstallPaths.write`
-changes a stored path key: an absolute value under the base, from an earlier
-version, becomes relative, and the rest of the file is written as a save writes
-it. The load rewrites it because a run is not certain to save. Per-user mode
-and a read-only settings directory leave the file as it is. Recovery file and replace backup headers keep absolute paths: after a move the
-recovery list names the old location.
+changes a stored path key: an absolute value under the base becomes relative,
+and the rest of the file is written as a save writes it. Per-user mode and a
+read-only settings directory leave the file as it is. Recovery file and replace
+backup headers keep absolute paths: after a move the recovery list names the
+old location.
 
 ## Preferences record
 
@@ -72,7 +74,8 @@ thread, apart from the first load before the Display:
 
 `merge(base, theirs, mine)` applies the keys that differ from `base` to
 `theirs` over `mine`, except keys `mine` also changed. The file is Java
-properties, ISO-8859-1, sorted keys, no date comment, `version=1`.
+properties, ISO-8859-1, sorted keys, no date comment, `version=1`. Lists use
+indexed keys read from 0 until the first gap.
 
 | Condition | Behavior |
 |---|---|
@@ -167,7 +170,7 @@ listed at the end of Help > Keyboard Shortcuts.
 | `ui.numberSequence.start`, `ui.numberSequence.step` | Whole numbers in 64 bits: the start and step Insert Number Sequence used last | 1, 1 | Edit > Insert Number Sequence |
 | `ui.numberSequence.width` | 0 to 64: the zero-padded width Insert Number Sequence used last | 0 | Edit > Insert Number Sequence |
 | `ui.numberSequence.base` | `decimal`, `hexUpper`, `hexLower`: the base Insert Number Sequence used last | `decimal` | Edit > Insert Number Sequence |
-| `window.x`, `.y`, `.width`, `.height`, `.maximized` | The normal position, client size and maximized state at the last exit | none | Exit, unless a `--window-*` option or `-m` was given |
+| `window.x`, `.y`, `.width`, `.height`, `.maximized` | The normal position, client size and maximized state at the last exit | none | Window close and Exit, unless the run was given `-m` or a `--window-*` option, or runs beside a primary or without the session |
 | `log.debugFile` | `true`, `false`: the debug log file is attached at start | `false` | Help > Debug Log File |
 | `help.tipsOnStartup` | `true`, `false`: Tip of the Day opens at start, after the session restore and the recovery prompt | `false` | Help > Tip of the Day, Show tips on startup |
 | `help.nextTip` | 0 to 9999: the tip shown next; past the last tip it wraps | 0 | Each tip shown |

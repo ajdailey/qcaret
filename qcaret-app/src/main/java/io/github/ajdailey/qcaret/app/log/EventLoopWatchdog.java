@@ -58,7 +58,8 @@ public final class EventLoopWatchdog {
       };
 
   /**
-   * Reports whether the watchdog's logger takes DEBUG, as {@code -d 2} and above set it.
+   * Reports whether the watchdog's logger takes DEBUG: at {@code -d 2} and above, or with the debug
+   * log file attached at start.
    *
    * @return true when the watchdog should run
    */

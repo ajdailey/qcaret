@@ -202,26 +202,28 @@ java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
 
 | Option | Effect |
 |---|---|
-| `-m`, `--multi` | Run as an independent instance; without it, the files go to the running QCaret |
+| `-m`, `--multi` | Run as an independent instance; without it, the files go to the running QCaret as tabs |
 | `-n`, `--new-window` | Open the files in a new window of the running QCaret |
 | `-r`, `--read-only`, `-e`, `--encoding <name>` | Open the following files read-only, or in this encoding |
 | `+<line>[:<column>]` | Place the caret in the next file |
 | `--diff <a> <b>` | Compare two files |
 | `--session`, `--no-session` | Restore the previous session, or skip it |
 | `-d`, `--debug <level>`, `-l`, `--log` | Log level on stderr; also write the debug log file |
+| `--window-width <px>`, `--window-height <px>` | Client-area size; without them, the remembered size, else 1024 x 768 |
 | `--settings <dir>` | Settings directory |
 
-`qcaret --help` prints every option. [Command line](docs/command-line.md) has
-the full table, the exit statuses, the Windows launchers' rules and the JVM
-options file.
+`qcaret --help` prints every option. The user guide's
+[Command line](docs/user-guide.md#command-line) has the full table;
+[Command line](docs/command-line.md) has the exit statuses, the Windows
+launchers' rules and the JVM options file.
 
 ## Settings directory
 
 QCaret keeps its settings, session, recovery files, logs and cache per user
-(Linux `~/.config/qcaret`, Windows `%APPDATA%\QCaret`, macOS
-`~/Library/Application Support/QCaret`), in the installation directory or on
-Linux beside `bin/qcaret` when `portable.txt` or `qcaret.conf` is there, or in
-`--settings <dir>`. The user guide's
+(Linux `$XDG_CONFIG_HOME/qcaret`, by default `~/.config/qcaret`; Windows
+`%APPDATA%\QCaret`; macOS `~/Library/Application Support/QCaret`), in the
+installation directory or on Linux beside `bin/qcaret` when `portable.txt` or
+`qcaret.conf` is there, or in `--settings <dir>`. The user guide's
 [Settings directory](docs/user-guide.md#settings-directory) has the rules and
 the files.
 
@@ -233,16 +235,17 @@ the files.
 | `qcaret-core/` | Threads and the heap budget, paths and safe saves, encodings, the rope storage and the document model, grammars and the tokenizer, search, XML and JSON formatting, the Markdown preview model, the line diff, external change detection, the workspace index; no SWT, no logging dependency |
 | `qcaret-app/` | Command line, commands and menus, controllers, the display projection, view contracts, settings, theme, About facts; no SWT |
 | `qcaret-ui-swt/` | SWT views: main window and tabs, the editor over `StyledText`, dialogs, theme service; the main toolbar and its icon set (`src/icons/*.svg`), rendered to PNG at build time |
-| `qcaret-launcher/` | Composition, logging configuration, architecture rules |
+| `qcaret-launcher/` | Composition, logging configuration, architecture rules (`qcaret-launcher/docs/architecture-rules.md`) |
 | `qcaret-dist/` | Universal jar, launchers, runtimes, archives, Windows installers and Linux packages; icons |
 | `qcaret-bench/` | Benchmarks; not shipped |
 | `config/` | Checkstyle, SpotBugs, find-sec-bugs and dependency-check configuration |
 | `docker/`, `compose.yaml`, `scripts/` | Container build |
-| `.github/` | CI, CodeQL, dependency-check, package repository, sign-check and WinGet workflows, the scripts their steps run, the CodeQL configuration, Dependabot configuration |
+| `.github/` | The `ci`, `codeql`, `dependency-check`, `packages`, `sign-check` and `winget` workflows, the scripts their steps run, the CodeQL configuration, Dependabot configuration |
 | `tools/icons.sh` | Renders the application icon from `qcaret-dist/src/icons/*.svg` |
 | `docs/installing.md` | Downloads, Windows setup, silent setup |
 | `docs/building.md`, `docs/ci.md`, `docs/distribution.md` | Building, CI, releases, package repository, Homebrew tap, WinGet |
-| `docs/user-guide.md`, `docs/images/guide/` | The user guide; the build converts it to the page Help > User Guide shows |
+| `docs/user-guide.md`, `docs/images/guide/` | The user guide and its screenshots; the build converts it to the page Help > User Guide shows |
+| `docs/command-line.md` | Exit statuses, Windows launchers, JVM options file |
 | `tools/screenshots.sh`, `docs/images/` | Writes the light and dark screenshots and the user guide's images under Xvfb from generated mock files |
 
 ## Documents

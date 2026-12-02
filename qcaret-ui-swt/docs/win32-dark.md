@@ -73,7 +73,9 @@ drop-down combo's open list solid `#ffffff` under white text; no window theme or
 comes from `Dialogs.combo`, which calls `ComboListSelection.PLATFORM.draw`; the
 GTK and cocoa classes do nothing. `Win32ComboListSelection` subclasses the list
 window and paints the selected row over the native one. Disposing the control
-restores the window procedure. `Win32ListSelectionTest` covers it.
+restores the window procedure. A `SWT.SIMPLE` combo is left native. If an SWT
+upgrade drops a member, one WARN is logged, the native selection stays and
+`Win32ListSelectionTest` fails on win32.
 
 | Class | Lists hooked | Row painted | When painted |
 |---|---|---|---|
@@ -111,7 +113,6 @@ dark. Every `List` comes from `Dialogs.list`
 `Win32ListSelection` subclasses the list window and paints the selected row over
 the native one. Disposing the control restores the window procedure.
 Like the combo hook, it reads at each message whether its dialog is colored.
-`Win32ListSelectionTest` covers it.
 
 | Class | Lists hooked | Row painted | When painted |
 |---|---|---|---|
@@ -136,7 +137,6 @@ creation; at a live switch an open dialog is recolored and Preferences is
 replaced ([live switch in theme-and-icons.md](theme-and-icons.md#live-switch)).
 Quick Open's and the command palette's filters and a find field's history list
 are dialog controls.
-`Win32DarkDialogsTest` saves each dialog to `target/diagnostics/win32-dialogs/`.
 
 | Control | Background | Text |
 |---|---|---|
@@ -164,7 +164,7 @@ draws native grid lines in `COLOR_3DFACE` (`#f0f0f0` under dark), and no public
 API colors them. While `Win32DialogColors` colors the dialog, the native lines
 are off and `Win32GridLines`, an `SWT.Paint` listener, draws `#404040` rules
 along the last pixel column of each column and one pixel above each shown item's
-top (`TableItem.getBounds`). Rules below the last item step by the last two
+top after the first (`TableItem.getBounds`). Rules below the last item step by the last two
 items' pitch: a multiple of `getItemHeight` drifts at a fractional zoom (a 29 px
 row at 150 % is no whole number of points) and crosses the text within a dozen
 rows. Elsewhere the native lines show. The Shortcuts page and Keyboard Shortcuts show

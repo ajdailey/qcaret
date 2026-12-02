@@ -104,7 +104,8 @@ activated last (those before full screen) and hides the windows. Then on a
 recovery, runs the quit listeners, closes `Workers`, runs the finish listeners
 and posts the disposals. With `Workers` already closed it runs only the
 listeners and the disposals, on the calling thread. With `rememberWindow` false
-(a `--window-*` option or `-m`) it records no placement.
+(`-m`, a `--window-*` option, or a run beside a primary or without the session)
+no window records its placement.
 
 ## Tab commands
 

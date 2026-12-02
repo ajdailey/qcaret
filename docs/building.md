@@ -31,7 +31,7 @@ Tests tagged `swt` open windows.
 | macOS | Always run, with `-XstartOnFirstThread` |
 
 CI runs them on a 1280x1024 screen (`xvfb-run -a -s "-screen 0 1280x1024x24"`).
-`xvfb-run`'s default 640x480 screen fails the tests listed in
+`xvfb-run`'s default 640x480 screen fails the tests named in
 [qcaret-ui-swt testing](../qcaret-ui-swt/TESTING.md#screen-size).
 
 ## Split gate

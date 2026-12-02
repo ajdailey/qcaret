@@ -35,12 +35,12 @@ and does not refuse the file.
 ## Protocol
 
 `InstanceClient.handOff` runs in the launcher before the Display exists. It
-waits up to 2 s (`ENDPOINT_WAIT`) for a missing or refused endpoint, then runs
-one exchange on non-blocking channels against one 35 s deadline
-(`LineChannel`), because the ArchUnit rules ban `java.net.Socket` and its
-timeouts. Lines are printable ASCII, at most 16
-KiB, 256 `OPEN` lines and 1 MiB per connection. A launch naming more than 256
-files is not handed off; it opens its own window as a failed handoff does.
+waits up to 2 s (`ENDPOINT_WAIT`) for a missing or refused endpoint, connects
+within 1 s (`CONNECT_BOUND`), then runs one exchange on non-blocking channels
+against one 35 s deadline (`LineChannel`), because the ArchUnit rules ban
+`java.net.Socket` and its timeouts. Lines are printable ASCII, at most 16 KiB,
+256 `OPEN` lines and 1 MiB per connection. A launch naming more than 256 files
+is not handed off; it opens its own window as a failed handoff does.
 
 ```text
 C: QCARET 1 HELLO nonceC
@@ -116,6 +116,9 @@ runs before the first window and `deliverTo` names the `Receiver` after it, so
 until then each authenticated request stays on its connection, at most 4
 requests of 256 files. `deliverTo` does not block; the first released thread
 delivers the queue in arrival order under a lock the UI thread never takes.
+Past the backlog a connect fails and the launch opens its own window. An
+interrupt of the accept thread ends it; an interrupt during a held wait answers
+that request `ERR`. Either leaves the interrupt flag set.
 
 | Event | Held request | Client |
 |---|---|---|
