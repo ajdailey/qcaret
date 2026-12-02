@@ -208,16 +208,19 @@ event's point. The editor's `MenuDetect` listener shows `EditorMenu` at
 the action's, so the action list names it twice on each.
 
 `AccessibleLabels.openTabMenuOnAction` gives `TabStrip`'s `CTabFolder` the
-same action, and each tab an action of its own: it selects that tab with the
-`Selection` event a click sends, then opens the tab's menu below it. SWT's
-`AccessibleActionEvent` carries no child id, so a listener on the folder
-cannot tell which tab element VoiceOver acted on. On cocoa `CocoaTabElements`
+same action, and each tab an action of its own: on an unselected tab it
+focuses the folder and selects the tab with the `Selection` event a click
+sends, so `TabStrip`'s `Selection` listener leaves the focus on the tab row,
+then opens the tab's menu below it. SWT's `AccessibleActionEvent` carries no
+child id, so a listener on the folder cannot tell which tab element VoiceOver
+acted on. On cocoa `CocoaTabElements`
 puts one lightweight `Accessible` per tab in the folder's `AXChildren` and hit
 test, answering what `CTabFolder` answers for the tab's child id: role, name,
 tool tip, bounds, state and selection. `AXTabs` and the focused element stay
 SWT's child-id elements, whose action is the folder's and opens the selected
-tab's menu. The docks' table and tree rows are AppKit elements that carry no
-SWT action (SWT 3.135 `Control.accessibilityPerformAction`), so they do not
+tab's menu: SWT 3.135 `Accessible` answers a lightweight `Accessible` in
+`AXTabs` and as the focused element with its control's view, the folder. The
+docks' table and tree rows are AppKit elements that carry no SWT action (SWT 3.135 `Control.accessibilityPerformAction`), so they do not
 take this path.
 
 AppKit shows a pop-up menu's first item above the point SWT requests. Each

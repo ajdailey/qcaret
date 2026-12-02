@@ -334,13 +334,16 @@ class CocoaWindowMenuTest {
     openFile("second.txt", "two\n");
     CTabFolder tabs = window.tabs();
     tabs.setSelection(0);
-    tabs.forceFocus();
+    // VoiceOver acts on a tab while the keyboard focus stays in the editor.
+    window.activeText().setFocus();
     settle(300);
     List<Long> elements = CocoaObjc.children(CocoaObjc.view(tabs));
     assertTrue(elements.size() > 1, report.toString());
     Rectangle frame = showMenu(elements.get(1).longValue());
-    report.append("selected after the action ").append(tabs.getSelectionIndex()).append('\n');
+    report.append("selected after the action ").append(tabs.getSelectionIndex());
+    report.append(", focus ").append(display.getFocusControl()).append('\n');
     assertEquals(1, tabs.getSelectionIndex(), report.toString());
+    assertTrue(tabs.isFocusControl(), report.toString());
     boolean placed = near("unselected file tab", KeyboardMenu.below(tabs, tabs.getItem(1)), frame);
     CocoaObjc.save("window-file-tab-unselected-action", report);
     assertTrue(placed, report.toString());
