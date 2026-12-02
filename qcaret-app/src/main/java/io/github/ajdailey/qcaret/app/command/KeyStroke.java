@@ -19,7 +19,7 @@ public record KeyStroke(int modifiers, int key) {
   /** Alt, or Option on macOS. */
   public static final int ALT = 4;
 
-  /** Control on macOS; elsewhere Ctrl is {@link #PRIMARY}. */
+  /** Control on macOS; elsewhere Ctrl is {@link #PRIMARY} and {@link #forPlatform} folds it in. */
   public static final int CONTROL = 8;
 
   private static final int SPECIAL = 0x110000;
@@ -124,6 +124,20 @@ public record KeyStroke(int modifiers, int key) {
       return new KeyStroke(modifiers | SHIFT, Character.toLowerCase(c));
     }
     return new KeyStroke(modifiers, c);
+  }
+
+  /**
+   * Returns the stroke a platform's keys produce: off macOS, where Ctrl is {@link #PRIMARY}, {@link
+   * #CONTROL} becomes {@link #PRIMARY}.
+   *
+   * @param mac true for macOS
+   * @return this stroke, or the folded one
+   */
+  public KeyStroke forPlatform(boolean mac) {
+    if (mac || (modifiers & CONTROL) == 0) {
+      return this;
+    }
+    return new KeyStroke((modifiers & ~CONTROL) | PRIMARY, key);
   }
 
   /**

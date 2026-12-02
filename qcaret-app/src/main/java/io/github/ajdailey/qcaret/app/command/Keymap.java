@@ -26,7 +26,8 @@ public final class Keymap {
   private final MacroKeys macros;
 
   /**
-   * Creates a keymap.
+   * Creates a keymap. Off macOS each {@link KeyStroke#CONTROL} becomes {@link KeyStroke#PRIMARY}
+   * ({@link KeyStroke#forPlatform}), and a binding that repeats an earlier one is dropped.
    *
    * @param bindings the bindings, in display order
    * @param mac true when keys are written with macOS names
@@ -36,9 +37,16 @@ public final class Keymap {
   }
 
   private Keymap(List<Binding> bindings, boolean mac, MacroKeys macros) {
-    this.bindings = Collections.unmodifiableList(new ArrayList<Binding>(bindings));
+    List<Binding> kept = new ArrayList<Binding>(bindings.size());
+    for (Binding binding : bindings) {
+      Binding folded = binding.forPlatform(mac);
+      if (!kept.contains(folded)) {
+        kept.add(folded);
+      }
+    }
+    this.bindings = Collections.unmodifiableList(kept);
     this.mac = mac;
-    this.macros = macros;
+    this.macros = macros.forPlatform(mac);
   }
 
   /**

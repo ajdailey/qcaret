@@ -189,6 +189,7 @@ guards; the test methods hold the cases.
 | `EditorLayoutGridTest` | The measured path for an off-grid row; equal regular and bold advances in every family on the Linux host |
 | `EditorTabKeysTest` | Tab and Shift+Tab indenting a selection with focus kept, Ctrl+Tab leaving the editor; GTK 3 and win32 |
 | `CaretInkTest` | The caret image color for both palettes |
+| `SwtKeysTest` | A `Control+S` key read off macOS: Ctrl+S runs it and its accelerator holds Ctrl, without a display. Regression: `SWT.MOD4` is 0 off macOS, so the binding never matched and its accelerator was the bare key |
 | `EditorAdditionsSurfaceTest` | The right margin line through scroll, zoom, wrap, theme and split; Document Statistics; the date format chooser |
 | `EditorAidsSurfaceTest` | Indent guides, modified-line marks, the mark-limit tooltip, many selections on one row, whitespace arrows, carets painted only on visible rows |
 | `PaintWaitSurfaceTest` | A paint wait's task running after a paint, or after the timeout for a hidden control |

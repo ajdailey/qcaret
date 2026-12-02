@@ -40,6 +40,21 @@ public final class MacroKeys {
   }
 
   /**
+   * Returns the table with each key {@link KeyStroke#forPlatform folded} for a platform.
+   *
+   * @param mac true for macOS
+   * @return the table
+   */
+  MacroKeys forPlatform(boolean mac) {
+    List<Entry> folded = new ArrayList<Entry>(entries.size());
+    for (Entry entry : entries) {
+      KeyStroke key = entry.key() == null ? null : entry.key().forPlatform(mac);
+      folded.add(key == entry.key() ? entry : new Entry(entry.name(), key));
+    }
+    return new MacroKeys(folded);
+  }
+
+  /**
    * Returns the macros.
    *
    * @return the entries in menu order

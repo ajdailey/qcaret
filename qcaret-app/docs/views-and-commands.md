@@ -208,7 +208,12 @@ Keyboard Shortcuts all read it.
 - An `EDITOR` binding runs only from the focused editor, so `Ctrl+C` never
   fires in another control.
 - `Keymap.defaults(mac, linux)` binds `PRIMARY` (Ctrl, or Command on macOS).
-  `KeyStroke.CONTROL` is the macOS Control key.
+  `KeyStroke.CONTROL` is the macOS Control key. Off macOS the `Keymap`
+  constructor folds `CONTROL` into `PRIMARY` (`KeyStroke.forPlatform`), in the
+  bindings and the saved macros' keys, and drops a binding that repeats an
+  earlier one, so a `Control+` key a macOS `qcaret.conf` or macro file holds
+  runs on Ctrl. Without the fold the binding never matches a key press, and its
+  accelerator has no modifier, since `SWT.MOD4` is 0 there.
 - `reference(filter)` lists the bindings whose group, command or keys contain
   the filter.
 

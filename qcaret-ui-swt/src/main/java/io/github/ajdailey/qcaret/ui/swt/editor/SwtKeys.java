@@ -111,6 +111,7 @@ public final class SwtKeys {
     if ((stroke.modifiers() & KeyStroke.ALT) != 0) {
       value |= SWT.MOD3;
     }
+    // MOD4 is 0 off macOS, where Keymap folds CONTROL into PRIMARY before a stroke gets here.
     if ((stroke.modifiers() & KeyStroke.CONTROL) != 0) {
       value |= SWT.MOD4;
     }

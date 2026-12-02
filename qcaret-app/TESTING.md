@@ -82,7 +82,7 @@ permission skip where the user writes every file.
 | `UserGuideRouteTest` | User Guide's route in each settings mode and on each platform |
 | `UserGuidePageTest` | The shipped guide page: every `#` link names a heading anchor, images embedded, no script or other reference, the content security policy first |
 | `LicenseNoticesTest` | The Licenses text naming every bundled component at the versions the parent POM pins |
-| `KeymapTest` | No stroke bound twice on any platform, each platform's key choices, the lookups, and saved macro keys and their conflicts |
+| `KeymapTest` | No stroke bound twice on any platform, each platform's key choices, the lookups, saved macro keys and their conflicts, and the `CONTROL` fold off macOS |
 | `ShortcutAddTest` | The shortcut editor's Add and each refusal |
 | `CommandIdTest` | Every qualified title, with no cascade title repeated |
 | `CommandPaletteTest` | `Fuzzy`, the listed commands, running only an enabled one, and enabled commands above disabled ones of equal score (regression: `o` listed a disabled command first) |

@@ -24,6 +24,17 @@ public record Binding(CommandId command, KeyStroke stroke, Scope scope) {
   }
 
   /**
+   * Returns the binding with its stroke {@link KeyStroke#forPlatform folded} for a platform.
+   *
+   * @param mac true for macOS
+   * @return this binding, or one with the folded stroke
+   */
+  public Binding forPlatform(boolean mac) {
+    KeyStroke folded = stroke.forPlatform(mac);
+    return folded == stroke ? this : new Binding(command, folded, scope);
+  }
+
+  /**
    * Returns the key as the platform writes it.
    *
    * @param mac true for macOS names

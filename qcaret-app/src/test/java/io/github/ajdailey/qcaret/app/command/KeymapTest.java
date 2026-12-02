@@ -21,6 +21,24 @@ class KeymapTest {
     assertEquals(List.of(), Keymap.defaults(true).duplicates());
   }
 
+  /**
+   * Off macOS a {@code Control} key folds into {@code Mod}, and one that then repeats a key of the
+   * same command is dropped; macOS keeps both.
+   */
+  @Test
+  void aControlKeyFoldsIntoModOffMacOs() {
+    ShortcutOverrides overrides =
+        ShortcutOverrides.NONE.with(
+            CommandId.SAVE,
+            List.of(KeyStroke.parse("Control+S"), KeyStroke.parse("Mod+S"), KeyStroke.parse("F2")));
+    Keymap other = Keymap.defaults(false).withOverrides(overrides);
+    assertEquals("Ctrl+S, F2", other.keysText(CommandId.SAVE));
+    assertEquals(CommandId.SAVE, other.windowBinding(KeyStroke.of(KeyStroke.PRIMARY, 's')));
+    Keymap mac = Keymap.defaults(true).withOverrides(overrides);
+    assertEquals("Ctrl+S, Cmd+S, F2", mac.keysText(CommandId.SAVE));
+    assertEquals(CommandId.SAVE, mac.windowBinding(KeyStroke.of(KeyStroke.CONTROL, 's')));
+  }
+
   @Test
   void onlyWindowBindingsBecomeAccelerators() {
     Keymap keymap = Keymap.defaults(false);
