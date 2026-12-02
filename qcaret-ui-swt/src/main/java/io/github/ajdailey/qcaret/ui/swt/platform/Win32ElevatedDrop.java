@@ -86,11 +86,23 @@ final class Win32ElevatedDrop implements ElevatedDrop {
       return;
     }
     Calls calls = linked();
-    if (calls == null) {
-      return;
+    if (calls != null) {
+      register(shell, receiver, calls.swt(), calls.foreign());
     }
+  }
+
+  /**
+   * Subclasses the shell's window with the given members; a failure logs one WARN and ends later
+   * registrations.
+   *
+   * @param shell the main window's shell
+   * @param receiver opens the files
+   * @param swt SWT's members
+   * @param foreign the linked calls
+   */
+  void register(Shell shell, Receiver receiver, Swt swt, Foreign foreign) {
     try {
-      new Hook(shell, receiver, calls.swt(), calls.foreign()).install();
+      new Hook(shell, receiver, swt, foreign).install();
     } catch (ReflectiveOperationException
         | IllegalArgumentException
         | IllegalStateException
@@ -238,6 +250,7 @@ final class Win32ElevatedDrop implements ElevatedDrop {
       Method address,
       Method dispose) {
 
+    /** Calls a static {@code OS} method; returns its result as a {@code long}, 0 for void. */
     long os(Method method, Object... args) throws ReflectiveOperationException {
       Object value = method.invoke(null, args);
       return value == null ? 0 : ((Number) value).longValue();

@@ -30,8 +30,8 @@ import org.junit.jupiter.api.io.TempDir;
  * {@link Win32ElevatedDrop}: the foreign-function names resolve on this JDK; on win32 the SWT
  * members resolve, the Win32 calls link, the GitHub runner's account reads as elevated, and a
  * registered shell takes a posted {@code WM_DROPFILES} until disposal restores SWT's window
- * procedure. An unelevated process registers nothing. A failure after an SWT or JDK upgrade names
- * the member that went away.
+ * procedure. An unelevated process registers nothing, and a hook that throws does not throw out of
+ * {@code register}. A failure after an SWT or JDK upgrade names the member that went away.
  */
 @Tag("swt")
 class Win32ElevatedDropTest {
@@ -89,6 +89,25 @@ class Win32ElevatedDropTest {
     assertFalse(Win32ElevatedDrop.registered(shell));
   }
 
+  /**
+   * A hook that throws ends registration without throwing out of {@code register}: here the handle
+   * field belongs to another class, so reading it from the shell throws {@code
+   * IllegalArgumentException}.
+   */
+  @Test
+  void aFailingHookDoesNotThrowOutOfRegister() throws NoSuchFieldException {
+    Win32ElevatedDrop drop = new Win32ElevatedDrop(true);
+    drop.register(
+        shell,
+        receiver,
+        new Win32ElevatedDrop.Swt(
+            MockWindow.class.getField("handle"), null, null, null, null, null, null, null, null),
+        new Win32ElevatedDrop.Foreign());
+    assertFalse(Win32ElevatedDrop.registered(shell));
+    drop.register(shell, receiver);
+    assertFalse(Win32ElevatedDrop.registered(shell));
+  }
+
   @Test
   @EnabledOnOs(OS.WINDOWS)
   void anUnelevatedProcessKeepsSwtsWindowProcedure() {
@@ -120,6 +139,11 @@ class Win32ElevatedDropTest {
         });
     shell.dispose();
     assertEquals(swtProc, atDispose[0]);
+  }
+
+  /** A class whose {@code handle} field a {@code Shell} does not have. */
+  public static final class MockWindow {
+    public long handle;
   }
 
   private BooleanSupplier droppedNames(final int count) {
