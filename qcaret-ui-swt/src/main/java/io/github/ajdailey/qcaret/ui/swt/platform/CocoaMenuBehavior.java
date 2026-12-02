@@ -57,6 +57,9 @@ final class CocoaMenuBehavior implements MenuBehavior {
           SWT.ID_HIDE_OTHERS, SWT.MOD1 | SWT.ALT | 'h',
           SWT.ID_QUIT, SWT.MOD1 | 'q');
 
+  /** Item data marking an application-menu item whose native key is set through SWT. */
+  private static final String KEY_SET = "qcaret.appMenuKeySet";
+
   @Override
   public void decorate(Menu menu, ItemImages images) {}
 
@@ -119,9 +122,10 @@ final class CocoaMenuBehavior implements MenuBehavior {
   }
 
   /**
-   * {@inheritDoc} Preferences, Hide, Hide Others and Quit first get their native keys (Cmd+,,
-   * Cmd+H, Cmd+Alt+H, Cmd+Q) as accelerators, so a caller can clear and restore them as it does a
-   * menu bar's.
+   * {@inheritDoc} On the first call Preferences, Hide, Hide Others and Quit get their native keys
+   * (Cmd+,, Cmd+H, Cmd+Alt+H, Cmd+Q) as accelerators, so a caller can clear and restore them as it
+   * does a menu bar's. A later call leaves the accelerators alone: setting them again would undo a
+   * caller's clear while it holds them.
    */
   @Override
   public List<MenuItem> applicationMenuItems(Display display) {
@@ -132,8 +136,11 @@ final class CocoaMenuBehavior implements MenuBehavior {
     MenuItem[] items = menu.getItems();
     for (MenuItem item : items) {
       Integer key = APP_MENU_KEYS.get(item.getID());
-      if (key != null && item.getAccelerator() == 0) {
-        item.setAccelerator(key);
+      if (key != null && item.getData(KEY_SET) == null) {
+        item.setData(KEY_SET, Boolean.TRUE);
+        if (item.getAccelerator() == 0) {
+          item.setAccelerator(key);
+        }
       }
     }
     return List.of(items);
