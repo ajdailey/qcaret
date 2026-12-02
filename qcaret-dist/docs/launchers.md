@@ -85,8 +85,8 @@ zip and setup. `qcaret.rc` adds the icon, the version resource and
 ## JVM options file
 
 `qcaret.exe` and, outside Darwin, `bin/qcaret` append the options of
-`qcaret.vmoptions` to their own. File locations, format and bounds are in the
-user guide's [JVM options file](../../docs/user-guide.md#jvm-options-file).
+`qcaret.vmoptions` to their own. File locations, format and bounds are in
+[Command line](../../docs/command-line.md#jvm-options-file).
 
 | | `qcaret.exe` | `bin/qcaret` |
 |---|---|---|

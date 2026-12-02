@@ -180,8 +180,8 @@ the split gate, coverage, archives and the container build;
 - On Windows, `qcaret.exe` runs QCaret in its own process, one build per
   architecture, and passes file names as given, also names outside the
   Windows code page for non-Unicode programs. `qcaret.cmd` beside it does the
-  same where Windows blocks the `.exe`; rules and limits are in the user
-  guide's [Command line](docs/user-guide.md#command-line).
+  same where Windows blocks the `.exe`; rules and limits are in
+  [Windows launchers](docs/command-line.md#windows-launchers).
 - Releases, release candidates and `continuous` sign `qcaret.exe` and the
   setups with Authenticode; `qcaret.cmd` and local builds carry no signature.
   See [First launch](#first-launch).
@@ -211,9 +211,9 @@ java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
 | `-d`, `--debug <level>`, `-l`, `--log` | Log level on stderr; also write the debug log file |
 | `--settings <dir>` | Settings directory |
 
-`qcaret --help` prints every option. The user guide's
-[Command line](docs/user-guide.md#command-line) has the full table, the exit
-statuses and the Windows launchers' rules.
+`qcaret --help` prints every option. [Command line](docs/command-line.md) has
+the full table, the exit statuses, the Windows launchers' rules and the JVM
+options file.
 
 ## Settings directory
 
@@ -250,8 +250,9 @@ the files.
 | Document | Covers |
 |---|---|
 | `<module>/README.md` | The module's packages, contracts and links to its topic documents under `<module>/docs/` |
-| `qcaret-core/TESTING.md`, `qcaret-app/TESTING.md`, `qcaret-ui-swt/TESTING.md`, `qcaret-dist/TESTING.md` | Test harness and coverage by class |
+| `qcaret-core/TESTING.md`, `qcaret-app/TESTING.md`, `qcaret-ui-swt/TESTING.md`, `qcaret-launcher/TESTING.md`, `qcaret-dist/TESTING.md` | Test harness and coverage by class |
 | `docs/user-guide.md` | The user guide |
+| `docs/command-line.md` | Command-line options, exit statuses, Windows launchers, JVM options file |
 | `docs/installing.md` | Each download, Windows setup choices, silent setup and exit codes, Homebrew trust, switching package repositories |
 | `docs/building.md` | Build commands, GUI tests, split gate, coverage, archives, container build, screenshots |
 | `docs/ci.md` | CI jobs, signing and its setup, releases, code scanning, dependency checks |

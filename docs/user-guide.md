@@ -249,7 +249,7 @@ maximum heap opens, and a file of non-ASCII text about a quarter of it.
 
 The launchers set the maximum heap to half of the physical memory. To raise it
 on Windows or Linux, put `-Xmx8g` in a `qcaret.vmoptions` file
-([JVM options file](#jvm-options-file)), or run the jar with the bundle's
+([Command line](#command-line)), or run the jar with the bundle's
 runtime:
 `runtime/bin/java --enable-native-access=ALL-UNNAMED -Xmx8g -jar lib/qcaret.jar`.
 On macOS the runtime and jar sit inside the bundle, and `-XstartOnFirstThread`
@@ -1612,98 +1612,9 @@ java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
 Options combine: `-ml`, `--opt=value`, `-d2`. A command-line error prints a
 message to stderr.
 
-| Exit status | Meaning |
-|---|---|
-| `0` | Normal exit, `-h` or `-v`, or the files went to the running instance |
-| `1` | Command-line error: unknown option, bad value, `-n` with `-m`, `+<line>` without a file, a `--settings` path that cannot be a directory |
-| `2` | Java older than 21, an unsupported platform, not started from `qcaret.jar`, or the macOS main-thread relaunch failed |
-| `3` | The SWT natives could not be loaded or the display could not start, for example without the GTK libraries |
-| `4` | A Java `Error` on the UI thread, or more than 10 runtime exceptions there within 1 s, ended the run; unsaved text goes to recovery files |
-
-```text
-qcaret +120:8 src/Mock.java -r notes.txt
-```
-
-On Windows `qcaret` is `qcaret.exe`, or `qcaret.cmd` where Windows blocks the
-`.exe`. `qcaret.exe` runs QCaret in its own process and exits with the statuses
-above; a batch file that runs it waits until QCaret closes, unless the launch
-hands its files to a running QCaret, and `start "" qcaret.exe` returns at once.
-`qcaret.exe` copied out of its folder shows `QCaret cannot find
-<folder>\lib\qcaret.jar.` and exits 1; run it from the QCaret folder or a
-shortcut to it. `qcaret.cmd` exits 0 once Java starts. Both print `-h`, `-v`
-and error messages only when the output is redirected or piped, as in
-`qcaret.cmd -v | more`.
-`qcaret.cmd` passes a file name dropped on it or typed after it as given,
-including `&`, `^`, `%` and `!`, and runs nothing in it. Started from a command
-prompt opened with `cmd /q`, `qcaret.cmd` prints `qcaret.cmd could not read its
-arguments through "<file>".` and starts nothing.
-
-A file name with characters outside the Windows code page for non-Unicode
-programs, such as a Japanese name on an English system:
-
-| Launch | Result |
-|---|---|
-| Dropped on `qcaret.exe` or `qcaret.cmd`, or passed to either by a program or shortcut | Opens |
-| Typed after `qcaret.exe` at a command prompt | Opens |
-| Typed after `qcaret.cmd` at a command prompt | Opens under console code page 65001 (`chcp 65001`); under another code page, not opened, and a message names it with `?` in place of the characters |
-| `java -jar qcaret.jar`, quoted | Not opened; a message names it with `?` in place of the characters |
-| `java -jar qcaret.jar`, unquoted | Java reads `?` as a wildcard: no file named at that launch opens, and a message names the pattern |
-
-While QCaret runs, a launch with that message opens its own window beside the
-running one. Neither launcher starts from a folder whose path holds `;`, or
-from a folder outside the code page (see [Known issues](#known-issues)).
-
-To give QCaret more heap for large files, see [Large files](#large-files).
-
-### JVM options file
-
-`qcaret.exe` and, on Linux, `bin/qcaret` pass the options in `qcaret.vmoptions`
-to Java after their own (`--enable-native-access=ALL-UNNAMED
--XX:MaxRAMPercentage=50`), so an `-Xmx` there sets the maximum heap:
-
-```text
-# Maximum heap for large files
--Xmx8g
-```
-
-| Launcher | Files read, in order |
-|---|---|
-| `qcaret.exe` | `qcaret.vmoptions` beside `qcaret.exe` |
-| `bin/qcaret` on Linux | `qcaret.vmoptions` in the install folder, the parent of `bin` (`/opt/qcaret/qcaret.vmoptions` for the `.deb` and `.rpm`); then `$XDG_CONFIG_HOME/qcaret/qcaret.vmoptions`, by default `~/.config/qcaret/qcaret.vmoptions`, except in a portable folder |
-
-A later option wins, so on Linux the per-user file wins over the install
-folder's. No launcher reads the file from the current directory. `qcaret.cmd`,
-`java -jar` and the macOS app read no options file, and the `qcaret.l4j.ini` of
-QCaret 0.1.0 is not read. The uninstaller keeps a `qcaret.vmoptions` in the
-install folder.
-
-The file is UTF-8, with or without a BOM. Each line holds one option, as
-written: no quoting and no variable expansion. Spaces and tabs around a line
-are dropped, and blank lines and lines starting with `#` are skipped. A file
-holds at most 65,536 bytes, 4,096 bytes a line and 256 options. On Windows each
-option must fit the code page for non-Unicode programs.
-
-The memory options are checked before Java starts, and a value out of range is
-refused, not adjusted:
-
-| Option | Value | Allowed |
-|---|---|---|
-| `-Xmx` | Digits with an optional `k`, `m`, `g` or `t`, either case | 128m to the physical memory |
-| `-Xms` | The same | At most the physical memory, and the last one at most the maximum heap: the last `-Xmx`, else the last `-XX:MaxRAMPercentage`, else 50% of the physical memory |
-| `-XX:MaxDirectMemorySize=` | The same | At most the physical memory |
-| `-XX:MaxRAMPercentage=`, `-XX:InitialRAMPercentage=` | Digits with an optional fraction | 1 to 90 |
-
-The physical memory is the amount the system reports, slightly below the
-installed amount. When it cannot be read, the bounds that use it are dropped.
-
-A file that cannot be read, a line over a limit, or a malformed or
-out-of-range value stops the launch with
-`QCaret cannot read <file>, line <n>: <reason>.`, for example
-`QCaret cannot read /opt/qcaret/qcaret.vmoptions, line 2: -Xmx64m is out of range: 128m to 15872m.`
-`qcaret.exe` shows the message in a dialog and `bin/qcaret` prints it to
-standard error; both exit 1. An option Java rejects stops `qcaret.exe` with
-`QCaret could not start Java with the options in <file>.`, and `bin/qcaret`
-with Java's own message.
+Exit statuses, the Windows launchers and the JVM options file
+(`qcaret.vmoptions`) are in `docs/command-line.md`, at
+`github.com/ajdailey/qcaret`.
 
 ## Known issues
 

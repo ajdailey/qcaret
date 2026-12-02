@@ -230,92 +230,10 @@ The uncaught exception handler logs the throwable with its stack trace.
 
 ## Architecture rules
 
-`ArchitectureTest` checks every class except the bootstrap, which
-`BootstrapArchitectureTest` keeps on the JDK; test classes and test jars are
-not imported. A rule is never deleted to pass a build. A needed violation is
-an `ignoreDependency` or a narrowed predicate naming the class, approved and
-recorded with the design's rule table.
-
-Each rule is shown to fail: a fixture class in an `archfixture` package of the
-test sources breaks it, and a test asserts that the rule's report names the
-violation, and not the allowed call beside it where the fixture has one.
-`unusedConstants` runs the `UiText` check on a fixture enum. Fixtures are test
-classes, so the rules over the main classes never see them.
-
-| Rule | Why |
-|---|---|
-| SWT only in `ui.swt` and `launcher` | Model and controllers test without a display |
-| No dependency on `org.eclipse.swt.internal` | Public SWT API only, so GTK3 and GTK4 behave the same |
-| `Class.forName`, `getDeclared*`, `getField`, `getMethod` and `setAccessible` only in `Gtk4ToolItemSizing`, `Win32Stacking`, `CocoaStacking`, `GtkX11Stacking`, `CocoaPrintJobNaming`, `Gtk3NativeNames`, `Win32BrowserBehavior`, `Win32ListBox`, `Win32FieldTheme` (all `ui.swt.platform`) and `core.io.Flock` | SWT internals differ per platform, and `Flock` links the Java 21 foreign-function API; only these classes reach them by reflection |
-| `SWT.getPlatform()` only in `ui.swt.platform`; `System.getenv` in `ui.swt` and `launcher` only there | Each view-layer platform difference goes through `PlatformTraits`: a value or a seam it chooses |
-| A string starting `org.eclipse.swt.internal.` only in `ui.swt.platform` and the reflection classes above | SWT internal properties and class names go through `PlatformTraits`; the check reads each class file's constant pool |
-| `core` does not depend on `app`, `ui` or `launcher`; `app` not on `ui` or `launcher` | Layering |
-| `app.view` not on `app.{controller, search, config, session, recovery, cli, ipc}`; `app.editor` not on `app.controller`; `ui.swt` not on `core.{concurrent, io, buffer, edit, syntax, search, diff, watch, workspace}` or `app.{config, session, recovery, cli, ipc}` | Layering |
-| Core layers, lowest first: `util`, `concurrent`, `io`, `text`, `buffer`, `document`, then `edit`, `syntax`, `search`, `diff`, `format`, `markdown`, which do not use each other; `watch` and `workspace` use `io` and below | Layering; an empty layer passes |
-| No package cycles | Layering |
-| `core.util` depends on no other QCaret package | Utilities stay leaf classes |
-| Every `UiText` constant is read outside `UiText` | No unused bundle entry |
-| `java.util.logging` and `org.slf4j.jul` only in `launcher` | Everything else logs through slf4j; only the launcher sets handlers, levels or the `LogManager` |
-| No `java.net.http`, `URLConnection`, `Socket`, `ServerSocket`, `DatagramSocket`, `DatagramChannel`, `AsynchronousSocketChannel`, `URL.openStream` or `getContent`, or `InetAddress.getByName` or `getAllByName`; `SocketChannel` and `ServerSocketChannel` only in `app.ipc` | No network calls from QCaret's own code |
-| No `ProcessBuilder`, any `Runtime.exec` overload, object streams, `XMLDecoder`, or `java.util.Random` and its subtypes other than `SecureRandom` | Security |
-| `System.exit`, `Runtime.exit` and `Runtime.halt` only in `launcher.Main` | One exit point: `Main` exits with the nonzero status `Launcher.run` returns |
-| No `Display.syncExec` or `syncCall`; `Display.asyncExec`, `timerExec` and `execute` only in `SwtUiDispatcher` | A worker never waits on the UI thread; submissions after disposal are dropped |
-| No `Future.get`, `Thread.join` or `sleep`, `Object.wait`, `Lock.lock*`, `Condition.await*`, `Semaphore.acquire*`, `BlockingQueue.put` or `take`, `CountDownLatch.await`, `Charset.availableCharsets`, `Charsets.available` or `java.nio.channels` in `ui.swt` and `app.view` | The UI thread never blocks |
-| No `Future.get`, `Thread.join`, `Thread.sleep` or `CountDownLatch.await` in `app.controller` and `app.command` | Controllers run on the UI thread |
-| No `System.getProperty`, `getProperties` or `getenv`, and no `OsTraits.current()`, in `app.controller` | Platform facts come from the caller |
-| In `app.controller`, the calls `BLOCKING` in `ArchitectureTest` lists (file, store, lock and recovery I/O, charset enumeration, `Workers.close`, `CpuSteps`) are made only from a `@WorkerThread` method or from `run` of an anonymous `Runnable` its creating method submits to `Workers`, directly or through a helper of its class that takes a `Runnable`, and that makes no other anonymous `Runnable` or method reference. `@WorkerThread` methods are called only from such code | The UI thread never waits; annotating a UI-thread method fails at its caller |
-| No `new Thread`, `Thread.ofVirtual`, `ofPlatform`, `startVirtualThread`, `Executors`, pool or `AbstractExecutorService` types, `java.util.Timer`, `ForkJoinTask` types, `CompletableFuture` `*Async` calls, `BaseStream.parallel`, `Arrays.parallel*` or `ThreadFactory` implementations outside `Workers` | One owner for every thread |
-| `FileChannel.lock` and `tryLock` only in `core.io.ProcessLock` | A POSIX record lock drops when any channel on the file closes |
-| No `synchronized` methods in `core.concurrent`, `core.io` and `app.ipc` | A monitor pins a virtual thread; blocking code uses `ReentrantLock`. Synchronized blocks are not visible to ArchUnit |
-| `StyledTextContent` implemented only in `ui.swt.editor` | One content adapter |
-| `setImage` on `ToolItem`, `MenuItem`, `Button`, `TableItem`, `TreeItem`, `Item` and `CTabItem` only in `ToolIcons` | `ToolIcons` picks the icon's ink for the background it shows on |
-| A code unit that creates a `Shell` calls `Dialogs.inheritIcons` and `DialogColors.apply`, except `MainWindow`'s top-level shell and `CompletionPopup` | Every dialog carries the application icon and the platform's dialog colors |
-| A native `TabFolder` is created only in `ui.swt.platform` (`tabFoldersOnlyThroughDialogTabs`) | A dialog takes its folder from `PlatformTraits.dialogTabs`: `Win32DialogTabs` while win32's native theme is dark, `NativeDialogTabs` or `CocoaDialogTabs` otherwise |
-| A `List` is created only in `Dialogs.list` (`listsOnlyThroughDialogs`) | Every list draws its selected row through `ListSelection`, readable under a dark win32 start |
-| `Table.setLinesVisible` is called only in `ui.swt.platform` (`gridLinesOnlyThroughDialogColors`) | A table shows its lines through `Dialogs.gridLines`, drawn dark in a dark win32 dialog |
-| A string starting `org.eclipse.swt.internal.win32.Table` only in `Win32HeaderLines` (`headerLineKeyOnlyInWin32HeaderLines`) | The header divider color key is a Public SWT API exception confined to one class |
-| `Dialog.open` is called only in `ui.swt.NativeDialogs` (`nativeChoosersOnlyThroughNativeDialogs`) | A window rebuild waits only for a native dialog `NativeDialogs` counts |
-| `ui.swt` does not call `Document.apply`, `undo` or `redo` | Every edit goes through a controller |
-| `ui.swt` does not call `ThemeController.mode`, `DocumentController.wrap` or `count`, `LogFiles.attached`, or the `Document` state getters (`isReadOnly`, `isDirty`, `canUndo`, `canRedo`, `encoding`, `lineEndings`) | `CommandStates` computes menu and status state |
-| `DocumentBuilderFactory`, `SAXParserFactory`, `XMLInputFactory` and `SchemaFactory` only in `core.xml` | `SecureXml` sets up every parser with external DTD, schema and entity access off ([XML parsers](../qcaret-core/docs/grammars.md#xml-parsers)) |
-| The string `os.name` only in `core.util.os` | Operating system questions go through `OsTraits`; the check reads each class file's constant pool, since ArchUnit does not see call arguments |
-| No `SWT.getPlatform()` or string `SWT_GTK4` in `core`, `app` or `launcher` | Toolkit platform questions stay in the view layer |
-| No string `SWT_GTK4` outside `ui.swt.platform` (`platformOnlyInTraits`) | The traits answer which GTK SWT loaded |
-| Outside `ui.swt.platform` and `core.util.os`, no call of a boolean `PlatformTraits` or `OsTraits` method other than the value traits (`macKeys`, `linuxKeys`, `fileNamesIgnoreCase`, `hidden`, `runsInsteadOfOpening`, `watchServiceByDefault`; `behaviorOnlyThroughSeams`) | Platform behavior goes through a seam interface the traits choose; a trait answers a value |
-| No call of `Display.getSystemMenu`, `getSystemTray`, `getSystemTaskBar`, `isSystemDarkTheme` or `Program.findProgram` outside `ui.swt.platform` (`platformQueriesOnlyInThePlatformPackage`) | Their answer is the platform; shared code takes it from a seam or a value trait |
-| Fields, parameters and return types declare a collection interface, never a class implementing `Collection` or `Map`; `Properties` excepted (`collectionsDeclaredByInterface`) | One declared type per role; locals are a review item |
-| A boolean or enum value trait is called only by the classes `VALUE_TRAIT_CALLERS` names (`valueTraitsOnlyInReviewedCallers`) | ArchUnit does not see a condition, so each new caller is reviewed: it passes the value on, or calls a seam instead |
-| No `Charset.forName` or `Charset.availableCharsets` outside `core.text.Charsets`, `core.io.Flock` excepted (`charsetLookupsOnlyInCharsets`) | Every charset name, alias included, resolves `windows-1252` to `Windows1252`; `Flock` sits below `core.text` and looks up only the path encoding `sun.jnu.encoding` |
+`ArchitectureTest` holds QCaret's ArchUnit rules for every module except the
+bootstrap; each rule, its reason and its failing fixture are in
+[Architecture rules](docs/architecture-rules.md).
 
 ## Testing
 
-| Class | Covers |
-|---|---|
-| `GuiTest` (tag `swt`) | The composed application: a `-m` run with a file at 900 x 600, location 50,40 shows the file's title and shuts down without a surviving `qcaret-` thread; a remembered placement opens and is saved again; a `--window-width` run and a `-m` run leave the saved placement unchanged; a saved dark theme's colors on the first window before it opens; a `BESIDE` launch restores and saves nothing; a quit during a reopen's read exits 0; a listener that throws costs one event. A size or location one point off at a fractional zoom counts as exact, and a location is expected clamped into the work area as `WindowGeometry.place` clamps it |
-| `UiFailuresTest` | 10 failures within 1 s keep running, the 11th quits once and later failures start no second quit, failures more than 1 s apart keep running, an `Error` quits; each quit writes the marker, and a failed write still quits; a quit that throws sets `quitFailed` once |
-| `ErrorExitStartTest` | Without the marker nothing changes; a restoring start skips, shows the notice and deletes the marker; a start without the session shows the short notice once and marks it shown, and a later restoring start skips without a notice; only a skipping start moves the snapshot files to `recovery/` |
-| `ErrorExitGuiTest` (tag `swt`) | An `Error` twice from UI tasks after a restored tab is typed into: status 4, the marker written, one recovery file, the session still listing the tab. The next restoring start with a file shows the notice, opens only that file, offers the buffer and deletes the marker; the start after it restores that file without a notice. A `--no-session` start with a file shows the short notice once; a later restoring start skips the saved tab. A skipped session's snapshot buffer is offered for recovery. A quit that throws (a quit listener, run on the UI thread after the workers are closed) ends the loop with status 4 and the marker written |
-| `StartWithFilesGuiTest` (tag `swt`) | With `session.snapshot` on: a start with a file over a saved session shows the saved tab and the file, selected, and its Quit asks nothing; the next plain start restores both, the file's buffer unsaved. With the session lock held in this JVM, a start with a file opens only it, its Quit asks and the session file keeps its tab. Files from open-document events (a `LaunchDocuments` stand-in for cocoa) restore and save the session as command-line files do |
-| `SessionRestoreGuiTest` (tag `swt`) | With `session.restore` off: `--session` restores the saved tab; a plain start opens an untitled document, keeps Recent Files and saves the session without the tab; a snapshot buffer is offered for recovery. With it on, a plain start restores |
-| `BusyCoverageTest` | Every `Workers` submission site in `qcaret-app` listed with what the user sees while it runs: an unlisted or vanished site fails, and so does a busy-cursor or progress row whose call its operation does not make; the call check shown to fail on a missing call |
-| `PortableRunTest` (tag `swt`) | `Gui` run twice over a portable bundle with `user.home` set as `PlatformSetup` sets it: the first run switches to the dark theme and the second starts dark; afterwards every new or changed file lies inside the bundle and the home directory is empty |
-| `PortableGuideTest` (tag `swt`, Linux, GTK 3) | A child JVM with its own `HOME`, no XDG base directory variables and system data directories without `applications` runs User Guide in a portable run: the main window names the guide's copy in a notice, no second shell opens, and the home holds no `.cache/QCaret`, `.local/share/QCaret` or `.cache/mesa_shader_cache`. GLib reads `HOME` from the environment, hence the separate process |
-| `GtkFallbackTest` (tag `swt`, Linux) | A child JVM with `SWT_GTK4=1` and an empty `libgtk-4.so.1` first on `LD_LIBRARY_PATH`, so SWT loads GTK 3: `PlatformTraits.PLATFORM` gives the GTK 3 answers and the fallback WARN is logged |
-| `SigtermTest` (tag `swt`, Linux) | `Main` with `-l` as a child process, SIGTERM (`Process.destroy`) after the window line: the process ends within the hook's bound, saved the placement and logged the hook's INFO line to the file. Windows has no SIGTERM; `destroy` there terminates without hooks |
-| `WindowsGuiTest` (tag `swt`) | A second window through the composed application, a file handed over a real loopback exchange, the endpoint gone after quit; a handoff sent before the first window opens as a tab; a start over a two-window session (`--no-session` opens one window with an untitled document, a plain start opens both saved windows). It does not assert which window takes the file: a late `SWT.Activate` moves the target under load without a window manager, and `WindowSetTest` in `qcaret-app` pins the target |
-| `QuitPromptsGuiTest` (tag `swt`) | Quit with a dirty document in each of two windows through the real unsaved dialogs: Cancel keeps both windows and both documents dirty; then Save writes one file, Don't Save leaves the other, and both windows close |
-| `BesideLaunchTest` (tag `swt`) | `Launcher.run` in the test JVM while this JVM holds the lock with the endpoint deleted: one untitled window, the session's recent file in the File menu, its window not restored, the session file unchanged and no placement saved |
-| `AbnormalShutdownTest` (tag `swt`) | `CrashChild` types into the untitled document, waits for its recovery file and is killed with `destroyForcibly`; `Gui` started again offers the buffer and restores it dirty |
-| `BesideRunTest` (tag `swt`, Linux) | `Main` as a child process whose handoff fails under a held `instance.lock`, and one with a directory at `instance.lock` (`ALONE`) while this JVM holds `SessionLock`: each opens a window and, after SIGTERM, has left the session file and the placement unchanged. With `-l`, a handoff the endpoint check refuses (`rw-r--r--`) leaves its WARN in the child's log file once |
-| `StoreFaultsTest` (tag `swt`) | A start over a malformed, oversized and unknown-version session file, and a remembered charset the runtime lacks |
-| `ScreenshotsTest` (tag `swt`) | Runs only with `-Dqcaret.screenshots=<dir>` (`tools/screenshots.sh`): the README screenshots from generated mock files, in the light and the dark theme |
-| `ShutdownHookTest` | The hook's task run directly |
-| `LogConfiguratorTest` | The handlers, levels and properties of the planted `java.util.logging.config.file` (`planted-logging.properties`, set by surefire) gone after `install`; the format, level mapping and logger-name shortening |
-| `RetainingLogManagerTest` | `reset()` keeping the handlers once retained |
-| `FileRelayHandlerTest` | Held records written first and once, in order, then later records; records past the bound dropped and counted in one WARN; a release discarding them; nothing kept without a hold |
-| `FileLogTest` | The file's location and levels, the folder holding only the file after a detach, the per-process name, the roll to `.1`, a failed roll (a non-empty directory named `qcaret.log.1`) writing on with one WARN, not tried again before the file grows by the size, and rolling then, a failed reopen (a read-only file) detaching the file with its ERROR in the recent lines, which files prune deletes; a hold's DEBUG line written once before the attach's lines, the level back to INFO after the hold and the detach, and a hold ended without a file writing nothing |
-| `HandoffDocumentsTest` (tag `swt`) | Which launches take the system's files, the files becoming the request's, a launch naming a file or off cocoa handed as it is; on Linux the wait ends with no files and a later Display opens. The open-document events and stop rule are in `DocumentEventLoopTest` |
-| `LauncherTest` | Help, version, exit 1 for a bad option or settings path, `user.home` per settings mode on Linux, the WebView2 data folder on Windows; a handoff a live primary does not take runs `BESIDE`, and a launch claims the lock a primary releases during its handoff |
-| `UnopenedNamesTest` | After an expansion the request keeps its options and loses its files and comparison; without one it stands; the message for unpassed names and for an expansion, none when every name opens |
-| `LauncherProcessTest` | 16 `LaunchMain` child JVMs against a closing primary and against a killed one: one `PRIMARY`, 15 `HANDED`, 15 launches received. A primary that reads every file in the settings directory keeps the lock and a second launch is `HANDED`; so does a primary refused a save over its lock. A primary refused a save over its `owner.lock` leaves a second start no buffers to claim. A child denied native access is `ALONE` with one WARN and no `instance.lock` |
-| `ArchitectureTest` | The rules above, each shown to fail on its fixture |
+What each test class covers is in [TESTING.md](TESTING.md).

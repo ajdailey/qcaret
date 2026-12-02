@@ -32,6 +32,7 @@ desktop.ini
 !/README.md
 !/docs/building.md
 !/docs/ci.md
+!/docs/command-line.md
 !/docs/distribution.md
 !/docs/installing.md
 !/docs/user-guide.md
@@ -68,6 +69,8 @@ desktop.ini
 !/qcaret-dist/docs/launchers.md
 !/qcaret-dist/docs/windows-setup.md
 !/qcaret-launcher/README.md
+!/qcaret-launcher/TESTING.md
+!/qcaret-launcher/docs/architecture-rules.md
 !/qcaret-ui-swt/README.md
 !/qcaret-ui-swt/TESTING.md
 !/qcaret-ui-swt/docs/dialogs-and-docks.md
