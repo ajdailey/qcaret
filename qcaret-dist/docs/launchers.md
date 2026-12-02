@@ -16,7 +16,8 @@ zip and setup. `qcaret.rc` adds the icon, the version resource and
   `runtime`, `%JAVA_HOME%`, then each `%PATH%` folder holding `javaw.exe`. A
   `jvm.dll` of another architecture fails to load, and
   `JNI_GetDefaultJavaVMInitArgs` rejects `JNI_VERSION_21` below Java 21.
-  Task Manager shows `qcaret.exe` with QCaret's icon and description.
+  Java runs in the `qcaret.exe` process, so Task Manager shows `qcaret.exe`
+  with QCaret's icon and description.
 - JVM options: `--enable-native-access=ALL-UNNAMED`, `-XX:MaxRAMPercentage=50`
   and `-Djava.class.path=<system directory>\qcaret-none.jar`, a missing file,
   so the application class loader never searches the current directory; then
@@ -86,7 +87,7 @@ zip and setup. `qcaret.rc` adds the icon, the version resource and
 
 `qcaret.exe` and, outside Darwin, `bin/qcaret` append the options of
 `qcaret.vmoptions` to their own. File locations, format and bounds are in
-[Command line](../../docs/command-line.md#jvm-options-file).
+[JVM options file](../../docs/command-line.md#jvm-options-file).
 
 | | `qcaret.exe` | `bin/qcaret` |
 |---|---|---|

@@ -92,9 +92,9 @@ then all users (the current user for `/S`).
 - `CheckCodePage` refuses, for every choice, a folder whose path does not
   convert to the system ANSI code page: `WideCharToMultiByte(CP_ACP,
   WC_NO_BEST_FIT_CHARS)` through the `System` plugin fails or sets the
-  used-default flag. Java 21 and SWT cannot start from such a folder (the
-  `qcaret.exe` row under [Launchers](../README.md#launchers)). Under ANSI code page 65001
-  every path passes. The check runs before anything is written: Next on the
+  used-default flag. Java 21 and SWT cannot start from such a folder
+  ([qcaret.exe](launchers.md#qcaretexe)). Under ANSI code page 65001 every path
+  passes. The check runs before anything is written: Next on the
   directory page shows a message suggesting all users or another folder, also
   for the per-user default under a profile folder with such a name; silent
   setup exits 6 and writes the reason to standard error.

@@ -4,9 +4,10 @@ QCaret is a programmer's text editor. It has no telemetry or account, never
 checks for updates on its own, and needs no network to run; a second launch
 passes its files to the running instance over a loopback connection. The
 optional Browser Markdown preview uses the system web engine and loads no
-remote content. On macOS, `Ctrl` in this guide is `Cmd` unless a key is named for
-macOS; Help > Keyboard Shortcuts lists every key for your platform and Tools >
-Preferences, Keys changes them.
+remote content. On macOS, `Ctrl` in this guide is `Cmd` and `Alt` is `Option`,
+unless a key is named for macOS; Help > Keyboard Shortcuts lists every key for
+your platform and Tools > Preferences, Keys changes them. Menus on Linux show
+modifiers in GTK's order, `Shift+Ctrl+T` for `Ctrl+Shift+T`.
 
 - [Installing](#installing)
 - [Opening files](#opening-files)
@@ -419,10 +420,14 @@ meanwhile: one to two seconds for a file of a million lines.
   except Statistics, Checksums, Generate and Tip of the Day, which close. A
   window with an open dialog or menu finishes the change once it closes; on
   Windows open dialogs change in place. Under Dark, dialogs are dark, fields
-  included. Under System the theme follows a change of the system setting
-  while QCaret runs, on Windows and macOS. On macOS menus from the menu bar
-  keep the system appearance. On Linux a GTK theme with no dark variant keeps
-  native controls light; the editor and tabs still change.
+  included.
+
+  | System | Theme switch |
+  |---|---|
+  | Windows | System follows a change of the Windows setting. The title bar, menu bar, controls and dialogs turn dark |
+  | Linux | The GTK theme must have a dark variant; without one, native controls stay light and QCaret's own views still change. System takes the desktop setting at start; a change applies at the next start |
+  | macOS | Every theme applies to windows, dialogs and controls at once, and System follows a change of the macOS setting. Menus from the menu bar follow the macOS setting |
+
 - Editor colors, on the Editor tab of Tools > Preferences, colors the editors,
   the tab strip, comparison windows and the replace preview, as a terminal
   profile colors only its text area; see [Editor colors](#editor-colors). Menus,
@@ -1514,7 +1519,8 @@ QCaret keeps its files in the first of these that applies:
 Either file selects portable mode whatever it holds, so an empty `qcaret.conf`
 does too. QCaret writes `qcaret.conf` at its first save; an archive never holds
 one, so unpacking a newer archive over a portable folder keeps the settings.
-The macOS bundle is sealed, so portable use there goes through `--settings`.
+In a macOS bundle the installation directory is `QCaret.app/Contents/app`,
+inside the signed bundle; portable use there goes through `--settings`.
 
 | File | Contents |
 |---|---|
@@ -1533,11 +1539,12 @@ The macOS bundle is sealed, so portable use there goes through `--settings`.
 | `replace-backups/` | Original bytes of the files a replace run rewrote ([Replace](#replace)) |
 
 In explicit and portable mode on Linux, QCaret uses the settings directory as
-its home folder, and User Guide opens the guide in the system's HTML
-application instead of its own window. Outside the settings directory QCaret
-then writes only an empty `~/.config/ibus/bus`, plus the embedded browser's
-files under `~/.cache` and `~/.local/share` while the Markdown preview uses the
-Browser renderer.
+its home folder, so GTK's `.swt/trims.prefs` lands there too, and User Guide
+opens the guide in the system's HTML application instead of its own window.
+Outside the settings directory QCaret then writes only an empty
+`~/.config/ibus/bus`; with `--gtk4`, the graphics driver's shader cache in
+`~/.cache/mesa_shader_cache`; and while the Markdown preview uses the Browser
+renderer, the embedded browser's files under `~/.cache` and `~/.local/share`.
 
 In explicit and portable mode QCaret saves a path inside the installation
 directory relative to it: tabs, Recent Files, the remembered state of closed
@@ -1553,33 +1560,22 @@ first copies the file to `qcaret.conf.invalid` in the same directory.
 
 ## Help menu and logs
 
-- User Guide shows this guide in a window that loads nothing else: a copy of
-  the page written to the settings directory, holding its own images, with
-  JavaScript off. Under GTK 4 a notice names the guide's file instead; open
-  that file in a browser. When the embedded browser does not work or the guide
-  does not load in time, and in explicit and portable mode on Linux, the guide
-  opens in the system's HTML application, else a notice names the file.
-- Keyboard Shortcuts (`F1`) lists every key, with a filter and Copy. It opens
-  wide enough for every column, within the screen; a cell cut off shows its
-  full text as a tool tip, as in the Command Palette.
-- Command-Line Options shows the usage text.
-- Tip of the Day shows a short tip about a feature, with its menu path and
-  key. Next Tip shows the next one, and the next show, in any window,
-  continues the list. Show tips on startup opens it at each start, after the
-  session has restored and the recovery prompt, if any, is answered. It is off
-  by default.
-- Show Log shows the recent log lines and clears the Warnings link.
-- Debug Log File writes the log at DEBUG to `logs/` in the settings directory
-  until turned off. Open Log Folder and Open Settings Folder open those folders.
-- Report an Issue copies the About details to the clipboard and opens the
-  project's issue page in the system browser.
-- Check for Updates opens the project's latest release page in the system
-  browser; QCaret itself connects to nothing.
-- QCaret opens a web address only when you pick Report an Issue, Check for
-  Updates, the project link in About or a web link in a Markdown preview, and
-  asks first for a preview link.
-- About shows the version, runtime and settings directory; Licenses shows the
-  license notices and Copy Details copies the details.
+| Item | Action |
+|---|---|
+| User Guide | This guide, in a window that loads nothing else: a copy of the page in the settings directory, holding its own images, with JavaScript off. When the embedded browser does not work or the guide does not load in time, and on Linux in explicit and portable mode, in the system's HTML application, else a notice names the file. Under GTK 4 a notice names the guide's file instead |
+| Keyboard Shortcuts (`F1`) | Every key, with a filter and Copy; opens wide enough for every column, within the screen; a cell cut off shows its full text as a tool tip |
+| Command-Line Options | The usage text |
+| Tip of the Day | A short tip about a feature, with its menu path and key; Next Tip shows the next one, and the next show, in any window, continues the list. Show tips on startup, off by default, opens it at each start after the session restore and the recovery prompt |
+| Show Log | QCaret's recent log lines; clears the Warnings link |
+| Debug Log File | Writes the log at DEBUG to `qcaret.log` in the settings directory's `logs` folder until turned off; a QCaret started with `-m`, or one that could not reach the running instance, writes `qcaret-<pid>.log` there, and the running instance deletes those older than 7 days when it starts with this on |
+| Open Log Folder, Open Settings Folder | The folder in the file manager |
+| Report an Issue | Copies the About details, then opens the project's issue page in the system browser |
+| Check for Updates | Opens the project's latest release page in the system browser; QCaret itself connects to nothing |
+| About QCaret | Version, runtime and settings directory; Licenses shows the license notices and Copy Details copies the details |
+
+QCaret opens a web address only when you pick Report an Issue, Check for
+Updates, the project link in About or a web link in a Markdown preview, and
+asks first for a preview link.
 
 ## Command line
 
@@ -1618,16 +1614,16 @@ Exit statuses, the Windows launchers and the JVM options file
 
 ## Known issues
 
-- On Windows QCaret does not start from a folder whose path holds characters
+- Windows: QCaret does not start from a folder whose path holds characters
   outside the Windows code page for non-Unicode programs, such as a profile
   folder with a Japanese user name on an English system. Setup refuses such a
   folder, and `qcaret.exe` started from one, such as an unpacked zip, shows a
   message naming the folder and exits. Install or unpack QCaret in a folder
   whose path the code page can represent.
-- On Windows a folder above the folder of an open file cannot be renamed
+- Windows: a folder above the folder of an open file cannot be renamed
   outside QCaret while QCaret runs: Windows reports it in use. Rename it from
   the Workspace Browser, or close the file first.
-- On macOS, menus from the menu bar follow the macOS appearance setting, not
-  the QCaret theme.
-- On Linux, GTK 4 is an experimental opt-in on linux-x86_64
+- macOS: menus and the menu bar follow the macOS appearance setting, not the
+  QCaret theme.
+- Linux: GTK 4 is an experimental opt-in on linux-x86_64
   (`bin/qcaret --gtk4`).

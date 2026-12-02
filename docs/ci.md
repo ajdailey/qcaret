@@ -2,7 +2,7 @@
 
 `.github/workflows/ci.yml` runs on every push to `main`, every pull request,
 every pushed `v*` tag and on demand, with Temurin 21.0.13.1+2 (21.0.12.1+1 on
-windows-aarch64). Actions are pinned by commit SHA, and every checkout sets
+`windows-11-arm`). Actions are pinned by commit SHA, and every checkout sets
 `persist-credentials: false`. Linux jobs install Xvfb, GTK 3 and the X11
 utilities from the Ubuntu archive when the runner image lacks them.
 
@@ -24,7 +24,7 @@ test-ibus                                     no job needs it
 | `test-ibus` | `ubuntu-24.04` | `IBusCompositionTest` with `-Dqcaret.ibus.required=true`: a real IBus engine through GTK 3 ([qcaret-ui-swt testing](../qcaret-ui-swt/TESTING.md#ibus-test)); `continue-on-error`, outside `release` |
 | `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` and `test-gtk4` job passes: `publish-badge.sh` commits `coverage.svg`, the line coverage of `coverage-report` rounded down to one decimal, as the only file on the `badges` branch; it skips a commit older than the one the branch measured unless it is the `main` head |
 | `package` | `ubuntu-24.04` | Builds unsigned with `-Pall-targets,sbom -Drevision=<version>` and uploads the `SHA256SUMS` of its 15 files (seven archives, two disk images, two setups, four packages) as `qcaret-unsigned-sha256`; a push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)). Uploads the 15 files and the SBOM as `qcaret-archives`. Both artifacts are kept 90 days for a tag, 14 otherwise |
-| `bundle` | the six `test` runners | Runs the target's bundle, the universal zip, and its setups, disk image or packages: each launch must open the main window with no `Unhandled failure` or `UI task failed` and take a handoff. Also checks signatures, notarization and install, upgrade and uninstall ([qcaret-dist testing](../qcaret-dist/TESTING.md#ci-bundle-check)), and the container scripts (below) |
+| `bundle` | the six `test` runners | Runs the target's bundle, the universal zip, and its setups, disk image or packages: each launch must open the main window with no `Unhandled failure`, `UI task failed` or native-access warning and take a handoff. Also checks the launchers, signatures, notarization and install, upgrade and uninstall ([qcaret-dist testing](../qcaret-dist/TESTING.md#ci-bundle-check)), and the container scripts (below) |
 | `release` | `ubuntu-24.04` | `v*` tags only, after every `test`, `test-gtk4` and `bundle` job passes: fails unless the tag is `v` plus `<revision>` without `-SNAPSHOT`, optionally followed by `-rc<N>`; runs `check-reproducible.sh`, checks the rebuild against `qcaret-unsigned-sha256`, writes `SHA256SUMS` over the 15 signed files and creates a draft GitHub Release ([Releases](#releases)) |
 | `winget` | `windows-2025`, `windows-11-arm` | Calls `winget.yml` with the run's `qcaret-archives`: writes the WinGet manifests, runs `winget validate`, and, when the run signed the setups (push to `main` or a `v*` tag), installs, starts and uninstalls from them in both scopes ([WinGet](distribution.md#winget)) |
 | `continuous` | `ubuntu-24.04` | Pushes to `main` only, after the same jobs as `release`: `publish-continuous.sh` replaces the `continuous` pre-release with the `package` job's files, the SBOM and `SHA256SUMS`, and moves the `continuous` tag to the commit |
@@ -124,8 +124,8 @@ signature on a Windows runner; it publishes nothing.
 
 ### macOS signing
 
-`.github/scripts/macsign.sh` signs with the Developer ID certificate (team
-66629G7K4U).
+`.github/scripts/macsign.sh` signs with the Developer ID Application
+certificate (team `66629G7K4U`).
 `macsign.sh setup` writes the certificate, its password and the App Store
 Connect API key from the `signing` environment's secrets into
 `$RUNNER_TEMP/macsign`, which an `always()` step deletes. `macsign.sh <path>`
@@ -200,8 +200,7 @@ than the one `continuous` holds unless it is the `main` head (a force push), so
 a re-run of an older run never replaces a newer build.
 
 Every module's version is `${revision}`, set once in the parent POM
-(`<revision>0.2.0-SNAPSHOT</revision>`), so a version change is that one line;
-flatten-maven-plugin writes the resolved POM into each jar. The `package` job
+(`<revision>0.2.0-SNAPSHOT</revision>`); flatten-maven-plugin writes the resolved POM into each jar. The `package` job
 builds with `-Drevision`: the tag's version for a `v*` tag, otherwise
 `<revision>+<short commit>` (for example `0.2.0-SNAPSHOT+3290f82`), which the
 archive names, `Implementation-Version`, `qcaret.exe`'s version text and `-v`
@@ -264,7 +263,9 @@ CodeQL guesses dependencies from package names.
 ## Dependencies
 
 - `package -Psbom org.cyclonedx:cyclonedx-maven-plugin:makeAggregateBom`
-  writes the CycloneDX SBOM to `dist/`, and the `package` job's
+  writes the CycloneDX SBOM to `dist/`: the shipped modules and every compile
+  and runtime dependency, plus the six SWT fragments `qcaret.jar` carries. It
+  leaves out build-only tools and `qcaret-bench`. The `package` job's
   `sbom-components.sh` adds the Temurin, llvm-mingw and NSIS releases
   ([qcaret-dist](../qcaret-dist/README.md#release-artifacts)). Name the goal
   by its plugin coordinates: a `cyclonedx:` prefix makes Maven look the prefix

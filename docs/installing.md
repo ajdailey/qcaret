@@ -34,6 +34,11 @@ administrator rights, and per-user and portable installs never ask for them.
 The finish page starts QCaret as the signed-in user, without administrator
 rights. The pages are shown in the [user guide](user-guide.md#installing).
 
+The Windows zips hold `register-associations.cmd`: it adds Open With for the
+extensions it lists and Edit in QCaret for the current user (`HKCU` only), and
+`register-associations /u` removes them, with the `*\shell` and `*` keys when
+nothing else is under them.
+
 ## Silent setup
 
 Silent setup takes `/S` with `/MACHINE`, `/USER` or `/PORTABLE`, `/DESKTOP`
@@ -48,7 +53,7 @@ prompt; otherwise setup exits 5 and writes the reason to standard error,
 without a UAC prompt. `"<folder>\uninstall.exe" /S` uninstalls silently, with
 the same rule for an all-users install. While QCaret runs from the folder,
 setup and the uninstaller change nothing: silent, they exit 7 with the reason
-on standard error. While another program holds a file they would change open,
+on standard error. While another program holds open a file they would change,
 they exit 8 the same way. `uninstall.exe` returns either code only when run as
 `"<folder>\uninstall.exe" /S _?=<folder>`.
 

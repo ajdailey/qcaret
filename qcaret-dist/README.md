@@ -170,8 +170,8 @@ order, gives the same bytes. `HfsReader` is their parser. On macOS CI,
 ## Reproducible output
 
 Every archive entry, and every entry of `qcaret.jar`, is dated
-`project.build.outputTimestamp` (parent POM; set it to the release date when
-the version changes):
+`project.build.outputTimestamp` (parent POM; the release commit sets it to the
+release date):
 
 - `jar` and `zip` take `modificationtime` from `archive.time`, the instant's
   UTC wall time. Ant writes DOS entry times in the host time zone, so every
@@ -206,7 +206,9 @@ carry a `SourceFile` attribute, and the Temurin container image's `classes.jsa`
 differs from the release archive's. `.github/scripts/check-reproducible.sh`
 builds twice, the second time under another time zone, umask and locale, and
 compares the SHA-256 of every file in `dist/` (archives, disk images,
-installers and packages), both `qcaret.exe` builds and every module jar.
+installers and packages), both `qcaret.exe` builds and every module jar. The
+version is part of the output: two builds compare equal only with the same
+`-Drevision`, so the `release` job passes the tag's.
 
 ## Release artifacts
 
@@ -222,7 +224,8 @@ unchanged. In CI, `.github/scripts/sbom-components.sh` adds the Temurin
 releases `dist.xml` downloads, the llvm-mingw release whose mingw-w64 runtime
 `qcaret.exe` links, and NSIS.
 
-The draft Release, `continuous` and the release steps are in
+The archive and SBOM names carry the version `-Drevision` sets. The draft
+Release, `continuous` and the release steps are in
 [docs/ci.md](../docs/ci.md#releases).
 
 ## Coverage report
@@ -244,7 +247,7 @@ drops out of the report without an error. Running the profile is in
 | `qcaret.exe` (C, GUI subsystem) | Runs Java in its own process through `jvm.dll` ([qcaret.exe](docs/launchers.md#qcaretexe)) |
 | `qcaret.cmd` (cmd.exe) | Runs `lib\qcaret.jar` with `javaw.exe` ([qcaret.cmd](docs/launchers.md#qcaretcmd)) |
 | `QCaret.app/Contents/MacOS/QCaret` | The `jpackageapplauncher` binary from the target JDK's `jdk.jpackage` module. It reads `Contents/app/QCaret.cfg` and starts `Contents/runtime` with `-XstartOnFirstThread`, `--enable-native-access=ALL-UNNAMED` and `-XX:MaxRAMPercentage=50`; the layout copies jpackage's |
-| `QCaret.app/Contents/Resources/bin/qcaret` (POSIX sh, from `src/macos/qcaret`) | Follows `$0` symlinks with plain `readlink`, then `exec`s `Contents/MacOS/QCaret` by its path in the bundle, so a process started through a link (the Homebrew cask's `qcaret`) keeps the bundle's identity and preferences domain; a launcher started through a symlink has neither. Same bytes in both macOS bundles |
+| `QCaret.app/Contents/Resources/bin/qcaret` (POSIX sh, from `src/macos/qcaret`) | Follows `$0` symlinks with plain `readlink`, then `exec`s `Contents/MacOS/QCaret` by its path in the bundle with the arguments unchanged, so a process started through a link (the Homebrew cask's `qcaret`) has the bundle's identity and preferences domain; a launcher started through a symlink has neither. Same bytes in both macOS bundles |
 
 `qcaret.cmd` and `java -jar` do not start from an install path holding `;`,
 which splits the class path.
@@ -259,15 +262,17 @@ the command on each `qcaret.exe` after `PeTimestamp` and before any archive or s
 takes it, and makensis runs it on each uninstaller and setup. The command
 takes the file as its only argument and signs it in place. CI passes
 `.github/scripts/sign.sh`, which signs with Authenticode through Azure
-Artifact Signing, on a push to `main` or a `v*` tag only
-([docs/ci.md](../docs/ci.md#signing)). Without the property nothing is signed,
-so local and container builds match the CI build's unsigned hashes.
+Artifact Signing with an RFC 3161 timestamp, on a push to `main` or a `v*` tag
+only ([docs/ci.md](../docs/ci.md#signing)). Without the property nothing is
+signed, so local and container builds match the CI build's unsigned hashes.
+`qcaret.cmd` cannot carry a signature. The runtime keeps Temurin's signatures
+([docs/ci.md](../docs/ci.md#signing)).
 
 `rcodesign` 0.29.0 ad-hoc signs each `QCaret.app` on Linux with
 `src/macos/qcaret.entitlements` (`allow-jit`,
 `allow-unsigned-executable-memory`, `disable-library-validation`), which the
 JVM needs under the hardened runtime. rcodesign cannot sign a shell script as
-the main executable, which is why the macOS launcher is the jpackage binary.
+the main executable, so the macOS launcher is the jpackage binary.
 `Resources/bin/qcaret` sits outside `Contents/MacOS`, so the seal records it as
 a resource hash: codesign stores a script under `Contents/MacOS` as nested code
 with its signature in extended attributes, and on the default case-insensitive

@@ -30,6 +30,11 @@ gh workflow run publish.yml --repo ajdailey/packages -f app=ajdailey/qcaret -f t
 
 `-f operation=clear` instead removes every QCaret package from the channel.
 
+The repository's public key is `ajdailey-packages.asc` on the repository
+site: the apt sources name it as `Signed-By:
+/etc/apt/keyrings/ajdailey-packages.asc` and the yum `.repo` files as their
+`gpgkey`. The install commands are in the [README](../README.md#installing).
+
 ### Dispatch token
 
 `PACKAGES_DISPATCH_TOKEN` is a fine-grained personal access token of
@@ -46,8 +51,9 @@ The repository's GPG key is RSA 4096, fingerprint
 `CDFE1E1FA4D163623C3FDEAEF9EF0192786877D9`, expiring 2036-11-26. After expiry
 apt and dnf refuse the repository's indexes. Before then, extend the
 key or create a new one and replace the public key and the secret, as the
-`ajdailey/packages` README describes; a new key means every user downloads the
-repository file again.
+`ajdailey/packages` README describes. Users then download
+`ajdailey-packages.asc` to `/etc/apt/keyrings/` again (apt) or import it with
+`rpm --import` (dnf).
 
 ## Homebrew tap
 
@@ -141,7 +147,8 @@ carries `ElevationRequirement: elevationRequired`: silent `/MACHINE` from an
 unelevated caller exits 5 instead of asking for elevation. Every installer
 entry maps exit 7, setup refusing while QCaret runs from the folder, to
 `ExpectedReturnCodes` `packageInUse`, and exit 8, setup refusing while another
-program holds a file it would change open, to `fileInUse`. The locale manifest names Adam Dailey as publisher and Apache-2.0 as license;
+program holds open a file it would change, to `fileInUse`. The locale manifest
+names Adam Dailey as publisher and Apache-2.0 as license;
 `AppsAndFeaturesEntries` carry Publisher `QCaret`, the value setup writes.
 
 Job `test` runs on `windows-2025` and `windows-11-arm`:

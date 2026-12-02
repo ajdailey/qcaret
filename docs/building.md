@@ -10,14 +10,15 @@ Ubuntu), for `VmOptionsTest`. CI jobs, signing and releases are in
 
 ## Build commands
 
+Archives and bundles are built on Linux x86_64 only; on any other host each
+command builds and smoke-tests `qcaret.jar` ([Archives](#archives)).
+
 | Command | Builds |
 |---|---|
 | `./mvnw clean verify` | Universal zip and the host target's bundle |
 | `./mvnw clean verify -Dqcaret.target=<target>` | Universal zip and that target's bundle; compiles the UI against that target's SWT fragment and skips the `swt` tests |
 | `./mvnw clean verify -Pall-targets` | Universal zip and all six bundles |
-
-On a host other than Linux x86_64 each command builds `qcaret.jar` alone
-([Archives](#archives)).
+| `./mvnw clean verify -Dqcaret.archives.skip=true` | `qcaret.jar` only, on any host, with no packaging toolchain |
 
 ## GUI tests
 
@@ -52,10 +53,13 @@ at `validate`.
 branch coverage of the shipped modules (`qcaret-core`, `qcaret-app`,
 `qcaret-ui-swt`, `qcaret-launcher`, `qcaret-bootstrap`) to
 `qcaret-dist/target/site/jacoco-aggregate/` (`index.html`, `jacoco.xml`).
-`qcaret-bench` is left out.
+`qcaret-bench` is left out. Each module's tests append to its
+`target/jacoco.exec`, so both halves of the split gate take the profile and
+the gui half's report covers both:
 
 ```sh
-xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw clean verify -Pcoverage
+./mvnw -B clean verify -Pcoverage -Dqcaret.gate=headless
+xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -B verify -Pcoverage -Dqcaret.gate=gui
 ```
 
 A run on Linux leaves the Windows and macOS classes partly uncovered. The
@@ -114,10 +118,10 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qcaret-ui-s
 - Any other command runs verbatim in the image at the repository root.
 - Windows uses `scripts\container.bat` with the same arguments, from cmd or
   PowerShell; commas, `=` and quoted arguments reach the image as typed. WSL
-  uses the Linux script. `container.bat` turns `%Q` inside an argument into
-  `1` and drops a `!` from an `--out` path. A double-clicked `container.bat`
-  waits for a key before its window closes; a run from cmd or PowerShell never
-  waits.
+  uses the Linux script. A double-clicked `container.bat` waits for a key
+  before its window closes; a run from cmd or PowerShell never waits.
+  `container.bat` turns `%Q` inside an argument into `1` and drops a `!` from
+  an `--out` path.
 - `QCARET_CONTAINER_DRYRUN=1` prints the output directory and the
   `docker compose run` line, and runs nothing.
 - Both scripts stamp the image's `io.github.ajdailey.qcaret.dockerfile-sha256`
