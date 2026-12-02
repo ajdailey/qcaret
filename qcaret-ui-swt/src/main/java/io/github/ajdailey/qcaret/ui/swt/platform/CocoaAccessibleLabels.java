@@ -19,8 +19,8 @@ import org.eclipse.swt.widgets.Control;
 
 /**
  * Labels on cocoa: the description listener is added; a control without a role is a group; an
- * {@code AXShowMenu} action opens a control's menu; a tab folder lists its visible controls after
- * its tabs, each tab's control as a group named by the tab.
+ * {@code AXShowMenu} action opens a control's menu, a tab's opens that tab's; a tab folder lists
+ * its visible controls after its tabs, each tab's control as a group named by the tab.
  */
 final class CocoaAccessibleLabels implements AccessibleLabels {
   /** Reports {@link ACC#ROLE_GROUP} for the control itself. */
@@ -38,9 +38,9 @@ final class CocoaAccessibleLabels implements AccessibleLabels {
   static final String SHOW_MENU = "AXShowMenu";
 
   /**
-   * Added to a folder's child count. SWT's {@code AXTabs} answer passes the count on to {@code
+   * Added once to a folder's child count. SWT's {@code AXTabs} answer passes the count on to {@code
    * getChildren}, and its {@code AXChildren} answer replaces it with 0 or {@link ACC#VISIBLE}, so
-   * the mark keeps the controls out of {@code AXTabs}.
+   * the mark keeps the controls and {@link CocoaTabElements} out of {@code AXTabs}.
    */
   static final int TABS_MARK = 1 << 20;
 
@@ -61,6 +61,12 @@ final class CocoaAccessibleLabels implements AccessibleLabels {
   @Override
   public void openMenuOnAction(Control control) {
     control.getAccessible().addAccessibleActionListener(showMenu(control));
+  }
+
+  @Override
+  public void openTabMenuOnAction(CTabFolder folder) {
+    openMenuOnAction(folder);
+    folder.getAccessible().addAccessibleControlListener(new CocoaTabElements(folder));
   }
 
   @Override
@@ -112,7 +118,7 @@ final class CocoaAccessibleLabels implements AccessibleLabels {
     return new AccessibleControlAdapter() {
       @Override
       public void getChildCount(AccessibleControlEvent event) {
-        if (event.childID == ACC.CHILDID_SELF && event.detail >= 0) {
+        if (event.childID == ACC.CHILDID_SELF && event.detail >= 0 && event.detail < TABS_MARK) {
           event.detail += TABS_MARK;
         }
       }

@@ -372,7 +372,8 @@ meanwhile: one to two seconds for a file of a million lines.
   and the hex view below the caret, in a list or the workspace browser below
   the selected row, on the tab strip below the selected tab, and it acts on
   that item. On Linux with GTK 4 only `Shift+F10` does; macOS has no such key,
-  and VoiceOver's `VO+Shift+M` opens the same menus. `Ctrl+Shift+Tab` from the
+  and VoiceOver's `VO+Shift+M` opens the same menus. On a tab,
+  `VO+Shift+M` selects that tab and opens its menu. `Ctrl+Shift+Tab` from the
   editor moves the keyboard focus to the tab strip.
 - `F6` and `Shift+F6` (Window > Focus Next Region, Focus Previous Region) move
   the keyboard focus to the next or previous region: each editor view of the

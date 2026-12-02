@@ -207,10 +207,18 @@ event's point. The editor's `MenuDetect` listener shows `EditorMenu` at
 `KeyboardMenu.below` of the selected row. SWT adds its own `AXShowMenu` after
 the action's, so the action list names it twice on each.
 
-`TabStrip` gives its `CTabFolder` the same action, so VoiceOver names a tab's
-action "show menu" instead of "action 1". SWT's action event carries no child
-id, so every tab lists the action in place of `AXPress`, and each opens the
-selected tab's menu below it, as the menu key does.
+`AccessibleLabels.openTabMenuOnAction` gives `TabStrip`'s `CTabFolder` the
+same action, and each tab an action of its own: it selects that tab with the
+`Selection` event a click sends, then opens the tab's menu below it. SWT's
+`AccessibleActionEvent` carries no child id, so a listener on the folder
+cannot tell which tab element VoiceOver acted on. On cocoa `CocoaTabElements`
+puts one lightweight `Accessible` per tab in the folder's `AXChildren` and hit
+test, answering what `CTabFolder` answers for the tab's child id: role, name,
+tool tip, bounds, state and selection. `AXTabs` and the focused element stay
+SWT's child-id elements, whose action is the folder's and opens the selected
+tab's menu. The docks' table and tree rows are AppKit elements that carry no
+SWT action (SWT 3.135 `Control.accessibilityPerformAction`), so they do not
+take this path.
 
 AppKit shows a pop-up menu's first item above the point SWT requests. Each
 keyboard menu requests `MenuBehavior.popupLocation` of the point its top

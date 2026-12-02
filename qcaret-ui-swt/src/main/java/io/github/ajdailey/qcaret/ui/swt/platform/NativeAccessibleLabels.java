@@ -16,5 +16,8 @@ final class NativeAccessibleLabels implements AccessibleLabels {
   public void openMenuOnAction(Control control) {}
 
   @Override
+  public void openTabMenuOnAction(CTabFolder folder) {}
+
+  @Override
   public void listChildControls(CTabFolder folder) {}
 }

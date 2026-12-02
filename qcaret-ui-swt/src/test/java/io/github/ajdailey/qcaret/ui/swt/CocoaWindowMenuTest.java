@@ -61,14 +61,15 @@ import org.junit.jupiter.api.io.TempDir;
  * action, and three calls in a row each open the menu; on Bookmarks and the Browser ten rapid calls
  * follow, each menu at the selected row's {@link KeyboardMenu#below}. Every file tab lists QCaret's
  * {@code AXShowMenu} as its only action, described as {@code ACCESSIBLE_SHOW_MENU}, and the
- * selected tab's action opens its menu below it. The menu's place is read from its window in {@code
- * NSApp.windows} while it tracks. Each case records the requested point, AppKit's rise above it,
- * and every window frame to {@code target/diagnostics/cocoa-accessible/}. Pins against menus whose
- * top sat 34 pt above the caret line's bottom, a results menu that opened on some calls only, an
- * editor menu that opened only with the pointer over the text, Bookmarks and Browser menus that
- * opened on about half the calls, a results menu about 10 pt above a row the table scrolled 9 pt to
- * show, and a tab whose only action, an undescribed {@code AXPress}, VoiceOver named "action 1"
- * (macOS 27, G2).
+ * selected tab's action opens its menu below it; an unselected tab's selects that tab and opens its
+ * menu below it. The menu's place is read from its window in {@code NSApp.windows} while it tracks.
+ * Each case records the requested point, AppKit's rise above it, and every window frame to {@code
+ * target/diagnostics/cocoa-accessible/}. Pins against menus whose top sat 34 pt above the caret
+ * line's bottom, a results menu that opened on some calls only, an editor menu that opened only
+ * with the pointer over the text, Bookmarks and Browser menus that opened on about half the calls,
+ * a results menu about 10 pt above a row the table scrolled 9 pt to show, and a tab whose only
+ * action, an undescribed {@code AXPress}, VoiceOver named "action 1" (macOS 27, G2), and an
+ * unselected tab whose action opened the selected tab's menu (G2 rc2).
  */
 @Tag("swt")
 class CocoaWindowMenuTest {
@@ -328,6 +329,24 @@ class CocoaWindowMenuTest {
   }
 
   @Test
+  void anUnselectedTabsShowMenuActionSelectsItAndOpensItsMenuBelowIt() throws Exception {
+    openFile("first.txt", "one\n");
+    openFile("second.txt", "two\n");
+    CTabFolder tabs = window.tabs();
+    tabs.setSelection(0);
+    tabs.forceFocus();
+    settle(300);
+    List<Long> elements = CocoaObjc.children(CocoaObjc.view(tabs));
+    assertTrue(elements.size() > 1, report.toString());
+    Rectangle frame = showMenu(elements.get(1).longValue());
+    report.append("selected after the action ").append(tabs.getSelectionIndex()).append('\n');
+    assertEquals(1, tabs.getSelectionIndex(), report.toString());
+    boolean placed = near("unselected file tab", KeyboardMenu.below(tabs, tabs.getItem(1)), frame);
+    CocoaObjc.save("window-file-tab-unselected-action", report);
+    assertTrue(placed, report.toString());
+  }
+
+  @Test
   void aSearchResultsRowPastTheBottomGetsItsMenuBelowTheShownRow() throws Exception {
     // AppKit moves a pop-up menu that would pass the screen's visible bottom up to fit (macOS 15
     // runners: 21 pt with the window centered; 125 pt on a 1024x768 screen with it at the top).
@@ -471,8 +490,12 @@ class CocoaWindowMenuTest {
 
   /** Performs {@code AXShowMenu} once and checks the menu's top left against a point. */
   private boolean placed(String label, Point expected, long view) {
+    return near(label, expected, showMenu(view));
+  }
+
+  /** Checks a menu window's top left against a point and records both. */
+  private boolean near(String label, Point expected, Rectangle frame) {
     Point requested = MenuBehavior.PLATFORM.popupLocation(expected);
-    Rectangle frame = showMenu(view);
     boolean near =
         frame != null
             && Math.abs(frame.x - expected.x) <= LEFT_SLACK

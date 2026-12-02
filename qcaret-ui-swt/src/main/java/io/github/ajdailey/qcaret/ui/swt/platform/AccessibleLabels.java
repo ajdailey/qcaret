@@ -39,13 +39,22 @@ public interface AccessibleLabels {
    * through {@link KeyboardMenu#open}. On cocoa an accessible action answers {@code AXShowMenu}
    * (VoiceOver's VO+Shift+M). SWT lists its own {@code AXShowMenu} for the control too, which opens
    * nothing for the Basic preview's {@code setMenu}-only text and opens the Search Results table's
-   * menu on some calls only. SWT's action event carries no child id, so on a {@code CTabFolder}
-   * every tab lists the action in place of its {@code AXPress}, and each opens the menu its
-   * keyboard {@code MenuDetect} opens: the selected tab's. Elsewhere nothing is added.
+   * menu on some calls only. Elsewhere nothing is added.
    *
    * @param control the control
    */
   void openMenuOnAction(Control control);
+
+  /**
+   * Makes a screen reader's show-menu action on a tab select that tab and open its menu below it,
+   * and the action on the folder open the selected tab's menu, both through {@link
+   * KeyboardMenu#open}. On cocoa SWT's action event carries no child id, so each tab gets an
+   * element of its own ({@link CocoaTabElements}) in the folder's {@code AXChildren} and hit test;
+   * the folder takes {@link #openMenuOnAction}. Elsewhere nothing is added.
+   *
+   * @param folder the folder
+   */
+  void openTabMenuOnAction(CTabFolder folder);
 
   /**
    * Lists a tab folder's visible child controls among its accessible children, after the tabs. On
