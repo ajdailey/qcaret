@@ -95,10 +95,13 @@ away and back while open is refused.
 any account, since they give no right on the file. It trusts the user, and the
 owner of the profile directory (`USERPROFILE`) and the accounts its allow
 entries give write, append, delete, delete child, write ACL or write owner:
-`SYSTEM` and `Administrators` on a default profile. Windows localizes their names, so they are not looked up by
-name. `user.home` is not used, since the launcher and the tests repoint it. The
-file is refused when `USERPROFILE` is not an absolute path, an ACL cannot be
-read or the user name does not resolve.
+`SYSTEM` and `Administrators` on a default profile. Windows localizes their
+names, so they are not looked up by name. `user.home` is not used, since the
+launcher and the tests repoint it. A user name that does not resolve, a
+`USERPROFILE` that is not an absolute path, or a profile directory ACL that
+cannot be read throws `HandoffConfigurationException` instead of a refusal:
+every attempt fails the same way, so the client does not wait for the
+endpoint and the launcher does not wait for a successor.
 `AtomicFiles.writeOwnerOnly` sets the file's owner to the user, since an
 elevated process creates files owned by `Administrators`.
 

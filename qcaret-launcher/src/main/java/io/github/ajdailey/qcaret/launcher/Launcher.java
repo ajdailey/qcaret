@@ -10,6 +10,7 @@ import io.github.ajdailey.qcaret.app.cli.Version;
 import io.github.ajdailey.qcaret.app.config.ConfigStore;
 import io.github.ajdailey.qcaret.app.config.Preferences;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
+import io.github.ajdailey.qcaret.app.ipc.HandoffConfigurationException;
 import io.github.ajdailey.qcaret.app.ipc.InstanceClient;
 import io.github.ajdailey.qcaret.app.ipc.InstanceServer;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
@@ -33,9 +34,10 @@ import org.slf4j.LoggerFactory;
  * its files to the running primary and exits 0; on macOS a launch that names nothing first takes
  * the files the system sends as open-document events ({@link HandoffDocuments}). After a failed
  * handoff it claims the lock a primary that quit or died released, or hands over to the launch that
- * claimed it first. Any other failure, or a settings directory another user owns or can write, logs
- * one WARN and the launch opens its own window, as with {@code -m}. The primary writes {@code
- * qcaret.log}, any other process {@code qcaret-<pid>.log}.
+ * claimed it first; a {@link HandoffConfigurationException} skips that wait. Any other failure, or
+ * a settings directory another user owns or can write, logs one WARN and the launch opens its own
+ * window, as with {@code -m}. The primary writes {@code qcaret.log}, any other process {@code
+ * qcaret-<pid>.log}.
  *
  * <p>Records logged after the command line parses and before the file opens are kept ({@link
  * LogConfigurator#holdForFile}) and written into the file first; a launch that hands off or opens
@@ -249,7 +251,10 @@ public final class Launcher {
         }
         return Handoff.HANDED;
       } catch (IOException e) {
-        boolean next = attempt < HANDOFF_ATTEMPTS && awaitSuccessor(directory, tried);
+        boolean next =
+            !(e instanceof HandoffConfigurationException)
+                && attempt < HANDOFF_ATTEMPTS
+                && awaitSuccessor(directory, tried);
         if (primary != null) {
           return Handoff.PRIMARY;
         }

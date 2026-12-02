@@ -48,21 +48,24 @@ final class AclCheck {
    * @param profile the user's profile directory
    * @return null when the handoff may read the file, else the reason, naming the step that failed
    *     and its exception
+   * @throws HandoffConfigurationException when the profile directory's ACL cannot be read or the
+   *     user name does not resolve
    */
-  static String refusal(Path file, String user, Path profile) {
+  static String refusal(Path file, String user, Path profile) throws HandoffConfigurationException {
     Set<UserPrincipal> trusted;
     try {
       AclFileAttributeView view = Files.getFileAttributeView(profile, AclFileAttributeView.class);
       trusted = writers(view);
       trusted.add(view.getOwner());
     } catch (IOException e) {
-      return "the ACL of the profile directory " + profile + " cannot be read: " + e;
+      throw new HandoffConfigurationException(
+          "the ACL of the profile directory " + profile + " cannot be read: " + e);
     }
     UserPrincipal me;
     try {
       me = Accounts.user(file.getFileSystem(), user);
     } catch (IOException e) {
-      return "the user name " + user + " does not resolve: " + e;
+      throw new HandoffConfigurationException("the user name " + user + " does not resolve: " + e);
     }
     trusted.add(me);
     UserPrincipal owner;

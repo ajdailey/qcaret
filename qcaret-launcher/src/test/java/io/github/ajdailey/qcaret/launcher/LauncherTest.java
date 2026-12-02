@@ -9,6 +9,7 @@ import io.github.ajdailey.qcaret.app.cli.FileRequest;
 import io.github.ajdailey.qcaret.app.cli.StartupRequest;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
+import io.github.ajdailey.qcaret.app.ipc.InstanceClient;
 import io.github.ajdailey.qcaret.app.ipc.InstanceServer;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.util.os.FileConfinement;
@@ -52,6 +53,26 @@ class LauncherTest {
     try (InstanceServer live = InstanceServer.claim(temp)) {
       assertNotNull(live);
       assertEquals(Launcher.Handoff.BESIDE, launcher.handOff(temp, request));
+    }
+  }
+
+  /**
+   * A user name that does not resolve fails the endpoint check on every attempt, so the launch runs
+   * beside the primary without waiting for the endpoint or a successor.
+   */
+  @Test
+  void aConfigurationFailureRunsBesideWithoutWaiting() throws Exception {
+    String user = System.getProperty("user.name");
+    try (InstanceServer live = InstanceServer.claim(temp)) {
+      assertNotNull(live);
+      System.setProperty("user.name", "qcaret-mock-nobody");
+      long start = System.nanoTime();
+      assertEquals(
+          Launcher.Handoff.BESIDE, launcher().handOff(temp, handoff(temp.resolve("a.txt"))));
+      long millis = (System.nanoTime() - start) / 1_000_000;
+      assertTrue(millis < InstanceClient.ENDPOINT_WAIT.toMillis(), millis + " ms");
+    } finally {
+      System.setProperty("user.name", user);
     }
   }
 

@@ -90,6 +90,9 @@ it:
 | A different endpoint appears | Hands off again, at most 3 attempts in all |
 | Neither within the 2 s | One WARN, then `Handoff.BESIDE` |
 
+A `HandoffConfigurationException` (user name or `USERPROFILE` check) skips
+the poll: one WARN, then `Handoff.BESIDE` at once.
+
 `BESIDE` runs next to the primary: `Gui` reads Recent Files from the session, and
 restores and saves no session and no window placement. A primary that never
 answers costs a launch 37 s before its window. `-d` and `-l` of a launch

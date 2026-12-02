@@ -76,6 +76,7 @@ final class EndpointCheck {
    * @return the content
    * @throws NoSuchFileException when there is no file; {@link Refused}, naming the failed step,
    *     when it is not trusted
+   * @throws HandoffConfigurationException when the user name or {@code USERPROFILE} fails the check
    * @throws IOException when it cannot be read or is over the limit
    */
   static byte[] read(Path file, String user, int limit) throws IOException {
@@ -120,7 +121,7 @@ final class EndpointCheck {
   }
 
   /** Checks the file and returns what identifies it. */
-  private static Seen check(Path file, String user) throws NoSuchFileException {
+  private static Seen check(Path file, String user) throws IOException {
     BasicFileAttributes attributes = attributes(file);
     refuse(file, refusal(file, attributes, user));
     Object changed = null;
@@ -150,6 +151,8 @@ final class EndpointCheck {
       return refusal(file, attributes(file), user);
     } catch (Refused e) {
       return e.getReason();
+    } catch (HandoffConfigurationException e) {
+      return e.getMessage();
     }
   }
 
@@ -169,7 +172,8 @@ final class EndpointCheck {
     }
   }
 
-  private static String refusal(Path file, BasicFileAttributes attributes, String user) {
+  private static String refusal(Path file, BasicFileAttributes attributes, String user)
+      throws HandoffConfigurationException {
     if (attributes.isSymbolicLink()) {
       return "instance.endpoint is a symbolic link";
     }
@@ -185,12 +189,12 @@ final class EndpointCheck {
     }
     Path profile = EnvPaths.absolute(System.getenv("USERPROFILE"));
     if (profile == null) {
-      return "USERPROFILE is not an absolute path";
+      throw new HandoffConfigurationException("USERPROFILE is not an absolute path");
     }
     return AclCheck.refusal(file, user, profile);
   }
 
-  private static String posixRefusal(Path file, String user) {
+  private static String posixRefusal(Path file, String user) throws HandoffConfigurationException {
     PosixFileAttributes attributes;
     try {
       attributes = Files.readAttributes(file, PosixFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
@@ -201,7 +205,7 @@ final class EndpointCheck {
     try {
       me = file.getFileSystem().getUserPrincipalLookupService().lookupPrincipalByName(user);
     } catch (IOException e) {
-      return "the user name " + user + " does not resolve: " + e;
+      throw new HandoffConfigurationException("the user name " + user + " does not resolve: " + e);
     }
     if (!attributes.owner().equals(me)) {
       return "instance.endpoint belongs to another account";
