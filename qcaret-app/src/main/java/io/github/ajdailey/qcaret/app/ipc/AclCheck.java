@@ -19,12 +19,13 @@ import java.util.Set;
 
 /**
  * Checks {@code instance.endpoint} on a file system with ACLs and no POSIX permissions (Windows).
- * The file must be owned by the user, and every ACL entry must be for a trusted account. Trusted
- * are the user, and the owner of the user's profile directory and every account its allow entries
- * give a right in {@link #WRITE}: on a default profile {@code SYSTEM} and {@code Administrators},
- * whose names Windows localizes, so they are not looked up by name. The caller passes the profile
- * from {@code USERPROFILE}, not {@code user.home}, which a launcher or test can set to any
- * directory.
+ * The file must be owned by the user, and every allow entry that applies to the file itself must be
+ * for a trusted account. Deny, audit and alarm entries and inherit-only entries give no account a
+ * right on the file, so they are accepted for any account. Trusted are the user, and the owner of
+ * the user's profile directory and every account its allow entries give a right in {@link #WRITE}:
+ * on a default profile {@code SYSTEM} and {@code Administrators}, whose names Windows localizes, so
+ * they are not looked up by name. The caller passes the profile from {@code USERPROFILE}, not
+ * {@code user.home}, which a launcher or test can set to any directory.
  */
 final class AclCheck {
   /** Rights that make an account a writer of the profile directory. */
@@ -77,9 +78,21 @@ final class AclCheck {
     if (!owner.equals(me)) {
       return "instance.endpoint belongs to another account";
     }
+    return refusal(acl, trusted);
+  }
+
+  /**
+   * Checks an ACL's entries.
+   *
+   * @param acl the entries
+   * @param trusted the accounts an allow entry may name
+   * @return null when no allow entry that applies to the object names another account, else the
+   *     reason
+   */
+  static String refusal(List<AclEntry> acl, Set<UserPrincipal> trusted) {
     for (AclEntry entry : acl) {
-      if (!trusted.contains(entry.principal())) {
-        return "instance.endpoint has an ACL entry for another account";
+      if (applies(entry) && !trusted.contains(entry.principal())) {
+        return "instance.endpoint has an allow entry for another account";
       }
     }
     return null;
@@ -89,12 +102,15 @@ final class AclCheck {
   private static Set<UserPrincipal> writers(AclFileAttributeView view) throws IOException {
     Set<UserPrincipal> writers = new HashSet<UserPrincipal>();
     for (AclEntry entry : view.getAcl()) {
-      if (entry.type() == AclEntryType.ALLOW
-          && !entry.flags().contains(AclEntryFlag.INHERIT_ONLY)
-          && !Collections.disjoint(entry.permissions(), WRITE)) {
+      if (applies(entry) && !Collections.disjoint(entry.permissions(), WRITE)) {
         writers.add(entry.principal());
       }
     }
     return writers;
+  }
+
+  /** True for an allow entry that applies to the object itself. */
+  private static boolean applies(AclEntry entry) {
+    return entry.type() == AclEntryType.ALLOW && !entry.flags().contains(AclEntryFlag.INHERIT_ONLY);
   }
 }

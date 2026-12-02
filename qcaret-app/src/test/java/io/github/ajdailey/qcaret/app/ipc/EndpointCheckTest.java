@@ -192,18 +192,36 @@ class EndpointCheckTest {
   @Test
   @EnabledOnOs(OS.WINDOWS)
   void aWindowsEntryForAnotherAccountIsRefused() throws Exception {
-    Path file = writeOwnerOnly();
+    addEntry(writeOwnerOnly(), AclEntryType.ALLOW);
+    assertRefused("instance.endpoint has an allow entry for another account");
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void aWindowsDenyEntryForAnotherAccountIsRead() throws Exception {
+    addEntry(writeOwnerOnly(), AclEntryType.DENY);
+    assertNull(EndpointCheck.refusal(endpoint(), USER));
+    assertEquals(1, Endpoint.read(temp).port());
+  }
+
+  /** Adds an entry for {@code Authenticated Users} with read data. */
+  private void addEntry(Path file, AclEntryType type) throws IOException {
     UserPrincipal users = group("Authenticated Users");
     AclFileAttributeView view = Files.getFileAttributeView(file, AclFileAttributeView.class);
     List<AclEntry> acl = new ArrayList<AclEntry>(view.getAcl());
-    acl.add(
+    AclEntry entry =
         AclEntry.newBuilder()
-            .setType(AclEntryType.ALLOW)
+            .setType(type)
             .setPrincipal(users)
             .setPermissions(AclEntryPermission.READ_DATA)
-            .build());
+            .build();
+    // Windows orders deny entries before allow entries.
+    if (type == AclEntryType.DENY) {
+      acl.add(0, entry);
+    } else {
+      acl.add(entry);
+    }
     view.setAcl(acl);
-    assertRefused("instance.endpoint has an ACL entry for another account");
   }
 
   /**

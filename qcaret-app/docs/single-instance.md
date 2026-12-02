@@ -81,7 +81,7 @@ be a regular file, not a link, opened with `NOFOLLOW_LINKS`. Beyond that:
 | File system | Refused when |
 |---|---|
 | POSIX | An owner other than the current user, or any group or other permission bit |
-| ACLs without POSIX (Windows) | `AclCheck`: an owner other than the current user, or an ACL entry for an untrusted account |
+| ACLs without POSIX (Windows) | `AclCheck`: an owner other than the current user, or an allow entry for an untrusted account that applies to the file itself |
 | Neither | Never; the owner is not checked |
 
 Java reads no owner or ACL through an open channel, so the checks run by path
@@ -89,10 +89,13 @@ before `open` and again while the file is open, after the read, and both must
 name the file read. Windows opens it without delete sharing, so it cannot be
 renamed or deleted while open. On POSIX a changed file key, `ctime`, size or
 modification time refuses the file: a rename sets `ctime`, so a file renamed
-away and back while open is refused. `AclCheck` trusts the user, and the owner of the profile directory
-(`USERPROFILE`) and the accounts its allow entries give write, append, delete,
-delete child, write ACL or write owner: `SYSTEM` and `Administrators` on a
-default profile. Windows localizes their names, so they are not looked up by
+away and back while open is refused.
+
+`AclCheck` accepts deny, audit and alarm entries and inherit-only entries for
+any account, since they give no right on the file. It trusts the user, and the
+owner of the profile directory (`USERPROFILE`) and the accounts its allow
+entries give write, append, delete, delete child, write ACL or write owner:
+`SYSTEM` and `Administrators` on a default profile. Windows localizes their names, so they are not looked up by
 name. `user.home` is not used, since the launcher and the tests repoint it. The
 file is refused when `USERPROFILE` is not an absolute path, an ACL cannot be
 read or the user name does not resolve.
