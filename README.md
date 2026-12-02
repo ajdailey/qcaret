@@ -263,4 +263,5 @@ the files.
 | [`qcaret-dist/docs/windows-setup.md`](qcaret-dist/docs/windows-setup.md) | The NSIS setup and uninstaller |
 | [`qcaret-launcher/docs/architecture-rules.md`](qcaret-launcher/docs/architecture-rules.md) | ArchUnit rules, their reasons and fixtures |
 | [`qcaret-dist/docs/launchers.md`](qcaret-dist/docs/launchers.md) | `qcaret.exe`, `qcaret.cmd`, the JVM options file, names outside the ANSI code page |
+| [`LICENSE`](LICENSE) | The Apache License 2.0 |
 | [`NOTICE`](NOTICE), [`qcaret-dist/src/dist/THIRD-PARTY.txt`](qcaret-dist/src/dist/THIRD-PARTY.txt) | Licenses of shipped components |

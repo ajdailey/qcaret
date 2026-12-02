@@ -8,11 +8,12 @@ not imported. A rule is never deleted to pass a build. A needed violation is
 an `ignoreDependency` or a narrowed predicate naming the class, approved and
 recorded with the design's rule table.
 
-Each rule is shown to fail: a fixture class in an `archfixture` package of the
-test sources breaks it, and a test asserts that the rule's report names the
-violation, and not the allowed call beside it where the fixture has one.
-`unusedConstants` runs the `UiText` check on a fixture enum. Fixtures are test
-classes, so the rules over the main classes never see them.
+A rule with a fixture test is shown to fail: a fixture class in an
+`archfixture` package of the test sources breaks it, and the test asserts that
+the rule's report names the violation, and not the allowed call beside it where
+the fixture has one. `unusedConstants` runs the `UiText` check on a fixture
+enum. Fixtures are test classes, so the rules over the main classes never see
+them.
 
 | Rule | Why |
 |---|---|

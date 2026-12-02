@@ -28,7 +28,7 @@ from the bootstrap, is [Exit status](../docs/command-line.md#exit-status).
 
 | Status | Cause |
 |---|---|
-| 0 | Help, version, a launch handed to the running instance, or the window closed |
+| 0 | Help, version, a launch handed to the running instance, or the last window closed |
 | 1 | Bad command line, a `--settings` path that cannot be a directory, or an `IOException` out of the log or GUI setup |
 | 3 | SWT failed to start: its natives failed to load (`LinkageError`) or `SWTError`, from `Display` class initialization or `new Display()`; typically no loadable GTK |
 | 4 | `UiFailures` quit the application |
@@ -40,45 +40,43 @@ and the JVM exits on its own.
 ## Before the Display
 
 `Launcher` resolves the settings directory (`SettingsLocation.fromSystem`) and
-loads `qcaret.conf`. `PlatformSetup` then sets:
+loads `qcaret.conf`. `PlatformSetup` then sets, from `OsTraits.current()`:
 
 | Property | When | Value | Why |
 |---|---|---|---|
 | `user.home` | Explicit and portable mode, Linux | The settings directory | GTK SWT writes `.swt/trims.prefs` there |
 | `org.eclipse.swt.browser.EdgeDataDir` | Windows, every mode | `<settings>/cache/webview2` | An embedded WebView2 browser keeps its data in the settings directory |
 
-With `-l` or `log.debugFile` `Launcher` attaches the debug log file.
-
 ### Single-instance handoff
 
-Without `-m`, `Launcher` claims the instance lock
-([single instance](../qcaret-app/docs/single-instance.md)). A held lock hands
-the launch over and exits 0, before `-l` attaches a log file. A failure to take
-the lock logs one WARN and runs on alone (`Handoff.ALONE`); it restores only if
-it takes the session lock. An endpoint file the client refuses fails the
-handoff as a missing one does. A JDK where `flock` cannot be linked
-([`ProcessLock`](../qcaret-core/docs/files-and-encodings.md#process-lock)) is
-such a failure; `RecoveryController` then also logs `Recovery files are off`.
+Without `-m`, `Launcher` runs the handoff
+([single instance](../qcaret-app/docs/single-instance.md)). It creates the
+settings directory owner-only if missing. `InstanceServer.claim` either makes
+this launch the primary, or `InstanceClient.handOff` sends the launch to the
+primary and `run` returns 0, before `-l` attaches a log file. The primary may
+still be starting; the client then waits for its first window, up to 35 s. A
+failed claim or settings directory logs one WARN and runs `ALONE` at once; it
+restores only if it takes the session lock. A JDK where `flock` cannot be
+linked ([`ProcessLock`](../qcaret-core/docs/files-and-encodings.md#process-lock))
+is such a failure; `RecoveryController` then also logs `Recovery files are off`.
 
-Before a handoff the launch calls `ForegroundRights.grantAny`
+Before `InstanceClient.handOff` the launch calls `ForegroundRights.grantAny`
 (`OsTraits.foregroundRights`). On Windows only the foreground process, or one
 it permits, brings a window to the front, and a launch from Explorer's Open
-With holds that right while the running instance does not: without the grant,
-`MainWindow.toFront` only flashes the taskbar button (measured on Windows 11).
+With holds that right while the primary does not: without the grant, the
+primary's raise only flashes its taskbar button (measured on Windows 11).
 `WindowsForegroundRights` calls `AllowSetForegroundWindow(ASFW_ANY)`; a failure
 is logged at debug and the handoff goes ahead.
 
-On macOS a Finder Open With can start a second registered copy of the bundle
-with no file arguments; the files arrive only as `SWT.OpenDocument` events.
-When the lock is held and the launch names no file, diff or session mode,
-`HandoffDocuments.beforeHandoff` calls `LaunchDocuments.await` with a wait that
-creates a Display without a window, runs `DocumentEventLoop.await`, then
-disposes the Display; cocoa (`CocoaLaunchDocuments`) runs the wait and the
-launch hands off the collected files, or none. Elsewhere
-`NativeLaunchDocuments` returns none without a Display. The wait
-ends 200 ms after the last event, or after 1 s without one (`QUIET_MILLIS`,
-`FIRST_MILLIS`; unmeasured on a Mac). Those files also open in a `BESIDE` or
-new-primary window.
+A handing launch that names no file, diff or session mode first calls
+`LaunchDocuments.await` through `HandoffDocuments.beforeHandoff`. On cocoa
+(`CocoaLaunchDocuments`) Finder Open With can start a second copy of the bundle
+with no arguments and send the files as `SWT.OpenDocument` once a Display
+exists, so the wait creates a Display without a window, dispatches events until
+200 ms pass after the last file or 1 s passes with none, disposes the Display,
+and the launch hands off what came, possibly nothing. `NativeLaunchDocuments`
+returns none at once without a Display. The bounds are unmeasured on a Mac.
+Those files also open in a `BESIDE` or new-primary window.
 
 After a failed handoff `Launcher.awaitSuccessor` polls for up to 2 s, so when a
 primary quits or dies one launch becomes the primary and the others hand over to
@@ -90,14 +88,19 @@ it:
 | A different endpoint appears | Hands off again, at most 3 attempts in all |
 | Neither within the 2 s | One WARN, then `Handoff.BESIDE` |
 
-A `HandoffConfigurationException` (user name or `USERPROFILE` check) skips
-the poll: one WARN, then `Handoff.BESIDE` at once.
+A `HandoffConfigurationException` (user name, `USERPROFILE` or profile ACL
+check) skips the poll: one WARN, then `Handoff.BESIDE` at once.
 
 `BESIDE` runs next to the primary: `Gui` reads Recent Files from the session, and
-restores and saves no session and no window placement. A primary that never
-answers costs a launch 37 s before its window. `-d` and `-l` of a launch
-that hands off apply to that process only, and so does `--session`: the running
-instance restored its session at its own start.
+restores and saves no session and no window placement.
+
+An endpoint file another account could have written (`EndpointCheck`) is
+waited on for 2 s and polled for 2 s more, so the launch opens its own window
+after 4 s. A primary that never answers costs a launch 37 s before its window.
+`-d` and `-l` of a launch that hands off apply to that process only, and so
+does `--session`: the running instance restored its session at its own start.
+A launch that does not hand off opens the debug log file when `-l` or
+`log.debugFile` asks for it.
 
 ### Names a launch does not open
 
@@ -120,86 +123,94 @@ window is open, so a caller reading them through a pipe reaches the end;
 
 ## Gui
 
-`Gui` reads `qcaret_session.conf` and the theme file `ui.editorColors` names
-before the Display. Without `-m`, a start `StartupRequest.restoresSession`
-accepts (no `--diff` or `--no-session`, with or without files, or `--session`)
-takes `SessionLock`, then restores the session and owns it
-(`StartupRequest.ownsSession`); otherwise, or when another instance holds the
-lock, only Recent Files and per-file state apply
-([session lock](../qcaret-app/docs/sessions-and-recovery.md#session-lock)).
-With `session.restore` off and no `--session`, the owning start opens none of
-the saved windows
-([session restore preference](../qcaret-app/docs/sessions-and-recovery.md#session-restore-preference)).
-`run` releases the lock after the Display is disposed, so the quit's last save
-comes first. `Gui.run` runs on the calling thread, which becomes the UI thread:
+`Gui` runs on the calling thread, which becomes the UI thread. In order, it:
 
-1. `Display.setAppName("QCaret")`, then the Display.
-2. `SwtThemeService.open`, before the first Shell, starts the platform's
+1. Creates `Workers` and starts the primary's `InstanceServer` on them, so
+   handoffs are accepted before the Display exists.
+2. Without `-m`, on a start `StartupRequest.restoresSession` accepts (no
+   `--diff` or `--no-session`, with or without files, or `--session`), takes
+   `SessionLock`, then restores the session and owns it
+   (`StartupRequest.ownsSession`); otherwise, or when another instance holds
+   the lock, only Recent Files and per-file state apply
+   ([session lock](../qcaret-app/docs/sessions-and-recovery.md#session-lock)).
+   It then reads the error-exit start (`ErrorExitStart`),
+   `qcaret_session.conf` and the theme file `ui.editorColors` names. With
+   `session.restore` off and no `--session`, the owning start opens none of
+   the saved windows
+   ([session restore preference](../qcaret-app/docs/sessions-and-recovery.md#session-restore-preference)).
+   `run` releases the lock after the Display is disposed, so the quit's last
+   save comes first.
+3. `Display.setAppName("QCaret")`, then the Display. A start that names
+   nothing takes the files of the open-document events
+   (`LaunchDocuments.collect`).
+4. `SwtThemeService.open`, before the first Shell, starts the platform's
    `ThemeFollow`: `GtkThemeFollow` sets the native theme for light and dark and
    leaves system to the OS; `Win32ThemeFollow` sets it for every mode, and a
    later change of side rebuilds the main windows through the `WindowViews`
    passed to `setWindowRebuild`; `CocoaThemeFollow` pins the application
    appearance to the resolved side, and `CocoaChrome` recolors the shells.
-3. The `WindowSet`, whose documents draw on `MemoryBudget.fromRuntime()`, and
+5. The `WindowSet`, whose documents draw on `MemoryBudget.fromRuntime()`, and
    its factory for later windows; `AppMenu.hook` connects the macOS application
    menu through `MenuBehavior.hookAppMenu` (a no-op except
    `CocoaMenuBehavior`). Then the first `MainWindow` with the resolved
    palette and its `ApplicationController`.
-4. The window is placed from the `--window-*` options, else the session's first
+6. The window is placed from the `--window-*` options, else the session's first
    window on a restoring start, else the `window.*` bounds of `qcaret.conf`, and
    maximized when it was maximized and no `--window-*` option is given. It opens
    and logs `Main window open: client area <w>x<h>, location <x>,<y>, size
    <w>x<h>, work area <x>,<y> <w>x<h>, zoom <percent>` at INFO.
-5. `ApplicationController.startSession` restores every saved window, then file
+7. `ApplicationController.startSession` restores every saved window, then file
    arguments and `--diff` open in the first window through
    `ApplicationController.open`, and a file a restored tab shows has that tab
    selected; without a file, a window left empty opens an untitled document.
    After an error exit the restore skips the saved windows
    ([Error exit](../qcaret-app/docs/sessions-and-recovery.md#error-exit)).
+8. Runs the event loop until every main window is disposed, or until a quit
+   `UiFailures` ran throws, then disposes the Display and returns.
 
 A window close and Exit record the placement unless the run was given `-m` or a
 `--window-*` option, or runs beside a primary or without the session
-(`rememberWindow`), so a command-line placement applies to that run only. The
-loop ends when every main window is disposed; then the Display is disposed and
-`run` returns 0.
+(`rememberWindow`), so a command-line placement applies to that run only.
 
 ### Handed files
 
-On the primary instance `InstanceServer.deliverTo` releases the held launches
-and every later one to `WindowSet.openHandoff` on the UI thread. Quit closes
-the server after the session is written, so a new primary reads the final file,
-and before the workers.
+On the primary, `InstanceServer` holds handed launches until the first window
+is open and the command-line files are on their way; then `deliverTo` releases
+them in arrival order to `WindowSet.openHandoff` on the UI thread. The receiver
+answers `ERR` once quit has begun. Quit closes the server after the session is
+written, so a new primary reads the final file, and before the workers. `Gui`
+also closes it on exit, including an exit before the first window (SWT failed
+to load), so held launches get `ERR` and go to a successor or their own windows
+(`awaitSuccessor`).
 
-`Gui.run` creates `Workers` and calls `InstanceServer.start` as its first steps,
-before the session load and the Display; only the `FileLog` setup runs between
-`claim` and `start`, and connections made in that gap wait in the socket backlog.
-A run that ends before the first window closes the server, which answers held
-launches `ERR`.
+Only the `FileLog` setup runs between `claim` and `InstanceServer.start`, and
+connections made in that gap wait in the socket backlog.
 
 ### Shutdown hook
 
-A JVM shutdown hook covers an exit that skips the ordered quit (SIGTERM,
-logoff, a parent ending the process). `ShutdownHook` posts
-`WindowSet.quit` through the dispatcher, waits up to 3 s for it to
-save and close the workers, logs the threads still running past that bound,
-and touches no widget; that quit asks nothing about unsaved documents. It then
-closes the `InstanceServer`, removing the endpoint. After an ordered quit `Gui`
-removes the hook.
+`Gui` registers a JVM shutdown hook (`ShutdownHook`, thread `qcaret-shutdown`
+from `Workers.shutdownHook`) and removes it when the event loop ends. On
+SIGTERM, logoff or a parent ending the process, the hook posts `WindowSet.quit`
+through the dispatcher and waits up to 3 s for the quit's finish listener; on
+timeout it logs the surviving `qcaret-` threads at WARN. It touches no widget.
+It then closes the `InstanceServer`, which deletes the endpoint file. That quit
+asks nothing about unsaved documents.
 
 ### UI-thread failures
 
-`UiFailures` is the Display's runtime-exception and error handler
+`Gui` sets `UiFailures` as the Display's runtime-exception and error handlers
 (`Display.setRuntimeExceptionHandler`, `setErrorHandler`), which SWT calls for a
 failure of a listener, `asyncExec` or timer task; the event loop passes it any
 failure out of `readAndDispatch` as well. Each failure is logged at ERROR with
-its stack and the loop continues. More than 10 runtime exceptions within 1 s,
-or any `Error`, writes `qcaret_error.flag` (`ErrorExitMarker`), runs
+its stack, so the recent-log warning marker shows, and the loop continues. More
+than 10 runtime exceptions within 1 s, or any `Error`, writes
+`qcaret_error.flag` in the settings directory (`ErrorExitMarker`), runs
 `WindowSet.quit` once and makes `Gui.run` return 4. That quit shows no dialog:
 dirty buffers go to recovery files. A failure during the quit is logged and
-starts no second one. A quit that throws leaves its hidden windows undisposed:
-`UiFailures` logs it at ERROR, the event loop ends and `Gui.run` returns 4 with
-the marker written. The marker write runs on the UI thread without SWT,
-because a dialog or a worker may not run after an `Error`.
+starts no second one. When the quit throws, `UiFailures` logs it at ERROR and
+the loop ends at once with status 4 and the marker written; disposing the
+Display disposes the windows left open. The marker write runs on the UI thread
+without SWT, because a dialog or a worker may not run after an `Error`.
 
 ### Event loop watchdog
 
@@ -227,7 +238,7 @@ property, and attaches the root handlers:
 
 `-d` maps to JUL as slf4j-jdk14 maps the SLF4J levels: `error` SEVERE, `warn`
 WARNING, `info` INFO, `debug` FINE, `trace` FINEST. The
-`io.github.ajdailey.qcaret` logger takes the finest handler level; every other
+`io.github.ajdailey.qcaret` logger takes the finest handler level. Every other
 logger, including the JDK's own, stays at INFO, so `-d` and the file do not
 turn on JDK debug output.
 
@@ -268,12 +279,13 @@ not change stderr or Show Log.
 
 ### Pruning
 
-`FileLog.fileName` gives `qcaret.log` to the holder of the single-instance
-lock and `qcaret-<pid>.log` to any other process, so no two processes roll one
-file. The primary, started with the file attached, runs `FileLog.prune` on a
-`qcaret-lifecycle-` worker: it deletes each `qcaret-<pid>.log` or `.log.1`
-modified more than 7 days ago whose process is not running
-(`ProcessHandle.of`).
+A primary instance started with the file attached runs `FileLog.prune` on a
+`qcaret-lifecycle-` worker. It deletes each regular file in `logs` named
+`qcaret-<pid>.log` (the name `FileLog.fileName` gives a process without the
+lock), or its rolled `qcaret-<pid>.log.1`, that was modified more than 7 days
+ago and whose process is not running (`ProcessHandle.of`). Both checks protect
+a live instance's file: its process runs, and its writes keep it young.
+`qcaret.log` and other names are never deleted.
 
 ## Architecture rules
 

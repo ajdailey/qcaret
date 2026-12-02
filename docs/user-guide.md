@@ -1325,10 +1325,11 @@ main window on screen. Elsewhere the title bar has Minimize and Zoom and the
 Window menu leaves them out; the command palette and Tools > Preferences,
 Shortcuts still list them, and they act on the window in front.
 
-View > Always on Top keeps a window above other applications' windows, with its
-dialogs above it; the session restores it per window. It has no default key. On
-Linux it needs GTK 3 on X11; under Wayland or GTK 4 the item is disabled, and
-the window manager's window menu (`Alt+Space` on most desktops) offers the same.
+View > Always on Top keeps a window above other windows, with its dialogs above
+it. Each window has its own setting, which the session restores; a new window
+starts without it. It has no default key. On Linux it needs GTK 3 on X11; under
+Wayland or GTK 4 the item is disabled, and the window manager's window menu
+(`Alt+Space` on most desktops) offers the same.
 
 View > Full Screen (`F11`; `Ctrl+Cmd+F` on macOS) fills the screen with the
 window; the same command returns it. Each window has its own state, and none is
@@ -1337,11 +1338,11 @@ own space, the menu bar shows at the top edge, and the window's green button
 does the same. `Esc` does not leave full screen. A restart opens each window at
 its size before full screen.
 
-Dialogs and tool windows open centered over their window and inside the
-screen, shrunk to fit when the screen is smaller. HyperSearch, Preferences,
-Keyboard Shortcuts, the command palette, Quick Open, Show Log, text windows,
-the replace preview and report, comparisons and the Guide reopen at the size
-they last closed with.
+Dialogs and tool windows open centered over their window, inside the screen's
+work area clear of the taskbar or Dock, and shrunk to fit when the work area is
+smaller. HyperSearch, Preferences, Keyboard Shortcuts, the command palette,
+Quick Open, Show Log, text windows, the replace preview and report, comparisons
+and the Guide reopen at the size they last closed with.
 
 File > Exit (Quit in the application menu on macOS) asks about unsaved documents
 in every window before anything closes; Cancel leaves everything as it was, and
@@ -1359,31 +1360,41 @@ document types itself.
 
 ### Moving tabs between windows
 
-Drag a tab out of every QCaret window to open it in a new window, or onto
-another window's tab strip to dock it there; Window > Move to New Window and the
-tab menu do the first. A dragged-out tab's window opens with its top-left corner
-at the drop point, moved onto the screen where it does not fit there. The
-document moves live and nothing is read again: undo history, unsaved changes,
-carets, scroll, folds, bookmarks and its recovery file go with it. A tab with a
-save, copy, reload, conversion, Reopen with Encoding or workspace browser rename
-running, or with a change question open, does not move, and a notice says so.
-Search results stay in their window and still lead to the moved tab.
+A tab moves between windows with its live document, and nothing is read again:
+undo history, unsaved changes, carets, scroll, folds, bookmarks and its
+recovery file go with it.
+
+- Drag a tab onto another QCaret window: over its tab row, the tab lands where
+  it is dropped; anywhere else in that window, after the last tab.
+- Drag a tab outside every QCaret window: a new window opens with its top-left
+  corner at the drop point, moved onto the screen where it does not fit there.
+- The tab menu and Window > Move to New Window move a tab to a new window. A
+  window left without tabs stays open.
+
+A tab does not move into a window that already shows the same file, or while a
+save, copy, reload, conversion, Reopen with Encoding or workspace browser
+rename runs or a change question is open; a notice says so. Search results stay
+in their window and still lead to the moved tab.
 
 ### Launching QCaret again
 
-A second launch on the same settings directory passes its files to the running
-QCaret and exits. They open in the window activated last, or a new one with
-`-n`. On macOS this holds for Finder's Open With too when it starts another copy
-of QCaret, such as one installed at another path. Launches at the same moment
-queue, and each file becomes a tab in the one instance. A launch hands its files
-over only when `instance.endpoint` in the settings folder is a file the user
-owns that no other account can read or write; otherwise the launch opens its own
-window and QCaret's log names the reason. Another account that can write to the
-settings directory, as with a portable installation in a shared folder, can
-delete that file and so make the next launch open its own window. `-m` runs an
-independent instance that saves no window placement or session. One instance at
-a time keeps the session: a launch that cannot hand its files over while another
-instance keeps it opens a window without the session and saves none.
+A launch without `-m` hands its files to the QCaret already running for the
+same settings directory and exits. The files open in the window used last,
+which comes to the front, or in a new window with `-n`. A file a window shows
+already is shown in that tab instead of a second one, with `+<line>` applied.
+On macOS, files opened from the Finder or dropped on the Dock icon arrive the
+same way, also when Finder's Open With starts another copy of QCaret, such as
+one installed at another path. Launches at the same moment queue, and each file
+becomes a tab in the one instance. `-m` runs an independent instance that saves
+no window placement or session. One instance at a time keeps the session: a
+launch that cannot hand its files over while another instance keeps it opens a
+window without the session and saves none.
+
+When the running QCaret's `instance.endpoint` file is not owned by the user or
+is open to other accounts, the launch opens its own window and QCaret's log
+names the reason. Another account that can write to the settings directory, as
+with a portable installation in a shared folder, can delete that file and so
+make the next launch open its own window.
 
 ## Menus
 
@@ -1450,7 +1461,7 @@ so the keys repeat.
 | Appearance | Sync Markdown scrolling in Split | On | A scroll of the editor or the preview scrolls the other |
 | Appearance | Markdown files open in | Split | Source, Split or Preview, for a Markdown file without a remembered mode |
 | Appearance | Bytes per row in hex views | 16 | 8, 16 or 32 ([Hex view](#hex-view)) |
-| Shortcuts | The command list, with a filter | Built-in keys | Clear, Add, Remove, Default Keys and Restore All Defaults change the keys; a saved macro's key is set in Manage Macros |
+| Shortcuts | The command list, with a filter | Built-in keys | The key field takes every key while it has focus, a menu key such as `Ctrl+S` included; Clear, Add, Remove, Default Keys and Restore All Defaults change the keys; a saved macro's key is set in Manage Macros |
 
 Restore Defaults fills every tab with the default values; nothing changes until
 OK or Apply. A theme chosen from View > Theme while the dialog is open shows in
@@ -1599,7 +1610,7 @@ first copies the file to `qcaret.conf.invalid` in the same directory.
 | Item | Action |
 |---|---|
 | User Guide | This guide, in a window that loads nothing else: a copy of the page in the settings directory, holding its own images, with JavaScript off. When the embedded browser does not work or the guide does not load in time, and on Linux in explicit and portable mode, in the system's HTML application, else a notice names the file. Under GTK 4 a notice names the guide's file instead |
-| Keyboard Shortcuts (`F1`) | Every key, with a filter and Copy; opens wide enough for every column, within the screen; a cell cut off shows its full text as a tool tip |
+| Keyboard Shortcuts (`F1`) | Every key, with a filter and Copy, updated when Preferences changes a key; opens wide enough for every column, within the screen; a cell cut off shows its full text as a tool tip |
 | Command-Line Options | The `--help` text |
 | Tip of the Day | A short tip about a feature, with its menu path and key; Next Tip shows the next one, and the next show, in any window, continues the list. Show tips on startup, off by default, opens it at each start after the session restore and the recovery prompt |
 | Show Log | QCaret's recent log lines; clears the Warnings link |
