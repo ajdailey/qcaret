@@ -4,7 +4,9 @@ Tests of the [qcaret-dist](README.md) jar, bundles, launchers and installers,
 and the CI checks of each archive.
 
 `SmokeTest` (tag `swt`) runs at `integration-test` against the built jar and,
-on linux-x86_64, the extracted bundle:
+on linux-x86_64, the extracted bundle. Each run ends by destroying the
+process's descendants, then the process, so the macOS relaunched child does not
+outlive the build:
 
 | Case | Checks |
 |---|---|
@@ -111,8 +113,8 @@ runner:
   `QCaret.File` and both shortcuts unchanged.
 - Held file: with `LICENSE` held open (share Read), both exit 8 the same way.
 - Uninstall: once every QCaret from the folder is stopped and its images
-  released, a silent uninstall removes the folder, shortcuts and keys and keeps
-  `%APPDATA%\QCaret`.
+  released, a silent uninstall removes the folder, shortcuts and keys, keeps
+  `%APPDATA%\QCaret`, and a `.cmd` still runs.
 - Side by side: the per-user install over a seeded `HKCU` `QCaret` key deletes
   that key; `HKLM` `QCaret` and `HKCU` `QCaret.User` hold their names and
   folders, and each uninstaller removes only its own folder and key.

@@ -125,7 +125,8 @@ final class MainMenuBar {
 
   /**
    * Creates the menu bar with the keys of a keymap and sets it on the shell; call once. Each item
-   * shows every key of its command; only window bindings become accelerators.
+   * shows its command's first key ({@link Keymap#menuKeyText}); only window bindings become
+   * accelerators.
    *
    * @param keymap the key bindings
    */

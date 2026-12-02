@@ -10,7 +10,7 @@
 # QCaret running, silent setup and the uninstaller run in place exit 7 with a message and change
 # nothing, and with LICENSE held open by another program they exit 8 the same way; then
 # uninstalls silently and checks that every file, shortcut and registry entry is gone and the
-# per-user settings stay. A portable install with /DESKTOP then gets portable.txt and no
+# per-user settings stay and a .cmd still runs. A portable install with /DESKTOP then gets portable.txt and no
 # qcaret.conf, no
 # registry entry and no shortcut, starts with its settings in the folder, and an install over it
 # keeps both files. Setup refuses a portable folder under Program Files and a regular install into
@@ -396,7 +396,8 @@ function Test-Scope([string] $Scope) {
   }
   if (-not (Test-Path $marker)) { throw "$Scope uninstall removed the per-user settings" }
   Remove-Item -Recurse -Force $settings
-  Write-Output "PASS: $Scope uninstall removed every file, shortcut and registry entry, left no new * or *\shell key, restored the default verbs, and kept the settings"
+  Assert-CmdRuns "$Scope uninstall"
+  Write-Output "PASS: $Scope uninstall removed every file, shortcut and registry entry, left no new * or *\shell key, restored the default verbs, kept the settings, and a .cmd still runs"
 }
 
 Test-Scope 'machine'
