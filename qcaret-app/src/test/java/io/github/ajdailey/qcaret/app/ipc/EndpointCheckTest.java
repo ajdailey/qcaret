@@ -192,21 +192,24 @@ class EndpointCheckTest {
   @Test
   @EnabledOnOs(OS.WINDOWS)
   void aWindowsEntryForAnotherAccountIsRefused() throws Exception {
-    addEntry(writeOwnerOnly(), AclEntryType.ALLOW);
+    addEntry(writeOwnerOnly(), AclEntryType.ALLOW, "Authenticated Users");
     assertRefused("instance.endpoint has an allow entry for another account");
   }
 
   @Test
   @EnabledOnOs(OS.WINDOWS)
   void aWindowsDenyEntryForAnotherAccountIsRead() throws Exception {
-    addEntry(writeOwnerOnly(), AclEntryType.DENY);
+    addEntry(writeOwnerOnly(), AclEntryType.DENY, "Guests");
     assertNull(EndpointCheck.refusal(endpoint(), USER));
     assertEquals(1, Endpoint.read(temp).port());
   }
 
-  /** Adds an entry for {@code Authenticated Users} with read data. */
-  private void addEntry(Path file, AclEntryType type) throws IOException {
-    UserPrincipal users = group("Authenticated Users");
+  /**
+   * Adds an entry with read data for a group. A deny test names {@code Guests}, which the test's
+   * account is not in; a deny for a group the account is in also denies the owner.
+   */
+  private void addEntry(Path file, AclEntryType type, String groupName) throws IOException {
+    UserPrincipal users = group(groupName);
     AclFileAttributeView view = Files.getFileAttributeView(file, AclFileAttributeView.class);
     List<AclEntry> acl = new ArrayList<AclEntry>(view.getAcl());
     AclEntry entry =
