@@ -131,8 +131,10 @@ its release. The `.deb` depends on `libgtk-3-0t64 | libgtk-3-0`, the `.rpm`
 on `gtk3`. The packaged desktop entry is `src/linux/qcaret.desktop` with
 `Exec=/opt/qcaret/bin/qcaret %F`. Its `StartupWMClass=QCaret` is the main
 window's `WM_CLASS` under GTK 3 (measured with `xprop`, and checked by CI), so
-the GNOME dock shows the QCaret icon; its `MimeType` list gives Open With. The
-package scripts are empty: the icon cache and desktop database update through
+the GNOME dock shows the QCaret icon; its `MimeType` list gives Open With. It
+sets no `StartupNotify`: a second launch hands its files to the running
+instance and exits without mapping a window, so the desktop would show a busy
+cursor until its timeout. The package scripts are empty: the icon cache and desktop database update through
 the distributions' file triggers.
 
 ### macOS disk images

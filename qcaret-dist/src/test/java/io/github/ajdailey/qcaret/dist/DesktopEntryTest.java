@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.dist;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -17,7 +18,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Runs {@code install-desktop-entry} from install trees whose path holds characters the Desktop
- * Entry Exec key escapes, and decodes the written Exec line back to the launcher path. POSIX only.
+ * Entry Exec key escapes, and decodes the written Exec line back to the launcher path. The entry
+ * carries no StartupNotify key. POSIX only.
  */
 class DesktopEntryTest {
   private static final long BOUND_SECONDS = 60;
@@ -61,6 +63,7 @@ class DesktopEntryTest {
         if (line.startsWith("Exec=")) {
           exec = line.substring("Exec=".length());
         }
+        assertFalse(line.startsWith("StartupNotify="), folder + ": " + line);
       }
       assertEquals(
           List.of(home.toRealPath().resolve("bin").resolve("qcaret").toString(), "%F"),
