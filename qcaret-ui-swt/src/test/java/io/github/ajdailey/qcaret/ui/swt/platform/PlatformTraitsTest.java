@@ -142,6 +142,9 @@ class PlatformTraitsTest {
             "NativeLaunchDocuments"),
         seams(GTK4));
     assertInstanceOf(WindowManagerStacking.class, GTK4.stacking());
+    for (PlatformTraits traits : List.of(WIN32, COCOA, GTK4)) {
+      assertInstanceOf(NativeRaise.class, traits.windowRaise(), traits.name());
+    }
   }
 
   /** Only cocoa types with Alt alone; every platform types with none and with AltGr. */
@@ -254,9 +257,11 @@ class PlatformTraitsTest {
       System.setProperty(key, "wayland");
       assertFalse(((NativeWindowPlacement) GTK3.windowPlacement()).positioned());
       assertInstanceOf(WindowManagerStacking.class, GTK3.stacking());
+      assertInstanceOf(NativeRaise.class, GTK3.windowRaise());
       System.setProperty(key, "x11");
       assertTrue(((NativeWindowPlacement) GTK3.windowPlacement()).positioned());
       assertInstanceOf(GtkX11Stacking.class, GTK3.stacking());
+      assertInstanceOf(GtkX11Raise.class, GTK3.windowRaise());
     } finally {
       if (saved == null) {
         System.clearProperty(key);

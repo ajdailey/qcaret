@@ -71,6 +71,7 @@ import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import io.github.ajdailey.qcaret.ui.swt.platform.PrintSupport;
 import io.github.ajdailey.qcaret.ui.swt.platform.WindowPlacement;
+import io.github.ajdailey.qcaret.ui.swt.platform.WindowRaise;
 import io.github.ajdailey.qcaret.ui.swt.platform.WindowStacking;
 import io.github.ajdailey.qcaret.ui.swt.search.ReplaceDialog;
 import io.github.ajdailey.qcaret.ui.swt.search.ReportWindow;
@@ -1862,7 +1863,7 @@ public final class MainWindow implements MainView {
     if (shell.getMinimized()) {
       shell.setMinimized(false);
     }
-    shell.forceActive();
+    WindowRaise.PLATFORM.raise(shell);
   }
 
   @Override

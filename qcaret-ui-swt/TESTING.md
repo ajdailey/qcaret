@@ -154,6 +154,7 @@ guards; the test methods hold the cases.
 | `Win32BrowserBehaviorTest` | `Win32BrowserBehavior.mnemonic`'s key rule, its reflected SWT members, and Alt+F in a `Browser` posting one menu request. The menu itself is not opened: a win32 menu loop would block the test |
 | `WindowPlacementTest` | `Gtk4WindowPlacement.afterOpen` maximizing; `Win32WindowPlacement.fit`, `pixels` (recovering 150 % rectangles from SWT's whole-point round trip), `restore` and `restack`; each platform's `openInPlace` |
 | `ActivationOrderTest` | Shells ordered by last activation, `raised` counting as later, never-activated last, disposed dropped |
+| `GtkX11RaiseTest` | The reflected SWT members on Linux, `WindowRaise.PLATFORM`, and on GTK 3 under X11 a later server time from each title rewrite, the title kept, and a raise activating a window behind another; under Xvfb, which has no window manager |
 | `Gtk3NativeNamesTest` | The reflected SWT members on Linux, `NativeNames.PLATFORM`, and on GTK 3 set names read back through `AtkNames` |
 | `LoadedToolkitTest` | GTK 3 or GTK 4 traits from the recorded GTK version, and the fallback reported only for `SWT_GTK4=1` with GTK 3 |
 | `AccessibleNameTest` | Described, grouped and renamed accessible names; `attach` and `attachKeepingRole` per platform |

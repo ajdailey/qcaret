@@ -392,8 +392,8 @@ list lacks, so OK does not drop it.
   (`WindowSet.Factory`) and a theme rebuild's new window open through it.
   Callers must place the shell before `setMaximized(true)`: on win32 a
   `setBounds` or `setSize` on the hidden maximized shell cancels the maximize.
-- `toFront` unminimizes the shell and calls `Shell.forceActive` for handed
-  files.
+- `toFront` unminimizes the shell and raises it through `WindowRaise`
+  ([Raise](#raise)).
 - Every unmaximized move and resize outside full screen records the normal
   bounds, which `windowBounds` returns for the quit to save.
 - `WindowDialogs.rememberSize` gives the resizable windows (`preferences`,
@@ -404,6 +404,21 @@ list lacks, so OK does not drop it.
   that changed when the window closes.
 - The window icon is the `qcaret-*.png` set at 16 to 256 px
   (`Icons.Variant.DARK`).
+
+## Raise
+
+`MainWindow.toFront` (handed files, the Window menu, quit prompts) calls
+`WindowRaise.PLATFORM.raise`, which `PlatformTraits.windowRaise` chooses on
+first use. `NativeRaise` calls `Shell.forceActive`. On GTK 3 under X11 SWT's
+`forceActive` sends `gdk_window_focus` with the time of QCaret's own last input,
+and a window manager with focus-stealing prevention (Marco, Metacity) refuses a
+request older than the user's last input elsewhere: a launch from a terminal
+handed its files over and left the window behind the terminal. `GtkX11Raise`
+focuses with a current X server time instead, read from the `PropertyNotify`
+of a title rewrite (`Shell.setText` with the same title, under
+`XSynchronize`, taken with `XCheckIfEvent`). A member that does not resolve or
+a call that fails logs one WARN, and later raises use `forceActive`.
+`GtkX11RaiseTest` fails when an SWT upgrade removes a reflected member.
 
 ## Always on Top
 

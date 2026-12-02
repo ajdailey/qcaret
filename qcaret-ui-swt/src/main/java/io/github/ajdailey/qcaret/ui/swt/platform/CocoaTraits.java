@@ -111,6 +111,11 @@ final class CocoaTraits implements PlatformTraits {
   }
 
   @Override
+  public WindowRaise windowRaise() {
+    return new NativeRaise();
+  }
+
+  @Override
   public WindowStacking stacking() {
     return new CocoaStacking();
   }

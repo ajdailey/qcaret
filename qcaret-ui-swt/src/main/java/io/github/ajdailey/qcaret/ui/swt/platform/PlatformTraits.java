@@ -205,6 +205,13 @@ public interface PlatformTraits {
   WindowStacking stacking();
 
   /**
+   * Creates the raise; GTK 3 reads {@link #GDK_BACKEND} here.
+   *
+   * @return the platform's {@link WindowRaise}
+   */
+  WindowRaise windowRaise();
+
+  /**
    * Returns how a main window is placed.
    *
    * @return the platform's {@link WindowPlacement}

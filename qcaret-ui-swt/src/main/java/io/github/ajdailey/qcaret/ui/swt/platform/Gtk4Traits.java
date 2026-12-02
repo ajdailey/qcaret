@@ -33,6 +33,11 @@ final class Gtk4Traits extends GtkTraits {
   }
 
   @Override
+  public WindowRaise windowRaise() {
+    return new NativeRaise();
+  }
+
+  @Override
   public WindowStacking stacking() {
     return new WindowManagerStacking();
   }
