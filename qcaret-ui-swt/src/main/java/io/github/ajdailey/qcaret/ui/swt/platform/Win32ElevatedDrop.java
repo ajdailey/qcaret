@@ -422,7 +422,7 @@ final class Win32ElevatedDrop implements ElevatedDrop {
     void install() throws ReflectiveOperationException {
       window = swt.handle().getLong(shell);
       callback = swt.newCallback().newInstance(this, "windowProc", 4);
-      long address = swt.os(swt.address(), callback);
+      long address = ((Number) swt.address().invoke(callback)).longValue();
       old = swt.os(swt.getProc(), window, GWLP_WNDPROC);
       swt.os(swt.setProc(), window, GWLP_WNDPROC, address);
       shell.setData(HOOK, this);
@@ -445,7 +445,10 @@ final class Win32ElevatedDrop implements ElevatedDrop {
       try {
         swt.os(swt.setProc(), window, GWLP_WNDPROC, old);
         swt.dispose().invoke(callback);
-      } catch (ReflectiveOperationException | IllegalArgumentException e) {
+      } catch (ReflectiveOperationException
+          | IllegalArgumentException
+          | IllegalStateException
+          | ClassCastException e) {
         failed(e);
       }
     }
@@ -456,19 +459,23 @@ final class Win32ElevatedDrop implements ElevatedDrop {
      */
     long windowProc(long hwnd, long msg, long wParam, long lParam) {
       if (msg == WM_DROPFILES) {
-        String[] names;
         try {
-          names = swt.names(wParam);
-        } catch (ReflectiveOperationException | IllegalArgumentException e) {
+          String[] names = swt.names(wParam);
+          receiver.dropped(names);
+        } catch (ReflectiveOperationException
+            | IllegalArgumentException
+            | IllegalStateException
+            | ClassCastException e) {
           failed(e);
-          return 0;
         }
-        receiver.dropped(names);
         return 0;
       }
       try {
         return swt.os(swt.callProc(), old, hwnd, (int) msg, wParam, lParam);
-      } catch (ReflectiveOperationException | IllegalArgumentException e) {
+      } catch (ReflectiveOperationException
+          | IllegalArgumentException
+          | IllegalStateException
+          | ClassCastException e) {
         failed(e);
         return 0;
       }
