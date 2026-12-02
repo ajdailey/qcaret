@@ -6,7 +6,7 @@ passes its files to the running instance over a loopback connection. The
 optional Browser Markdown preview uses the system web engine and loads no
 remote content. On macOS, `Ctrl` in this guide is `Cmd` and `Alt` is `Option`,
 unless a key is named for macOS; Help > Keyboard Shortcuts lists every key for
-your platform and Tools > Preferences, Keys changes them. Menus on Linux show
+your platform and Tools > Preferences, Shortcuts changes them. Menus on Linux show
 modifiers in GTK's order, `Shift+Ctrl+T` for `Ctrl+Shift+T`.
 
 - [Installing](#installing)
@@ -754,7 +754,7 @@ a menu key such as `Ctrl+S` included, and on macOS `Cmd+Q`, `Cmd+H` and
 `Cmd+,` too. A key needs `Ctrl`, `Alt` or `Cmd`; off macOS it
 cannot hold both `Ctrl` and `Alt`, which Windows sends for AltGr; and no command
 or other macro may hold it. A macro's key works anywhere in the window. Help >
-Keyboard Shortcuts and Tools > Preferences, Keys list it; Manage Macros changes
+Keyboard Shortcuts and Tools > Preferences, Shortcuts list it; Manage Macros changes
 it.
 
 ![Manage Macros with a readable macro selected and an unreadable file](images/guide/manage-macros.png)
@@ -1317,7 +1317,7 @@ at a time.
 On macOS the Window menu starts with Minimize (`Cmd+M`) and Zoom, which
 switches the window between its size and filling the screen. Elsewhere the
 title bar has both and the Window menu leaves them out; the command palette and
-Tools > Preferences, Keys still list them, and they act on the window in front.
+Tools > Preferences, Shortcuts still list them, and they act on the window in front.
 While a tool window such as Preferences, Statistics or a comparison is in front,
 the menu bar keeps the main menus, and their commands act on the window that
 opened it; Close (`Cmd+W`), Minimize and Zoom act on the tool window, and
@@ -1416,7 +1416,7 @@ so the keys repeat.
 | Files | Seconds between file checks, reload without asking, recovery interval and keep time, quit without asking, restore the session at start, close the window with its last tab, show the last used tab after a close |
 | Search and Workspace | Longest line searched, days a replace run's backups are kept, excluded directories, default workspace folder, Clear History |
 | Appearance | Theme, editor font size, editor font, Markdown preview renderer, Sync Scrolling, the mode Markdown files open in |
-| Keys | Every command's keys, with a filter: Clear, Add, Remove, Default Keys, Restore All Defaults; each saved macro's key, which Manage Macros sets |
+| Shortcuts | Every command's keys, with a filter: Clear, Add, Remove, Default Keys, Restore All Defaults; each saved macro's key, which Manage Macros sets |
 
 Restore Defaults fills every tab with the default values; nothing changes until
 OK or Apply. A theme chosen from View > Theme while the dialog is open shows in

@@ -44,7 +44,7 @@ import org.eclipse.swt.widgets.Text;
  * the {@link PreferencesInput}; a refused field shows its message above the buttons, selects its
  * tab and keeps the dialog open. Restore Defaults fills every tab and changes nothing until OK or
  * Apply. Clear History asks, then clears the saved search histories and HyperSearch's last run at
- * once, whatever OK, Apply or Cancel do afterwards. The Keys tab edits overrides on top of the
+ * once, whatever OK, Apply or Cancel do afterwards. The Shortcuts tab edits overrides on top of the
  * default keymap: the key field records one stroke, a menu key included ({@link KeyCapture}), Add
  * refuses a stroke that types or that another command holds, Default Keys returns the selected
  * command to its defaults and Restore All Defaults drops every override. The theme files in Editor
@@ -114,7 +114,7 @@ final class PreferencesDialog {
     files(tab(UiText.PREFERENCES_TAB_FILES));
     search(tab(UiText.PREFERENCES_TAB_SEARCH));
     appearance(tab(UiText.PREFERENCES_TAB_APPEARANCE));
-    keys(tab(UiText.PREFERENCES_TAB_KEYS));
+    shortcuts(tab(UiText.PREFERENCES_TAB_SHORTCUTS));
     message = new Label(shell, SWT.WRAP);
     message.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
     Composite buttons = Dialogs.buttonRow(shell, 1);
@@ -322,7 +322,7 @@ final class PreferencesDialog {
     selectChoice(combo, keep);
   }
 
-  private void keys(Composite page) {
+  private void shortcuts(Composite page) {
     page.setLayout(new GridLayout(1, false));
     filter = new Text(page, SWT.SEARCH | SWT.ICON_CANCEL | SWT.BORDER);
     filter.setMessage(UiText.SHORTCUTS_FILTER.text());
@@ -688,7 +688,7 @@ final class PreferencesDialog {
 
   /**
    * Opens the dialog at another one's bounds and stacking place ({@link
-   * WindowPlacement#openInPlace}) with its fields, Keys filter, selected tab and message, to
+   * WindowPlacement#openInPlace}) with its fields, Shortcuts filter, selected tab and message, to
    * replace it; the caller disposes the other one.
    *
    * @param old the open dialog this one replaces

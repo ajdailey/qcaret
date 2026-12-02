@@ -167,7 +167,7 @@ along the last pixel column of each column and one pixel above each shown item's
 top (`TableItem.getBounds`). Rules below the last item step by the last two
 items' pitch: a multiple of `getItemHeight` drifts at a fractional zoom (a 29 px
 row at 150 % is no whole number of points) and crosses the text within a dozen
-rows. Elsewhere the native lines show. The Keys page and Keyboard Shortcuts show
+rows. Elsewhere the native lines show. The Shortcuts page and Keyboard Shortcuts show
 grid lines.
 
 SWT draws the header dividers of a table with header colors in `COLOR_3DFACE`

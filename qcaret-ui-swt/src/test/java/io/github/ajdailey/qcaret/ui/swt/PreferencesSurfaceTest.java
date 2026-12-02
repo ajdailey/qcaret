@@ -57,9 +57,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The Preferences dialog on a real window: validation, Apply, Cancel and Restore Defaults, the Keys
- * tab, a theme switch while it shows, its remembered size. With {@code -Dqcaret.screenshots=<dir>},
- * each group as a PNG.
+ * The Preferences dialog on a real window: validation, Apply, Cancel and Restore Defaults, the
+ * Shortcuts tab, a theme switch while it shows, its remembered size. With {@code
+ * -Dqcaret.screenshots=<dir>}, each group as a PNG.
  */
 @Tag("swt")
 class PreferencesSurfaceTest {

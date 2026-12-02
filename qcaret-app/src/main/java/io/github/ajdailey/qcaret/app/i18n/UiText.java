@@ -374,7 +374,7 @@ public enum UiText {
   /** Preferences group. */
   PREFERENCES_TAB_APPEARANCE,
   /** Preferences group. */
-  PREFERENCES_TAB_KEYS,
+  PREFERENCES_TAB_SHORTCUTS,
   /** Preferences field. */
   PREFERENCES_COMPLETION_CHARS,
   /** Preferences field. */
@@ -557,9 +557,9 @@ public enum UiText {
   BUTTON_REMOVE_KEY,
   /** Button. */
   BUTTON_RESET_KEY,
-  /** Keys tab button: drops every key override. */
+  /** Shortcuts tab button: drops every key override. */
   BUTTON_RESET_ALL_KEYS,
-  /** Keys tab button: empties the key field. */
+  /** Shortcuts tab button: empties the key field. */
   BUTTON_CLEAR_KEY,
   /** Command label. */
   COMMAND_KEYBOARD_SHORTCUTS,

@@ -191,7 +191,7 @@ Backspace, Delete and Esc, which have no menu. On macOS About, Exit and
 Preferences sit in the application menu (`MenuTable.APP_MENU_COMMANDS`) and are
 left out of Help, File and Tools. Outside macOS the title bar supplies Minimize
 and Zoom (`MenuTable.TITLE_BAR_COMMANDS`), which are left out of Window; the
-command palette and the Keys tab list both on every platform. Minimize runs
+command palette and the Shortcuts tab list both on every platform. Minimize runs
 `MainView.minimize`, Zoom `MainView.zoom`; both act on the active window, a
 tool window included.
 
@@ -325,7 +325,7 @@ sort by score, then enabled before disabled, then menu order, so a disabled
 command with a strictly better score still ranks first. Choosing an enabled row
 runs the command.
 
-The palette, Keyboard Shortcuts and the Preferences Keys tab show
+The palette, Keyboard Shortcuts and the Preferences Shortcuts tab show
 `CommandId.qualifiedTitle`: the cascade title, a colon and the item title
 (`SHA-256: Generate`), or the item title alone when it starts with the cascade
 title as a whole word (`Split Horizontally`).

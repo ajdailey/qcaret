@@ -258,7 +258,9 @@ class KeyCaptureSurfaceTest {
     return window.preferencesDialog();
   }
 
-  /** Shows the Keys tab and focuses its key field; skips where the desktop refuses activation. */
+  /**
+   * Shows the Shortcuts tab and focuses its key field; skips where the desktop refuses activation.
+   */
   private Text focusKeyField(PreferencesDialog dialog) {
     final Text field = keyField(dialog.shell());
     assertNotNull(field, "the key field");
@@ -312,7 +314,7 @@ class KeyCaptureSurfaceTest {
     return false;
   }
 
-  /** Returns the first editable text field, the Keys tab's filter. */
+  /** Returns the first editable text field, the Shortcuts tab's filter. */
   private static Text editable(Composite parent) {
     for (Control child : parent.getChildren()) {
       if (child instanceof Text text && (text.getStyle() & SWT.READ_ONLY) == 0) {

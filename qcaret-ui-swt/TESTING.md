@@ -228,7 +228,7 @@ guards; the test methods hold the cases.
 | `AboutFitTest` | About fitting its content after a live switch each way. Regression: About opened after System to Dark on GTK too small |
 | `GoToSymbolSurfaceTest` | Go to Symbol's field, rows and Enter |
 | `CompareSurfaceTest` | The change prompt, Compare navigation and scroll following, dark recolor, Reload |
-| `PreferencesSurfaceTest` | Field validation, Restore Defaults, the Keys tab's checks, distinct mnemonics per page, Clear History and its failure, the size remembered, pages under 1024 px, the View tab and the default workspace field. Regression: Alt+A toggled Auto-close instead of Apply |
+| `PreferencesSurfaceTest` | Field validation, Restore Defaults, the Shortcuts tab's checks, distinct mnemonics per page, Clear History and its failure, the size remembered, pages under 1024 px, the View tab and the default workspace field. Regression: Alt+A toggled Auto-close instead of Apply |
 | `KeyCaptureSurfaceTest` | No menu accelerator firing while the Preferences key field has focus, restored after. Regression: on macOS the menu bar took Cmd+S and File > Save ran |
 | `WheelZoomTest` | The wheel scrolling plain and zooming with `SWT.MOD1`; Reset Zoom |
 | `ViewDefaultsSurfaceTest` | `ui.workspaceBrowser`, `ui.wordWrap` and `ui.lineNumbers` applied at attach with the View menu checks to match |

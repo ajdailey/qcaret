@@ -223,7 +223,7 @@ to the first or the last.
   (`CommandId.ZOOM_WINDOW`, no key), then a separator; SWT adds neither to an
   application-defined Window menu. Elsewhere `MenuBehavior.systemCommands`
   returns both (`MenuTable.TITLE_BAR_COMMANDS`), so the menu leaves them to the
-  title bar; the command palette and the Keys tab list both on every platform.
+  title bar; the command palette and the Shortcuts tab list both on every platform.
   `MINIMIZE` runs `MainView.minimize` and is enabled while
   `MainView.minimizeSupported` holds; `ZOOM_WINDOW` runs `MainView.zoom`
   (toggles `Shell.setMaximized`) and is always enabled. `MainWindow` applies

@@ -205,7 +205,7 @@ a scroll bar keeps the side of its creation until the rebuild.
   the native `TabFolder` by the side it was created on. On a later UI turn a
   new Preferences opens at the old bounds and stacking place, active only when
   the old one is (`WindowPlacement.openInPlace`), with the old one's fields,
-  applied or not, Keys filter, tab and message, and the old one is disposed.
+  applied or not, Shortcuts filter, tab and message, and the old one is disposed.
   The replacement waits, checked every 250 ms, while a native dialog
   (`NativeDialogs`) or a child shell such as Clear History runs over it. Every
   other dialog is recolored in place (`restyle`), keeping its content: each

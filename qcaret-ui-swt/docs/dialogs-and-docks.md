@@ -85,7 +85,7 @@ clipboard as `Keymap.reference(filter)` writes them. A second request brings
 the open window forward. It opens at least 560 px wide and as wide as its
 packed columns need, within the screen (`TableFit.dialogWidth`), unless a size
 is remembered. A cut-off cell shows its full text as the tool tip
-(`TableFit.cellTips`). Its table and the Preferences Keys table take their grid
+(`TableFit.cellTips`). Its table and the Preferences Shortcuts table take their grid
 lines from `Dialogs.gridLines`, dark in a dark win32 dialog ([Dialog
 colors](win32-dark.md#dialog-colors)).
 
@@ -118,7 +118,7 @@ place ([live switch](theme-and-icons.md#live-switch)).
   `ClearHistoryDialog`, then clears the saved histories, HyperSearch's last run
   and the session's retained searches at once; Cancel on the dialog does not
   restore them.
-- The Keys tab lists every command, then each saved macro under Macros; the key
+- The Shortcuts tab lists every command, then each saved macro under Macros; the key
   field records one stroke and Clear empties it. The key field and each
   `KeyField` take every key stroke while focused (`KeyCapture`): every item of
   the display's menu bars and of `MenuBehavior.applicationMenuItems` holds no
