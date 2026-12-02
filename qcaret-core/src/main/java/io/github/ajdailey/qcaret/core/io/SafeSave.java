@@ -9,7 +9,6 @@ import java.nio.channels.FileChannel;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystemException;
-import java.nio.file.FileSystemLoopException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -54,7 +53,6 @@ public final class SafeSave {
   static final int MOVE_ATTEMPTS = 5;
 
   private static final long MOVE_RETRY_MILLIS = 100;
-  private static final int MAX_LINKS = 40;
   private static final Set<PosixFilePermission> OWNER_ONLY =
       Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
   private static final SecureRandom RANDOM = new SecureRandom();
@@ -87,7 +85,7 @@ public final class SafeSave {
     if (baseline != null && current != null && !baseline.equals(current)) {
       throw new ExternalModificationException(String.valueOf(target.getFileName()), current);
     }
-    Path real = current != null ? target.toRealPath() : linkEnd(target);
+    Path real = current != null ? target.toRealPath() : AtomicFiles.linkEnd(target);
     if (current != null) {
       SafePaths.checkNotHeld(real);
       if (!Files.isWritable(real)) {
@@ -173,18 +171,6 @@ public final class SafeSave {
       return null;
     }
     return acl;
-  }
-
-  /** Returns where a missing target's links end, itself when it is not a link. */
-  private static Path linkEnd(Path target) throws IOException {
-    Path end = target.toAbsolutePath();
-    for (int links = 0; Files.isSymbolicLink(end); links++) {
-      if (links == MAX_LINKS) {
-        throw new FileSystemLoopException(target.toString());
-      }
-      end = end.resolveSibling(Files.readSymbolicLink(end));
-    }
-    return end;
   }
 
   private static void createTemp(Path temp, boolean replacing) throws IOException {

@@ -21,7 +21,7 @@ A package uses only lower layers (`ArchitectureTest.coreLayers` in
 | `core.util` | 1 | `Checks`, `Streams`; depends on no other QCaret package | [Files and encodings](docs/files-and-encodings.md#utilities) |
 | `core.util.os` | 1 | `OsTraits` and one class per operating system, `EnvPaths`, `RunnableTypes` | [Files and encodings](docs/files-and-encodings.md#operating-system) |
 | `core.concurrent` | 2 | `Workers`, `CpuSteps`, `CancellationToken`, `WorkerThread`, `MemoryBudget` | [Threads and memory](docs/threads-and-memory.md) |
-| `core.io` | 3 | `SafePaths`, `AtomicFiles`, `SafeSave`, `ProcessLock`, `FileStamp`, `FileBaseline`, `Digests`, `BinaryDetector`, `HiddenFiles`; checksums: `ChecksumAlgorithm`, `Checksums`, `ChecksumList`, `ChecksumCheck` | [Files and encodings](docs/files-and-encodings.md) |
+| `core.io` | 3 | `SafePaths`, `AtomicFiles`, `SafeSave`, `PropertiesFiles`, `ProcessLock`, `FileStamp`, `FileBaseline`, `Digests`, `BinaryDetector`, `HiddenFiles`; checksums: `ChecksumAlgorithm`, `Checksums`, `ChecksumList`, `ChecksumCheck` | [Files and encodings](docs/files-and-encodings.md) |
 | `core.text` | 4 | `TextEncoding`, `EncodingDetector`, `LineEnding`, `LineEndingStats`, `LogText`, `BoundedChars`; `EditorConfig`, `EditorConfigFile`, `EditorConfigGlob`, `Modelines`, `Modeline`, `FileSettings`; `PathAtCaret` | [Files and encodings](docs/files-and-encodings.md#encodings), [Documents](docs/documents.md#path-at-the-caret) |
 | `core.buffer` | 5 | `RopeStorage`, `TextSnapshot`, `TextCursor`, `LineView` | [Documents](docs/documents.md#text-storage) |
 | `core.document` | 6 | `Document`, `EditBatch`, `DocumentChange`, undo, selections, anchors, `DocumentFiles`, `TextModelines` | [Documents](docs/documents.md#document-model) |

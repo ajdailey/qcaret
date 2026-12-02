@@ -8,6 +8,7 @@ import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystemException;
+import java.nio.file.FileSystemLoopException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -31,10 +32,18 @@ import java.util.Set;
  * {@code java.io.tmpdir}. Where POSIX permissions do not exist (Windows) the move is tried for up
  * to a quarter of a second: a target open elsewhere without delete sharing, or being replaced by
  * another writer, refuses the move for that moment.
+ *
+ * <p>{@link #write} resolves a target that is a symbolic link first, dangling or not, as {@link
+ * SafeSave} does: the link stays a link, the temporary file goes in the directory of the file it
+ * names, and that file is replaced. {@link #writeOwnerOnly} replaces the link itself, so a secret
+ * is never written where a link points.
  */
 public final class AtomicFiles {
   private static final Set<PosixFilePermission> OWNER_FILE =
       PosixFilePermissions.fromString("rw-------");
+
+  /** Most symbolic links {@link #linkEnd} follows. */
+  private static final int MAX_LINKS = 40;
 
   /** Bytes read from a stream at a time. */
   private static final int COPY_BUFFER = 64 * 1024;
@@ -193,8 +202,28 @@ public final class AtomicFiles {
     return Files.createTempFile(dir, ".qcaret-", ".tmp");
   }
 
-  private static void write(Path file, byte[] content, InputStream source, boolean restrict)
+  /**
+   * Returns where a path's symbolic links end, the absolute path when it is not a link.
+   *
+   * @param target the path
+   * @return the path the last link names
+   * @throws IOException when a link cannot be read; {@link FileSystemLoopException} past {@value
+   *     #MAX_LINKS} links
+   */
+  static Path linkEnd(Path target) throws IOException {
+    Path end = target.toAbsolutePath();
+    for (int links = 0; Files.isSymbolicLink(end); links++) {
+      if (links == MAX_LINKS) {
+        throw new FileSystemLoopException(target.toString());
+      }
+      end = end.resolveSibling(Files.readSymbolicLink(end));
+    }
+    return end;
+  }
+
+  private static void write(Path target, byte[] content, InputStream source, boolean restrict)
       throws IOException {
+    Path file = restrict ? target : linkEnd(target);
     Path dir = parent(file);
     if (!restrict || !aclOnly(dir)) {
       write(dir, file, content, source, restrict);

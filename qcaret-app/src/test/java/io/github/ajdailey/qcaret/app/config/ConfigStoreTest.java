@@ -582,6 +582,51 @@ class ConfigStoreTest {
         "each copy keeps the setting");
   }
 
+  /**
+   * A file saved by a text editor as UTF-8, with or without a BOM, reads as UTF-8 and keeps its
+   * text through a save; a byte that is not UTF-8 makes the whole file ISO-8859-1.
+   */
+  @Test
+  void aUtf8FileReadsAsUtf8AndOtherBytesAsIso88591() throws IOException {
+    String path = "/home/mock/文档/été";
+    byte[] line = ("search.history.text.0=" + path + "\n").getBytes(StandardCharsets.UTF_8);
+    Files.write(conf(), line);
+    ConfigStore store = store(temp);
+    Preferences loaded = store.load();
+    assertEquals(List.of(path), loaded.state().texts());
+    assertTrue(store.save(loaded, loaded.withTheme(ThemeMode.DARK)));
+    assertEquals(List.of(path), store(temp).load().state().texts());
+
+    byte[] bom = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
+    byte[] withBom = new byte[bom.length + line.length];
+    System.arraycopy(bom, 0, withBom, 0, bom.length);
+    System.arraycopy(line, 0, withBom, bom.length, line.length);
+    Files.write(conf(), withBom);
+    assertEquals(List.of(path), store(temp).load().state().texts());
+
+    Files.write(conf(), "search.history.text.0=café\n".getBytes(StandardCharsets.ISO_8859_1));
+    assertEquals(List.of("café"), store(temp).load().state().texts());
+  }
+
+  /** A linked {@code qcaret.conf}, as in a dotfiles repository, stays a link through a save. */
+  @Test
+  void aSaveWritesThroughALinkedFile() throws IOException {
+    Path dotfiles = Files.createDirectory(temp.resolve("dotfiles"));
+    Path target = dotfiles.resolve("qcaret.conf");
+    Files.writeString(target, "version=1\n", StandardCharsets.US_ASCII);
+    try {
+      Files.createSymbolicLink(conf(), target);
+    } catch (IOException | UnsupportedOperationException e) {
+      assumeTrue(false, "no symbolic links: " + e);
+    }
+    ConfigStore store = store(temp);
+    Preferences loaded = store.load();
+    assertTrue(store.save(loaded, loaded.withTheme(ThemeMode.DARK)));
+    assertTrue(Files.isSymbolicLink(conf()));
+    assertEquals(ThemeMode.DARK, store(temp).load().theme());
+    assertTrue(Files.readString(target, StandardCharsets.US_ASCII).contains("ui.theme=dark\n"));
+  }
+
   @Test
   void invalidValuesFallBackOneByOne() throws IOException {
     Files.writeString(

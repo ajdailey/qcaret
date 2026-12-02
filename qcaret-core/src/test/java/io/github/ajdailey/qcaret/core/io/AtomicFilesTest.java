@@ -2,7 +2,10 @@ package io.github.ajdailey.qcaret.core.io;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -33,8 +36,12 @@ class AtomicFilesTest {
   @TempDir Path temp;
 
   private List<String> names() throws IOException {
+    return names(temp);
+  }
+
+  private static List<String> names(Path dir) throws IOException {
     List<String> names = new ArrayList<String>();
-    try (DirectoryStream<Path> entries = Files.newDirectoryStream(temp)) {
+    try (DirectoryStream<Path> entries = Files.newDirectoryStream(dir)) {
       for (Path entry : entries) {
         names.add(entry.getFileName().toString());
       }
@@ -217,5 +224,56 @@ class AtomicFilesTest {
         });
     assertEquals("page", Files.readString(file, StandardCharsets.US_ASCII));
     assertEquals(List.of("guide.html"), names());
+  }
+
+  private Path link(String name, Path to) throws IOException {
+    Path link = temp.resolve(name);
+    try {
+      Files.createSymbolicLink(link, to);
+    } catch (IOException | UnsupportedOperationException e) {
+      assumeTrue(false, "no symbolic links: " + e);
+    }
+    return link;
+  }
+
+  /**
+   * The temporary file goes beside the file the link names, so the link's directory stays clean.
+   */
+  @Test
+  void aWriteThroughALinkReplacesTheFileItNamesAndKeepsTheLink() throws IOException {
+    Path dir = Files.createDirectory(temp.resolve("dotfiles"));
+    Path target = dir.resolve("qcaret.conf");
+    Files.writeString(target, "old", StandardCharsets.US_ASCII);
+    Path link = link("qcaret.conf", Path.of("dotfiles", "qcaret.conf"));
+    AtomicFiles.write(link, "new".getBytes(StandardCharsets.US_ASCII));
+    assertTrue(Files.isSymbolicLink(link));
+    assertEquals("new", Files.readString(target, StandardCharsets.US_ASCII));
+    assertEquals(List.of("dotfiles", "qcaret.conf"), sorted(names()));
+    assertEquals(List.of("qcaret.conf"), names(dir));
+  }
+
+  @Test
+  void aWriteThroughADanglingLinkCreatesTheFileItNames() throws IOException {
+    Path dir = Files.createDirectory(temp.resolve("dotfiles"));
+    Path link = link("qcaret.conf", dir.resolve("qcaret.conf"));
+    AtomicFiles.write(link, "new".getBytes(StandardCharsets.US_ASCII));
+    assertTrue(Files.isSymbolicLink(link));
+    assertEquals("new", Files.readString(dir.resolve("qcaret.conf"), StandardCharsets.US_ASCII));
+  }
+
+  @Test
+  void aSecretReplacesTheLinkAndLeavesTheFileItNamed() throws IOException {
+    Path target = temp.resolve("elsewhere");
+    Files.writeString(target, "old", StandardCharsets.US_ASCII);
+    Path link = link("instance.endpoint", target);
+    AtomicFiles.writeOwnerOnly(link, "secret".getBytes(StandardCharsets.US_ASCII));
+    assertFalse(Files.isSymbolicLink(link));
+    assertEquals("secret", Files.readString(link, StandardCharsets.US_ASCII));
+    assertEquals("old", Files.readString(target, StandardCharsets.US_ASCII));
+  }
+
+  private static List<String> sorted(List<String> names) {
+    names.sort(null);
+    return names;
   }
 }

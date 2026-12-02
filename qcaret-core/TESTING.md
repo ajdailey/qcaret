@@ -72,7 +72,7 @@ read-only file skip where the user writes read-only files.
 | `ForegroundRightsTest` | Each system's `ForegroundRights` class; on Windows, user32 `AllowSetForegroundWindow` linking |
 | `WindowsDeviceNamesTest` | The Windows device and UNC share forms on every OS |
 | `RunnableTypesTest` | The `WINDOWS` and `MAC` extensions, `PATHEXT` entries |
-| `AtomicFilesTest` | Write, replace and the move retry; on Windows, `writeOwnerOnly` and `privateDirectory` leaving one ACL entry for the user and the user as owner |
+| `AtomicFilesTest` | Write, replace and the move retry; a write through a link, dangling or not, keeping the link, and a secret replacing it; on Windows, `writeOwnerOnly` and `privateDirectory` leaving one ACL entry for the user and the user as owner |
 | `LogTextTest`, `UtilTest`, `TestkitTest` | The other classes |
 
 ### Editing commands

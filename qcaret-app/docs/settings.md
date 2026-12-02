@@ -74,8 +74,11 @@ thread, apart from the first load before the Display:
 
 `merge(base, theirs, mine)` applies the keys that differ from `base` to
 `theirs` over `mine`, except keys `mine` also changed. The file is Java
-properties, ISO-8859-1, sorted keys, no date comment, `version=1`. Lists use
-indexed keys read from 0 until the first gap.
+properties, sorted keys, no date comment, `version=1`, written as ASCII with
+Unicode escapes. `PropertiesFiles` reads it as UTF-8 after dropping one
+leading BOM, or as ISO-8859-1 when a strict UTF-8 decoder reports a malformed
+sequence, so a file an editor saved in either encoding keeps its non-ASCII
+text. Lists use indexed keys read from 0 until the first gap.
 
 | Condition | Behavior |
 |---|---|
@@ -88,7 +91,8 @@ indexed keys read from 0 until the first gap.
 | Malformed since the last load | As above: the save keeps it as `qcaret.conf.invalid` |
 | Per-user directory missing | Created owner-only by the first save |
 
-Writes go through `AtomicFiles`. Only file names and keys are logged, never
+Writes go through `AtomicFiles`, so a `qcaret.conf` that is a symbolic link
+stays one and the file it names is replaced. Only file names and keys are logged, never
 values. No file lock is held: two processes saving within one read and write
 can lose one of the two.
 

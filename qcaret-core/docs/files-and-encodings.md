@@ -51,6 +51,11 @@ directory (POSIX `rw-------`), then moves it over the target with
 `ATOMIC_MOVE`; on failure the target is unchanged and the temporary file
 deleted. Nothing goes to `java.io.tmpdir`.
 
+- `write` resolves a target that is a symbolic link first, dangling or not,
+  as a save does: the temporary file goes in the directory of the file the
+  link names, that file is replaced and the link stays a link.
+  `writeOwnerOnly` replaces the link itself, so a secret is never written where
+  a link points.
 - `write(Path, InputStream)` streams the content through a 64 KiB buffer.
 - `writeOwnerOnly`, for a secret, where there are ACLs but no POSIX
   permissions (Windows), creates the temporary file in a new `.qcaret-`

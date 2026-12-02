@@ -1,10 +1,10 @@
 package io.github.ajdailey.qcaret.app.config;
 
 import io.github.ajdailey.qcaret.core.io.AtomicFiles;
+import io.github.ajdailey.qcaret.core.io.PropertiesFiles;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.core.util.Streams;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -25,16 +25,19 @@ import org.slf4j.LoggerFactory;
  * so they run off the UI thread; a lock serializes them. Thread-safe.
  *
  * <p>The file is Java properties with {@code version=1}; a file without {@code version} is read as
- * version 1, so an empty portable marker is valid. A file that cannot be read, is over {@link
- * #MAX_BYTES}, does not parse or has another version is malformed: defaults apply, one WARN names
- * it, and the first save copies it to {@code qcaret.conf.invalid} before replacing it. A value that
- * does not parse falls back to its default. A read-only settings directory disables saving with one
- * WARN. Only file names and keys are logged, never values.
+ * version 1, so an empty portable marker is valid. It is read through {@link PropertiesFiles}, as
+ * UTF-8 or, when it holds a malformed UTF-8 sequence, ISO-8859-1, and written as ASCII with Unicode
+ * escapes. A file that cannot be read, is over {@link #MAX_BYTES}, does not parse or has another
+ * version is malformed: defaults apply, one WARN names it, and the first save copies it to {@code
+ * qcaret.conf.invalid} before replacing it. A value that does not parse falls back to its default.
+ * A read-only settings directory disables saving with one WARN. Only file names and keys are
+ * logged, never values.
  *
  * <p>{@link #save} re-reads the file and writes only the keys that differ between the two settings
  * it is given, so another process's newer values and keys this version does not know stay. A
- * missing or malformed file gets every key. Saves write atomically ({@link AtomicFiles}). Two
- * processes saving within the same read and write can still lose one write: no file lock is held.
+ * missing or malformed file gets every key. Saves write atomically ({@link AtomicFiles}), through a
+ * symbolic link to the file it names. Two processes saving within the same read and write can still
+ * lose one write: no file lock is held.
  *
  * <p>The path keys ({@code search.history.directory.N}, {@code workspace.favorite.N}, {@code
  * workspace.default}) pass through {@link InstallPaths}: a load resolves a relative value, a save
@@ -341,9 +344,9 @@ public final class ConfigStore {
 
   /** Returns the properties, or null when the bytes do not parse or name another version. */
   private static Properties parse(byte[] bytes) {
-    Properties properties = new Properties();
+    Properties properties;
     try {
-      properties.load(new ByteArrayInputStream(bytes));
+      properties = PropertiesFiles.parse(bytes);
     } catch (IllegalArgumentException | IOException e) {
       return null;
     }
@@ -354,18 +357,18 @@ public final class ConfigStore {
     return properties;
   }
 
-  /** Returns the file content: sorted keys, ISO-8859-1 with escapes, no date comment. */
+  /** Returns the file content: sorted keys, ASCII with Unicode escapes, no date comment. */
   private static byte[] format(Properties properties) throws IOException {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     properties.store(out, null);
-    String text = out.toString(StandardCharsets.ISO_8859_1);
+    String text = out.toString(StandardCharsets.US_ASCII);
     StringBuilder kept = new StringBuilder();
     for (String line : text.split("\\R")) {
       if (!line.startsWith("#")) {
         kept.append(line).append('\n');
       }
     }
-    return kept.toString().getBytes(StandardCharsets.ISO_8859_1);
+    return kept.toString().getBytes(StandardCharsets.US_ASCII);
   }
 
   private void malformed(Path file) {
