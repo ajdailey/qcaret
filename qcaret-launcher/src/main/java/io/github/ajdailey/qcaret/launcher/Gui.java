@@ -63,20 +63,22 @@ import org.slf4j.LoggerFactory;
  * the files the system hands it as open-document events before the first window ({@link
  * LaunchDocuments}) and runs as a start with those files, owning the session as it would without
  * them. The session file is read before the Display, like the settings. A start that would restore
- * first takes {@link SessionLock} and holds it until {@link #run} returns, after the last session
- * save; when another instance holds it, and for a launch whose handoff failed while a primary runs,
- * the start reads Recent Files from the file, and restores and saves no session. A lock file that
- * cannot be created or locked leaves the start restoring, with a WARN. At {@code -d 2} and above an
- * {@link EventLoopWatchdog} logs UI-thread stalls. A JVM shutdown hook ({@link ShutdownHook}) runs
- * the quit when the process is ended without it. On the primary instance with the debug log file
- * attached, other processes' old log files are deleted on a lifecycle worker ({@link
- * FileLog#prune}). A primary's {@link InstanceServer} accepts handoffs from the start of {@link
- * #run} and, once the first window is open and the session started, delivers handed launches to
- * {@link WindowSet#openHandoff}; quit closes it before the workers, and so does a run that ends
- * before the first window. {@link UiFailures} handles a failure of a UI-thread task; its quit
- * writes the {@link ErrorExitMarker}, which the next start reads before the Display ({@link
- * ErrorExitStart}). The loop ends when every main window is disposed or that quit threw, then the
- * Display is disposed and {@link #run} returns.
+ * first takes {@link SessionLock}. The first quit listener releases it, once the quit has written
+ * the session and closed the recovery files, so a launch during the quit takes it; {@link #run}
+ * releases it on any other end. A quit canceled at a prompt keeps it. When another instance holds
+ * it, and for a launch whose handoff failed while a primary runs, the start reads Recent Files from
+ * the file, and restores and saves no session. A lock file that cannot be created or locked leaves
+ * the start restoring, with a WARN. At {@code -d 2} and above an {@link EventLoopWatchdog} logs
+ * UI-thread stalls. A JVM shutdown hook ({@link ShutdownHook}) runs the quit when the process is
+ * ended without it. On the primary instance with the debug log file attached, other processes' old
+ * log files are deleted on a lifecycle worker ({@link FileLog#prune}). A primary's {@link
+ * InstanceServer} accepts handoffs from the start of {@link #run} and, once the first window is
+ * open and the session started, delivers handed launches to {@link WindowSet#openHandoff}; quit
+ * closes it before the workers, and so does a run that ends before the first window. {@link
+ * UiFailures} handles a failure of a UI-thread task; its quit writes the {@link ErrorExitMarker},
+ * which the next start reads before the Display ({@link ErrorExitStart}). The loop ends when every
+ * main window is disposed or that quit threw, then the Display is disposed and {@link #run}
+ * returns.
  */
 final class Gui {
   private static final Logger LOG = LoggerFactory.getLogger(Gui.class);
@@ -307,6 +309,7 @@ final class Gui {
             MemoryBudget.fromRuntime(),
             Keymap.defaults(PlatformTraits.PLATFORM.macKeys(), PlatformTraits.PLATFORM.linuxKeys()),
             remember);
+    set.addQuitListener(this::releaseSession);
     set.theme().setColors(colors);
     set.setLogging(LogConfigurator.RECENT, logFiles);
     final UiFailures failures = new UiFailures(System::nanoTime, set::quit, marker);

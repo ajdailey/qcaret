@@ -126,8 +126,10 @@ process end during a prompt captures the live windows.
 ### Session lock
 
 Only the holder of `SessionLock` (`qcaret_session.lock`, a `ProcessLock`)
-writes `qcaret_session.conf`. `Gui` takes it before a start that would restore
-and holds it until `run` returns, after the quit's last save. A start that
+writes `qcaret_session.conf`. `Gui` takes it before a start that would restore.
+Its first quit listener releases it once the quit has written the session and
+finished recovery, so a launch during the quit takes it at once; `run`
+releases it on any other end. A quit canceled at a prompt keeps it. A start that
 finds it still held after 1 s (`SessionLock.WAIT`) runs as `BESIDE` does: Recent Files only, no restore, no
 save, no window placement, one INFO line. This covers every launch that runs
 alone (`Handoff.ALONE`) while another instance owns the session. A lock file

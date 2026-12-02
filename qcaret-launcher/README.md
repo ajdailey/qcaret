@@ -138,8 +138,10 @@ window is open, so a caller reading them through a pipe reaches the end;
    `session.restore` off and no `--session`, the owning start opens none of
    the saved windows
    ([session restore preference](../qcaret-app/docs/sessions-and-recovery.md#session-restore-preference)).
-   `run` releases the lock after the Display is disposed, so the quit's last
-   save comes first.
+   The first quit listener releases the lock once the quit has written the
+   session and finished recovery, so a launch during the quit takes it at once
+   and restores the session; `run` releases it on any other end. A quit
+   canceled at a prompt keeps it.
 3. `Display.setAppName("QCaret")`, then the Display. A start that names
    nothing takes the files of the open-document events
    (`LaunchDocuments.collect`).
@@ -177,8 +179,9 @@ A window close and Exit record the placement unless the run was given `-m` or a
 On the primary, `InstanceServer` holds handed launches until the first window
 is open and the command-line files are on their way; then `deliverTo` releases
 them in arrival order to `WindowSet.openHandoff` on the UI thread. The receiver
-answers `ERR` once quit has begun. Quit closes the server after the session is
-written, so a new primary reads the final file, and before the workers. `Gui`
+answers `ERR` once quit has begun. After the session is written and before the
+workers, quit releases `SessionLock` and then closes the server, so a new
+primary reads the final file and restores it. `Gui`
 also closes it on exit, including an exit before the first window (SWT failed
 to load), so held launches get `ERR` and go to a successor or their own windows
 (`awaitSuccessor`).

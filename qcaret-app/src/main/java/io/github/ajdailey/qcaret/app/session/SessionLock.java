@@ -12,9 +12,10 @@ import java.time.Duration;
 
 /**
  * The lock on {@value #FILE}: only its holder writes {@value SessionStore#FILE}. The instance that
- * restores the session holds it until the process ends; any other instance takes it for one
- * rewrite. While it is held, {@link SafePaths#holdLock} refuses every open and save of the file: a
- * save replaces the file, the lock stays on the old one, and the next claim takes the new one.
+ * restores the session holds it until its quit has written the session; any other instance takes it
+ * for one rewrite. While it is held, {@link SafePaths#holdLock} refuses every open and save of the
+ * file: a save replaces the file, the lock stays on the old one, and the next claim takes the new
+ * one.
  */
 public final class SessionLock implements AutoCloseable {
   /** The file name in the settings directory. */

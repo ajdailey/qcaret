@@ -2,6 +2,9 @@ package io.github.ajdailey.qcaret.launcher;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qcaret.app.cli.FileRequest;
@@ -13,8 +16,10 @@ import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.config.WindowState;
 import io.github.ajdailey.qcaret.app.controller.ApplicationController;
+import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.log.LogFiles;
 import io.github.ajdailey.qcaret.app.session.Session;
+import io.github.ajdailey.qcaret.app.session.SessionLock;
 import io.github.ajdailey.qcaret.app.session.SessionStore;
 import io.github.ajdailey.qcaret.app.theme.EditorSchemes;
 import io.github.ajdailey.qcaret.app.theme.Palette;
@@ -23,6 +28,7 @@ import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.testkit.Poll;
 import io.github.ajdailey.qcaret.ui.swt.MainWindow;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.Charset;
 import java.nio.charset.CharsetDecoder;
@@ -156,7 +162,7 @@ class GuiTest {
     return new StartupRequest(files, width, height, x, y, null, multi);
   }
 
-  private int run(StartupRequest request, Preferences preferences, Recorder recorder) {
+  private int run(StartupRequest request, Preferences preferences, Gui.Observer recorder) {
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
     return new Gui(request, config(), preferences, err, recorder, LogFiles.NONE).run();
   }
@@ -498,6 +504,103 @@ class GuiTest {
     assertEquals(List.of(1, 1), tabs);
     assertArrayEquals(before, Files.readAllBytes(session));
     assertEquals(WindowState.UNKNOWN, config().load().window());
+  }
+
+  /** Waits until the window shows one loaded document. */
+  private static void awaitLoaded(Display display, final ApplicationController controller) {
+    assertTrue(
+        UiLoop.runUntil(
+            display,
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return controller.documents().count() == 1 && controller.documents().loading() == 0;
+              }
+            },
+            Duration.ofSeconds(30)),
+        "loaded");
+  }
+
+  /** A quit listener added after {@code Gui}'s; runs on the lifecycle worker before it closes. */
+  private final class Successor implements Runnable {
+    boolean took;
+    int tabs = -1;
+
+    @Override
+    public void run() {
+      tabs = 0;
+      for (Session.Window window : new SessionStore(config().location()).load().windows()) {
+        tabs += window.tabs().size();
+      }
+      try (SessionLock lock = SessionLock.acquire(config().location())) {
+        took = lock != null;
+      } catch (IOException e) {
+        throw new IllegalStateException(e);
+      }
+    }
+  }
+
+  @Test
+  void theQuitReleasesTheSessionLockAfterTheSave() throws Exception {
+    Path file = Files.writeString(temp.resolve("a.txt"), "a\n");
+    final Successor successor = new Successor();
+    Gui.Observer observer =
+        new Gui.Observer() {
+          @Override
+          public void opened(MainWindow window, ApplicationController controller, Workers w) {
+            awaitLoaded(window.shell().getDisplay(), controller);
+            controller.windowSet().addQuitListener(successor);
+            controller.quit();
+          }
+        };
+    StartupRequest request = request(List.of(new FileRequest(file)), 800, 500, null, null, false);
+    assertEquals(0, run(request, config().load(), observer));
+    assertEquals(1, successor.tabs, "tabs in the session file at the release");
+    assertTrue(successor.took, "the lock was still held during the quit");
+  }
+
+  @Test
+  void aQuitCanceledAtThePromptKeepsTheSessionLock() throws Exception {
+    Path file = Files.writeString(temp.resolve("a.txt"), "a\n");
+    final List<SessionLock> afterCancel = new ArrayList<SessionLock>();
+    Gui.Observer observer =
+        new Gui.Observer() {
+          @Override
+          public void opened(MainWindow window, ApplicationController controller, Workers w) {
+            final Display display = window.shell().getDisplay();
+            awaitLoaded(display, controller);
+            controller.documents().activeEditor().type("x");
+            controller.requestQuit();
+            final String title = UiText.UNSAVED_TITLE.text();
+            assertTrue(
+                UiLoop.runUntil(
+                    display,
+                    new BooleanSupplier() {
+                      @Override
+                      public boolean getAsBoolean() {
+                        return !UiLoop.shells(display, title).isEmpty();
+                      }
+                    },
+                    Duration.ofSeconds(30)),
+                "no prompt");
+            Shell prompt = UiLoop.shells(display, title).get(0);
+            assertTrue(UiLoop.press(prompt, UiText.BUTTON_CANCEL.text()));
+            assertFalse(controller.windowSet().isQuitting());
+            try {
+              afterCancel.add(SessionLock.acquire(config().location()));
+            } catch (IOException e) {
+              throw new IllegalStateException(e);
+            }
+            controller.quit();
+          }
+        };
+    StartupRequest request = request(List.of(new FileRequest(file)), 800, 500, null, null, false);
+    assertEquals(0, run(request, config().load(), observer));
+    assertEquals(1, afterCancel.size());
+    assertNull(afterCancel.get(0), "a canceled quit released the lock");
+    try (SessionLock lock = SessionLock.acquire(config().location())) {
+      assertNotNull(lock);
+    }
   }
 
   /** The title, client size and, where positions apply, the location the recorder observes. */
