@@ -45,7 +45,7 @@ at `validate`.
 | Command | Runs |
 |---|---|
 | `./mvnw -B clean verify -Dqcaret.gate=headless` | Spotless, Checkstyle, SpotBugs, the ArchUnit rules and every test not tagged `swt`; builds the jar and bundle |
-| `xvfb-run -a ./mvnw -B verify -Dqcaret.gate=gui` | Only the `swt` tests, including the `qcaret-dist` smoke test, over the headless half's build |
+| `xvfb-run -a -s "-screen 0 1280x1024x24" ./mvnw -B verify -Dqcaret.gate=gui` | Only the `swt` tests, including the `qcaret-dist` smoke test, over the headless half's build |
 
 ## Coverage
 
