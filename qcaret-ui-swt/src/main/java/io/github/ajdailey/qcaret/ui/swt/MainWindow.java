@@ -608,10 +608,14 @@ public final class MainWindow implements MainView {
   }
 
   /**
-   * Opens files dropped on the window, through the {@code DropTarget} and {@link ElevatedDrop}. A
-   * drop always copies: accepting a move would have the source delete the file.
+   * Opens files dropped on the window, through {@link ElevatedDrop} when it registers and through a
+   * {@code DropTarget} otherwise; an OLE target on the shell would keep the classic drop from
+   * arriving. A drop always copies: accepting a move would have the source delete the file.
    */
   private void acceptDroppedFiles() {
+    if (ElevatedDrop.PLATFORM.register(shell, this::dropped)) {
+      return;
+    }
     DropTarget target = new DropTarget(shell, DND.DROP_COPY | DND.DROP_MOVE | DND.DROP_DEFAULT);
     target.setTransfer(FileTransfer.getInstance());
     target.addDropListener(
@@ -633,7 +637,6 @@ public final class MainWindow implements MainView {
             }
           }
         });
-    ElevatedDrop.PLATFORM.register(shell, this::dropped);
   }
 
   /**

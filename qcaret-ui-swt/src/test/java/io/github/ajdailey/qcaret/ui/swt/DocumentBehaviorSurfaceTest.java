@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.app.command.CommandGroup;
@@ -180,7 +181,8 @@ class DocumentBehaviorSurfaceTest {
   }
 
   @Test
-  void theShellTakesFileDropsAndNothingElse() {
+  void aShellWithoutTheClassicDropTakesFileDropsAndNothingElse() {
+    assumeFalse(Win32Windows.takesClassicDrop(window.shell()), "the classic drop");
     DropTarget target =
         assertInstanceOf(DropTarget.class, window.shell().getData(DND.DROP_TARGET_KEY));
     assertArrayEquals(new Transfer[] {FileTransfer.getInstance()}, target.getTransfer());
@@ -197,6 +199,18 @@ class DocumentBehaviorSurfaceTest {
     Set<String> names =
         Set.of(window.tabs().getItem(1).getText(), window.tabs().getItem(2).getText());
     assertEquals(Set.of("a.txt", "b.txt"), names);
+  }
+
+  /**
+   * The GitHub runners run elevated, so the window takes the classic drop there and has no OLE
+   * target: ole32 would deliver an Explorer drop to that target, which UIPI blocks.
+   */
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void anElevatedWindowHasTheClassicDropAndNoDropTarget() {
+    assumeTrue("true".equals(System.getenv("GITHUB_ACTIONS")), "a GitHub runner");
+    assertTrue(Win32Windows.takesClassicDrop(window.shell()));
+    assertNull(window.shell().getData(DND.DROP_TARGET_KEY));
   }
 
   /** The GitHub runners run elevated, so the window takes the classic drop there. */

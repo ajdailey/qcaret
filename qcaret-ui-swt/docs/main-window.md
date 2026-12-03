@@ -584,8 +584,8 @@ the ArchUnit rules that confine them are in
 
 ## File drop and the load row
 
-`MainWindow.acceptDroppedFiles` makes the shell a `DropTarget` for
-`FileTransfer` only, so a drag offering no file is never accepted; the
+`MainWindow.acceptDroppedFiles` registers `ElevatedDrop` and, when that returns
+false, makes the shell a `DropTarget` for `FileTransfer` only, so a drag offering no file is never accepted; the
 platforms pass a drop over a child to the nearest target above it.
 
 - Every drop is a copy, also after the user changes the operation mid-drag:
@@ -597,19 +597,24 @@ platforms pass a drop over a child to the nearest target above it.
 - The editor has no `DragSource`: a drag in the text selects.
 
 UIPI blocks an OLE drop from unelevated Explorer into an elevated QCaret.
-`ElevatedDrop.register` gives each main window the classic drop beside the
+`ElevatedDrop.register` gives each main window the classic drop in place of the
 `DropTarget`: on win32, when the process token is elevated,
 `Win32ElevatedDrop` subclasses the shell's window, lets `WM_DROPFILES`,
 `WM_COPYDATA` and `WM_COPYGLOBALDATA` through the message filter, calls
-`DragAcceptFiles`, and passes the names of a `WM_DROPFILES` to `dropped`. An
-unelevated window gets none of this, so a drop arrives once, through OLE. A
-failure logs one WARN and leaves the `DropTarget` alone.
+`DragAcceptFiles`, passes the names of a `WM_DROPFILES` to `dropped`, logs one
+INFO line naming the window's handle, and returns true. The shell must then
+have no `DropTarget`: ole32 delivers a drop to a registered OLE target, which
+UIPI blocks, and posts `WM_DROPFILES` only to a window with none. Every drop on
+an elevated window, the workspace browser's drag included, arrives as
+`WM_DROPFILES`, which never moves a file. An unelevated window gets none of
+this. A failure logs one WARN, restores SWT's window procedure and returns
+false, and the shell gets its `DropTarget`.
 
 | Platform | Drop |
 |---|---|
 | GTK 3 | Measured with an XDND source in another process: a drop over an empty window and over the `StyledText` opens a tab with a copy, and a text drag is refused. A drag from the workspace browser opens over the `StyledText` and the tab strip (`WorkspaceDockLayoutTest`) |
 | GTK 4 (`SWT_GTK4=1`) | A drop from another process reaches no target. A drag from the workspace browser opens over the `StyledText` and the tab strip (`WorkspaceDockLayoutTest`) |
-| win32 | Elevated: a posted `WM_DROPFILES` opens its files (`DocumentBehaviorSurfaceTest`, on the elevated CI runners). A drop from Explorer is unverified |
+| win32 | Elevated: the shell has no `DropTarget`, and a posted `WM_DROPFILES` opens its files (`DocumentBehaviorSurfaceTest`, on the elevated CI runners). A drop from Explorer and a workspace browser drag are unverified |
 | cocoa | Unverified |
 
 A `ProgressRow` shows what `DocumentsView.showLoadProgress` passes, above the
