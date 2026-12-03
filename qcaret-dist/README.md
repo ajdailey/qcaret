@@ -279,12 +279,13 @@ the main executable, so the macOS launcher is the jpackage binary.
 a resource hash: codesign stores a script under `Contents/MacOS` as nested code
 with its signature in extended attributes, and on the default case-insensitive
 volume `MacOS/qcaret` is `MacOS/QCaret`.
-`-Dqcaret.macsign=<command>` runs the command on each `QCaret.app` after the
-ad-hoc signature, before the zip and disk image take it, and on each disk
-image, with `RCODESIGN` set to the rcodesign binary; unset, nothing more is
-signed. CI passes `.github/scripts/macsign.sh`, which signs with the Developer
-ID certificate, the hardened runtime and an Apple timestamp, then notarizes
-and staples, on a push to `main` or a `v*` tag only
+`-Dqcaret.macsign=<command>` runs the command once with every `QCaret.app` as
+arguments, after the ad-hoc signature and before the zips and disk images take
+them, and once with every disk image, with `RCODESIGN` set to the rcodesign
+binary; unset, nothing more is signed. CI passes `.github/scripts/macsign.sh`,
+which signs with the Developer ID certificate, the hardened runtime and an
+Apple timestamp, then notarizes the files at once and staples, on a push to
+`main` or a `v*` tag only
 ([docs/ci.md](../docs/ci.md#macos-signing)).
 
 ## Icons

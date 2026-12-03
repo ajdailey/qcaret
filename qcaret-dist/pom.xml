@@ -31,9 +31,10 @@
         <qcaret.archives.skip>false</qcaret.archives.skip>
         <!-- -Dqcaret.sign=<command> signs each qcaret.exe, each uninstaller and each
              setup in place, the command taking the file as its argument.
-             Unset, nothing is signed. -Dqcaret.macsign=<command> runs on each
-             QCaret.app after its ad-hoc signature and on each disk image, the
-             same way, with RCODESIGN naming the rcodesign binary. -->
+             Unset, nothing is signed. -Dqcaret.macsign=<command> runs once on
+             every QCaret.app after its ad-hoc signature and once on every disk
+             image, taking the files as its arguments, with RCODESIGN naming
+             the rcodesign binary. -->
     </properties>
 
     <dependencies>
