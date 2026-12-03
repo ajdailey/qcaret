@@ -9,7 +9,7 @@ Homebrew trust and switching package repositories.
 | Download | Installs |
 |---|---|
 | `.deb` (Debian, Ubuntu), `.rpm` (Fedora, RHEL) | `/opt/qcaret`, `/usr/bin/qcaret`, a desktop entry with the icon at every size, and Open With for the text and source types its `MimeType` lists. Needs GTK 3: `libgtk-3-0t64` or `libgtk-3-0`, or `gtk3`. Removing the package removes them and keeps the settings in `~/.config/qcaret` |
-| `-setup.exe`, for all users | `C:\Program Files\QCaret`; Windows asks for administrator approval when Next leaves the type page |
+| `-setup.exe`, for all users | `C:\Program Files\QCaret`, or another folder under Program Files; Windows asks for administrator approval when Next leaves the type page |
 | `-setup.exe`, for me only | `%LOCALAPPDATA%\Programs\QCaret` |
 | `-setup.exe`, portable | A folder you choose and can write to, outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows; delete the folder to remove it |
 | `.dmg` (macOS) | Open it and drag `QCaret.app` onto the `Applications` link beside it. Delete `/Applications/QCaret.app` to remove it; the settings stay in `~/Library/Application Support/QCaret`. For `qcaret` on the command line: `sudo ln -s /Applications/QCaret.app/Contents/Resources/bin/qcaret /usr/local/bin/qcaret` |
@@ -43,12 +43,14 @@ nothing else is under them.
 
 Silent setup takes `/S` with `/MACHINE`, `/USER` or `/PORTABLE`, `/DESKTOP`
 for the desktop shortcut (ignored for portable), `/NOEXPLORERMENU` to leave out
-Edit in QCaret, and `/D=<folder>` last and unquoted. `/S` alone installs for
-the current user, or upgrades the all-users install when the caller is
-elevated and one exists. It never starts QCaret. It exits 2 when the folder is
-refused, 3 for the current user when Windows gives the account no
-`%LOCALAPPDATA%`, and 6 with the reason on standard error for a folder outside
-the code page. `/MACHINE` needs an elevated caller, such as an administrator command
+Edit in QCaret, and `/D=<folder>` last and unquoted. For an all-users install
+the folder must be under Program Files. `/S` alone installs for the current
+user, or upgrades the all-users install when the caller is elevated and one
+exists. It never starts QCaret. It exits 2 with the reason on standard error
+when the folder is refused, including an all-users folder outside Program
+Files or an existing all-users install outside it, 3 for the current user
+when Windows gives the account no `%LOCALAPPDATA%`, and 6 with the reason on
+standard error for a folder outside the code page. `/MACHINE` needs an elevated caller, such as an administrator command
 prompt; otherwise setup exits 5 and writes the reason to standard error,
 without a UAC prompt. `"<folder>\uninstall.exe" /S` uninstalls silently, with
 the same rule for an all-users install. While QCaret runs from the folder,

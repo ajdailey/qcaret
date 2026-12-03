@@ -30,6 +30,7 @@ The module's other test classes and probes:
 | `LauncherScriptShaderCacheTest` (Linux) | `src/bin/qcaret` under `/bin/sh`, `dash` and `bash`, each where installed, against a stub `runtime/bin/java` printing `MESA_SHADER_CACHE_DIR` and `__GL_SHADER_DISK_CACHE_PATH`: both unset in per-user mode and for a `--settings` after `--`; both `<settings>/cache/shaders` for each portable marker, and for `--settings <dir>` and a relative `--settings=<dir>`, which win over a portable marker; `cache/shaders` created owner-only, and not for a missing `--settings` directory; a variable already set, even empty, kept |
 | `LauncherScriptVmOptionsTest` (Linux) | `src/bin/qcaret` under `/bin/sh`, `dash` and `bash`, each where installed, against a stub `runtime/bin/java` printing `LC_ALL` and its arguments: both files and their order, `XDG_CONFIG_HOME` unset or relative, the portable markers, quotes, `$`, backquotes and backslashes passed as written, byte lengths under a UTF-8 `LC_ALL`, which reaches Java unchanged, the limits, an unreadable file, and the memory bounds against the host's `MemTotal`; a fault prints one line and Java does not run |
 | `NsisFilesTest` | Runs `src/build/NsisFiles.java` with the source launcher on a mock bundle tree and checks the `QCARET_OWNED_NAME` macro: one test per top-level entry, sorted by name, `$` written `$$`; `QCARET_FIND_HELD`: one call per file by relative path, sorted by name; and `QCARET_UNINSTALL_FILES`: a `Delete /REBOOTOK` per file, then an `RMDir /REBOOTOK` per folder, deepest first |
+| `NsisScriptTest` | `src/windows/qcaret.nsi`: `CheckDir` calls `CheckProgramFiles` for `$Mode == machine`, the install section calls it before any write, and `OUTSIDE_PROGRAM_FILES_EXIT` equals `check-installer.ps1`'s `$outsideProgramFilesExit` |
 | `CharsetProbe` | Run by the bundle's `java`; fails unless every charset the Encoding menu lists is supported |
 | `LauncherProbe` | Run as `lib\qcaret.jar` under `qcaret.cmd` by `check-bundle.ps1`; writes `java.home`, the class path, the JVM options and the arguments, as the bundle's `CmdArguments` reads them, to the file `QCARET_PROBE_OUT` names |
 
@@ -132,7 +133,14 @@ runner:
   folder, and an install over it keeps `portable.txt`, `qcaret.conf` and
   `logs\`.
 - Refusals: exit 2 for `/USER` into the portable folder or a folder holding
-  only `qcaret.conf`, and for `/PORTABLE` under Program Files. Exit 6 with the
+  only `qcaret.conf`, and for `/PORTABLE` under Program Files. Exit 2 with the
+  message on standard error, no folder, file or `HKLM` entry written, for
+  `/MACHINE` into a temporary folder, `<Program Files>\..\<temporary
+  folder>`, `C:\Program Files2\QCaret` and the Program Files root, which logs
+  the `$PROGRAMFILES64` the message names and checks it is
+  `%ProgramFiles%`; and for `/MACHINE`, with and without `/D=` under Program
+  Files, over a seeded `HKLM` entry naming a folder outside it, whose
+  `uninstall.exe` stays. Exit 6 with the
   message on standard error for `C:\gate\<CJK>\qcaret` with no choice,
   `/USER`, `/MACHINE` and `/PORTABLE`, writing no folder or entry;
   `/USER` into `C:\gate\ascii\qcaret` installs.
