@@ -585,8 +585,9 @@ the ArchUnit rules that confine them are in
 ## File drop and the load row
 
 `MainWindow.acceptDroppedFiles` registers `ElevatedDrop` and, when that returns
-false, makes the shell a `DropTarget` for `FileTransfer` only, so a drag offering no file is never accepted; the
-platforms pass a drop over a child to the nearest target above it.
+false, makes the shell a `DropTarget` for `FileTransfer` only, so a drag
+offering no file is never accepted; the platforms pass a drop over a child to
+the nearest target above it.
 
 - Every drop is a copy, also after the user changes the operation mid-drag:
   accepting a move has the source delete the file.
@@ -614,7 +615,7 @@ false, and the shell gets its `DropTarget`.
 |---|---|
 | GTK 3 | Measured with an XDND source in another process: a drop over an empty window and over the `StyledText` opens a tab with a copy, and a text drag is refused. A drag from the workspace browser opens over the `StyledText` and the tab strip (`WorkspaceDockLayoutTest`) |
 | GTK 4 (`SWT_GTK4=1`) | A drop from another process reaches no target. A drag from the workspace browser opens over the `StyledText` and the tab strip (`WorkspaceDockLayoutTest`) |
-| win32 | Elevated: the shell has no `DropTarget`, and a posted `WM_DROPFILES` opens its files (`DocumentBehaviorSurfaceTest`, on the elevated CI runners). A drop from Explorer and a workspace browser drag are unverified |
+| win32 | Elevated: the shell has no `DropTarget`, and a posted `WM_DROPFILES` opens its files (`DocumentBehaviorSurfaceTest`, on the elevated CI runners). Measured by hand on a Windows 11 x64 console: an Explorer drop of several files on the editor, the tab strip or the status area opens them all with the copy cursor and ignores a folder, a second window takes drops, a workspace browser drag opens its file, and each window logs one INFO line |
 | cocoa | Unverified |
 
 A `ProgressRow` shows what `DocumentsView.showLoadProgress` passes, above the
