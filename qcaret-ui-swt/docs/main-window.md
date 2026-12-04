@@ -536,6 +536,7 @@ as `SWTComposite` with a blank description and does not read its name.
 | Each view's `StyledText` (`EditorTab`) | The tab title, following each change; in a split with the view's place (`ViewNames`), such as `one.txt, top view` | text |
 | Workspace Browser `Tree`, Search Results and Bookmarks `Table` | Workspace Browser, Search Results, Bookmarks | own |
 | Each tab's frame, listed by `listChildControls` | The tab's text, following each change | group |
+| Tab strip (`CTabFolder`) and each tab | The folder: the selected tab's text; a tab: its text, with its tool tip as help ([tab names](#tab-names)) | tab group, tab |
 
 SWT on GTK calls Java accessibility listeners only for the controls it draws,
 not for native widgets such as a tool item or a `Tree`. `ToolBarNames.attach`
@@ -571,6 +572,20 @@ with `getChildCount`'s count, where `AXChildren` passes 0 or `ACC.VISIBLE`, so
 the listener adds `TABS_MARK` to the count and leaves `AXTabs` to the tabs;
 `CocoaAccessibleLabelsTest` fails on the macOS runners if an SWT upgrade
 changes that.
+
+### Tab names
+
+`CTabFolder` answers the folder's name with the selected tab's text, a tab's
+name with its text and a tab's help with its tool tip, all mnemonic-escaped
+(`Mnemonics.literal`), so without `TabTexts` a screen reader reads `x&&y.csv`
+on every platform. `TabTexts`, added to `TabStrip`'s folder after
+`CTabFolder`'s own listener, answers the same texts through `Mnemonics.plain`;
+`CocoaTabElements` and `CocoaAccessibleLabels.tabName` do the same for the
+per-tab elements and the tab frames. AT-SPI reads the names; GTK asks no
+listener for help, and the tab description is empty. win32 MSAA (and UIA
+through it) reads the name and help as `accName` and `accHelp`, VoiceOver as
+`AXTitle` and `AXHelp`. `Win32DialogTabs` carries bundle titles without `&&`
+and takes no listener.
 
 ## Platform traits
 

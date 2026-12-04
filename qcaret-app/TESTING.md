@@ -240,7 +240,8 @@ after the change.
 `StartupRequestTest` (session ownership), `SettingsLocationTest`,
 `WindowGeometryTest`, `ThemeControllerTest`, `PaletteTest`,
 `ThemeColorsTest`, `FontFilesTest`, `AboutInfoTest`, `UiTextTest`,
-`MnemonicsTest` (`Mnemonics.literal` doubling every `&`),
+`MnemonicsTest` (`Mnemonics.literal` doubling every `&`, round-tripping
+through `Mnemonics.plain`),
 `PseudoBundleTest` (the `en-XA` pseudo bundle), `RecentLogTest` and
 `EventLoopWatchdogTest` cover the rest, and `ManualUiDispatcherTest` the
 harness dispatcher.

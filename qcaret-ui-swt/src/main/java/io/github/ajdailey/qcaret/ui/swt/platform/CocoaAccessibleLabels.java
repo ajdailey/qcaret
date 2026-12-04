@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt.platform;
 
+import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import java.util.ArrayList;
 import java.util.List;
@@ -151,7 +152,7 @@ final class CocoaAccessibleLabels implements AccessibleLabels {
 
   /**
    * Returns a listener answering a tab's control's accessible name and description with the tab's
-   * text, {@code &&} read as {@code &}, or nothing once no tab holds the control.
+   * text through {@link Mnemonics#plain}, or nothing once no tab holds the control.
    */
   static AccessibleListener tabName(final CTabFolder folder, final Control control) {
     return new AccessibleAdapter() {
@@ -168,7 +169,7 @@ final class CocoaAccessibleLabels implements AccessibleLabels {
       private void answer(AccessibleEvent event) {
         CTabItem item = event.childID == ACC.CHILDID_SELF ? tabOf(folder, control) : null;
         if (item != null) {
-          event.result = item.getText().replace("&&", "&");
+          event.result = Mnemonics.plain(item.getText());
         }
       }
     };

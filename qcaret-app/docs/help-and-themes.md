@@ -101,7 +101,9 @@ tip with keys is `TOOL_TIP_KEYS`, a command listed outside its menu
 `COMMAND_IN_CASCADE`. Text from data (a path, file name, user-chosen name or
 message) set on a menu item, label, button, tab or tab tooltip goes through
 `Mnemonics.literal`, which doubles each `&`; SWT otherwise drops a single `&`
-and takes the next character as the mnemonic. `AboutInfo` collects the version, Java, OS,
+and takes the next character as the mnemonic. `Mnemonics.plain` is the
+inverse, for text read back from such a widget, such as an accessible name.
+`AboutInfo` collects the version, Java, OS,
 toolkit and settings directory for About and Copy Details.
 
 `RecentLog` holds the last 500 log lines, each cut at 2,000 chars, for the
