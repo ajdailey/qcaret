@@ -245,6 +245,20 @@ function Wait-Until([scriptblock] $Condition, [string] $Message) {
   }
 }
 
+# Runs the uninstaller in $Dir in place, so its exit code reaches the caller and it leaves
+# uninstall.exe and the folder; throws unless it exits 0 and only uninstall.exe stays, then
+# deletes both.
+function Invoke-Uninstall([string] $Dir, [string] $What) {
+  $process = Start-Process -FilePath (Join-Path $Dir 'uninstall.exe') -ArgumentList '/S', "_?=$Dir" -PassThru
+  # Reading Handle keeps the exit code available after the process exits.
+  $null = $process.Handle
+  if (-not $process.WaitForExit(300000)) { throw "$What uninstall did not exit within 300 s" }
+  if ($process.ExitCode -ne 0) { throw "$What uninstall exited $($process.ExitCode)" }
+  $left = @(Get-ChildItem -LiteralPath $Dir -Recurse -Force -Name)
+  if (($left -join ',') -ne 'uninstall.exe') { throw "$What uninstall left [$($left -join ', ')] in $Dir" }
+  Wait-Until { try { Remove-Item -Recurse -Force -LiteralPath $Dir -ErrorAction Stop; $true } catch { $false } } "$What uninstall: cannot delete $Dir"
+}
+
 $defaultVerbs = Get-DefaultVerbs
 Write-Output "default verbs before any install: $(Format-DefaultVerbs $defaultVerbs)"
 
@@ -380,9 +394,7 @@ function Test-Scope([string] $Scope) {
   New-Item -ItemType Directory -Path $settings -Force | Out-Null
   $marker = Join-Path $settings 'qcaret.conf'
   Set-Content -LiteralPath $marker -Value 'version=1'
-  # The uninstaller runs from a copy in %TEMP% and returns at once.
-  Start-Process -FilePath (Join-Path $dir 'uninstall.exe') -ArgumentList '/S' -Wait
-  Wait-Until { -not (Test-Path $dir) } "$Scope uninstall left $dir"
+  Invoke-Uninstall $dir $Scope
   Wait-Until { -not (Test-Path "$hive\$key") } "$Scope uninstall left the Installed apps entry"
   Show-Extensions "after $Scope uninstall:"
   Wait-Until { -not (Test-Path $shortcut) } "$Scope uninstall left $shortcut"
@@ -424,14 +436,12 @@ $machineEntry = Get-ItemProperty "HKLM:\$uninstallKey"
 $userEntry = Get-ItemProperty "HKCU:\$userUninstallKey"
 if ($machineEntry.DisplayName -ne 'QCaret' -or $machineEntry.InstallLocation -ne $machineDir) { throw "side by side, the all-users entry is [$($machineEntry.DisplayName)] at [$($machineEntry.InstallLocation)]" }
 if ($userEntry.DisplayName -ne 'QCaret (current user)' -or $userEntry.InstallLocation -ne $userDir) { throw "side by side, the per-user entry is [$($userEntry.DisplayName)] at [$($userEntry.InstallLocation)]" }
-Start-Process -FilePath (Join-Path $machineDir 'uninstall.exe') -ArgumentList '/S' -Wait
-Wait-Until { -not (Test-Path $machineDir) } "all-users uninstall beside a per-user install left $machineDir"
+Invoke-Uninstall $machineDir 'all-users beside a per-user install'
 Wait-Until { -not (Test-Path "HKLM:\$uninstallKey") } 'all-users uninstall beside a per-user install left its entry'
 if (-not (Test-Path (Join-Path $userDir 'qcaret.exe'))) { throw "all-users uninstall removed the per-user install in $userDir" }
 if ((Get-ItemProperty "HKCU:\$userUninstallKey" -ErrorAction SilentlyContinue).InstallLocation -ne $userDir) { throw 'all-users uninstall removed the per-user entry' }
 Assert-Verb 'HKCU:\Software\Classes' "$userDir\qcaret.exe" 'per-user install after the all-users uninstall'
-Start-Process -FilePath (Join-Path $userDir 'uninstall.exe') -ArgumentList '/S' -Wait
-Wait-Until { -not (Test-Path $userDir) } "per-user uninstall left $userDir"
+Invoke-Uninstall $userDir 'per-user beside an all-users install'
 Wait-Until { -not (Test-Path "HKCU:\$userUninstallKey") } 'per-user uninstall left its entry'
 Assert-NoNewStarKeys 'side-by-side uninstalls'
 Write-Output "PASS: side by side, the entries QCaret and QCaret (current user) each removed only their own install, and the per-user install deleted the earlier version's HKCU QCaret key"
@@ -636,8 +646,7 @@ $withoutVerb = Get-DefaultVerbs
 foreach ($ext in $extensions) {
   if ($withVerb[$ext] -ne $withoutVerb[$ext]) { throw "the verb changed the $ext default verb: [$($withVerb[$ext])] with it, [$($withoutVerb[$ext])] without" }
 }
-Start-Process -FilePath (Join-Path $dir 'uninstall.exe') -ArgumentList '/S' -Wait
-Wait-Until { -not (Test-Path $dir) } "per-user uninstall left $dir"
+Invoke-Uninstall $dir 'per-user /NOEXPLORERMENU'
 Wait-Until { -not (Test-Path "HKCU:\$userUninstallKey") } 'per-user uninstall left the Installed apps entry'
 Write-Output 'PASS: /NOEXPLORERMENU over a per-user install removed the Explorer menu verb, kept Open With, and left the default verbs as they were with the verb'
 
@@ -783,8 +792,7 @@ $ascii = Join-Path $gate 'ascii\qcaret'
 $code = Invoke-Setup @('/S', '/USER', "/D=$ascii")
 if ($code -ne 0) { throw "a per-user install into $ascii exited $code" }
 if (-not (Test-Path (Join-Path $ascii 'qcaret.exe'))) { throw "the per-user install into $ascii wrote no qcaret.exe" }
-Start-Process -FilePath (Join-Path $ascii 'uninstall.exe') -ArgumentList '/S' -Wait
-Wait-Until { -not (Test-Path $ascii) } "per-user uninstall left $ascii"
+Invoke-Uninstall $ascii "per-user $ascii"
 Wait-Until { -not (Test-Path "HKCU:\$userUninstallKey") } 'per-user uninstall left the Installed apps entry'
 Remove-Item -LiteralPath $gate -Recurse -Force
 Write-Output "PASS: setup refused $nonAnsi by default, /USER, /MACHINE and /PORTABLE with exit 6 and a message and wrote nothing, and installed /USER into $ascii"

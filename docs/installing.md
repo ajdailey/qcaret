@@ -50,13 +50,14 @@ exists. It never starts QCaret. It exits 2 with the reason on standard error
 when the folder is refused, including an all-users folder outside Program
 Files or an existing all-users install outside it, 3 for the current user
 when Windows gives the account no `%LOCALAPPDATA%`, and 6 with the reason on
-standard error for a folder outside the code page. `/MACHINE` needs an elevated caller, such as an administrator command
-prompt; otherwise setup exits 5 and writes the reason to standard error,
-without a UAC prompt. `"<folder>\uninstall.exe" /S` uninstalls silently, with
-the same rule for an all-users install. While QCaret runs from the folder,
-setup and the uninstaller change nothing: silent, they exit 7 with the reason
-on standard error. While another program holds open a file they would change,
-they exit 8 the same way. `uninstall.exe` returns either code only when run as
+standard error for a folder outside the code page. `/MACHINE` needs an elevated
+caller, such as an administrator command prompt; otherwise setup exits 5 and
+writes the reason to standard error, without a UAC prompt.
+`"<folder>\uninstall.exe" /S` uninstalls silently, with the same rule for an
+all-users install. While QCaret runs from the folder, setup and the uninstaller
+change nothing: silent, they exit 7 with the reason on standard error. While
+another program holds open a file they would change, they exit 8 the same way.
+`uninstall.exe` returns either code only when run as
 `"<folder>\uninstall.exe" /S _?=<folder>`.
 
 ## Package repository
@@ -70,12 +71,25 @@ then delete `/etc/apt/sources.list.d/ajdailey.sources` and
 
 ## Homebrew
 
+Releases:
+
+```sh
+brew tap ajdailey/tap && brew trust ajdailey/tap
+brew install --cask ajdailey/tap/qcaret
+```
+
+Release candidates and releases:
+
+```sh
+brew tap ajdailey/tap && brew trust ajdailey/tap
+brew install --cask ajdailey/tap/qcaret@beta
+```
+
 Homebrew 7 loads a cask from a tap outside Homebrew only once it is trusted:
 `brew install --cask` with the full name trusts that one cask, and `brew trust
-ajdailey/tap` trusts every cask in the tap.
-Each cask links `qcaret` on the path to
-`QCaret.app/Contents/Resources/bin/qcaret`, a script that runs the app. The two
-casks conflict, and `brew uninstall --zap --cask qcaret` (or `qcaret@beta`)
+ajdailey/tap` trusts every cask in the tap. Each cask links `qcaret` on the path
+to `QCaret.app/Contents/Resources/bin/qcaret`, a script that runs the app. The
+two casks conflict, and `brew uninstall --zap --cask qcaret` (or `qcaret@beta`)
 removes the app and its settings.
 
 ## Package versions

@@ -40,7 +40,8 @@ and the JVM exits on its own.
 ## Before the Display
 
 `Launcher` resolves the settings directory (`SettingsLocation.fromSystem`) and
-loads `qcaret.conf`. `PlatformSetup` then sets, from `OsTraits.current()`:
+loads `qcaret.conf`. Before the load, `PlatformSetup` sets, from
+`OsTraits.current()`:
 
 | Property | When | Value | Why |
 |---|---|---|---|
@@ -176,15 +177,15 @@ A window close and Exit record the placement unless the run was given `-m` or a
 
 ### Handed files
 
-On the primary, `InstanceServer` holds handed launches until the first window
-is open and the command-line files are on their way; then `deliverTo` releases
-them in arrival order to `WindowSet.openHandoff` on the UI thread. The receiver
-answers `ERR` once quit has begun. After the session is written and before the
-workers, quit releases `SessionLock` and then closes the server, so a new
-primary reads the final file and restores it. `Gui`
-also closes it on exit, including an exit before the first window (SWT failed
-to load), so held launches get `ERR` and go to a successor or their own windows
-(`awaitSuccessor`).
+On the primary, `InstanceServer` holds handed launches until the first window is
+open and the command-line files are on their way; then `deliverTo` releases them
+in arrival order to `WindowSet.openHandoff` on the UI thread. The receiver
+answers `ERR` once quit has begun. Quit closes the documents first; after the
+session is written and before the workers close, it releases `SessionLock` and
+then closes the server, so a new primary reads the final file and takes the
+session lock at once. `Gui` also closes the server on exit, including an exit
+before the first window (SWT failed to load), so held launches get `ERR` and go
+to a successor or their own windows (`awaitSuccessor`).
 
 Only the `FileLog` setup runs between `claim` and `InstanceServer.start`, and
 connections made in that gap wait in the socket backlog.

@@ -1369,6 +1369,7 @@ recovery file go with it.
   it is dropped; anywhere else in that window, after the last tab.
 - Drag a tab outside every QCaret window: a new window opens with its top-left
   corner at the drop point, moved onto the screen where it does not fit there.
+  Under Wayland or GTK 4 the window system places it.
 - The tab menu and Window > Move to New Window move a tab to a new window. A
   window left without tabs stays open.
 
