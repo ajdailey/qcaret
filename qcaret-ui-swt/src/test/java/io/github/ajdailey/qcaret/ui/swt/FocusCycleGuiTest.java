@@ -178,6 +178,16 @@ class FocusCycleGuiTest {
   void aMarkdownPreviewIsAStopInSplitAndTheOnlyViewInPreview() throws IOException {
     openWindow();
     openFile("doc.md", "# Mock title\n\nmock text\n");
+    // Before grammar detection ends, Source still sets the tab's pick, so the open mode is not
+    // applied later, and Split changes nothing.
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return controller.documents().activeMarkdown();
+          }
+        },
+        "Markdown grammar");
     controller.execute(CommandId.MARKDOWN_SOURCE);
     settle();
     focusFirst(window.activeEditor().text());
