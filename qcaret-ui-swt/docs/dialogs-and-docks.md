@@ -8,9 +8,8 @@ The dialogs, windows and docks around the main window, in `ui.swt` and
 Dialogs (`Dialogs`, `ErrorDialog`, `AboutDialog`, `TextWindow`) open without a
 nested event loop: `open` returns at once and buttons act through listeners.
 `showText` and `showLog` open their window modal and owned by the innermost
-visible modal dialog, if any, because GTK gives input only to the newest modal
-shell (Licenses opened from About). `ErrorDialog` escapes `&` in its message;
-callers pass the text unescaped.
+visible modal dialog, if any (`ModalShells.owner`; Licenses opened from About).
+`ErrorDialog` escapes `&` in its message; callers pass the text unescaped.
 
 Four calls run a nested event loop, so code around them must tolerate
 re-entrant events: `FileDialog.open`, `DirectoryDialog.open`,
@@ -19,6 +18,40 @@ re-entrant events: `FileDialog.open`, `DirectoryDialog.open`,
 which counts it on its top-level shell so a window rebuild waits for it;
 `ArchitectureTest` fails any other `Dialog.open` call. `PrintSupport.choose`
 takes `NativeDialogs::open` as its opener.
+
+## Modal shells
+
+GTK gives input only to the newest modal shell, and the compositor can stack a
+window over a modal it is not owned by. A modal out of reach then blocks every
+QCaret window. `ModalShells` checks the Display's visible modal shells and the
+native dialogs `NativeDialogs` counts:
+
+| Platform | Modal shell | Window opened while it shows |
+|---|---|---|
+| GTK 3 and 4, X11 and Wayland | Input goes only to the newest modal shell | The compositor can stack it over the modal (measured on GNOME Wayland) |
+| win32 | Disables every other shell | Stacks above its owner, and can cover a modal another window owns |
+| cocoa | Blocks input to every other shell | Child windows stack above their owner (`CocoaStacking` raises them to the floating level while on top); native dialogs are sheets or modal panels |
+
+The win32 and cocoa rows follow the `SWT.APPLICATION_MODAL` contract and are not
+measured. `ModalShells` reads only public SWT state, so one class serves every
+platform. The minimized check reads `Shell.getMinimized`, which GTK on Wayland
+does not report: xdg-shell has no minimized state.
+
+| Call | Used by | Waits while |
+|---|---|---|
+| `owner(window)` | The owner of `showText`, `showLog`, the macro dialogs, and the dialogs of `showInfo`, `showTooLarge` and `askBinaryOpen`: the innermost visible modal the window owns, or the window | Never |
+| `whenReachable` | Messages and prompts about a user action's result: `showInfo`, `showTooLarge`, `askBinaryOpen` | A native dialog runs, a modal another window owns shows, or the window is minimized |
+| `whenClear` | Prompts and windows with no user action in their window: the file check's `askExternalChange` and `askReload`, `askUnfinishedCopies` at quit, `showRecovery`, `showComparison`, the replace report (`WindowDialogs.showReplaceReport`, after the preview or run chooser closes), a handed-off launch (`Gui`), the macOS application menu's requests (`AppMenu`) | Any modal shell or native dialog shows, or the window is minimized |
+
+A wait rechecks every 250 ms. `MainWindowSlot` runs every wait but the report's,
+so a prompt that waits through a window rebuild opens in the new window; a
+window disposed meanwhile runs the call at once, and the view answers it as
+closed. Information with no user action behind it is a status bar notice, not a
+dialog: the session's skipped files, the command line's unopened names, a
+restored file opened read-only. `WindowViews` holds a theme rebuild's swap while
+`ModalShells.shown` is true ([theme rebuild](theme-rebuild.md#holds)).
+`ModalStackingCheck`, a test extension, fails a test in which a shell shows over
+a visible modal that does not own it.
 
 ## Dialog placement
 

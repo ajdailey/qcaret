@@ -1251,12 +1251,12 @@ public final class ApplicationController {
   }
 
   /**
-   * Shows the message about command-line names the launch did not open.
+   * Shows the notice about command-line names the launch did not open.
    *
    * @param message the message
    */
   public void noticeUnopenedNames(String message) {
-    view.showInfo(UiText.OPEN_TITLE.text(), message);
+    showNotice(message);
   }
 
   /**

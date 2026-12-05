@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.Point;
@@ -379,7 +380,30 @@ final class WindowDialogs {
     }
   }
 
-  void showReplaceReport(ReportInput input) {
+  /**
+   * Opens a replace or restore report once the preview or run chooser that started it has closed
+   * ({@link ModalShells#whenClear}).
+   *
+   * @param input the report
+   */
+  void showReplaceReport(final ReportInput input) {
+    ModalShells.whenClear(
+        dispatcher,
+        new Supplier<Shell>() {
+          @Override
+          public Shell get() {
+            return shell;
+          }
+        },
+        new Runnable() {
+          @Override
+          public void run() {
+            openReport(input);
+          }
+        });
+  }
+
+  private void openReport(ReportInput input) {
     if (shell.isDisposed()) {
       return;
     }

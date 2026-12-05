@@ -101,6 +101,7 @@ class WindowIconsTest {
   }
 
   @Test
+  @ModalStackingCheck.Stacks
   void everyDialogCarriesTheMainWindowsImages() {
     Image[] icons = window.shell().getImages();
     assertTrue(icons.length > 0);

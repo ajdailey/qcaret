@@ -19,7 +19,8 @@ import org.slf4j.LoggerFactory;
  * MenuBehavior#systemCommands}). A quit request from the system (Cmd-Q, logout) runs {@link
  * WindowSet#requestQuit}, with its unsaved-changes prompts in every window, in place of SWT's own
  * disposal. A file the system opens with QCaret (Open With, a Dock drop) goes to {@link
- * WindowSet#openFile}; a name that does not parse is logged.
+ * WindowSet#openFile}; a name that does not parse is logged. Each request waits while a modal
+ * dialog shows ({@link ModalShells#whenClear}).
  */
 public final class AppMenu {
   private static final Logger LOG = LoggerFactory.getLogger(AppMenu.class);
@@ -32,26 +33,51 @@ public final class AppMenu {
    * @param display the Display
    * @param set the windows of the instance
    */
-  public static void hook(Display display, final WindowSet set) {
+  public static void hook(final Display display, final WindowSet set) {
+    final SwtUiDispatcher ui = new SwtUiDispatcher(display);
     MenuBehavior.PLATFORM.hookAppMenu(
         display,
         new MenuBehavior.AppMenuActions() {
           @Override
           public void select(int id) {
-            CommandId command = command(id);
+            final CommandId command = command(id);
             if (command != null) {
-              run(set, command);
+              ModalShells.whenClear(
+                  ui,
+                  display,
+                  new Runnable() {
+                    @Override
+                    public void run() {
+                      AppMenu.run(set, command);
+                    }
+                  });
             }
           }
 
           @Override
           public void quit() {
-            set.requestQuit();
+            ModalShells.whenClear(
+                ui,
+                display,
+                new Runnable() {
+                  @Override
+                  public void run() {
+                    set.requestQuit();
+                  }
+                });
           }
 
           @Override
-          public void open(String file) {
-            AppMenu.open(set, file);
+          public void open(final String file) {
+            ModalShells.whenClear(
+                ui,
+                display,
+                new Runnable() {
+                  @Override
+                  public void run() {
+                    AppMenu.open(set, file);
+                  }
+                });
           }
         });
   }

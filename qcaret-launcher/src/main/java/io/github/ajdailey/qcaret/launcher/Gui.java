@@ -25,6 +25,7 @@ import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.ui.swt.AppMenu;
 import io.github.ajdailey.qcaret.ui.swt.MainWindow;
 import io.github.ajdailey.qcaret.ui.swt.MainWindowSlot;
+import io.github.ajdailey.qcaret.ui.swt.ModalShells;
 import io.github.ajdailey.qcaret.ui.swt.SwtThemeService;
 import io.github.ajdailey.qcaret.ui.swt.SwtUiDispatcher;
 import io.github.ajdailey.qcaret.ui.swt.WindowViews;
@@ -396,7 +397,7 @@ final class Gui {
     Thread hook = registerHook(set, ui, workers);
     try {
       if (server != null) {
-        listen(set, ui);
+        listen(display, set, ui);
       }
       if (observer != null) {
         observer.opened(window, controller, workers);
@@ -419,8 +420,11 @@ final class Gui {
     }
   }
 
-  /** Delivers handed launches to the UI thread; quit closes the listener before the workers. */
-  private void listen(final WindowSet set, final SwtUiDispatcher ui) {
+  /**
+   * Delivers handed launches to the UI thread once no modal dialog shows ({@link
+   * ModalShells#whenClear}); quit closes the listener before the workers.
+   */
+  private void listen(final Display display, final WindowSet set, final SwtUiDispatcher ui) {
     set.addQuitListener(server::close);
     server.deliverTo(
         new InstanceServer.Receiver() {
@@ -433,7 +437,15 @@ final class Gui {
                 new Runnable() {
                   @Override
                   public void run() {
-                    set.openHandoff(handed);
+                    ModalShells.whenClear(
+                        ui,
+                        display,
+                        new Runnable() {
+                          @Override
+                          public void run() {
+                            set.openHandoff(handed);
+                          }
+                        });
                   }
                 });
             return true;

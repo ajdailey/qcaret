@@ -56,11 +56,11 @@ programs, such as a Japanese name on an English system:
 |---|---|
 | Dropped on `qcaret.exe` or `qcaret.cmd`, or passed to either by a program or shortcut | Opens |
 | Typed after `qcaret.exe` at a command prompt | Opens |
-| Typed after `qcaret.cmd` at a command prompt | Opens under console code page 65001 (`chcp 65001`); under another code page, not opened, and a message names it with `?` in place of the characters |
-| `java -jar qcaret.jar`, quoted | Not opened; a message names it with `?` in place of the characters |
-| `java -jar qcaret.jar`, unquoted | Java reads `?` as a wildcard: no file named at that launch opens, and a message names the pattern |
+| Typed after `qcaret.cmd` at a command prompt | Opens under console code page 65001 (`chcp 65001`); under another code page, not opened, and a status bar notice names it with `?` in place of the characters |
+| `java -jar qcaret.jar`, quoted | Not opened; a status bar notice names it with `?` in place of the characters |
+| `java -jar qcaret.jar`, unquoted | Java reads `?` as a wildcard: no file named at that launch opens, and a status bar notice names the pattern |
 
-While QCaret runs, a launch with that message opens its own window beside the
+While QCaret runs, a launch with that notice opens its own window beside the
 running one. `qcaret.cmd` does not start from a folder whose path holds `;`.
 Neither launcher starts from a folder outside the code page (see [Known
 issues](user-guide.md#known-issues)).

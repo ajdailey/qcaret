@@ -61,6 +61,11 @@ restores only if it takes the session lock. A JDK where `flock` cannot be
 linked ([`ProcessLock`](../qcaret-core/docs/files-and-encodings.md#process-lock))
 is such a failure; `RecoveryController` then also logs `Recovery files are off`.
 
+The primary opens a handed launch once no modal dialog or native dialog shows
+in any window
+([`ModalShells.whenClear`](../qcaret-ui-swt/docs/dialogs-and-docks.md#modal-shells)),
+so its window raise and prompts do not cover a modal out of reach.
+
 Before `InstanceClient.handOff` the launch calls `ForegroundRights.grantAny`
 (`OsTraits.foregroundRights`). On Windows only the foreground process, or one
 it permits, brings a window to the front, and a launch from Explorer's Open

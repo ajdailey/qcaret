@@ -31,7 +31,9 @@ import org.eclipse.swt.widgets.Shell;
  * <p>The create and swap turns wait, rechecked every {@link #RECHECK_MILLIS}, while the window
  * shows a menu ({@link ShownMenus}) or owns a visible window {@link #holdWhile} marks as holding
  * input; the swap also waits while {@link MainWindowSlot#holdsDialog} reports a dialog it would
- * dispose. A switch back during a build disposes the new window; a later switch starts over.
+ * dispose, and while any window shows a modal or native dialog ({@link ModalShells#shown}), which
+ * the new shell could cover. A switch back during a build disposes the new window; a later switch
+ * starts over.
  *
  * <p>From {@link #rebuild} until the swap, the old window's selected tab keeps its editor colors
  * ({@link #replacing}): a {@code StyledText} color change costs O(lines), seconds for a file of
@@ -305,7 +307,7 @@ public final class WindowViews implements WindowRebuild {
           e.build.staged = e.build.tabs.step();
           schedule();
           return;
-        } else if (e.slot.holdsDialog() || inUse(e)) {
+        } else if (e.slot.holdsDialog() || inUse(e) || ModalShells.shown(display)) {
           release(e);
           waiting = true;
         } else {

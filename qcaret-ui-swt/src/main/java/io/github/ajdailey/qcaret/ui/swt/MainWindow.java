@@ -1344,7 +1344,7 @@ public final class MainWindow implements MainView {
   @Override
   public void askRunMacro(
       RunMacroForm initial, Function<RunMacroForm, String> problem, Consumer<RunMacroForm> answer) {
-    macroDialogs.askRunMacro(modalOwner(), initial, problem, answer);
+    macroDialogs.askRunMacro(ModalShells.owner(shell), initial, problem, answer);
   }
 
   @Override
@@ -1352,12 +1352,12 @@ public final class MainWindow implements MainView {
       SaveMacroForm initial,
       Function<SaveMacroForm, String> problem,
       Consumer<SaveMacroForm> answer) {
-    macroDialogs.askSaveMacro(modalOwner(), initial, problem, answer);
+    macroDialogs.askSaveMacro(ModalShells.owner(shell), initial, problem, answer);
   }
 
   @Override
   public MacroManagerDisplay showManageMacros(MacroManagerInput input) {
-    return macroDialogs.showManageMacros(modalOwner(), input);
+    return macroDialogs.showManageMacros(ModalShells.owner(shell), input);
   }
 
   /**
@@ -1443,7 +1443,7 @@ public final class MainWindow implements MainView {
       return;
     }
     if (logWindow == null || logWindow.shell().isDisposed()) {
-      Shell owner = modalOwner();
+      Shell owner = ModalShells.owner(shell);
       logWindow = textWindow(owner, UiText.SHOW_LOG_TITLE.text(), text);
       logWindow.open();
       dialogs.rememberSize(logWindow.shell(), "log");
@@ -1881,7 +1881,7 @@ public final class MainWindow implements MainView {
   @Override
   public void showInfo(String title, String message) {
     if (!shell.isDisposed()) {
-      new ErrorDialog(shell, title, message).open();
+      new ErrorDialog(ModalShells.owner(shell), title, message).open();
     }
   }
 
@@ -1890,7 +1890,7 @@ public final class MainWindow implements MainView {
     if (shell.isDisposed()) {
       return;
     }
-    Shell owner = modalOwner();
+    Shell owner = ModalShells.owner(shell);
     TextWindow window = textWindow(owner, title, value);
     window.open();
     dialogs.rememberSize(window.shell(), "text");
@@ -1911,23 +1911,6 @@ public final class MainWindow implements MainView {
               }
             });
     return window;
-  }
-
-  /** Returns the innermost visible modal dialog over the main window, or the main window. */
-  private Shell modalOwner() {
-    Shell owner = shell;
-    boolean found = true;
-    while (found) {
-      found = false;
-      for (Shell child : owner.getShells()) {
-        if (child.isVisible() && (child.getStyle() & SWT.APPLICATION_MODAL) != 0) {
-          owner = child;
-          found = true;
-          break;
-        }
-      }
-    }
-    return owner;
   }
 
   @Override
@@ -2598,7 +2581,7 @@ public final class MainWindow implements MainView {
 
   @Override
   public boolean promptShown() {
-    return !shell.isDisposed() && modalOwner() != shell;
+    return !shell.isDisposed() && ModalShells.owner(shell) != shell;
   }
 
   @Override

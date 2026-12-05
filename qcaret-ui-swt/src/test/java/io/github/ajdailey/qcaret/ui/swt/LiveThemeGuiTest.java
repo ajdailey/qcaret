@@ -841,7 +841,7 @@ class LiveThemeGuiTest {
   }
 
   @Test
-  void aModalPromptDefersOnlyItsOwnWindow() throws Exception {
+  void aModalPromptDefersEveryWindow() throws Exception {
     ApplicationController controller = first();
     open(controller, "prompt.txt");
     first();
@@ -852,17 +852,9 @@ class LiveThemeGuiTest {
 
     dark = true;
     set.settings().set(set.settings().current().withTheme(ThemeMode.DARK));
-    assertTrue(
-        runUntil(
-            new BooleanSupplier() {
-              @Override
-              public boolean getAsBoolean() {
-                return slots.get(1).window() != other;
-              }
-            }),
-        "the other window rebuilt");
     settle();
     assertSame(waiting, slots.get(0).window());
+    assertSame(other, slots.get(1).window());
     assertTrue(views.pending());
 
     for (Shell child : waiting.shell().getShells()) {
@@ -876,8 +868,9 @@ class LiveThemeGuiTest {
                 return !views.pending();
               }
             }),
-        "the waiting window rebuilt");
+        "both windows rebuilt");
     assertNotSame(waiting, slots.get(0).window());
+    assertNotSame(other, slots.get(1).window());
     assertEquals(1, slots.get(0).window().tabs().getItemCount());
   }
 

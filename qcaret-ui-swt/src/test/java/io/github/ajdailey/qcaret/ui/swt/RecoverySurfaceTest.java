@@ -202,6 +202,57 @@ class RecoverySurfaceTest {
     assertTrue(controller.documents().activeEditor().document().isDirty());
   }
 
+  /**
+   * Regression: the skipped-files message opened as a modal dialog, the recovery dialog stacked
+   * over it on GNOME Wayland, and every window ignored input.
+   */
+  @Test
+  void skippedFilesShowANoticeAndNoModalUnderTheRecoveryDialog() throws Exception {
+    Session.Tab gone =
+        new Session.Tab(
+            temp.resolve("gone.txt").toString(),
+            "",
+            "",
+            "",
+            "",
+            false,
+            4,
+            false,
+            List.of(new Session.View("0,0", 0, "")),
+            0,
+            false,
+            "",
+            "",
+            List.of(),
+            false);
+    new SessionStore(new SettingsLocation(SettingsMode.EXPLICIT, settings))
+        .save(
+            new Session(
+                List.of(
+                    new Session.Window(
+                        WindowState.UNKNOWN,
+                        List.of(gone),
+                        0,
+                        "",
+                        false,
+                        "",
+                        List.of(),
+                        false,
+                        "",
+                        List.of(),
+                        List.of(),
+                        Session.Display.DEFAULTS,
+                        "")),
+                List.of(),
+                List.of()));
+    deadBuffer("b1", "", "Untitled 7", "mock draft\n");
+    start();
+    RecoveryDialog dialog = awaitDialog();
+    assertTrue(dialog.shell().isVisible());
+    assertFalse(ModalShells.shown(display));
+    assertTrue(window.noticeText().contains("gone.txt"), window.noticeText());
+  }
+
   @Test
   void laterKeepsTheFile() throws Exception {
     deadBuffer("b1", "", "Untitled 7", "mock draft\n");

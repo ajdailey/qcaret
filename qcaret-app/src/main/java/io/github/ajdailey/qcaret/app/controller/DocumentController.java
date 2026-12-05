@@ -325,10 +325,14 @@ public final class DocumentController {
         view.documentStateChanged();
       } else if (!file.roundTrips()) {
         files.guardBytes(d);
-        view.showInfo(
-            UiText.OPEN_TITLE.text(),
+        String readOnly =
             UiText.OPEN_READ_ONLY.format(
-                d.name(), file.detection().encoding().charset().displayName()));
+                d.name(), file.detection().encoding().charset().displayName());
+        if (restoring == null) {
+          view.showInfo(UiText.OPEN_TITLE.text(), readOnly);
+        } else {
+          view.showNotice(readOnly);
+        }
         d.updateTitle();
         view.documentStateChanged();
       }

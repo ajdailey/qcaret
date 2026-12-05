@@ -1254,16 +1254,16 @@ share.
 
 ## Sessions and recovery
 
-A start restores the last session: every window at its position, with its
-tabs, carets, scroll, splits, folds, bookmarks, read-only state, view options,
-workspace and dock contents. A file that does not open is named and skipped.
-Search results return as requests, and Rerun fills them. A closed file keeps
-its caret, tab settings, encoding and grammar for when it opens again. Files
-named at the start (`qcaret file.txt`, a double-click in the file manager, Open
-With, on macOS a drop on the Dock icon) open after the restore in the first
-window, and the last one opened is selected; a file a restored tab already
-shows has that tab selected. A start with `--diff`, `-m` or `--no-session`, or
-while another instance owns the session, restores none.
+A start restores the last session: every window at its position, with its tabs,
+carets, scroll, splits, folds, bookmarks, read-only state, view options,
+workspace and dock contents. A file that does not open is skipped and named in a
+status bar notice. Search results return as requests, and Rerun fills them. A
+closed file keeps its caret, tab settings, encoding and grammar for when it
+opens again. Files named at the start (`qcaret file.txt`, a double-click in the
+file manager, Open With, on macOS a drop on the Dock icon) open after the
+restore in the first window, and the last one opened is selected; a file a
+restored tab already shows has that tab selected. A start with `--diff`, `-m` or
+`--no-session`, or while another instance owns the session, restores none.
 
 With Preferences, Files, "Restore the session at start" off, a start opens one
 window, with an untitled document when it names no file, and saves that window

@@ -69,7 +69,9 @@ The swap waits, checked every 250 ms (`RECHECK_MILLIS`), while
 `MainWindowSlot.holdsDialog` reports a modal dialog or prompt (Quick Open and
 the command palette included) or a native file, folder or print dialog
 (`NativeDialogs`): disposing the shell would answer for the user or drop the
-answer. Staging continues meanwhile.
+answer. It also waits while any other window shows a modal or native dialog
+(`ModalShells.shown`): the new shell could open over it and leave it out of
+reach. Staging continues meanwhile.
 
 The create turn and the swap both wait while the window shows a menu bar menu,
 cascade or context menu (`ShownMenus`, from `SWT.Show` and `SWT.Hide`) or owns

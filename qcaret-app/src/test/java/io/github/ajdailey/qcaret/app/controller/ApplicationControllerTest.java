@@ -119,9 +119,10 @@ class ApplicationControllerTest {
   }
 
   @Test
-  void unopenedNamesShowAMessageDialog() {
+  void unopenedNamesShowANotice() {
     controller(true).noticeUnopenedNames("Not opened: ??.txt.");
-    assertEquals(List.of("Open: Not opened: ??.txt."), view.infos);
+    assertEquals(List.of("Not opened: ??.txt."), view.notices);
+    assertEquals(List.of(), view.infos);
   }
 
   @Test

@@ -15,6 +15,12 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   records sizes every later shell. `TrimCacheRestore`, registered like
   `HangWatchdog`, restores the file the test JVM started with before and after
   each test, or deletes it when the JVM started with none.
+- `ModalStackingCheck`, registered like `HangWatchdog`, adds an `SWT.Show`
+  filter to the Display current on the test thread after `@BeforeEach` and
+  fails the test when a shell shows while a visible modal shell does not own
+  it. A Display created in the test method itself is not covered, and a test
+  marked `@ModalStackingCheck.Stacks` (`WindowIconsTest`, which opens every
+  dialog at once to read its icons) is skipped.
 - `EventLoop.runUntil` dispatches events until a condition holds, with no fixed
   sleep.
 - A test's teardown disposes the Display in `finally`: an exception from an
@@ -129,7 +135,7 @@ guards; the test methods hold the cases.
 | `MemoryGaugeTest` | View > Memory Indicator, the figures and tool tip, a click's freed-heap notice, fill width and color, readable text, the accessible name |
 | `MenuIconsTest` | The command-to-icon table, both inks at both sizes, the shared root element, `MenuIcons` per platform |
 | `TabMoveGuiTest` | Tab moves by menu and drag over real shells (`PointerProbe` names the drop control), a tab dragged out opening at the drop point inside the work area (not GTK 4), a dragged-out unsaved tab surviving the source window's close |
-| `LiveThemeGuiTest` | A rebuild through `Win32ThemeFollow` on every platform carrying the window's state; one tab staged per UI turn; the deferrals; tool windows reopened, on win32 at their bounds and stacking order; resources and listeners flat over 10 switches. Regression: tool windows reset, closed or reopened out of order |
+| `LiveThemeGuiTest` | A rebuild through `Win32ThemeFollow` on every platform carrying the window's state; one tab staged per UI turn; the deferrals; tool windows reopened, on win32 at their bounds and stacking order; resources and listeners flat over 10 switches; a modal prompt in one window holding every window's swap. Regression: tool windows reset, closed or reopened out of order |
 | `MainWindowSlotTest` | Every `MainView` method, found by reflection, forwarded by the slot, so a method added later fails until the slot forwards it |
 | `KeyboardMenuTest` | `KeyboardMenu.below` on the row's bottom edge below a header, `KeyboardMenu.place` and `POPUP_RISE` on cocoa, Shift+F10 requesting one keyboard menu on GTK. Regression: GTK 4 `getBounds` leaves the header out |
 | `FocusCycleGuiTest` | Focus Next and Previous Region through editors, tab row, docks and preview in order and wrapping; F6, Shift+F6, Shift+F10 and tab clicks posted on GTK; a split tab's halves focused on show; `WindowFocusCycle` skipping empty, hidden and disabled regions and selecting a first row. The Shift+F10 case's message lists the events since the window opened |
@@ -233,7 +239,8 @@ guards; the test methods hold the cases.
 | `WheelZoomTest` | The wheel scrolling plain and zooming with `SWT.MOD1`; Reset Zoom |
 | `ViewDefaultsSurfaceTest` | `ui.workspaceBrowser`, `ui.wordWrap` and `ui.lineNumbers` applied at attach with the View menu checks to match |
 | `FilePollSurfaceTest` | `file.pollSeconds` reloading a clean buffer changed through a hard link, which no Linux directory watch reports |
-| `RecoverySurfaceTest` | The recovery dialog and a restored split with its top line and fold |
+| `RecoverySurfaceTest` | The recovery dialog; the skipped files of a restore named in the notice with no modal shell under the recovery dialog; a restored split with its top line and fold. Regression: the skipped-files message opened as a modal dialog under the recovery dialog and blocked every window |
+| `ModalShellsTest` | `ModalShells.owner`, the waits for a modal shell, a native dialog and a disposed window, a closed prompt that never opens, `ModalStackingCheck.violation`, and a slot's change prompt opening after another window's modal closes. Ownership and visibility only: Xvfb has no window manager to stack windows |
 | `GuideWindowTest` | User Guide to its window or the fallback, GTK 4's notice, `allowed`, start and load bounds, and failure paths |
 | `GuidePolicyTest` | The built guide making no remote request under its policy, checked against a loopback server |
 | `PrintOutputTest` | Printing to a PDF read back with PDFBox: pages, header, lines, wrap, range, selection, copies, Cancel, token colors and control chars. Uses only GTK's Print to File or a Windows printer named PDF, and skips when neither exists |

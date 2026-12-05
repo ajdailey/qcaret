@@ -52,18 +52,30 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
+import org.eclipse.swt.widgets.Shell;
 
 /**
  * A window's {@link MainView} for its controllers: forwards every call to the current {@link
  * MainWindow}, so the controllers, their workers and their state stay when {@link WindowViews}
  * replaces the window with a new one. The slot keeps the busy count, and the dock, editor display
  * and status settings the controllers pushed, and pushes them again to a replacement ({@link
- * #replace}). Confined to the UI thread, except {@link #setActive} and {@link #setIdle}.
+ * #replace}). Prompts and windows from a worker result, the file check or the quit wait in {@link
+ * ModalShells} and open in the window current when the wait ends. Confined to the UI thread, except
+ * {@link #setActive} and {@link #setIdle}.
  */
 public final class MainWindowSlot implements MainView {
   private MainWindow window;
   private MainView view;
   private final BusyCounter busy;
+  private final SwtUiDispatcher ui;
+  private final Supplier<Shell> current =
+      new Supplier<Shell>() {
+        @Override
+        public Shell get() {
+          return window.shell();
+        }
+      };
   private WorkspaceInput workspace;
   private boolean workspaceShown;
   private ResultsInput results;
@@ -109,9 +121,10 @@ public final class MainWindowSlot implements MainView {
   MainWindowSlot(MainWindow window, MainView view) {
     this.window = window;
     this.view = view;
+    this.ui = new SwtUiDispatcher(window.shell().getDisplay());
     this.busy =
         new BusyCounter(
-            new SwtUiDispatcher(window.shell().getDisplay()),
+            ui,
             new BusyCounter.Indicator() {
               @Override
               public void busyChanged(boolean on) {
@@ -392,7 +405,15 @@ public final class MainWindowSlot implements MainView {
 
   @Override
   public void showInfo(String title, String message) {
-    view.showInfo(title, message);
+    ModalShells.whenReachable(
+        ui,
+        current,
+        new Runnable() {
+          @Override
+          public void run() {
+            view.showInfo(title, message);
+          }
+        });
   }
 
   @Override
@@ -543,8 +564,17 @@ public final class MainWindowSlot implements MainView {
   }
 
   @Override
-  public Runnable askUnfinishedCopies(List<String> targets, Runnable quit, Runnable wait) {
-    return view.askUnfinishedCopies(targets, quit, wait);
+  public Runnable askUnfinishedCopies(
+      final List<String> targets, final Runnable quit, final Runnable wait) {
+    return ModalShells.whenClearClosable(
+        ui,
+        current,
+        new Supplier<Runnable>() {
+          @Override
+          public Runnable get() {
+            return view.askUnfinishedCopies(targets, quit, wait);
+          }
+        });
   }
 
   @Override
@@ -624,12 +654,28 @@ public final class MainWindowSlot implements MainView {
 
   @Override
   public void askBinaryOpen(String name, Consumer<BinaryChoice> answer) {
-    view.askBinaryOpen(name, answer);
+    ModalShells.whenReachable(
+        ui,
+        current,
+        new Runnable() {
+          @Override
+          public void run() {
+            view.askBinaryOpen(name, answer);
+          }
+        });
   }
 
   @Override
   public void showTooLarge(String message, Runnable openInHexViewer) {
-    view.showTooLarge(message, openInHexViewer);
+    ModalShells.whenReachable(
+        ui,
+        current,
+        new Runnable() {
+          @Override
+          public void run() {
+            view.showTooLarge(message, openInHexViewer);
+          }
+        });
   }
 
   @Override
@@ -669,7 +715,15 @@ public final class MainWindowSlot implements MainView {
 
   @Override
   public void askReload(String name, Runnable reload, Runnable declined) {
-    view.askReload(name, reload, declined);
+    ModalShells.whenClear(
+        ui,
+        current,
+        new Runnable() {
+          @Override
+          public void run() {
+            view.askReload(name, reload, declined);
+          }
+        });
   }
 
   @Override
@@ -765,7 +819,15 @@ public final class MainWindowSlot implements MainView {
 
   @Override
   public void askExternalChange(String name, boolean saving, Consumer<ChangeChoice> answer) {
-    view.askExternalChange(name, saving, answer);
+    ModalShells.whenClear(
+        ui,
+        current,
+        new Runnable() {
+          @Override
+          public void run() {
+            view.askExternalChange(name, saving, answer);
+          }
+        });
   }
 
   @Override
@@ -775,7 +837,15 @@ public final class MainWindowSlot implements MainView {
 
   @Override
   public void showComparison(Comparison comparison) {
-    view.showComparison(comparison);
+    ModalShells.whenClear(
+        ui,
+        current,
+        new Runnable() {
+          @Override
+          public void run() {
+            view.showComparison(comparison);
+          }
+        });
   }
 
   @Override
@@ -820,7 +890,15 @@ public final class MainWindowSlot implements MainView {
 
   @Override
   public void showRecovery(RecoveryInput input) {
-    view.showRecovery(input);
+    ModalShells.whenClear(
+        ui,
+        current,
+        new Runnable() {
+          @Override
+          public void run() {
+            view.showRecovery(input);
+          }
+        });
   }
 
   @Override

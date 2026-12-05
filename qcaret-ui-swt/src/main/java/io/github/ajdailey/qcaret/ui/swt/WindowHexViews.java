@@ -55,13 +55,13 @@ final class WindowHexViews {
       answer.accept(BinaryChoice.CANCEL);
       return;
     }
-    new BinaryDialog(shell, name, answer).open();
+    new BinaryDialog(ModalShells.owner(shell), name, answer).open();
   }
 
   void showTooLarge(String message, Runnable openInHexViewer) {
     if (!shell.isDisposed()) {
       new ErrorDialog(
-              shell,
+              ModalShells.owner(shell),
               UiText.OPEN_TITLE.text(),
               message,
               UiText.BUTTON_OPEN_IN_HEX_VIEWER.text(),

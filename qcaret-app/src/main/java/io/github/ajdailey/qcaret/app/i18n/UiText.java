@@ -393,11 +393,9 @@ public enum UiText {
   PREFERENCES_SESSION_SNAPSHOT,
   /** Preferences box: a start that owns the session opens its windows. */
   PREFERENCES_SESSION_RESTORE,
-  /** Title of the session report. */
-  SESSION_TITLE,
   /** Files of the last session that did not open: their names. */
   SESSION_SKIPPED,
-  /** The names a session report lists and how many more it left out. */
+  /** The names the skipped-files notice lists and how many more it left out. */
   SESSION_SKIPPED_MORE,
   /** Comments the last save left out and how many a session holds. */
   SESSION_COMMENTS_DROPPED,

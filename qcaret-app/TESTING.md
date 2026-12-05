@@ -52,7 +52,7 @@ permission skip where the user writes every file.
 | `SessionOverflowTest` | Each save limit reached by one entry past it: the count left out and the file holding exactly the limit |
 | `StartWithFilesTest` | A start with files and `session.snapshot` on: the named files opening after the restore, and their unsaved buffers restored by the next start |
 | `SessionLockTest` | The session lock held by a child JVM and by this one, and refused as a user file |
-| `SessionControllerTest` | Restore through real files with marks, splits and the closed-file list; debounced and shutdown saves on racing workers; the notices past a limit |
+| `SessionControllerTest` | Restore through real files with marks, splits and the closed-file list; a missing file skipped and named in a notice, not a dialog; debounced and shutdown saves on racing workers; the notices past a limit |
 | `SessionSaveRetryTest` | The retry of a failing timed save, its end once the save succeeds, and no retry armed after `close` or during a quit |
 | `SaveBackoffTest` | The retry delay doubling from 2 s to the 60 s cap |
 | `RecoveryFileTest` | Recovery file round trip over every buffer size, surrogates, damage |
@@ -75,7 +75,7 @@ permission skip where the user writes every file.
 
 | Class | Covers |
 |---|---|
-| `ApplicationControllerTest` | The theme save, the quit's placement save, licenses read on a worker, About |
+| `ApplicationControllerTest` | The theme save, the quit's placement save, licenses read on a worker, About, the unopened-names notice |
 | `CommandDispatchTest` | Every `CommandId` with no document, two selections, and every region collapsed in a split: none throws or leaves an activity running |
 | `CommandStatesTest` | Every command's checked and enabled state with no document, a text document and a binary view; the status fields |
 | `ShellCommandsTest` | Every command but open and close on a binary view leaving the file and folder unchanged; encoding, line ending and tab commands; Help commands and their failure notices; the zoom bounds |

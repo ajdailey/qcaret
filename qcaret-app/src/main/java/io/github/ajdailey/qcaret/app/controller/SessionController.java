@@ -372,7 +372,7 @@ final class SessionController implements DocumentController.FileMemory {
     LOG.warn("{} session files were not opened", skipped.size());
     ApplicationController window = set.target();
     if (window != null) {
-      window.view().showInfo(UiText.SESSION_TITLE.text(), UiText.SESSION_SKIPPED.format(names));
+      window.showNotice(UiText.SESSION_SKIPPED.format(names));
     }
     skipped.clear();
   }

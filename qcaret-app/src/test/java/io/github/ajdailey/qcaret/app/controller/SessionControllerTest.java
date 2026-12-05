@@ -159,7 +159,9 @@ class SessionControllerTest {
 
     Harness second = start(true);
     assertEquals(List.of(b.toString()), second.application.documents().labels());
-    assertTrue(String.join(" ", second.view.infos).contains("a.txt"), second.view.infos.toString());
+    assertTrue(
+        String.join(" ", second.view.notices).contains("a.txt"), second.view.notices.toString());
+    assertEquals(List.of(), second.view.infos);
   }
 
   @Test
