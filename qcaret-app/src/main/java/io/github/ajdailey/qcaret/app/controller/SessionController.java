@@ -305,7 +305,7 @@ final class SessionController implements DocumentController.FileMemory {
           @Override
           public void accept(String problem) {
             LOG.warn("A snapshot buffer was not restored: {}", LogText.oneLine(problem));
-            window.showNotice(problem);
+            window.queueNotice(problem);
             if (tab.path().isEmpty()) {
               skipped.add(tab.title());
             }
@@ -359,7 +359,8 @@ final class SessionController implements DocumentController.FileMemory {
     ApplicationController window = set.target();
     if (dropped > 0 && window != null) {
       LOG.warn("The last save left out {} bookmark comments", dropped);
-      window.showNotice(UiText.SESSION_COMMENTS_DROPPED.format(dropped, SessionStore.MAX_COMMENTS));
+      window.queueNotice(
+          UiText.SESSION_COMMENTS_DROPPED.format(dropped, SessionStore.MAX_COMMENTS));
     }
   }
 
@@ -369,10 +370,13 @@ final class SessionController implements DocumentController.FileMemory {
     if (shown < skipped.size()) {
       names = UiText.SESSION_SKIPPED_MORE.format(names, skipped.size() - shown);
     }
-    LOG.warn("{} session files were not opened", skipped.size());
+    String notice = UiText.SESSION_SKIPPED.format(names);
+    if (LOG.isWarnEnabled()) {
+      LOG.warn("{}", LogText.oneLine(notice));
+    }
     ApplicationController window = set.target();
     if (window != null) {
-      window.showNotice(UiText.SESSION_SKIPPED.format(names));
+      window.queueNotice(notice);
     }
     skipped.clear();
   }

@@ -157,7 +157,7 @@ final class MarkdownPreviews {
 
                 @Override
                 public void browserFailed() {
-                  view.showNotice(UiText.MARKDOWN_BROWSER_FALLBACK.text());
+                  view.queueNotice(UiText.MARKDOWN_BROWSER_FALLBACK.text());
                   view.documentStateChanged();
                 }
               },

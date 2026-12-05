@@ -14,15 +14,18 @@ import io.github.ajdailey.qcaret.app.search.ResultSet;
 import io.github.ajdailey.qcaret.app.search.SearchRequest;
 import io.github.ajdailey.qcaret.app.session.Session;
 import io.github.ajdailey.qcaret.app.session.SessionStore;
+import io.github.ajdailey.qcaret.app.view.NoticeQueue;
 import io.github.ajdailey.qcaret.app.view.SearchScope;
 import io.github.ajdailey.qcaret.core.document.Document;
 import io.github.ajdailey.qcaret.core.document.Selection;
 import io.github.ajdailey.qcaret.core.document.SelectionSet;
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -157,11 +160,48 @@ class SessionControllerTest {
     quit(first);
     Files.delete(a);
 
-    Harness second = start(true);
+    Harness second;
+    List<String> warnings;
+    try (LogRecords log = new LogRecords(SessionController.class)) {
+      second = start(true);
+      warnings = log.at(Level.WARNING);
+    }
     assertEquals(List.of(b.toString()), second.application.documents().labels());
-    assertTrue(
-        String.join(" ", second.view.notices).contains("a.txt"), second.view.notices.toString());
+    String notice = UiText.SESSION_SKIPPED.format("a.txt");
+    assertEquals(List.of(notice), second.view.notices);
+    assertEquals(List.of(notice), warnings);
     assertEquals(List.of(), second.view.infos);
+  }
+
+  @Test
+  void aRestoredFileOpenedReadOnlyShowsANoticeAndAnInfoLine() throws Exception {
+    byte[] declared =
+        "<?xml version=\"1.0\" encoding=\"windows-31j\"?>\n".getBytes(StandardCharsets.US_ASCII);
+    Path a = temp.resolve("a.xml");
+    // ED 40 decodes to a char that encodes as FA 5C, so a save would change the bytes.
+    Files.write(a, concat(declared, new byte[] {(byte) 0xed, 0x40, '\n'}));
+    Harness first = start(true);
+    first.application.documents().closeAll(null);
+    first.open(a.toRealPath());
+    quit(first);
+
+    Harness second;
+    List<String> lines;
+    try (LogRecords log = new LogRecords(DocumentController.class)) {
+      second = start(true);
+      lines = log.at(Level.INFO);
+    }
+    String notice =
+        UiText.OPEN_READ_ONLY.format("a.xml", Charset.forName("windows-31j").displayName());
+    assertTrue(second.view.notices.contains(notice), second.view.notices.toString());
+    assertEquals(List.of(notice), lines);
+    assertEquals(List.of(), second.view.infos);
+  }
+
+  private static byte[] concat(byte[] first, byte[] second) {
+    byte[] joined = Arrays.copyOf(first, first.length + second.length);
+    System.arraycopy(second, 0, joined, first.length, second.length);
+    return joined;
   }
 
   @Test
@@ -657,6 +697,50 @@ class SessionControllerTest {
 
     Harness third = start(true);
     assertEquals(0, count(third.view.notices, notice), third.view.notices.toString());
+  }
+
+  /**
+   * Regression: the four startup notices shared one status bar slot, and each replaced the one
+   * before it.
+   */
+  @Test
+  void theFourStartupNoticesShowInTurnForTheirFullTime() throws Exception {
+    quitWithTooManyComments();
+    Files.delete(temp.resolve("a.txt"));
+    final Harness harness = new Harness(temp);
+    open.add(harness);
+    harness.application.noticeErrorExit(false);
+    harness.application.startSession(store(), store().load(), true);
+    harness.application.noticeUnopenedNames("Not opened: ??.txt.");
+    harness.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !harness.application.sessionController().restoring();
+          }
+        },
+        "the restore ended");
+    harness.awaitIdle("restore");
+    List<String> arrived = harness.view.notices;
+    assertEquals(4, arrived.size(), arrived.toString());
+    assertEquals(UiText.SESSION_ERROR_EXIT_LOG.text(), arrived.get(0));
+    assertTrue(arrived.contains("Not opened: ??.txt."), arrived.toString());
+    assertTrue(
+        arrived.contains(UiText.SESSION_COMMENTS_DROPPED.format(1400, SessionStore.MAX_COMMENTS)),
+        arrived.toString());
+    assertTrue(String.join(" ", arrived).contains("a.txt"), arrived.toString());
+    List<String> shown = new ArrayList<String>();
+    for (int i = 0; i < arrived.size(); i++) {
+      assertEquals(
+          List.of(NoticeQueue.SHOW_MILLIS),
+          harness.view.noticeTimers.longTimerDelays(),
+          arrived.get(i));
+      shown.add(harness.view.noticeQueue.showing());
+      harness.view.noticeTimers.runLongTimers();
+    }
+    assertEquals(arrived, shown);
+    assertEquals(null, harness.view.noticeQueue.showing());
+    assertEquals("", harness.view.noticeLine.get(harness.view.noticeLine.size() - 1));
   }
 
   @Test

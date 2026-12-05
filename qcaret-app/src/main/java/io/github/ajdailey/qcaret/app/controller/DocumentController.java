@@ -331,7 +331,10 @@ public final class DocumentController {
         if (restoring == null) {
           view.showInfo(UiText.OPEN_TITLE.text(), readOnly);
         } else {
-          view.showNotice(readOnly);
+          if (LOG.isInfoEnabled()) {
+            LOG.info("{}", LogText.oneLine(readOnly));
+          }
+          view.queueNotice(readOnly);
         }
         d.updateTitle();
         view.documentStateChanged();
@@ -674,14 +677,17 @@ public final class DocumentController {
                 view.hideLoadProgress();
               }
 
+              private String preparing;
+
               @Override
               public void paneStarting(Path path, int lines) {
-                view.showNotice(UiText.LOAD_PREPARING.format(path.getFileName(), lines));
+                preparing = UiText.LOAD_PREPARING.format(path.getFileName(), lines);
+                view.showNotice(preparing);
               }
 
               @Override
               public void paneBuilt() {
-                view.showNotice("");
+                view.endNotice(preparing);
               }
             });
   }

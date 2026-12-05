@@ -187,7 +187,7 @@ final class FileReload {
     d.document.markUnsaved();
     d.updateTitle();
     view.documentStateChanged();
-    view.showNotice(UiText.CHANGE_MISSING.format(d.name()));
+    view.queueNotice(UiText.CHANGE_MISSING.format(d.name()));
   }
 
   /** Clears the missing mark; the document is clean again when it still holds the file's text. */
@@ -347,12 +347,13 @@ final class FileReload {
         if (checked != null) {
           changes.accept(d.file.watch, checked);
         }
-        view.showNotice(UiText.RELOAD_FAILED.format(d.name(), LogText.oneLine(error.getMessage())));
+        view.queueNotice(
+            UiText.RELOAD_FAILED.format(d.name(), LogText.oneLine(error.getMessage())));
       } else if (!token.isCanceled()) {
         if (checked != null) {
           changes.accept(d.file.watch, checked);
         }
-        view.showNotice(UiText.RELOAD_TOO_LARGE.format(d.name()));
+        view.queueNotice(UiText.RELOAD_TOO_LARGE.format(d.name()));
       }
       return;
     }
@@ -375,7 +376,7 @@ final class FileReload {
       }
       d.file.reloadAttempts = 0;
       resumeWatch(d);
-      view.showNotice(UiText.RELOAD_EDITED.format(d.name()));
+      view.queueNotice(UiText.RELOAD_EDITED.format(d.name()));
       return;
     }
     d.file.reloadAttempts = 0;
@@ -425,7 +426,8 @@ final class FileReload {
       }
     } else if (!d.file.bytesGuarded || !document.isReadOnly()) {
       guardBytes(d);
-      view.showNotice(UiText.OPEN_READ_ONLY.format(d.name(), r.encoding().charset().displayName()));
+      view.queueNotice(
+          UiText.OPEN_READ_ONLY.format(d.name(), r.encoding().charset().displayName()));
     }
     if (r.config() != null && declared.reader() != null) {
       declared.apply(d, declared.reader().settings(r.config(), document.text()));

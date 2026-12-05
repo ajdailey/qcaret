@@ -32,6 +32,7 @@ import io.github.ajdailey.qcaret.core.search.ReplaceBackups;
 import io.github.ajdailey.qcaret.core.search.TextMatcher;
 import io.github.ajdailey.qcaret.core.text.Charsets;
 import io.github.ajdailey.qcaret.core.text.LineEnding;
+import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.core.workspace.HomeFolder;
 import io.github.ajdailey.qcaret.core.workspace.NameFilter;
 import java.nio.charset.Charset;
@@ -1247,16 +1248,20 @@ public final class ApplicationController {
    * @param windowsSkipped true when this launch did not restore the session's windows
    */
   public void noticeErrorExit(boolean windowsSkipped) {
-    showNotice((windowsSkipped ? UiText.SESSION_ERROR_EXIT : UiText.SESSION_ERROR_EXIT_LOG).text());
+    queueNotice(
+        (windowsSkipped ? UiText.SESSION_ERROR_EXIT : UiText.SESSION_ERROR_EXIT_LOG).text());
   }
 
   /**
-   * Shows the notice about command-line names the launch did not open.
+   * Shows the notice about command-line names the launch did not open and logs it at WARN.
    *
    * @param message the message
    */
   public void noticeUnopenedNames(String message) {
-    showNotice(message);
+    if (LOG.isWarnEnabled()) {
+      LOG.warn("{}", LogText.oneLine(message));
+    }
+    queueNotice(message);
   }
 
   /**
@@ -1394,6 +1399,10 @@ public final class ApplicationController {
 
   void showNotice(String notice) {
     view.showNotice(notice);
+  }
+
+  void queueNotice(String notice) {
+    view.queueNotice(notice);
   }
 
   /** Records this window's normal bounds and maximized state unless the set saves none. */

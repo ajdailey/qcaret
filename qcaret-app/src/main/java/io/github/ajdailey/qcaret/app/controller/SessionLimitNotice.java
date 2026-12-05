@@ -55,7 +55,7 @@ final class SessionLimitNotice {
           public void run() {
             ApplicationController window = set.target();
             if (window != null) {
-              window.showNotice(notice);
+              window.queueNotice(notice);
             }
           }
         });

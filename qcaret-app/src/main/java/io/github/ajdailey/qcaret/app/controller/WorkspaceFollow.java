@@ -54,7 +54,7 @@ final class WorkspaceFollow {
       expanded.add(move.real(Path.of(directory)));
     }
     if (nextRoot != root) {
-      view.showNotice(UiText.WORKSPACE_MOVED.format(nextRoot));
+      view.queueNotice(UiText.WORKSPACE_MOVED.format(nextRoot));
     }
     workspace.relocate(nextRoot, nextBrowsed, expanded);
   }
@@ -87,7 +87,7 @@ final class WorkspaceFollow {
         || !(BrowserPath.under(root, entry.real()) || BrowserPath.under(root, entry.path()))) {
       return;
     }
-    view.showNotice(UiText.WORKSPACE_DELETED.format(root));
+    view.queueNotice(UiText.WORKSPACE_DELETED.format(root));
     boolean browsedGone =
         BrowserPath.under(browsed, entry.real()) || BrowserPath.under(browsed, entry.path());
     workspace.relocate(null, browsedGone ? null : browsed, List.of());

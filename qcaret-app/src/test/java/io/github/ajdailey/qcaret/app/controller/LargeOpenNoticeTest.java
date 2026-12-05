@@ -56,7 +56,8 @@ class LargeOpenNoticeTest {
         "idle");
     String notice = UiText.LOAD_PREPARING.format("big.txt", DocumentOpener.SLOW_PANE_LINES + 1);
     assertEquals(List.of(notice, "active true"), atBuild);
-    assertEquals("", harness.view.notices.get(harness.view.notices.size() - 1));
+    assertEquals(null, harness.view.noticeQueue.showing());
+    assertEquals("", harness.view.noticeLine.get(harness.view.noticeLine.size() - 1));
     assertEquals("Preparing big.txt for display: 500,001 lines", notice);
   }
 }

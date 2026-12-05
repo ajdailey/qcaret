@@ -79,11 +79,27 @@ public interface MainView
   boolean windowMaximized();
 
   /**
-   * Shows a message in the status bar for a few seconds.
+   * Shows the result of the user's own action in the status bar for a few seconds, at once ({@link
+   * NoticeQueue#showNow}).
    *
    * @param message one line
    */
   void showNotice(String message);
+
+  /**
+   * Shows a notice no user action asked for, such as a startup or file-check report, in the status
+   * bar for a few seconds after the notices before it ({@link NoticeQueue#add}).
+   *
+   * @param message one line
+   */
+  void queueNotice(String message);
+
+  /**
+   * Ends a notice: a waiting one is removed, a showing one gives way to the next.
+   *
+   * @param message the notice
+   */
+  void endNotice(String message);
 
   /**
    * Shows the recent log lines in the log window, opening it or replacing its text.

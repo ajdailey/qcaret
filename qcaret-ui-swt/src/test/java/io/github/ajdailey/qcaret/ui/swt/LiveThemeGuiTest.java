@@ -295,11 +295,24 @@ class LiveThemeGuiTest {
     int topRow = editor.view().topRow();
     FindState find = controller.find().state();
     slot.setActive();
+    slot.queueNotice("mock notice one");
+    slot.queueNotice("mock notice two");
 
     toggle();
 
     MainWindow now = slot.window();
     assertNotSame(old, now);
+    // A slow rebuild can outlast the first notice's 8 s; the order holds either way.
+    List<String> notices = new ArrayList<String>();
+    notices.add(now.notices().showing());
+    notices.addAll(now.notices().waiting());
+    notices.retainAll(List.of("mock notice one", "mock notice two"));
+    assertEquals(now.notices().showing(), now.noticeText());
+    assertNull(old.notices().showing());
+    assertTrue(
+        List.of("mock notice one", "mock notice two").equals(notices)
+            || List.of("mock notice two").equals(notices),
+        notices.toString());
     assertTrue(old.shell().isDisposed());
     assertTrue(SwtThemeService.nativeDark(display));
     assertEquals(titles, titles(now));

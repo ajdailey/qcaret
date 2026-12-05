@@ -401,6 +401,10 @@ meanwhile: one to two seconds for a file of a million lines.
   chooses a grammar, one on the encoding reopens or saves with another
   encoding, and one on the line endings converts them to LF, CRLF or CR. A
   Warnings link appears when QCaret logs a warning and opens Help > Show Log.
+- Each notice shows for 8 seconds. The result of a command you choose shows at
+  once. Other notices, such as several at startup, show one after another, and
+  one that a command's result interrupts shows again afterward. A repeat of a
+  notice showing or waiting is skipped.
 - The pointer shows the busy cursor, an arrow with a spinner, while a command
   works in the background, and the window stays usable: over the window for
   file operations, over the editor for a command that rewrites its text, and
@@ -1257,7 +1261,7 @@ share.
 A start restores the last session: every window at its position, with its tabs,
 carets, scroll, splits, folds, bookmarks, read-only state, view options,
 workspace and dock contents. A file that does not open is skipped and named in a
-status bar notice. Search results return as requests, and Rerun fills them. A
+status bar notice and in Help > Show Log. Search results return as requests, and Rerun fills them. A
 closed file keeps its caret, tab settings, encoding and grammar for when it
 opens again. Files named at the start (`qcaret file.txt`, a double-click in the
 file manager, Open With, on macOS a drop on the Dock icon) open after the

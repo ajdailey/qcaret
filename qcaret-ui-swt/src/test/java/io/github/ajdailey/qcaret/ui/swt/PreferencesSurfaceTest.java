@@ -265,7 +265,7 @@ class PreferencesSurfaceTest {
     Files.delete(blocker);
     Files.delete(conf);
     Files.write(conf, saved);
-    window.showNotice("");
+    window.endNotice(UiText.PREFERENCES_HISTORY_NOT_REMOVED.text());
     dialog.askClearHistory().clear();
     await(
         new BooleanSupplier() {

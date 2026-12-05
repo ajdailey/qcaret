@@ -300,12 +300,14 @@ item that fits whole beside it; `hidden()` lists the items past that edge.
 
 ## Status bar and title
 
-The status bar shows a notice for 8 s (`NOTICE_MILLIS`), the Warnings link to
-Show Log while a WARN or ERROR line is unseen, and the selected document's
-read-only marker, line and column, selection, encoding, line endings, language
-and, while a Markdown preview shows, its renderer (`StatusFields`). Left of the
-read-only marker, `WindowMacroDialogs` shows the macro field `showMacroStatus`
-sets: the recording marker or a run's progress; it takes no room while empty.
+The status bar shows the window's `NoticeQueue` notices, each for 8 s
+([notices](../../qcaret-app/docs/views-and-commands.md#notices)),
+the Warnings link to Show Log while a WARN or ERROR line is unseen, and the
+selected document's read-only marker, line and column, selection, encoding,
+line endings, language and, while a Markdown preview shows, its renderer
+(`StatusFields`). Left of the read-only marker, `WindowMacroDialogs` shows the
+macro field `showMacroStatus` sets: the recording marker or a run's progress; it
+takes no room while empty.
 A caret move or state change schedules one read on the next UI turn; further
 changes before it share that read.
 

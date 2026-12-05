@@ -60,8 +60,8 @@ programs, such as a Japanese name on an English system:
 | `java -jar qcaret.jar`, quoted | Not opened; a status bar notice names it with `?` in place of the characters |
 | `java -jar qcaret.jar`, unquoted | Java reads `?` as a wildcard: no file named at that launch opens, and a status bar notice names the pattern |
 
-While QCaret runs, a launch with that notice opens its own window beside the
-running one. `qcaret.cmd` does not start from a folder whose path holds `;`.
+Help > Show Log keeps the notice's text as a warning. While QCaret runs, a
+launch with that notice opens its own window beside the running one. `qcaret.cmd` does not start from a folder whose path holds `;`.
 Neither launcher starts from a folder outside the code page (see [Known
 issues](user-guide.md#known-issues)).
 

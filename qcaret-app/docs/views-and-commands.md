@@ -120,6 +120,35 @@ the UI thread and returns without waiting for the user. It extends these parts:
 `StatusFields` is the status bar's text for the selected document;
 `MemoryFields` is the memory indicator's text, tool tip and fill.
 
+### Notices
+
+Each window's `NoticeQueue` shows one status bar notice at a time for 8 s
+(`SHOW_MILLIS`) through the dispatcher's timer. The queue holds the text; the
+view's `Line` only shows it.
+
+| Call | Use for | Shows |
+|---|---|---|
+| `MainView.showNotice` (`NoticeQueue.showNow`) | The result of the user's own command, prompt answer or click in the window, including a worker's result for it | At once. A queued notice it replaces goes back to the front of the waiting ones and later shows for a full 8 s; a `showNotice` notice it replaces is dropped |
+| `MainView.queueNotice` (`NoticeQueue.add`) | Notices no user action asked for: startup, the session restore and its limits, the file check and reloads, workspace moves, grammar loading, the Markdown browser fallback | After the notices before it, in arrival order |
+
+- A notice equal to the one showing or one waiting is not added again. When it
+  repeats the one showing and none waits, that one's time restarts.
+- At most 8 wait (`MAX_WAITING`). A queued notice past the bound drops the
+  oldest waiting one; a notice put back past it drops the newest.
+- `endNotice` removes a waiting notice or ends the showing one early; the
+  load's preparing notice ends this way when the pane is built. An empty
+  notice is ignored.
+- A closing window's notices are dropped; the logged ones stay in Show Log.
+- A theme rebuild moves the queue to the new window
+  ([window slot](../../qcaret-ui-swt/docs/theme-rebuild.md#window-slot)).
+
+The startup notices are also logged with their full text, so Show Log keeps
+them: the skipped session files and the command line's unopened names at WARN,
+which shows the Warnings link, and a restored file opened read-only at INFO.
+
+The Hex view's notice bar is not queued: `HexController.notice` holds one
+notice and its action until the condition behind it ends.
+
 ### Tabs and editors
 
 - A tab forwards its close button, selection, drags and context-menu items as

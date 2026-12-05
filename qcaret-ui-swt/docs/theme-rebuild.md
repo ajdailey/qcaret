@@ -18,7 +18,10 @@ slot implements `MainView` by forwarding every call to the current window, so
 `ApplicationController`, its sub-controllers, their running workers,
 navigation history and search results stay across a rebuild. The slot keeps
 the busy count and the last dock, editor display, memory, warning, progress
-row and Always on Top calls, and `replace` pushes them to the new window.
+row and Always on Top calls, and `replace` pushes them to the new window. The
+new window takes over the old one's `NoticeQueue` (`MainWindow.takeNoticesFrom`):
+the notice showing stays with the time it has left, and the waiting ones keep
+their order.
 `MainWindowSlotTest` calls every `MainView` method by reflection and fails on
 one the slot does not forward.
 

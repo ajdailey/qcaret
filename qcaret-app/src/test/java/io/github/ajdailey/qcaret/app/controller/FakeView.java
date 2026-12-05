@@ -28,6 +28,7 @@ import io.github.ajdailey.qcaret.app.view.ManualUiDispatcher;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewInput;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewView;
 import io.github.ajdailey.qcaret.app.view.MemoryFields;
+import io.github.ajdailey.qcaret.app.view.NoticeQueue;
 import io.github.ajdailey.qcaret.app.view.OutlineEntry;
 import io.github.ajdailey.qcaret.app.view.OutlineInput;
 import io.github.ajdailey.qcaret.app.view.PaletteInput;
@@ -557,6 +558,24 @@ final class FakeView implements MainView {
 
   final List<String> notices = new ArrayList<String>();
 
+  /**
+   * Times the notice queue apart from {@link #ui}, so its timers stay out of other tests' counts.
+   */
+  final ManualUiDispatcher noticeTimers = new ManualUiDispatcher();
+
+  /** What the status bar's notice line showed, in order; empty clears it. */
+  final List<String> noticeLine = new ArrayList<String>();
+
+  final NoticeQueue noticeQueue =
+      new NoticeQueue(
+          noticeTimers,
+          new NoticeQueue.Line() {
+            @Override
+            public void show(String text) {
+              noticeLine.add(text);
+            }
+          });
+
   /** Runs at the start of {@code addTab}, before the tab exists; null runs nothing. */
   Runnable beforeAddTab;
 
@@ -858,6 +877,20 @@ final class FakeView implements MainView {
   public void showNotice(String message) {
     ui.checkUiThread();
     notices.add(message);
+    noticeQueue.showNow(message);
+  }
+
+  @Override
+  public void queueNotice(String message) {
+    ui.checkUiThread();
+    notices.add(message);
+    noticeQueue.add(message);
+  }
+
+  @Override
+  public void endNotice(String message) {
+    ui.checkUiThread();
+    noticeQueue.end(message);
   }
 
   @Override

@@ -251,7 +251,7 @@ public final class WindowSet {
               public void accept(String notice) {
                 ApplicationController window = target();
                 if (window != null) {
-                  window.showNotice(notice);
+                  window.queueNotice(notice);
                 }
               }
             },

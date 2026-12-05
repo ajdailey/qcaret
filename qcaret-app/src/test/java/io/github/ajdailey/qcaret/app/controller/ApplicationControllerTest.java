@@ -119,8 +119,11 @@ class ApplicationControllerTest {
   }
 
   @Test
-  void unopenedNamesShowANotice() {
-    controller(true).noticeUnopenedNames("Not opened: ??.txt.");
+  void unopenedNamesShowANoticeAndAWarning() {
+    try (LogRecords log = new LogRecords(ApplicationController.class)) {
+      controller(true).noticeUnopenedNames("Not opened: ??.txt.");
+      assertEquals(List.of("Not opened: ??.txt."), log.at(java.util.logging.Level.WARNING));
+    }
     assertEquals(List.of("Not opened: ??.txt."), view.notices);
     assertEquals(List.of(), view.infos);
   }

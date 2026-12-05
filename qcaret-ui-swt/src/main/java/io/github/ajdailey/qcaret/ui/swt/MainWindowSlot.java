@@ -144,11 +144,12 @@ public final class MainWindowSlot implements MainView {
 
   /**
    * Forwards to a new window, attached to the same controller, and pushes the settings, docks and
-   * busy state the old one showed.
+   * busy state the old one showed. The new window takes over the old one's notices.
    *
    * @param next the replacement
    */
   void replace(MainWindow next) {
+    next.takeNoticesFrom(window);
     window = next;
     view = next;
     if (toolbarShown != null) {
@@ -444,6 +445,16 @@ public final class MainWindowSlot implements MainView {
   @Override
   public void showNotice(String message) {
     view.showNotice(message);
+  }
+
+  @Override
+  public void endNotice(String message) {
+    view.endNotice(message);
+  }
+
+  @Override
+  public void queueNotice(String message) {
+    view.queueNotice(message);
   }
 
   @Override

@@ -34,6 +34,7 @@ import io.github.ajdailey.qcaret.app.view.MacroManagerInput;
 import io.github.ajdailey.qcaret.app.view.MainView;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewInput;
 import io.github.ajdailey.qcaret.app.view.MemoryFields;
+import io.github.ajdailey.qcaret.app.view.NoticeQueue;
 import io.github.ajdailey.qcaret.app.view.OutlineInput;
 import io.github.ajdailey.qcaret.app.view.PaletteInput;
 import io.github.ajdailey.qcaret.app.view.PreferencesInput;
@@ -165,9 +166,6 @@ import org.slf4j.LoggerFactory;
 public final class MainWindow implements MainView {
   private static final Logger LOG = LoggerFactory.getLogger(MainWindow.class);
 
-  /** How long a notice stays in the status bar. */
-  static final int NOTICE_MILLIS = 8000;
-
   /** Finds the control under a released tab drag. */
   interface PointerProbe {
     /**
@@ -241,7 +239,17 @@ public final class MainWindow implements MainView {
   private GuideWindow guide;
   private final StatusUpdates statusUpdates;
   private final StatusText statusText;
-  private long noticeGeneration;
+  private NoticeQueue notices;
+  private final NoticeQueue.Line noticeLine =
+      new NoticeQueue.Line() {
+        @Override
+        public void show(String text) {
+          if (!notice.isDisposed()) {
+            notice.setText(Mnemonics.literal(text));
+            statusBar.layout(new Control[] {notice});
+          }
+        }
+      };
   private PaletteListener paletteListener;
   private Palette palette;
   private Clipboard clipboard;
@@ -399,6 +407,7 @@ public final class MainWindow implements MainView {
     statusBar.setLayout(statusLayout);
     notice = new Label(statusBar, SWT.NONE);
     notice.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+    notices = new NoticeQueue(dispatcher, noticeLine);
     warnings = new Link(statusBar, SWT.NONE);
     SwtThemeService.colorLink(warnings);
     warnings.setText("<a>" + UiText.STATUS_WARNINGS.text() + "</a>");
@@ -485,6 +494,7 @@ public final class MainWindow implements MainView {
             if (clipboard != null) {
               clipboard.dispose();
             }
+            notices.clear();
           }
         });
   }
@@ -1419,22 +1429,43 @@ public final class MainWindow implements MainView {
 
   @Override
   public void showNotice(String message) {
-    if (notice.isDisposed()) {
-      return;
+    if (!shell.isDisposed()) {
+      notices.showNow(message);
     }
-    notice.setText(Mnemonics.literal(message));
-    statusBar.layout(new Control[] {notice});
-    final long shown = ++noticeGeneration;
-    dispatcher.timerExec(
-        NOTICE_MILLIS,
-        new Runnable() {
-          @Override
-          public void run() {
-            if (shown == noticeGeneration && !notice.isDisposed()) {
-              notice.setText("");
-            }
-          }
-        });
+  }
+
+  @Override
+  public void queueNotice(String message) {
+    if (!shell.isDisposed()) {
+      notices.add(message);
+    }
+  }
+
+  @Override
+  public void endNotice(String message) {
+    notices.end(message);
+  }
+
+  /**
+   * Takes over another window's notices, the one showing included, and gives it this window's.
+   *
+   * @param old the window this one replaces
+   */
+  void takeNoticesFrom(MainWindow old) {
+    NoticeQueue own = notices;
+    notices = old.notices;
+    old.notices = own;
+    notices.moveTo(noticeLine);
+    own.moveTo(old.noticeLine);
+  }
+
+  /**
+   * Returns the notice queue.
+   *
+   * @return the queue
+   */
+  NoticeQueue notices() {
+    return notices;
   }
 
   @Override

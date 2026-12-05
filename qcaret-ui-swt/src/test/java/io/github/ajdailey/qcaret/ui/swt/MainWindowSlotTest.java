@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qcaret.app.theme.Palette;
@@ -100,6 +101,31 @@ class MainWindowSlotTest {
             },
             Duration.ofSeconds(10)));
     assertEquals(0, window.busy().active());
+  }
+
+  /** A theme rebuild's replacement shows the notice showing and keeps the waiting ones in order. */
+  @Test
+  void queuedNoticesMoveToTheReplacementOnce() {
+    MainWindowSlot slot = new MainWindowSlot(window);
+    slot.queueNotice("one");
+    slot.queueNotice("two");
+    slot.queueNotice("three");
+    MainWindow next = new MainWindow(display, Palette.LIGHT);
+    try {
+      slot.replace(next);
+      assertEquals("one", next.noticeText());
+      assertEquals("one", next.notices().showing());
+      assertEquals(List.of("two", "three"), next.notices().waiting());
+      assertEquals("", window.noticeText());
+      assertNull(window.notices().showing());
+      window.dispose();
+      slot.queueNotice("two");
+      assertEquals(List.of("two", "three"), next.notices().waiting());
+      slot.endNotice("one");
+      assertEquals("two", next.noticeText());
+    } finally {
+      next.dispose();
+    }
   }
 
   /** A distinct value per position for the types {@link MainView} takes, null for the rest. */
