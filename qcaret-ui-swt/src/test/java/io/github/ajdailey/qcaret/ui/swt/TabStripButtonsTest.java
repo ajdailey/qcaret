@@ -121,6 +121,17 @@ class TabStripButtonsTest {
             new BooleanSupplier() {
               @Override
               public boolean getAsBoolean() {
+                return controller.documents().count() == TABS
+                    && controller.documents().loading() == 0;
+              }
+            }));
+    // Loads land in any order; the tests start from the last tab shown.
+    controller.documents().select(TABS - 1);
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
                 return tabs.getItemCount() == TABS && buttons.hiddenCount() == hidden();
               }
             }),

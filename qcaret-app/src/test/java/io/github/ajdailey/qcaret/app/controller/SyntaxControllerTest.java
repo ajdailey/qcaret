@@ -170,7 +170,7 @@ class SyntaxControllerTest {
         new Runnable() {
           @Override
           public void run() {
-            // The count shows the tab.
+            documents.restoreEnded(-1);
           }
         });
     harness.await(

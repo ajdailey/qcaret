@@ -126,8 +126,8 @@ no window records its placement.
 Closing the shown tab shows the tab after it, else the one before
 (`TabUse.successor`). With `tabs.closeShowsLastUsed` on it shows the open tab
 shown most recently instead. `TabUse` keeps each window's use order: a tab
-moves to its front when it is shown, opened, reopened or moved in, and leaves
-it when it closes or moves out. A tab moved out leaves its source window
+moves to its front when it is shown, and leaves it when it closes or moves
+out. A tab moved out leaves its source window
 showing the next tab by the same rule.
 
 `TabStrip` (`qcaret-ui-swt`) ignores the folder's `Selection` while it disposes

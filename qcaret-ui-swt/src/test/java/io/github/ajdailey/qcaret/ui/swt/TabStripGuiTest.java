@@ -13,9 +13,12 @@ import io.github.ajdailey.qcaret.app.config.Preferences;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.controller.ApplicationController;
+import io.github.ajdailey.qcaret.app.controller.EditorController;
 import io.github.ajdailey.qcaret.app.controller.WindowSet;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
+import io.github.ajdailey.qcaret.app.view.EditorInput;
+import io.github.ajdailey.qcaret.app.view.TabInput;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
@@ -32,6 +35,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabFolder;
+import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Control;
@@ -62,6 +66,7 @@ class TabStripGuiTest {
   private Workers workers;
   private WindowSet set;
   private MainWindow window;
+  private ApplicationController controller;
 
   @BeforeEach
   void open() throws Exception {
@@ -93,7 +98,7 @@ class TabStripGuiTest {
             return window(owner);
           }
         });
-    ApplicationController controller = window(set);
+    controller = window(set);
     window = windows.get(0);
     controller.documents().open(List.of(file("first.txt"), file("second.txt")));
     assertTrue(
@@ -171,8 +176,60 @@ class TabStripGuiTest {
   }
 
   @Test
+  void anAddedTabLeavesTheSelectionAndTheFocus() {
+    controller.documents().select(0);
+    final CTabItem selected = window.tabs().getSelection();
+    final Control focused = display.getFocusControl();
+    EditorController editor = controller.documents().activeEditor();
+    window.addTab(
+        editor.projection(),
+        editor.selections(),
+        editor,
+        new TabInput() {
+          @Override
+          public void closeRequested() {}
+
+          @Override
+          public void activated() {
+            throw new AssertionError("the added tab was activated");
+          }
+
+          @Override
+          public void moved(int index) {}
+
+          @Override
+          public void closeOthersRequested() {}
+
+          @Override
+          public void closeSideRequested(boolean left) {}
+
+          @Override
+          public void copyPathRequested(boolean nameOnly) {}
+
+          @Override
+          public void viewFocused(EditorInput input) {
+            throw new AssertionError("the added tab took the focus");
+          }
+        },
+        2);
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return false;
+          }
+        },
+        Duration.ofMillis(200));
+    assertEquals(3, window.tabs().getItemCount());
+    assertSame(selected, window.tabs().getSelection());
+    assertSame(focused, display.getFocusControl());
+  }
+
+  @Test
   void theSelectedTabsCloseButtonClosesIt() {
     final CTabFolder tabs = window.tabs();
+    controller.documents().select(1);
     assertEquals(1, tabs.getSelectionIndex());
     String kept = tabs.getItem(0).getText();
     Rectangle bounds = tabs.getItem(1).getBounds();

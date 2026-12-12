@@ -332,10 +332,7 @@ final class SessionController implements DocumentController.FileMemory {
   private void finish(Session loaded) {
     restoring = false;
     for (Restored window : restored) {
-      if (window.active() >= 0) {
-        DocumentController documents = window.window().documents();
-        documents.select(Math.min(window.active(), documents.count() - 1));
-      }
+      window.window().documents().restoreEnded(window.active());
     }
     for (ApplicationController window : set.windows()) {
       if (window != first && window.documents().count() == 0) {

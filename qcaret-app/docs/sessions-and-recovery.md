@@ -60,15 +60,16 @@ taken, whether or not the start names files.
   places the first window from the session too.
 - A window that cannot be created gives its tabs to the first. A window left
   without a tab opens an untitled document.
-- Files on the command line open after the restore, in the first window, each
-  in its own tab in load arrival order; a file a restored tab shows has that
-  tab selected (`DocumentController.open`). A tab that does not restore stops
-  none of them.
+- Files on the command line open after the restore, in the first window, as
+  one request, each in its own tab in load arrival order
+  ([Tab selection on open](documents.md#tab-selection-on-open)); a file a
+  restored tab shows counts as opened. A tab that does not restore stops none
+  of them.
 - After a `--window-*` start each saved window keeps the bounds it loaded.
 
 | What | Restored |
 |---|---|
-| Tabs | One at a time in their saved order, then the saved active tab; a tab of a file that does not open, or is too large, is skipped and every name goes in one status bar notice, logged at WARN |
+| Tabs | One at a time in their saved order, unselected unless the window shows none, then the saved active tab, else the last tab restored (`DocumentController.restoreEnded`); a tab of a file that does not open, or is too large, is skipped and every name goes in one status bar notice, logged at WARN |
 | Per view | Selections, top line (kept through the rewraps of a wrapped window), collapsed folds; a fold applies once a region starts on its line, until an edit or a fold command |
 | Per tab | Split arrangement and weights, focused view, tab width, spaces, forced charset, chosen grammar, binary view, bookmarks and comments, read-only state, Markdown view and hex modes |
 | Per window: browser and docks | Workspace folder, browser visibility, shown folder, filter, Hidden state, sash and expanded directories; results dock, Bookmarks list and Outline dock visibility and their sashes; Reopen Closed Tab's files |

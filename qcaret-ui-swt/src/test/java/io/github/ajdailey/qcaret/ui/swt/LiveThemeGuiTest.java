@@ -222,6 +222,8 @@ class LiveThemeGuiTest {
               }
             }),
         "files opened");
+    // Loads land in any order; each test starts from the last tab shown.
+    controller.documents().select(expected - 1);
   }
 
   /** Switches the theme through the settings and waits until no window waits for its rebuild. */

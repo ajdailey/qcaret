@@ -306,6 +306,9 @@ final class FakeView implements MainView {
     @Override
     public void select() {
       ui.checkUiThread();
+      if (selected != this) {
+        selectionChanges++;
+      }
       selected = this;
       input.activated();
     }
@@ -528,6 +531,10 @@ final class FakeView implements MainView {
 
   final List<FakeTab> tabs = new ArrayList<FakeTab>();
   FakeTab selected;
+
+  /** Counts {@link FakeTab#select} calls that move the selection to another tab. */
+  int selectionChanges;
+
   Consumer<List<Path>> openChooser;
   Consumer<Path> saveChooser;
   String saveName;
@@ -835,7 +842,6 @@ final class FakeView implements MainView {
     FakeTab fake = new FakeTab(projection, selections, editor, tab);
     tabs.add(index, fake);
     editor.lineChangesShown(lineChangesShown);
-    selected = fake;
     return fake;
   }
 

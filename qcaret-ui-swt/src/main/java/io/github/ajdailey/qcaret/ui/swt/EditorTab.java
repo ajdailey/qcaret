@@ -329,13 +329,16 @@ final class EditorTab implements TabView, SelectionListener {
   @Override
   public void select() {
     if (!item.isDisposed()) {
+      // Showing the tab can move the toolkit's focus to its first view, which a split tab built
+      // hidden never focused.
+      EditorPane focused = pane;
       strip.folder().setSelection(item);
       if (preview != null && preview.mode() == MarkdownViewMode.PREVIEW) {
         preview.focus();
       } else if (hex != null && hex.mode() == HexMode.HEX) {
         hex.pane().focus();
       } else {
-        pane.focus();
+        focused.focus();
       }
       input.activated();
     }

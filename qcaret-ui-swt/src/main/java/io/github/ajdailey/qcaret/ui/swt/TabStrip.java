@@ -260,7 +260,7 @@ final class TabStrip {
   }
 
   /**
-   * Adds a document's tab, selected, and focuses its editor.
+   * Adds a document's tab without selecting it or moving the focus.
    *
    * @param projection the document's projection
    * @param selections the first view's selections
@@ -284,9 +284,7 @@ final class TabStrip {
             new SashForm(frame, SWT.VERTICAL),
             input,
             Math.min(index, tabs.getItemCount()));
-    EditorPane pane = tab.add(projection, selections, editor);
-    tabs.setSelection(tab.item);
-    pane.focus();
+    tab.add(projection, selections, editor);
     return tab;
   }
 

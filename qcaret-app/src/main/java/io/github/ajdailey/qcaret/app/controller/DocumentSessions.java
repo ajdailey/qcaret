@@ -121,9 +121,6 @@ final class DocumentSessions {
       }
     }
     if (tab.views().size() > 1) {
-      if (selected.get() != d) {
-        d.tab.select();
-      }
       owner.split(d, tab.sideBySide());
       int[] weights = SessionText.numbers(tab.weights());
       if (weights.length == 2 && weights[0] > 0 && weights[1] > 0) {

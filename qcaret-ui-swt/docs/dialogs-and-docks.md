@@ -178,7 +178,8 @@ write time and how the original stands, all rows selected. Restore and Discard
 act on the selected rows; Later and closing the dialog keep the rest for the
 next start. It is modeless and closes when no row is left.
 `EditorPane.scrollToRow` waits for the first resize when the view has no size
-yet, which is every hidden tab of a restored session.
+yet, and for its first paint while its tab is hidden, which covers every
+unselected tab of a restored session.
 
 ## Command palette and Quick Open
 

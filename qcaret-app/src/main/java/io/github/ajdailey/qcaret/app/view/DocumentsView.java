@@ -14,7 +14,8 @@ import java.util.function.Predicate;
  */
 public interface DocumentsView {
   /**
-   * Adds a tab with an editor over a projection and selects it.
+   * Adds a tab with an editor over a projection. The selection and the focus stay where they are;
+   * {@link TabView#select} shows the tab.
    *
    * @param projection the display text the editor shows
    * @param selections the editor's carets and selections

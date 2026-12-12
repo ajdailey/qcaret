@@ -639,7 +639,7 @@ public final class EditorPane implements EditorView {
 
   /**
    * Scrolls so a row is the first visible one; a view without a size yet does so on its first
-   * resize.
+   * resize, and a view in a hidden tab on its first paint.
    *
    * @param row the display row
    */
@@ -647,7 +647,7 @@ public final class EditorPane implements EditorView {
     if (text.isDisposed()) {
       return;
     }
-    if (text.getClientArea().height > 0) {
+    if (text.getClientArea().height > 0 && text.isVisible()) {
       pendingTop = -1;
       text.setTopIndex(row);
       syncScrollBar();
@@ -1107,6 +1107,12 @@ public final class EditorPane implements EditorView {
               painter.paintBlock(event.gc);
             } else {
               painter.paintCarets(event.gc);
+            }
+            if (pendingTop >= 0) {
+              // A hidden tab's scroll; the next paint reports the viewport.
+              scrollToRow(pendingTop);
+              text.redraw();
+              return;
             }
             reportViewport();
             syncScrollBar();

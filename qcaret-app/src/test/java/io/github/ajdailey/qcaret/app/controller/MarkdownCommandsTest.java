@@ -146,7 +146,7 @@ class MarkdownCommandsTest {
         new Runnable() {
           @Override
           public void run() {
-            // The mode check waits.
+            documents.restoreEnded(-1);
           }
         });
     awaitMode(MarkdownViewMode.PREVIEW);

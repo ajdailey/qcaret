@@ -1,6 +1,5 @@
 package io.github.ajdailey.qcaret.app.controller;
 
-import io.github.ajdailey.qcaret.app.cli.FileRequest;
 import io.github.ajdailey.qcaret.app.cli.StartupRequest;
 import io.github.ajdailey.qcaret.app.config.WindowState;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
@@ -51,9 +50,7 @@ final class WindowCommands {
 
   /** See {@link ApplicationController#open}. */
   void open(StartupRequest request, boolean untitled) {
-    for (FileRequest file : request.files()) {
-      documents.open(file);
-    }
+    documents.openFiles(request.files());
     if (untitled && request.files().isEmpty() && documents.count() == 0) {
       documents.newDocument();
     }

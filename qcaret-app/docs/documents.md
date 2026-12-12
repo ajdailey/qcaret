@@ -33,10 +33,11 @@ reads the pair current at its start. Open goes through `DocumentOpener`:
 
 - A missing file opens an empty document for its path; its `.editorconfig`
   settings apply over the pair.
-- A file already open selects its tab. The match is by real path, resolved on
-  the opener's worker and looked up (`find`) on the UI thread before the file
-  is read, so a file reached again through a link or a short name selects its
-  tab unread.
+- A file already open ends the open at its tab, which shows by the rule in
+  [Tab selection on open](#tab-selection-on-open). The match is by real
+  path, resolved on the opener's worker and looked up (`find`) on the UI
+  thread before the file is read, so a file reached again through a link or a
+  short name finds its tab unread.
 - A document whose text does not encode back to the file's bytes opens
   read-only with a notice (`bytesGuarded`), and Save refuses it while it stays
   read-only. Save As writes a converted copy, and clearing Read-Only lets Save
@@ -47,6 +48,19 @@ reads the pair current at its start. Open goes through `DocumentOpener`:
   controller, whatever command path calls them.
 - A file the heap budget refuses shows the refusal with an Open in Hex Viewer
   button (`HexViews.showTooLarge`).
+
+### Tab selection on open
+
+`DocumentsView.addTab` adds a tab without selecting it or moving the focus; the
+controller selects through `TabView.select`. Each open request is one
+`Opening`: File > Open, a drop, Open All, the command line and a handoff pass
+all their files as one request, and their loads run in parallel. A delivered
+tab is shown only when the window shows none or it is the last file of the
+request; when the last file fails, the last one delivered in request order is
+shown once every file has ended. A last file that another window shows is not
+a failure: that window shows it and comes to the front, and this window keeps
+its selection. A burst of opens therefore selects at most twice. A single open, New, Reopen Closed Tab, Quick Open, a search result, a
+link, a recovered buffer and a tab moved in select their tab.
 
 ### Load progress and cancel
 
@@ -80,9 +94,10 @@ holds the open's callback, restore, forced charset, the path the user gave and
 what a reopen replaces, so two loads of one file share nothing and each load's
 end drops what its open held.
 
-- Every end runs `finishRestore`: a restore whose `done` never runs holds back
-  `recovery.start` and the session save. An opener closed with a restore
-  running ends in no call; that happens only at quit, since
+- Every end runs `Open.ended`, which reports a file that got no tab to its
+  `Opening` and runs the restore's `done`; a restore whose `done` never runs
+  holds back `recovery.start` and the session save. An opener closed with a
+  restore running ends in no call; that happens only at quit, since
   `WindowSet.requestClose` refuses a window's close during a restore.
 - The retry without a remembered encoding reuses the object.
 - Two opens of one file each run their callback at their load's end, except
@@ -278,10 +293,11 @@ check and session entry, and the copy is not opened.
   again.
 - Open All in Recent Files and Recently Closed (`OpenAll`) checks the listed
   files on a `qcaret-io-` worker and opens the readable regular files in list
-  order; a file already open selects its tab. The others are named in one
-  status notice and get no tab, unlike a single open of a missing file.
-  Recently Closed drops each file once its tab shows (`open(Path, Consumer)`),
-  so a skipped file and one whose load fails or is canceled stay listed.
+  order as one request; a file already open shows its tab by the same rule.
+  The others are named in one status notice and get no tab, unlike a single
+  open of a missing file. Recently Closed drops each file once its tab lands
+  (`open(List, Consumer)`), so a skipped file and one whose load fails or is
+  canceled stay listed.
 - Open Path at Caret (`OpenPathAtCaret`) reads the primary caret's line, at
   most `REACH` (4,096) chars each side of the caret, on a `qcaret-io-` worker
   under the window's busy cursor. `PathAtCaret` finds the path and its
