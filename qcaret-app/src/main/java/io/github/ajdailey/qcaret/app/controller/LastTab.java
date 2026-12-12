@@ -34,10 +34,7 @@ final class LastTab {
    *     last tab does not close the window
    */
   boolean keeps(OpenDocument only) {
-    return only.file.path == null
-        && !only.document.isDirty()
-        && only.document.text().length() == 0
-        && !closesWindow();
+    return PristineUntitled.pristine(only) && !closesWindow();
   }
 
   /**

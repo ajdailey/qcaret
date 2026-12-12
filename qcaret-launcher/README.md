@@ -61,8 +61,10 @@ restores only if it takes the session lock. A JDK where `flock` cannot be
 linked ([`ProcessLock`](../qcaret-core/docs/files-and-encodings.md#process-lock))
 is such a failure; `RecoveryController` then also logs `Recovery files are off`.
 
-The primary opens a handed launch once no modal dialog or native dialog shows
-in any window
+The primary groups handed launches arriving within 200 ms of each other into
+one request
+([handed launches](../qcaret-app/docs/windows-and-tabs.md#handed-launches)) and
+opens it once no modal dialog or native dialog shows in any window
 ([`ModalShells.whenClear`](../qcaret-ui-swt/docs/dialogs-and-docks.md#modal-shells)),
 so its window raise and prompts do not cover a modal out of reach.
 
@@ -184,7 +186,7 @@ A window close and Exit record the placement unless the run was given `-m` or a
 
 On the primary, `InstanceServer` holds handed launches until the first window is
 open and the command-line files are on their way; then `deliverTo` releases them
-in arrival order to `WindowSet.openHandoff` on the UI thread. The receiver
+in arrival order to `WindowSet.receiveHandoff` on the UI thread. The receiver
 answers `ERR` once quit has begun. Quit closes the documents first; after the
 session is written and before the workers close, it releases `SessionLock` and
 then closes the server, so a new primary reads the final file and takes the

@@ -139,16 +139,35 @@ final class Harness {
   /** Opens a file and waits for its tab. */
   void open(Path file) throws InterruptedException {
     final int before = application.documents().count();
+    final boolean pristine = lonePristine(application.documents());
     application.documents().open(List.of(file));
     await(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return application.documents().count() == before + 1;
+            return landed(application.documents(), before, pristine);
           }
         },
         "opened " + file.getFileName());
     awaitIdle("open");
+  }
+
+  /**
+   * Reports whether a file's tab has landed: one more tab, or the file's tab in place of the lone
+   * pristine Untitled it replaces.
+   */
+  static boolean landed(DocumentController documents, int before, boolean pristine) {
+    return pristine
+        ? documents.count() == 1 && documents.activePath() != null
+        : documents.count() == before + 1;
+  }
+
+  /** Reports whether a window's only tab is a pristine Untitled, which an opened file replaces. */
+  static boolean lonePristine(DocumentController documents) {
+    return documents.count() == 1
+        && documents.activePath() == null
+        && !documents.activeDocument().isDirty()
+        && documents.activeDocument().text().length() == 0;
   }
 
   /** Quits, closes the workers and fails on any worker failure. */

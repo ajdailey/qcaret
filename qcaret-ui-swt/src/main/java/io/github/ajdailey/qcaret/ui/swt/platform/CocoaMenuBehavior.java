@@ -18,6 +18,8 @@ import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.Tree;
 import org.eclipse.swt.widgets.TreeItem;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Menus on cocoa: no menu images, the main menus on tool windows, and the system's application
@@ -26,6 +28,8 @@ import org.eclipse.swt.widgets.TreeItem;
  * once by macOS version.
  */
 final class CocoaMenuBehavior implements MenuBehavior {
+  private static final Logger LOG = LoggerFactory.getLogger(CocoaMenuBehavior.class);
+
   /**
    * How far above the requested point AppKit's {@code popUpContextMenu} shows a menu's first item
    * through macOS 15, in points: 6 on the macOS 15 runners for a plain shell's canvas, an editor
@@ -106,14 +110,27 @@ final class CocoaMenuBehavior implements MenuBehavior {
             actions.quit();
           }
         });
-    display.addListener(
-        SWT.OpenDocument,
-        new Listener() {
-          @Override
-          public void handleEvent(Event event) {
-            actions.open(event.text);
-          }
-        });
+    display.addListener(SWT.OpenDocument, openDocuments(actions));
+  }
+
+  /**
+   * Returns the {@code SWT.OpenDocument} listener, which logs each event at DEBUG and passes its
+   * file to {@link AppMenuActions#open}.
+   *
+   * @param actions receives the file
+   * @return the listener
+   */
+  static Listener openDocuments(final AppMenuActions actions) {
+    return new Listener() {
+      @Override
+      public void handleEvent(Event event) {
+        if (LOG.isDebugEnabled()) {
+          LOG.debug(
+              "OpenDocument event: {} files", event.text == null || event.text.isEmpty() ? 0 : 1);
+        }
+        actions.open(event.text);
+      }
+    };
   }
 
   @Override

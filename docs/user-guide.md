@@ -92,9 +92,12 @@ Open files with File > Open (`Ctrl+O`), File > Recent Files (the last 20),
 line](#command-line), or by dropping them on the window, where a dropped folder
 is ignored; on Linux with GTK 4 (`SWT_GTK4=1`) a file dropped from another
 program does not open. Each file opens in its own tab; a file already open
-selects its tab, in any window. File > New (`Ctrl+N`) opens an untitled
-document. File > Reopen Closed Tab (`Ctrl+Shift+T`) opens the file of the
-window's last closed tab again, up to 20 back, where the caret was; File >
+selects its tab, in any window. Files opened together take their tabs in the
+order given, whatever order they finish loading in. File > New (`Ctrl+N`) opens
+an untitled document. An empty Untitled document with no unsaved changes that
+is a window's only tab closes when a file opens in that window. File > Reopen
+Closed Tab (`Ctrl+Shift+T`) opens the file of the window's last closed tab
+again, up to 20 back, where the caret was; File >
 Recently Closed lists those files to choose from. Open All in either list opens
 every listed file; a missing or unreadable one is skipped and named in the
 status bar. A file Open All could not open stays in Recently Closed. Clear
@@ -1390,9 +1393,13 @@ which comes to the front, or in a new window with `-n`. A file a window shows
 already is shown in that tab instead of a second one, with `+<line>` applied.
 On macOS, files opened from the Finder or dropped on the Dock icon arrive the
 same way, also when Finder's Open With starts another copy of QCaret, such as
-one installed at another path. Launches at the same moment queue, and each file
-becomes a tab in the one instance. `-m` runs an independent instance that saves
-no window placement or session. One instance at a time keeps the session: a
+one installed at another path. Launches that arrive within 0.2 seconds of each
+other, such as Explorer's Edit in QCaret on several files or several files
+from the Finder, open together: their tabs follow arrival order and the last
+file's tab shows. A launch with `-n`, a `--window-*` option or `--diff` opens
+on its own. A launch's files open about 0.2 seconds after it arrives. `-m`
+runs an independent instance that saves no window placement or session. One
+instance at a time keeps the session: a
 launch that cannot hand its files over while another instance keeps it opens a
 window without the session and saves none.
 

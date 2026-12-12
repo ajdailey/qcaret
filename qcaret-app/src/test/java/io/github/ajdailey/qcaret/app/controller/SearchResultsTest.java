@@ -198,13 +198,12 @@ class SearchResultsTest {
     run("key", SearchScope.CURRENT_DOCUMENT, "");
     harness.application.documents().closeActive();
     harness.awaitIdle("close");
-    final int before = harness.application.documents().count();
     search.open(0, 0, 2);
     harness.await(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return harness.application.documents().count() == before + 1;
+            return harness.application.documents().activePath() != null;
           }
         },
         "doc.txt opens again");

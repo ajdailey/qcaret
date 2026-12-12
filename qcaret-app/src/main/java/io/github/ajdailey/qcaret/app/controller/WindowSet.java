@@ -40,12 +40,13 @@ import org.slf4j.LoggerFactory;
  * file, the session and the recovery files. Confined to the UI thread, except {@link #isQuitting}
  * and {@link #addFinishListener}.
  *
- * <p>Handed launches ({@link #openHandoff}) go to the window activated last, or a new one with
- * {@code -n}. Those that arrive while the session restores wait and open in arrival order after the
- * restore and the command line's files; a quit first drops them with a WARN. An open that resolves
- * to a file another window holds selects that tab and raises the window, so an instance holds one
- * buffer per file. New Window opens a window through the {@link Factory}. {@link #moveDocument}
- * moves a tab with its live document, through {@link TabTransfer}.
+ * <p>Handed launches and the files the system opens ({@link #receiveHandoff}) are grouped by {@link
+ * HandoffGroups} and open through {@link #openHandoff} in the window activated last, or a new one
+ * with {@code -n}. Those that arrive while the session restores wait and open in arrival order
+ * after the restore and the command line's files; a quit first drops them with a WARN. An open that
+ * resolves to a file another window holds selects that tab and raises the window, so an instance
+ * holds one buffer per file. New Window opens a window through the {@link Factory}. {@link
+ * #moveDocument} moves a tab with its live document, through {@link TabTransfer}.
  *
  * <p>Closing a window that is not the last asks about its unsaved documents and closes them. With
  * {@code session.snapshot} on it first moves its unsaved tabs, untitled ones included, into the
@@ -104,6 +105,7 @@ public final class WindowSet {
   private final RunningWrites writes = new RunningWrites();
   private final QuitSequence quitSequence;
   private final TabTransfer transfer;
+  private final HandoffGroups handoffs;
   private final WorkspaceDefault workspaceDefault;
   private final List<ApplicationController> windows = new ArrayList<ApplicationController>();
   private final MacroHooks macros;
@@ -271,6 +273,15 @@ public final class WindowSet {
     this.copies = new RunningCopies(this, ui);
     this.quitSequence = new QuitSequence(this, session, recovery, copies, settings, workers, ui);
     this.transfer = new TabTransfer(this);
+    this.handoffs =
+        new HandoffGroups(
+            ui,
+            new HandoffGroups.Opener() {
+              @Override
+              public void open(StartupRequest request) {
+                openHandoff(request);
+              }
+            });
     transfer.addMoveListener(session::changed);
     settings.addListener(
         new Settings.Listener() {
@@ -682,6 +693,29 @@ public final class WindowSet {
   }
 
   /**
+   * Receives a launch another process handed over, or a file the system opens, into the current
+   * {@link HandoffGroups} group.
+   *
+   * @param request the files and their options, {@code -n}, the geometry and {@code --diff}
+   */
+  public void receiveHandoff(StartupRequest request) {
+    if (isQuitting()) {
+      logDropped(request);
+      return;
+    }
+    handoffs.add(request, target());
+  }
+
+  /**
+   * Sets what a grouped handoff waits for before it opens, such as a modal dialog closing.
+   *
+   * @param hold the hold
+   */
+  public void setHandoffHold(HandoffGroups.Hold hold) {
+    handoffs.setHold(hold);
+  }
+
+  /**
    * Opens a launch another process handed over and brings its window to the front. A file another
    * window holds shows there instead. While the session restores the launch waits for {@link
    * #openHandedLaunches}: its tabs would otherwise land among the saved tabs.
@@ -720,17 +754,18 @@ public final class WindowSet {
     }
   }
 
-  private static void logDropped(StartupRequest request) {
+  /** Logs a handed launch a quit drops. */
+  static void logDropped(StartupRequest request) {
     LOG.warn("Handed launch of {} files not opened: quitting", request.files().size());
   }
 
   /**
-   * Opens a file the system asked to open, as a handoff does; macOS Open With and a Dock drop.
+   * Receives a file the system asked to open as a handoff; macOS Open With and a Dock drop.
    *
    * @param path the file
    */
   public void openFile(Path path) {
-    openHandoff(
+    receiveHandoff(
         StartupRequest.handoff(
             List.of(new FileRequest(path)), false, null, null, null, null, null, null));
   }
@@ -859,10 +894,11 @@ public final class WindowSet {
   }
 
   /**
-   * Drops the launches waiting for the restore with a WARN and stops the warning marker; the quit
-   * has begun.
+   * Drops the launches waiting for their group, a hold or the restore with a WARN and stops the
+   * warning marker; the quit has begun.
    */
   void quitStarted() {
+    handoffs.stop();
     for (StartupRequest request : handed) {
       logDropped(request);
     }

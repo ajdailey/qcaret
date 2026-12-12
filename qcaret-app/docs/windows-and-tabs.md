@@ -35,17 +35,29 @@ line opens, tab moves out, Window menu list and placement record.
 
 ## Handed launches
 
-`openHandoff` opens a handed launch in the window activated last, or a new one
-with `-n`, and raises it. `DocumentController.open(FileRequest)` applies the
+`WindowSet.receiveHandoff` takes each handed launch and each file macOS opens
+in a running instance (`AppMenu.open`). `HandoffGroups` collects them until
+`QUIET_MILLIS` (200 ms) pass with no new one and opens them as one request,
+their files in arrival order, so the request selects only the last arrival's
+last file. A launch with `-n`, a `--window-*` option or `--diff` opens alone,
+and so does each group: such a launch, or one whose target window differs from
+the group's, first closes the group. `+<line>`, `-r` and `-e` stay with their
+file. A closed request waits in the hold `Gui` sets
+([`ModalShells.whenClear`](../../qcaret-ui-swt/docs/dialogs-and-docks.md#modal-shells))
+while a modal dialog shows, one at a time in arrival order. DEBUG logs each
+handoff and each grouped request with its file count.
+
+`openHandoff` opens a request in the window activated last, or a new one with
+`-n`, and raises it. `DocumentController.open(FileRequest)` applies the
 options; `+<line>`, the heading and `-r` also apply to a file already open,
 `-e` only to a file read now.
 
-While the session restores, a launch (`-n` and `--diff` included) or a macOS
-open waits in `WindowSet`, unbounded, and opens in arrival order after the
-restore and the command line's files. Each file then reads on its own worker,
-so tab order across launches follows open completion. A quit before that drops
-the waiting launches with one WARN each, though each client got `OK`; so does a
-launch reaching the UI thread after the quit began.
+While the session restores, a request (`-n` and `--diff` included) waits in
+`WindowSet`, unbounded, and opens in arrival order after the restore and the
+command line's files. Each file then reads on its own worker, so tab order
+across requests follows open completion. A quit drops the launches still
+grouping, held or waiting with one WARN each, though each client got `OK`; so
+does a launch reaching the UI thread after the quit began.
 
 ## One buffer per file
 

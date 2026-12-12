@@ -207,6 +207,7 @@ class TabSelectionTest {
     final DocumentController documents = harness.application.documents();
     documents.newDocument();
     assertShows(harness, 0);
+    documents.activeEditor().type("x");
 
     openAll(harness, List.of(files.get(0)), 2);
     assertShows(harness, 1);

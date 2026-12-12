@@ -8,6 +8,7 @@ import io.github.ajdailey.qcaret.app.config.Preferences;
 import io.github.ajdailey.qcaret.app.config.ViewDefaults;
 import io.github.ajdailey.qcaret.app.config.WindowState;
 import io.github.ajdailey.qcaret.app.controller.ApplicationController;
+import io.github.ajdailey.qcaret.app.controller.HandoffGroups;
 import io.github.ajdailey.qcaret.app.controller.WindowSet;
 import io.github.ajdailey.qcaret.app.ipc.InstanceServer;
 import io.github.ajdailey.qcaret.app.log.EventLoopWatchdog;
@@ -74,7 +75,7 @@ import org.slf4j.LoggerFactory;
  * ended without it. On the primary instance with the debug log file attached, other processes' old
  * log files are deleted on a lifecycle worker ({@link FileLog#prune}). A primary's {@link
  * InstanceServer} accepts handoffs from the start of {@link #run} and, once the first window is
- * open and the session started, delivers handed launches to {@link WindowSet#openHandoff}; quit
+ * open and the session started, delivers handed launches to {@link WindowSet#receiveHandoff}; quit
  * closes it before the workers, and so does a run that ends before the first window. {@link
  * UiFailures} handles a failure of a UI-thread task; its quit writes the {@link ErrorExitMarker},
  * which the next start reads before the Display ({@link ErrorExitStart}). The loop ends when every
@@ -349,6 +350,13 @@ final class Gui {
         });
     // macOS application menu.
     AppMenu.hook(display, set);
+    set.setHandoffHold(
+        new HandoffGroups.Hold() {
+          @Override
+          public void whenClear(Runnable task) {
+            ModalShells.whenClear(ui, display, task);
+          }
+        });
     final MainWindow window = new MainWindow(display, palette);
     MainWindowSlot slot = new MainWindowSlot(window);
     ApplicationController controller = new ApplicationController(set, slot);
@@ -397,7 +405,7 @@ final class Gui {
     Thread hook = registerHook(set, ui, workers);
     try {
       if (server != null) {
-        listen(display, set, ui);
+        listen(set, ui);
       }
       if (observer != null) {
         observer.opened(window, controller, workers);
@@ -421,10 +429,10 @@ final class Gui {
   }
 
   /**
-   * Delivers handed launches to the UI thread once no modal dialog shows ({@link
-   * ModalShells#whenClear}); quit closes the listener before the workers.
+   * Delivers handed launches to {@link WindowSet#receiveHandoff} on the UI thread; quit closes the
+   * listener before the workers.
    */
-  private void listen(final Display display, final WindowSet set, final SwtUiDispatcher ui) {
+  private void listen(final WindowSet set, final SwtUiDispatcher ui) {
     set.addQuitListener(server::close);
     server.deliverTo(
         new InstanceServer.Receiver() {
@@ -437,15 +445,7 @@ final class Gui {
                 new Runnable() {
                   @Override
                   public void run() {
-                    ModalShells.whenClear(
-                        ui,
-                        display,
-                        new Runnable() {
-                          @Override
-                          public void run() {
-                            set.openHandoff(handed);
-                          }
-                        });
+                    set.receiveHandoff(handed);
                   }
                 });
             return true;

@@ -310,7 +310,7 @@ public final class DocumentController {
 
     private void loaded(
         Path path, LoadedFile file, DisplayProjection.Layout layout, long reserved) {
-      int index = documents.size();
+      int index = opening.index(part, documents);
       if (reopened != null) {
         if (!path.equals(reopened.file.path) || !documents.contains(reopened)) {
           budget.release(reserved);
@@ -337,6 +337,9 @@ public final class DocumentController {
       }
       Document document = file.document();
       OpenDocument d = add(document, path, file.stamp(), reserved, layout, index, file.binary());
+      if (reopened == null) {
+        added(d);
+      }
       d.file.forced = forced;
       files.watch(d, given == null ? path : given, file.baseline());
       if (reopened == null && restoring == null) {
@@ -466,8 +469,9 @@ public final class DocumentController {
                 null,
                 0,
                 DisplayProjection.Layout.empty(document.text()),
-                documents.size(),
+                opening.index(part, documents),
                 false);
+        added(d);
         files.watch(d, path.normalize(), null);
         declared.readForNewFile(d, path);
         land(d);
@@ -489,6 +493,15 @@ public final class DocumentController {
     private void land(OpenDocument d) {
       tab = d;
       showLanded(opening.landed(part, d, active == null));
+    }
+
+    /** Records the new tab's place and closes the pristine Untitled it replaces, if any. */
+    private void added(OpenDocument d) {
+      opening.placed(part, d);
+      OpenDocument replaced = restoring == null ? PristineUntitled.replacedBy(documents, d) : null;
+      if (replaced != null) {
+        discard(replaced);
+      }
     }
 
     /** The open ended: a file without a tab may leave another file's tab to show. */

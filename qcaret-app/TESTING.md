@@ -31,6 +31,9 @@ permission skip where the user writes every file.
 | `EndpointTest` | `instance.endpoint` round trip and every malformed field refused, with the 4,096-byte cap |
 | `InstanceServerInterruptTest` | The accept loop and a held handoff returning on an interrupted thread with the flag still set |
 | `WindowSetTest` | What the windows share, handoff targets, the one-buffer rule, close and quit |
+| `HandoffGroupsTest` | `HandoffGroups` over a recorded timer: one request per quiet time, a request opened alone (`-n`, `--window-*`, `--diff`, another target), per-file options, the hold one request at a time, a quit during the wait |
+| `HandoffGroupingTest` | Handoffs through `WindowSet.receiveHandoff` opening as one request ending on the last arrival, a `-n` handoff, a quit during the wait dropping each handoff with a WARN; a request's tabs in list order with the later files smaller, so their loads tend to end first |
+| `PristineUntitledTest` | A lone pristine Untitled closing when a request's tab or a handoff lands; a dirty, named or accompanied tab, a restore, a tab move and New keeping it |
 | `QuitSequenceTest` | Finish listeners, a quit with the workers closed, window closes racing a quit, one INFO line per quit |
 | `WindowCommandsTest` | The Window menu's labels and indexes, Show Window, moving a tab to another window |
 | `WindowSessionTest` | Launches and quits during a restore or the recovery dialog, multi-window capture and restore, Clear History in every window and the session file, the notices of a failed write and of a session another instance owns |

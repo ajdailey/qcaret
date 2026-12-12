@@ -18,9 +18,10 @@ import org.slf4j.LoggerFactory;
  * CommandId#QUIT} in the window activated last, so the menu bar leaves them out ({@link
  * MenuBehavior#systemCommands}). A quit request from the system (Cmd-Q, logout) runs {@link
  * WindowSet#requestQuit}, with its unsaved-changes prompts in every window, in place of SWT's own
- * disposal. A file the system opens with QCaret (Open With, a Dock drop) goes to {@link
- * WindowSet#openFile}; a name that does not parse is logged. Each request waits while a modal
- * dialog shows ({@link ModalShells#whenClear}).
+ * disposal. Menu items and the quit request wait while a modal dialog shows ({@link
+ * ModalShells#whenClear}). A file the system opens with QCaret (Open With, a Dock drop) goes to
+ * {@link WindowSet#openFile} at once, into the handoff grouping, which holds the grouped request
+ * instead; a name that does not parse is logged.
  */
 public final class AppMenu {
   private static final Logger LOG = LoggerFactory.getLogger(AppMenu.class);
@@ -68,16 +69,8 @@ public final class AppMenu {
           }
 
           @Override
-          public void open(final String file) {
-            ModalShells.whenClear(
-                ui,
-                display,
-                new Runnable() {
-                  @Override
-                  public void run() {
-                    AppMenu.open(set, file);
-                  }
-                });
+          public void open(String file) {
+            AppMenu.open(set, file);
           }
         });
   }

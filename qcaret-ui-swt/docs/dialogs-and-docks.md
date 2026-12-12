@@ -41,7 +41,7 @@ does not report: xdg-shell has no minimized state.
 |---|---|---|
 | `owner(window)` | The owner of `showText`, `showLog`, the macro dialogs, and the dialogs of `showInfo`, `showTooLarge` and `askBinaryOpen`: the innermost visible modal the window owns, or the window | Never |
 | `whenReachable` | Messages and prompts about a user action's result: `showInfo`, `showTooLarge`, `askBinaryOpen` | A native dialog runs, a modal another window owns shows, or the window is minimized |
-| `whenClear` | Prompts and windows with no user action in their window: the file check's `askExternalChange` and `askReload`, `askUnfinishedCopies` at quit, `showRecovery`, `showComparison`, the replace report (`WindowDialogs.showReplaceReport`, after the preview or run chooser closes), a handed-off launch (`Gui`), the macOS application menu's requests (`AppMenu`) | Any modal shell or native dialog shows, or the window is minimized |
+| `whenClear` | Prompts and windows with no user action in their window: the file check's `askExternalChange` and `askReload`, `askUnfinishedCopies` at quit, `showRecovery`, `showComparison`, the replace report (`WindowDialogs.showReplaceReport`, after the preview or run chooser closes), a grouped handoff request (`Gui`, through `WindowSet.setHandoffHold`), the macOS application menu's items and quit request (`AppMenu`) | Any modal shell or native dialog shows, or the window is minimized |
 
 A wait rechecks every 250 ms. `MainWindowSlot` runs every wait but the report's,
 so a prompt that waits through a window rebuild opens in the new window; a
