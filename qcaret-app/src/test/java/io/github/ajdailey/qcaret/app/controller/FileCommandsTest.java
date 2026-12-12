@@ -143,18 +143,20 @@ class FileCommandsTest {
     assertEquals(3, states.closedFiles().size());
     assertTrue(states.enabled(CommandId.CLEAR_CLOSED_FILES));
 
-    String middle = states.closedFiles().get(1);
+    final String middle = states.closedFiles().get(1);
     harness.application.openClosed(1);
     harness.await(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return documents().count() == 2;
+            return documents().activePath() != null
+                && middle.equals(documents().activePath().toString());
           }
         },
         "the file open");
     harness.awaitIdle("open");
-    assertEquals(middle, documents().activePath().toString());
+    // The file replaces the pristine Untitled that Close All left.
+    assertEquals(1, documents().count());
     assertEquals(2, states.closedFiles().size());
 
     harness.application.execute(CommandId.CLEAR_CLOSED_FILES);
@@ -162,7 +164,7 @@ class FileCommandsTest {
     assertFalse(states.enabled(CommandId.REOPEN_CLOSED));
     harness.application.openClosed(0);
     harness.awaitIdle("no entry");
-    assertEquals(2, documents().count());
+    assertEquals(1, documents().count());
   }
 
   private void reopen(final Runnable command, final String text) throws InterruptedException {

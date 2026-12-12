@@ -148,6 +148,18 @@ class DocumentBehaviorSurfaceTest {
     };
   }
 
+  /** True once the window's only tab shows the named file and no load runs. */
+  private BooleanSupplier onlyTab(final String name) {
+    return new BooleanSupplier() {
+      @Override
+      public boolean getAsBoolean() {
+        return window.tabs().getItemCount() == 1
+            && name.equals(window.tabs().getItem(0).getText())
+            && controller.documents().loading() == 0;
+      }
+    };
+  }
+
   private Path file(String name, String text) throws Exception {
     return Files.writeString(temp.resolve(name), text, StandardCharsets.UTF_8);
   }
@@ -356,8 +368,7 @@ class DocumentBehaviorSurfaceTest {
     assertTrue(items[0].getText().contains("b.txt"), items[0].getText());
     assertTrue(items[1].getText().contains("a.txt"), items[1].getText());
     items[1].notifyListeners(SWT.Selection, new Event());
-    await(tabs(2), "the chosen file");
-    assertEquals("a.txt", window.tabs().getItem(1).getText());
+    await(onlyTab("a.txt"), "the chosen file");
   }
 
   @Test
@@ -398,7 +409,7 @@ class DocumentBehaviorSurfaceTest {
     assertEquals(UiText.TAB_UNTITLED.format(1), window.tabs().getItem(0).getText());
     assertEquals(window.tabs().getItem(0), window.tabs().getSelection());
     controller.execute(CommandId.REOPEN_CLOSED);
-    await(tabs(2), "the reopened file");
+    await(onlyTab("a.txt"), "the reopened file");
   }
 
   @Test
@@ -415,7 +426,8 @@ class DocumentBehaviorSurfaceTest {
     assertEquals(window.menuBar().item(CommandId.CLEAR_CLOSED_FILES), items[4]);
     assertTrue(openAll.getEnabled());
     openAll.notifyListeners(SWT.Selection, new Event());
-    await(tabs(3), "every closed file");
+    // The files replace the pristine Untitled that Close All left.
+    await(tabs(2), "every closed file");
   }
 
   @Test
@@ -490,8 +502,7 @@ class DocumentBehaviorSurfaceTest {
     assertTrue(items[0].getText().contains("b.txt"), items[0].getText());
     assertTrue(items[1].getText().contains("a.txt"), items[1].getText());
     items[1].notifyListeners(SWT.Selection, new Event());
-    await(tabs(2), "the chosen file");
-    assertEquals("a.txt", window.tabs().getItem(1).getText());
+    await(onlyTab("a.txt"), "the chosen file");
   }
 
   @Test
@@ -546,6 +557,19 @@ class DocumentBehaviorSurfaceTest {
     Path a = file("a.txt", "a\n");
     AppMenu.open(controller.windowSet(), a.toString());
     await(tabs(1), "the named file");
+  }
+
+  @Test
+  void openDocumentRequestsInsideTheQuietTimeOpenAsOneRequestInArrivalOrder() throws Exception {
+    Path a = file("a.txt", "a\n");
+    Path b = file("b.txt", "b\n");
+    AppMenu.open(controller.windowSet(), a.toString());
+    AppMenu.open(controller.windowSet(), b.toString());
+    assertEquals(0, controller.documents().loading(), "no load before the quiet time");
+    await(tabs(2), "both named files");
+    assertTrue(window.tabs().getItem(0).getText().contains("a.txt"));
+    assertTrue(window.tabs().getItem(1).getText().contains("b.txt"));
+    assertEquals(b.toRealPath(), controller.documents().activePath());
   }
 
   /** Returns the open unfinished-copies dialog, or null. */

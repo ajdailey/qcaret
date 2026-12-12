@@ -1051,6 +1051,10 @@ class LiveThemeGuiTest {
   void countsStayFlatOverRepeatedSwitches() throws Exception {
     ApplicationController controller = first();
     open(controller, "a.txt", "b.txt", "c.txt");
+    // Selecting another tab gives Go Back an entry, as counts() does, whichever file landed
+    // first; Go Back disabled at the baseline holds one disabled-icon Image the end lacks.
+    controller.documents().select(0);
+    controller.documents().select(2);
     controller.documents().split(false);
     toggle();
     toggle();

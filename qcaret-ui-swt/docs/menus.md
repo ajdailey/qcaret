@@ -99,9 +99,12 @@ leaves out
   is vetoed and runs `WindowSet.requestQuit`, so the unsaved-changes prompts of
   every window and the ordered quit always run.
 - A file opened with QCaret (Open With, a Dock drop) arrives as
-  `SWT.OpenDocument` and goes to `WindowSet.openFile`. A null or empty name
-  opens nothing, and a name that does not parse logs a warning, since an
-  exception there reaches the event loop.
+  `SWT.OpenDocument`, one event per file, logged at DEBUG, and goes to
+  `WindowSet.openFile` at once: the handoff grouping collects the events and
+  holds the grouped request while a modal dialog shows
+  ([qcaret-app](../../qcaret-app/docs/windows-and-tabs.md#handed-launches)). A
+  null or empty name opens nothing, and a name that does not parse logs a
+  warning, since an exception there reaches the event loop.
 - A cold start gets the files as events in its first event-loop passes. A
   start that names nothing runs `LaunchDocuments.collect`
   (`CocoaLaunchDocuments`, `DocumentEventLoop`) right after the Display,

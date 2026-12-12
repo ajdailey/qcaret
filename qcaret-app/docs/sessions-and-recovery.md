@@ -61,7 +61,7 @@ taken, whether or not the start names files.
 - A window that cannot be created gives its tabs to the first. A window left
   without a tab opens an untitled document.
 - Files on the command line open after the restore, in the first window, as
-  one request, each in its own tab in load arrival order
+  one request, each in its own tab in request order
   ([Tab selection on open](documents.md#tab-selection-on-open)); a file a
   restored tab shows counts as opened. A tab that does not restore stops none
   of them.

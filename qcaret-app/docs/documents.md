@@ -54,13 +54,26 @@ reads the pair current at its start. Open goes through `DocumentOpener`:
 `DocumentsView.addTab` adds a tab without selecting it or moving the focus; the
 controller selects through `TabView.select`. Each open request is one
 `Opening`: File > Open, a drop, Open All, the command line and a handoff pass
-all their files as one request, and their loads run in parallel. A delivered
+all their files as one request (a handoff group is one request,
+[Handed launches](windows-and-tabs.md#handed-launches)), and their loads run in
+parallel. A delivered
 tab is shown only when the window shows none or it is the last file of the
 request; when the last file fails, the last one delivered in request order is
 shown once every file has ended. A last file that another window shows is not
 a failure: that window shows it and comes to the front, and this window keeps
-its selection. A burst of opens therefore selects at most twice. A single open, New, Reopen Closed Tab, Quick Open, a search result, a
-link, a recovered buffer and a tab moved in select their tab.
+its selection. A burst of opens therefore selects at most twice. A single
+open, New, Reopen Closed Tab, Quick Open, a search result, a link, a recovered
+buffer and a tab moved in select their tab.
+
+A request's tabs take its request order whatever order the loads end in
+(`Opening.index`): a new tab goes after the tab of the nearest earlier file
+that has one, else before the tab of the nearest later file, else at the end. A
+single open and a restore append, so tab order across requests follows load
+completion.
+
+A tab an open request adds closes a pristine Untitled (untitled, empty, not
+dirty) that was the window's only tab (`PristineUntitled`), without a prompt
+and without a Reopen Closed Tab entry. A restore, a tab move and New keep it.
 
 ### Load progress and cancel
 

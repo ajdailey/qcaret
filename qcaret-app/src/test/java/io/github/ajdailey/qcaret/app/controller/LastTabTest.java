@@ -212,12 +212,13 @@ class LastTabTest {
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return first.documents().count() == 2;
+            return a.toString().equals(first.documents().labels().get(0));
           }
         },
         "the reopened tab");
     windows.settle("reopen");
-    assertEquals(List.of("Untitled 1", a.toString()), first.documents().labels());
+    // The reopened file replaces the pristine Untitled the close left.
+    assertEquals(List.of(a.toString()), first.documents().labels());
   }
 
   @Test

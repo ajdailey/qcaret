@@ -1,8 +1,16 @@
 package io.github.ajdailey.qcaret.app.controller;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * Chooses which tabs of one open request show: the files of a multi-file open in request order, a
- * single open, or a window's session restore. Confined to the UI thread.
+ * Chooses where the tabs of one open request go and which show: the files of a multi-file open in
+ * request order, a single open, or a window's session restore. Confined to the UI thread.
+ *
+ * <p>A multi-file request's tabs take its request order whatever order the loads end in: a new tab
+ * goes after the tab of the nearest earlier file that has one, else before the tab of the nearest
+ * later file, else at the end. A single open and a restore append, so separate requests keep
+ * load-completion order.
  *
  * <p>A landed tab shows when the window shows none or its file is the request's last. When the last
  * file fails, the last file in request order that opened shows once every file has ended. A last
@@ -14,6 +22,7 @@ package io.github.ajdailey.qcaret.app.controller;
  */
 final class Opening<T> {
   private final int count;
+  private final List<T> placed = new ArrayList<T>();
   private int parts;
   private int ended;
   private boolean lastFailed;
@@ -35,7 +44,50 @@ final class Opening<T> {
    * @return its position in request order, from 0
    */
   int add() {
+    if (parts < count) {
+      placed.add(null);
+    }
     return parts++;
+  }
+
+  /**
+   * Returns the index a file's new tab takes.
+   *
+   * @param part the file's position from {@link #add}
+   * @param tabs the window's tabs in order
+   * @return the index, from 0 to the tab count
+   */
+  int index(int part, List<T> tabs) {
+    for (int p = Math.min(part, placed.size()) - 1; p >= 0; p--) {
+      int at = indexOf(p, tabs);
+      if (at >= 0) {
+        return at + 1;
+      }
+    }
+    for (int p = part + 1; p < placed.size(); p++) {
+      int at = indexOf(p, tabs);
+      if (at >= 0) {
+        return at;
+      }
+    }
+    return tabs.size();
+  }
+
+  /**
+   * Records the new tab a file opened in, for {@link #index}.
+   *
+   * @param part the file's position from {@link #add}
+   * @param tab the tab
+   */
+  void placed(int part, T tab) {
+    if (part < placed.size()) {
+      placed.set(part, tab);
+    }
+  }
+
+  private int indexOf(int part, List<T> tabs) {
+    T tab = placed.get(part);
+    return tab == null ? -1 : tabs.indexOf(tab);
   }
 
   /**

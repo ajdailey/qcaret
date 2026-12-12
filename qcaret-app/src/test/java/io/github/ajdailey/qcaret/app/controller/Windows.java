@@ -135,12 +135,13 @@ final class Windows {
   /** Opens a file in a window and waits for its tab. */
   void open(final ApplicationController window, Path file) throws InterruptedException {
     final int before = window.documents().count();
+    final boolean pristine = Harness.lonePristine(window.documents());
     window.documents().open(List.of(file));
     await(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return window.documents().count() == before + 1;
+            return Harness.landed(window.documents(), before, pristine);
           }
         },
         "opened " + file.getFileName());
