@@ -2,16 +2,20 @@
 
 `.github/workflows/ci.yml` runs on every push to `main`, every pull request,
 every pushed `v*` tag and on demand, with Temurin 21.0.13.1+2 (21.0.12.1+1 on
-`windows-11-arm`). Actions are pinned by commit SHA, and every checkout sets
-`persist-credentials: false`. Linux jobs install Xvfb, GTK 3 and the X11
-utilities from the Ubuntu archive when the runner image lacks them.
+`windows-11-arm`).
 
-Every `setup-java` step, here and in `dependency-check.yml`, is followed by
-`.github/scripts/check-jdk.sh` (`check-jdk.ps1` on Windows): the job fails
-with "setup-java ended without installing Java 21; rerun the job" unless
-`JAVA_HOME` is the step's `path` output and `java -version` reports 21.
-`setup-java` can end in success without installing a JDK, and the job would
-otherwise fail later with an unrelated error.
+- A newer run on the same ref cancels the running one; `coverage-badge` and
+  `continuous` run one at a time, and a newer run waits for the running one.
+- Actions are pinned by commit SHA, and every checkout sets
+  `persist-credentials: false`.
+- Linux jobs install Xvfb, GTK 3 and the X11 utilities from the Ubuntu
+  archive when the runner image lacks them.
+- Every `setup-java` step, here and in `dependency-check.yml`, is followed by
+  `.github/scripts/check-jdk.sh` (`check-jdk.ps1` on Windows): the job fails
+  with "setup-java ended without installing Java 21; rerun the job" unless
+  `JAVA_HOME` is the step's `path` output and `java -version` reports 21.
+  `setup-java` can end in success without installing a JDK, and the job would
+  otherwise fail later with an unrelated error.
 
 ```text
 test x6 ------------+----------------------> coverage-badge   push to main; needs test, test-gtk4
@@ -26,37 +30,56 @@ test-ibus                                     no job needs it
 
 | Job | Runners | Does |
 |---|---|---|
-| `test` | `ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-2025`, `windows-11-arm`, `macos-15-intel`, `macos-15` | `./mvnw -B verify` on each target natively, SWT tests included (Linux under `xvfb-run` at 1280x1024); Linux installs `libwebkit2gtk-4.1-0` for the Browser preview tests; `linux-x86_64` adds `-Pcoverage` and uploads the report as `coverage-report` |
-| `test-gtk4` | `ubuntu-24.04` | `verify` of `qcaret-ui-swt`, `qcaret-launcher`, `qcaret-dist` (the distribution tests) and the modules they need, with `SWT_GTK4=1`; gating, with a test that hits a known SWT GTK 4 defect skipped there and the issue named |
+| `test` | `ubuntu-24.04`, `ubuntu-24.04-arm`, `windows-2025`, `windows-11-arm`, `macos-15-intel`, `macos-15` | `./mvnw -B verify` on each target natively, SWT tests included (Linux under `xvfb-run` at 1280x1024); `linux-x86_64` adds `-Pcoverage` and uploads the report as `coverage-report` |
+| `test-gtk4` | `ubuntu-24.04` | `verify` of `qcaret-ui-swt`, `qcaret-launcher`, `qcaret-dist` (the distribution tests) and the modules they need, with `SWT_GTK4=1`; gating |
 | `test-ibus` | `ubuntu-24.04` | `IBusCompositionTest` with `-Dqcaret.ibus.required=true`: a real IBus engine through GTK 3 ([qcaret-ui-swt testing](../qcaret-ui-swt/TESTING.md#ibus-test)); `continue-on-error`, outside `release` |
-| `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` and `test-gtk4` job passes: `publish-badge.sh` commits `coverage.svg`, the line coverage of `coverage-report` rounded down to one decimal, as the only file on the `badges` branch, creating it as an orphan when missing; it skips a commit older than the one the branch measured unless it is the `main` head |
-| `package` | `ubuntu-24.04` | Builds unsigned with `-Pall-targets,sbom -Drevision=<version>` and uploads the `SHA256SUMS` of its 15 files (seven archives, two disk images, two setups, four packages) as `qcaret-unsigned-sha256`; a push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)). Uploads the 15 files and the SBOM as `qcaret-archives`. Both artifacts are kept 90 days for a tag, 14 otherwise |
-| `bundle` | the six `test` runners | Runs the target's bundle, the universal zip, and its setups, disk image or packages: each launch must open the main window with no `Unhandled failure`, `UI task failed` or native-access warning and take a handoff. Also checks the launchers, signatures, notarization and install, upgrade and uninstall ([qcaret-dist testing](../qcaret-dist/TESTING.md#ci-bundle-check)), and the container scripts (below) |
-| `release` | `ubuntu-24.04` | `v*` tags only, after every `test`, `test-gtk4` and `bundle` job passes: fails unless the tag is `v` plus `<revision>` without `-SNAPSHOT`, optionally followed by `-rc<N>`; runs `check-reproducible.sh`, checks the rebuild against `qcaret-unsigned-sha256`, writes `SHA256SUMS` over the 15 signed files and creates a draft GitHub Release ([Releases](#releases)) |
-| `winget` | `windows-2025`, `windows-11-arm` | Calls `winget.yml` with the run's `qcaret-archives`: writes the WinGet manifests, runs `winget validate`, and, when the run signed the setups (push to `main` or a `v*` tag), installs, starts and uninstalls from them in both scopes ([WinGet](distribution.md#winget)) |
-| `continuous` | `ubuntu-24.04` | Pushes to `main` only, after the same jobs as `release`: `publish-continuous.sh` replaces the `continuous` pre-release with the `package` job's files, the SBOM and `SHA256SUMS`, and moves the `continuous` tag to the commit |
+| `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` and `test-gtk4` job passes: `publish-badge.sh` commits `coverage.svg` to the `badges` branch |
+| `package` | `ubuntu-24.04` | Builds unsigned with `-Pall-targets,sbom -Drevision=<version>` and uploads the `SHA256SUMS` of its 15 files as `qcaret-unsigned-sha256`; a push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)). Uploads the 15 files and the SBOM as `qcaret-archives` |
+| `bundle` | the six `test` runners | Runs the target's bundle, the universal zip, and its setups, disk image or packages; checks the launchers, signatures, notarization and install, upgrade and uninstall ([qcaret-dist testing](../qcaret-dist/TESTING.md#ci-bundle-check)), and the container scripts |
+| `release` | `ubuntu-24.04` | `v*` tags only, after every `test`, `test-gtk4` and `bundle` job passes: checks the tag, runs `check-reproducible.sh`, checks the rebuild against `qcaret-unsigned-sha256`, writes `SHA256SUMS` over the 15 signed files and creates a draft GitHub Release ([Releases](#releases)) |
+| `winget` | `windows-2025`, `windows-11-arm` | Calls `winget.yml` with the run's `qcaret-archives`: writes and validates the WinGet manifests and, when the run signed the setups, installs, starts and uninstalls from them in both scopes ([WinGet](distribution.md#winget)) |
+| `continuous` | `ubuntu-24.04` | Pushes to `main` only, after every `test`, `test-gtk4` and `bundle` job passes: `publish-continuous.sh` replaces the `continuous` pre-release with the `package` job's files, the SBOM and `SHA256SUMS`, and moves the `continuous` tag to the commit |
 | `analyze` (`codeql.yml`) | `ubuntu-24.04`, one job per language | CodeQL code scanning of `java-kotlin` and `actions` ([Code scanning](#code-scanning)) |
 
-The `bundle` job runs `check-container-args.ps1` on the Windows runners and
-`linux-x86_64`: under `QCARET_CONTAINER_DRYRUN=1`,
-`container.bat` or `container.sh` must print the `docker compose run` line with
-commas, `=`, quoted spaces, `%`, `!` and `^` unchanged, and an `--out`
-directory with a space. On Windows, `container.bat` must pause before exit
-only when double-clicked.
+- `test`: Linux installs `libwebkit2gtk-4.1-0` for the Browser preview
+  tests.
+- `test-gtk4`: a test that hits a known SWT GTK 4 defect is skipped there,
+  with the issue named.
+- `coverage-badge`: `coverage.svg` holds the line coverage of
+  `coverage-report` rounded down to one decimal and is the only file on
+  `badges`; the job creates the branch as an orphan when missing, and skips a
+  commit older than the one the branch measured unless it is the `main` head.
+- `package`: the 15 files are seven archives, two disk images, two setups and
+  four packages. Both artifacts are kept 90 days for a tag, 14 otherwise.
+- `bundle`: each launch must open the main window with no
+  `Unhandled failure`, `UI task failed` or native-access warning and take a
+  handoff.
+- `bundle` runs `check-container-args.ps1` on the Windows runners and
+  `linux-x86_64`: under `QCARET_CONTAINER_DRYRUN=1`, `container.bat` or
+  `container.sh` must print the `docker compose run` line with commas, `=`,
+  quoted spaces, `%`, `!` and `^` unchanged, and an `--out` directory with a
+  space. On Windows, `container.bat` must pause before exit only when
+  double-clicked.
+- `release` fails unless the tag is `v` plus `<revision>` without
+  `-SNAPSHOT`, optionally followed by `-rc<N>`.
+- `winget`: a run signs the setups on a push to `main` or a `v*` tag.
 
-The `package` and `release` jobs cache the JDK archives, llvm-mingw,
-`rcodesign`, `nfpm` and NSIS under `~/.cache/qcaret-build`, keyed on
-`qcaret-dist/src/build/dist.xml`. `test linux-x86_64` and `test-gtk4`, which
-build the linux-x86_64 bundle, only restore it, taking the newest entry on a
-key miss.
+Caches:
 
-The Maven cache (`~/.m2/repository` and `~/.m2/wrapper`) has one entry per OS
-and architecture, keyed on every `pom.xml` and `maven-wrapper.properties`; a
-key miss restores the newest entry for the OS and architecture. Only the `test`
-jobs save it, and `test linux-x86_64` also resolves the CycloneDX plugin for
-`package`. Every other job only restores it: a job that skips `verify` or
-builds part of the reactor would save a cache lacking plugins, and every later
-job would fetch them from Maven Central.
+- The `package` and `release` jobs cache the JDK archives, llvm-mingw,
+  `rcodesign`, `nfpm` and NSIS under `~/.cache/qcaret-build`, keyed on
+  `qcaret-dist/src/build/dist.xml`. `test linux-x86_64` and `test-gtk4`, which
+  build the linux-x86_64 bundle, only restore it, taking the newest entry on
+  a key miss.
+- The Maven cache (`~/.m2/repository` and `~/.m2/wrapper`) has one entry per
+  OS and architecture, keyed on every `pom.xml` and
+  `maven-wrapper.properties`; a key miss restores the newest entry for the OS
+  and architecture.
+- Only the `test` jobs save the Maven cache, and `test linux-x86_64` also
+  resolves the CycloneDX plugin for `package`. Every other job only restores
+  it: a job that skips `verify` or builds part of the reactor would save a
+  cache lacking plugins, and every later job would fetch them from Maven
+  Central.
 
 ## Signing
 
@@ -132,21 +155,28 @@ signature on a Windows runner; it publishes nothing.
 ### macOS signing
 
 `.github/scripts/macsign.sh` signs with the Developer ID Application
-certificate (team `66629G7K4U`).
-`macsign.sh setup` writes the certificate, its password and the App Store
-Connect API key from the `signing` environment's secrets into
-`$RUNNER_TEMP/macsign`, which an `always()` step deletes. `macsign.sh
-<path>...` runs `rcodesign sign --for-notarization` on each file (hardened
-runtime, Apple timestamp, and on a `QCaret.app` the bundle's entitlements),
-then `rcodesign notary-submit --max-wait-seconds 3600 --staple` on all of them
-at once, which submits each file to Apple's notary service, waits up to an hour
-for its verdict and staples the ticket. When a poll fails after the submission
-is created, `macsign.sh` resumes the wait on the submission ID with `rcodesign
-notary-wait`, up to three times, then staples. A rejection, the hour passing,
-or a failure with no submission ID fails the build. `dist.xml` notarizes in two
-rounds: both `QCaret.app` bundles, then both disk images. Apple took 32 to 55
-minutes per submission (measured 2026-12-03); the `package` job allows 180
-minutes.
+certificate (team `66629G7K4U`):
+
+- `macsign.sh setup` writes the certificate, its password and the App Store
+  Connect API key from the `signing` environment's secrets into
+  `$RUNNER_TEMP/macsign`, which an `always()` step deletes.
+- `macsign.sh <path>...` runs `rcodesign sign --for-notarization` on each
+  file (hardened runtime, Apple timestamp, and on a `QCaret.app` the bundle's
+  entitlements), then `rcodesign notary-submit --max-wait-seconds 3600
+  --staple` on every file in parallel, each waiting up to an hour for Apple's
+  verdict and stapling the ticket.
+- When a poll fails after the submission is created, `macsign.sh` resumes the
+  wait on the submission ID with `rcodesign notary-wait`, up to three times,
+  then staples.
+- A rejection, the hour passing, or a failure with no submission ID fails the
+  build.
+- The sign output passes through `sed`, so the log names the team ID and not
+  the certificate subject.
+- `dist.xml` notarizes in two rounds: both `QCaret.app` bundles, then both
+  disk images.
+
+Apple took 32 to 55 minutes per submission (measured 2026-12-03); the
+`package` job allows 180 minutes.
 
 | Secret | Holds |
 |---|---|
@@ -208,7 +238,7 @@ never becomes the repository's latest release. Only the `release`,
 The [`continuous`](https://github.com/ajdailey/qcaret/releases/tag/continuous)
 pre-release holds the build of the newest `main` commit whose CI run passed,
 never marked Latest; its body names the commit, the run and the date.
-Publishes run one at a time, and `publish-continuous.sh` skips a commit older
+`publish-continuous.sh` skips a commit older
 than the one `continuous` holds unless it is the `main` head (a force push), so
 a re-run of an older run never replaces a newer build.
 
@@ -260,18 +290,19 @@ in [distribution.md](distribution.md).
 every pull request to `main`, weekly and on manual dispatch. Job `analyze`
 runs once per language: `java-kotlin` with `build-mode: none`, which compiles
 nothing, and `actions`, which checks the workflows.
-`.github/codeql/codeql-config.yml`, passed to `init` as `config-file`, selects
-the `security-extended` query suite and skips `**/src/test/**` and
-`qcaret-bench/**`, because test and bench code is not shipped. Alerts appear on
-the repository's Security tab under Code scanning, for the ref the run
-analyzed. CodeQL runs only in CI, so the container build has no counterpart.
 
-For the Java dependency graph, CodeQL runs its own Maven plugin from the file
-repository `codeql-depgraph-plugin-repo`. The `analyze` step admits that
-repository through `MAVEN_ARGS`
-(`-Daether.remoteRepositoryFilter.groupId.noInputOutcome.codeql-depgraph-plugin-repo=true`);
-without it the central-only filter in `.mvn/maven.config` fails the plugin, and
-CodeQL guesses dependencies from package names.
+- `.github/codeql/codeql-config.yml`, passed to `init` as `config-file`,
+  selects the `security-extended` query suite and skips `**/src/test/**` and
+  `qcaret-bench/**`, because test and bench code is not shipped.
+- Alerts appear on the repository's Security tab under Code scanning, for the
+  ref the run analyzed.
+- CodeQL runs only in CI, so the container build has no counterpart.
+- For the Java dependency graph, CodeQL runs its own Maven plugin from the
+  file repository `codeql-depgraph-plugin-repo`. The `analyze` step admits
+  that repository through `MAVEN_ARGS`
+  (`-Daether.remoteRepositoryFilter.groupId.noInputOutcome.codeql-depgraph-plugin-repo=true`);
+  without it the central-only filter in `.mvn/maven.config` fails the plugin,
+  and CodeQL guesses dependencies from package names.
 
 ## Dependencies
 

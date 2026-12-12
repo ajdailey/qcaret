@@ -16,14 +16,14 @@ QCaret is a free, open-source programmer's text editor for Windows, macOS and
 Linux. It edits with multiple carets and column selections, searches folders
 with HyperSearch and replaces in the results, shows a Markdown preview beside
 the source, formats and checks XML and JSON, compares documents, records
-macros, and restores unsaved edits after a crash. It runs locally, with no
-account, no telemetry and no automatic network calls.
+macros, and restores unsaved edits after a crash. It runs locally, needs no
+account and has no telemetry.
 
-QCaret is written in Java 21 with SWT. Help > Check for Updates opens the
-releases page in the browser, and the only socket is a loopback endpoint that
-passes files from a second launch to the running instance. The optional Browser
-Markdown preview uses the system web engine (WebKitGTK, WebView2, WebKit) and
-loads no remote content.
+QCaret is written in Java 21 with SWT. It makes no automatic network calls:
+Help > Check for Updates opens the releases page in the browser, and the only
+socket is a loopback endpoint that passes files from a second launch to the
+running instance. The optional Browser Markdown preview uses the system web
+engine (WebKitGTK, WebView2, WebKit) and loads no remote content.
 
 QCaret records and replays editor commands; it runs no scripts or plugins.
 
@@ -212,10 +212,10 @@ java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
 | `--window-width <px>`, `--window-height <px>` | Client-area size; without them, the remembered size, else 1024 x 768 |
 | `--settings <dir>` | Settings directory |
 
-`qcaret --help` prints every option. The user guide's
-[Command line](docs/user-guide.md#command-line) has the full table;
-[Command line](docs/command-line.md) has the exit statuses, the Windows
-launchers' rules and the JVM options file.
+- `qcaret --help` prints every option; the user guide's
+  [Command line](docs/user-guide.md#command-line) has the full table.
+- [Command line](docs/command-line.md) has the exit statuses, the Windows
+  launchers' rules and the JVM options file.
 
 ## Settings directory
 

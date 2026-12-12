@@ -33,21 +33,30 @@ qcaret +120:8 src/Mock.java -r notes.txt
 ## Windows launchers
 
 On Windows `qcaret` is `qcaret.exe`, or `qcaret.cmd` where Windows blocks the
-`.exe`. `qcaret.exe` runs QCaret in its own process and exits with the statuses
-above; a batch file that runs it waits until QCaret closes, unless the launch
-hands its files to a running QCaret, and `start "" qcaret.exe` returns at once.
-`qcaret.exe` copied out of its folder shows that it cannot find Java or
-`<folder>\lib\qcaret.jar` and exits 1; run it from the QCaret folder or a
-shortcut to it. `qcaret.cmd` exits 0 once Java starts. Both print `-h`, `-v`
-and error messages only when the output is redirected or piped, as in
-`qcaret.cmd -v | more`.
-`qcaret.cmd` passes a file name dropped on it or typed after it as given,
-including `&`, `^`, `%` and `!`, and runs nothing in it. Started from a command
-prompt opened with `cmd /q`, `qcaret.cmd` cannot read its arguments: it prints
-`qcaret.cmd could not read its arguments through "<file>".` and starts nothing.
-A batch file that runs `call qcaret.cmd` keeps its echo setting. A program
-reading `qcaret.cmd`'s output through a pipe reaches its end once the QCaret
-window opens; QCaret's later output is discarded.
+`.exe`. Both print `-h`, `-v` and error messages only when the output is
+redirected or piped, as in `qcaret.cmd -v | more`.
+
+`qcaret.exe`:
+
+- Runs QCaret in its own process and exits with the statuses above.
+- A batch file that runs it waits until QCaret closes, unless the launch hands
+  its files to a running QCaret; `start "" qcaret.exe` returns at once.
+- Copied out of its folder, it shows that it cannot find Java or
+  `<folder>\lib\qcaret.jar` and exits 1; run it from the QCaret folder or a
+  shortcut to it.
+
+`qcaret.cmd`:
+
+- Exits 0 once Java starts.
+- Passes a file name dropped on it or typed after it as given, including `&`,
+  `^`, `%` and `!`, and runs nothing in it.
+- Started from a command prompt opened with `cmd /q`, it cannot read its
+  arguments: it prints
+  `qcaret.cmd could not read its arguments through "<file>".` and starts
+  nothing.
+- A batch file that runs `call qcaret.cmd` keeps its echo setting.
+- A program reading its output through a pipe reaches the end once the QCaret
+  window opens; QCaret's later output is discarded.
 
 A file name with characters outside the Windows code page for non-Unicode
 programs, such as a Japanese name on an English system:
@@ -60,10 +69,12 @@ programs, such as a Japanese name on an English system:
 | `java -jar qcaret.jar`, quoted | Not opened; a status bar notice names it with `?` in place of the characters |
 | `java -jar qcaret.jar`, unquoted | Java reads `?` as a wildcard: no file named at that launch opens, and a status bar notice names the pattern |
 
-Help > Show Log keeps the notice's text as a warning. While QCaret runs, a
-launch with that notice opens its own window beside the running one. `qcaret.cmd` does not start from a folder whose path holds `;`.
-Neither launcher starts from a folder outside the code page (see [Known
-issues](user-guide.md#known-issues)).
+- Help > Show Log keeps the notice's text as a warning.
+- While QCaret runs, a launch with that notice opens its own window beside the
+  running one.
+- `qcaret.cmd` does not start from a folder whose path holds `;`.
+- Neither launcher starts from a folder outside the code page (see
+  [Known issues](user-guide.md#known-issues)).
 
 ## JVM options file
 
@@ -81,21 +92,26 @@ to Java after their own (`--enable-native-access=ALL-UNNAMED
 | `qcaret.exe` | `qcaret.vmoptions` beside `qcaret.exe` |
 | `bin/qcaret` on Linux | `qcaret.vmoptions` in the install folder, the parent of `bin` (`/opt/qcaret/qcaret.vmoptions` for the `.deb` and `.rpm`); then `$XDG_CONFIG_HOME/qcaret/qcaret.vmoptions`, by default `~/.config/qcaret/qcaret.vmoptions`, except in a portable folder |
 
-A later option wins, so on Linux the per-user file wins over the install
-folder's. No launcher reads the file from the current directory. `qcaret.cmd`,
-`java -jar` and the macOS app read no options file, and the `qcaret.l4j.ini` of
-QCaret 0.1.0 is not read. On macOS QCaret keeps `-XX:MaxRAMPercentage=50`;
-started from a terminal through `qcaret`, Java also reads the
-`JAVA_TOOL_OPTIONS` variable, as in `JAVA_TOOL_OPTIONS=-Xmx8g qcaret`, and
-prints `Picked up JAVA_TOOL_OPTIONS` on standard error. The Windows
-uninstaller keeps a `qcaret.vmoptions` in the install folder; the `.deb` and
-`.rpm` do not own the file, so removing the package leaves it.
+- A later option wins, so on Linux the per-user file wins over the install
+  folder's.
+- No launcher reads the file from the current directory.
+- `qcaret.cmd`, `java -jar` and the macOS app read no options file, and the
+  `qcaret.l4j.ini` of QCaret 0.1.0 is not read.
+- On macOS QCaret keeps `-XX:MaxRAMPercentage=50`. Started from a terminal
+  through `qcaret`, Java also reads the `JAVA_TOOL_OPTIONS` variable, as in
+  `JAVA_TOOL_OPTIONS=-Xmx8g qcaret`, and prints `Picked up JAVA_TOOL_OPTIONS`
+  on standard error.
+- The Windows uninstaller keeps a `qcaret.vmoptions` in the install folder; the
+  `.deb` and `.rpm` do not own the file, so removing the package leaves it.
 
-The file is UTF-8, with or without a BOM. Each line holds one option, as
-written: no quoting and no variable expansion. Spaces and tabs around a line
-are dropped, and blank lines and lines starting with `#` are skipped. A file
-holds at most 65,536 bytes, 4,096 bytes a line and 256 options. On Windows each
-option must fit the code page for non-Unicode programs.
+File format:
+
+- UTF-8, with or without a BOM.
+- One option per line, as written: no quoting and no variable expansion.
+- Spaces and tabs around a line are dropped; blank lines and lines starting
+  with `#` are skipped.
+- At most 65,536 bytes, 4,096 bytes a line and 256 options.
+- On Windows each option must fit the code page for non-Unicode programs.
 
 The memory options are checked before Java starts, and a value out of range is
 refused, not adjusted:
@@ -111,14 +127,17 @@ The physical memory is what Windows reports, or `MemTotal` in `/proc/meminfo`
 on Linux; both are slightly below the installed amount. When it cannot be read,
 the bounds that use it are dropped.
 
-A file that cannot be read or is over the size limit stops the launch with
-`QCaret cannot read <file>: <reason>.`; a line over a limit, or a malformed or
-out-of-range value, with `QCaret cannot read <file>, line <n>: <reason>.`, for
-example
+Errors stop the launch:
+
+| Cause | Message |
+|---|---|
+| The file cannot be read or is over the size limit | `QCaret cannot read <file>: <reason>.` |
+| A line over a limit, or a malformed or out-of-range value | `QCaret cannot read <file>, line <n>: <reason>.` |
+| Java rejects an option | `qcaret.exe`: `QCaret could not start Java with the options in <file>.`; `bin/qcaret`: Java's own message |
+
+For example
 `QCaret cannot read /opt/qcaret/qcaret.vmoptions, line 2: -Xmx64m is out of range: 128m to 15872m.`
-`qcaret.exe` shows the message in a dialog and `bin/qcaret` prints it to
-standard error; both exit 1. An option Java rejects stops `qcaret.exe` with
-`QCaret could not start Java with the options in <file>.`, and `bin/qcaret`
-with Java's own message.
+For the first two, `qcaret.exe` shows the message in a dialog and `bin/qcaret`
+prints it to standard error; both exit 1.
 
 To give QCaret more heap for large files, see [Large files](user-guide.md#large-files).

@@ -16,48 +16,61 @@ Homebrew trust and switching package repositories.
 
 ## Windows setup
 
-The all-users and current-user installs add a Start menu shortcut, Open With
-for the extensions `register-associations.cmd` lists (never the default
-program), an Installed apps entry, Edit in QCaret on the Explorer right-click
-menu of every file unless the components page clears it (on Windows 11 under
-Show more options), and a desktop shortcut when chosen on the finish page.
-Installed apps lists an all-users install as QCaret and a current-user
-install as QCaret (current user). Uninstalling removes them and keeps the
-settings in `%APPDATA%\QCaret`.
-Running setup again upgrades in place, release candidates included; over a
-portable folder it keeps `portable.txt` and the settings. A regular install
-refuses a folder holding `portable.txt` or `qcaret.conf`. Every choice refuses
-a folder whose path holds characters outside the Windows code page for
-non-Unicode programs, such as a profile folder with a Japanese user name on an
-English system, because QCaret cannot start from it. Setup starts without
-administrator rights, and per-user and portable installs never ask for them.
-The finish page starts QCaret as the signed-in user, without administrator
-rights. The pages are shown in the [user guide](user-guide.md#installing).
+- The all-users and current-user installs add a Start menu shortcut, Open
+  With for the extensions `register-associations.cmd` lists (never the default
+  program), an Installed apps entry, Edit in QCaret on the Explorer
+  right-click menu of every file unless the components page clears it (on
+  Windows 11 under Show more options), and a desktop shortcut when chosen on
+  the finish page. Installed apps lists an all-users install as QCaret and a
+  current-user install as QCaret (current user).
+- Uninstalling removes them and keeps the settings in `%APPDATA%\QCaret`.
+- Running setup again upgrades in place, release candidates included; over a
+  portable folder it keeps `portable.txt` and the settings.
+- A regular install refuses a folder holding `portable.txt` or `qcaret.conf`.
+- Every choice refuses a folder whose path holds characters outside the
+  Windows code page for non-Unicode programs, such as a profile folder with a
+  Japanese user name on an English system, because QCaret cannot start from
+  it.
+- Setup starts without administrator rights, and per-user and portable
+  installs never ask for them. The finish page starts QCaret as the signed-in
+  user, without administrator rights.
+- The Windows zips hold `register-associations.cmd`: it adds Open With for the
+  extensions it lists and Edit in QCaret for the current user (`HKCU` only),
+  and `register-associations /u` removes them, with the `*\shell` and `*` keys
+  when nothing else is under them.
 
-The Windows zips hold `register-associations.cmd`: it adds Open With for the
-extensions it lists and Edit in QCaret for the current user (`HKCU` only), and
-`register-associations /u` removes them, with the `*\shell` and `*` keys when
-nothing else is under them.
+The pages are shown in the [user guide](user-guide.md#installing); how setup
+works is in [Windows setup](../qcaret-dist/docs/windows-setup.md).
 
 ## Silent setup
 
-Silent setup takes `/S` with `/MACHINE`, `/USER` or `/PORTABLE`, `/DESKTOP`
-for the desktop shortcut (ignored for portable), `/NOEXPLORERMENU` to leave out
-Edit in QCaret, and `/D=<folder>` last and unquoted. For an all-users install
-the folder must be under Program Files. `/S` alone installs for the current
-user, or upgrades the all-users install when the caller is elevated and one
-exists. It never starts QCaret. It exits 2 with the reason on standard error
-when the folder is refused, including an all-users folder outside Program
-Files or an existing all-users install outside it, 3 for the current user
-when Windows gives the account no `%LOCALAPPDATA%`, and 6 with the reason on
-standard error for a folder outside the code page. `/MACHINE` needs an elevated
-caller, such as an administrator command prompt; otherwise setup exits 5 and
-writes the reason to standard error, without a UAC prompt.
+Silent setup takes `/S` and these switches:
+
+| Switch | Effect |
+|---|---|
+| `/MACHINE`, `/USER`, `/PORTABLE` | Install type. `/MACHINE` needs an elevated caller, such as an administrator command prompt, and a folder under Program Files |
+| `/DESKTOP` | Desktop shortcut; ignored for portable |
+| `/NOEXPLORERMENU` | Leaves out Edit in QCaret |
+| `/D=<folder>` | Install folder; last and unquoted |
+
+`/S` alone installs for the current user, or upgrades the all-users install
+when the caller is elevated and one exists. Silent setup never starts QCaret.
 `"<folder>\uninstall.exe" /S` uninstalls silently, with the same rule for an
-all-users install. While QCaret runs from the folder, setup and the uninstaller
-change nothing: silent, they exit 7 with the reason on standard error. While
-another program holds open a file they would change, they exit 8 the same way.
-`uninstall.exe` returns either code only when run as
+all-users install.
+
+Silent setup and the silent uninstaller exit with a status and the reason on
+standard error, without a UAC prompt:
+
+| Exit | Cause |
+|---|---|
+| 2 | The folder is refused, including an all-users folder outside Program Files or an existing all-users install outside it |
+| 3 | Current user only: Windows gives the account no `%LOCALAPPDATA%` |
+| 5 | `/MACHINE` from a caller that is not elevated |
+| 6 | The folder holds characters outside the code page |
+| 7 | QCaret runs from the folder; nothing changed |
+| 8 | Another program holds open a file setup or the uninstaller would change; nothing changed |
+
+`uninstall.exe` returns 7 or 8 only when run as
 `"<folder>\uninstall.exe" /S _?=<folder>`.
 
 ## Package repository

@@ -67,21 +67,25 @@ key or create a new one and replace the public key and the secret, as the
 | `-rc<N>` (`v0.2.0-rc1`) | `Casks/qcaret@beta.rb` |
 | Other suffix | Nothing, with a notice |
 
-Each cask installs `QCaret.app` from the release's `.dmg` for the Mac's
-architecture, takes the two SHA-256s from the release's `SHA256SUMS`, links
-`QCaret.app/Contents/Resources/bin/qcaret` onto the PATH as `qcaret` (`binary`;
-the script, not the launcher, so the app keeps its bundle identity:
-[qcaret-dist](../qcaret-dist/README.md#launchers)), conflicts with its sibling,
-and zaps `~/Library/Application Support/QCaret`,
-`~/Library/Caches/io.github.ajdailey.qcaret` and AppKit's preferences and saved
-state for `io.github.ajdailey.qcaret`. `qcaret` follows GitHub's latest
-release; `qcaret@beta` follows every release tag, pre-releases included. A cask
-already at a later version is left as it is, so publishing an older release
-never downgrades either. The script clones the tap, writes only QCaret's two
-files, commits as Adam Dailey with a one-line subject
-(`Update qcaret and qcaret@beta to 0.2.0`) and pushes to `main`; an unchanged
-cask pushes nothing, and a push that loses a race with another app's push
-rebases and retries.
+Each cask:
+
+- installs `QCaret.app` from the release's `.dmg` for the Mac's architecture,
+  with the two SHA-256s from the release's `SHA256SUMS`;
+- links `QCaret.app/Contents/Resources/bin/qcaret` onto the PATH as `qcaret`
+  (`binary`; the script, not the launcher, so the app keeps its bundle
+  identity: [qcaret-dist](../qcaret-dist/README.md#launchers));
+- conflicts with its sibling;
+- zaps `~/Library/Application Support/QCaret`,
+  `~/Library/Caches/io.github.ajdailey.qcaret` and AppKit's preferences and
+  saved state for `io.github.ajdailey.qcaret`.
+
+`qcaret` follows GitHub's latest release; `qcaret@beta` follows every release
+tag, pre-releases included. A cask already at a later version is left as it
+is, so publishing an older release never downgrades either. The script clones
+the tap, writes only QCaret's two files, commits as Adam Dailey with a
+one-line subject (`Update qcaret and qcaret@beta to 0.2.0`) and pushes to
+`main`; an unchanged cask pushes nothing, and a push that loses a race with
+another app's push rebases and retries.
 
 Step `Push the casks` reads the `HOMEBREW_TAP_TOKEN` repository secret and ends
 with a notice, passing, when it is missing. A release published before the
@@ -142,16 +146,18 @@ with the version the setup file names. The installer manifest has four
 | `x64`, `arm64` | `user` | `/S /USER` | `QCaret.User` | QCaret (current user) |
 | `x64`, `arm64` | `machine` | `/S /MACHINE` | `QCaret` | QCaret |
 
-`ProductCode` and `AppsAndFeaturesEntries` name the setup's Installed apps
-keys, so winget finds an install made by setup or by winget. Machine scope
-carries `ElevationRequirement: elevationRequired`: silent `/MACHINE` from an
-unelevated caller exits 5 instead of asking for elevation. Every installer
-entry maps exit 2, setup refusing the folder, to `ExpectedReturnCodes`
-`invalidParameter`, exit 7, setup refusing while QCaret runs from the folder,
-to `packageInUse`, and exit 8, setup refusing while another program holds open
-a file it would change, to `fileInUse`. The locale manifest
-names Adam Dailey as publisher and Apache-2.0 as license;
-`AppsAndFeaturesEntries` carry Publisher `QCaret`, the value setup writes.
+- `ProductCode` and `AppsAndFeaturesEntries` name the setup's Installed apps
+  keys, so winget finds an install made by setup or by winget.
+  `AppsAndFeaturesEntries` carry Publisher `QCaret`, the value setup writes.
+- Machine scope carries `ElevationRequirement: elevationRequired`: silent
+  `/MACHINE` from an unelevated caller exits 5 instead of asking for
+  elevation.
+- Every installer entry maps setup's exit codes to `ExpectedReturnCodes`: 2,
+  setup refusing the folder, to `invalidParameter`; 7, QCaret running from the
+  folder, to `packageInUse`; 8, another program holding open a file setup
+  would change, to `fileInUse`.
+- The locale manifest names Adam Dailey as publisher and Apache-2.0 as
+  license.
 
 Job `test` runs on `windows-2025` and `windows-11-arm`:
 

@@ -4,10 +4,12 @@ QCaret is a programmer's text editor. It has no telemetry or account, never
 checks for updates on its own, and needs no network to run; a second launch
 passes its files to the running instance over a loopback connection. The
 optional Browser Markdown preview uses the system web engine and loads no
-remote content. On macOS, `Ctrl` in this guide is `Cmd` and `Alt` is `Option`,
-unless a key is named for macOS; Help > Keyboard Shortcuts lists every key for
-your platform and Tools > Preferences, Shortcuts changes them. Menus on Linux show
-modifiers in GTK's order, `Shift+Ctrl+T` for `Ctrl+Shift+T`.
+remote content.
+
+On macOS, `Ctrl` in this guide is `Cmd` and `Alt` is `Option`, unless a key is
+named for macOS. Help > Keyboard Shortcuts lists every key for your platform
+and Tools > Preferences, Shortcuts changes them. Menus on Linux show modifiers
+in GTK's order, `Shift+Ctrl+T` for `Ctrl+Shift+T`.
 
 - [Installing](#installing)
 - [Opening files](#opening-files)
@@ -1412,7 +1414,7 @@ make the next launch open its own window.
 ## Menus
 
 Each menu in order; `;` separates the groups and a cascade's items are in
-parentheses. Help > Keyboard Shortcuts lists the keys.
+parentheses.
 
 | Menu | Items |
 |---|---|
@@ -1630,7 +1632,7 @@ first copies the file to `qcaret.conf.invalid` in the same directory.
 | Debug Log File | Writes the log at DEBUG to `qcaret.log` in the settings directory's `logs` folder until turned off; a QCaret started with `-m`, or one that could not reach the running instance, writes `qcaret-<pid>.log` there, and the running instance deletes those older than 7 days when it starts with this on |
 | Open Log Folder, Open Settings Folder | The folder in the file manager |
 | Report an Issue | Copies the About details, then opens the project's issue page in the browser |
-| Check for Updates | Opens the project's latest release page in the browser; QCaret itself connects to nothing |
+| Check for Updates | Opens the project's latest release page in the browser |
 | About QCaret | Version, runtime and settings directory; Licenses shows the license notices and Copy Details copies the details |
 
 QCaret opens a web address only when you pick Report an Issue, Check for
