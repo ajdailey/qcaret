@@ -306,11 +306,15 @@ final class FakeView implements MainView {
     @Override
     public void select() {
       ui.checkUiThread();
-      if (selected != this) {
+      boolean changed = selected != this;
+      if (changed) {
         selectionChanges++;
       }
       selected = this;
       input.activated();
+      if (changed && selectionChanged != null) {
+        selectionChanged.run();
+      }
     }
 
     @Override
@@ -414,6 +418,9 @@ final class FakeView implements MainView {
       if (selected == this) {
         // As CTabFolder: the tab before, else the first, selected without a report.
         selected = tabs.isEmpty() ? null : tabs.get(Math.max(0, index - 1));
+        if (selectionChanged != null) {
+          selectionChanged.run();
+        }
       }
     }
 
@@ -534,6 +541,9 @@ final class FakeView implements MainView {
 
   /** Counts {@link FakeTab#select} calls that move the selection to another tab. */
   int selectionChanges;
+
+  /** Runs after each change of {@link #selected}, a close's included; null runs nothing. */
+  Runnable selectionChanged;
 
   Consumer<List<Path>> openChooser;
   Consumer<Path> saveChooser;

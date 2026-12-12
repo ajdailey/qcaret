@@ -785,10 +785,12 @@ public final class MainWindow implements MainView {
     return tabStrip.addTab(projection, selections, editor, input, index);
   }
 
+  /** Sets the title at once, so it paints with the tab selection; the status fields follow. */
   @Override
   public void documentStateChanged() {
     if (menuBar != null && !shell.isDisposed()) {
       syncCommands();
+      showTitle();
     }
     scheduleStatus();
   }
@@ -1149,10 +1151,7 @@ public final class MainWindow implements MainView {
     }
     menuBar.syncEditState();
     mainToolBar.syncEditState();
-    String title = menuBar.states().windowTitle();
-    if (!title.equals(shell.getText())) {
-      shell.setText(title);
-    }
+    showTitle();
     StatusFields fields = menuBar.states().status();
     statusText.show(
         List.of(position, selection, encoding, lineEnding, language, readOnly, preview),
@@ -1164,6 +1163,13 @@ public final class MainWindow implements MainView {
             fields.language(),
             fields.readOnly(),
             fields.preview()));
+  }
+
+  private void showTitle() {
+    String title = menuBar.states().windowTitle();
+    if (!title.equals(shell.getText())) {
+      shell.setText(title);
+    }
   }
 
   /**

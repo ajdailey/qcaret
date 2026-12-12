@@ -109,6 +109,41 @@ class TabSelectionTest {
   }
 
   @Test
+  void aRequestReplacingAPristineUntitledShowsTheFirstLandedThenTheLast() throws Exception {
+    final Harness harness = harness();
+    final DocumentController documents = harness.application.documents();
+    final CommandStates states = new CommandStates(harness.application);
+    final List<String> shown = new ArrayList<String>();
+    harness.view.selectionChanged =
+        new Runnable() {
+          @Override
+          public void run() {
+            FakeView.FakeTab tab = harness.view.selected;
+            if (tab == null) {
+              assertEquals(null, documents.activeDocument());
+              return;
+            }
+            assertSame(documents.activeDocument(), documents.documentOf(tab.input));
+            assertTrue(states.windowTitle().startsWith(tab.title + " - "), states.windowTitle());
+            shown.add(tab.title);
+          }
+        };
+    List<Path> request = files("request", 6);
+    for (int round = 0; round < 5; round++) {
+      documents.closeAll(null);
+      harness.awaitIdle("close");
+      documents.newDocument();
+      shown.clear();
+      openAll(harness, request, 6);
+      assertShows(harness, request.get(5));
+      String last = request.get(5).getFileName().toString();
+      assertEquals(last, shown.get(shown.size() - 1), shown.toString());
+      assertTrue(
+          shown.size() == 1 || shown.size() == 2 && !shown.get(0).equals(last), shown.toString());
+    }
+  }
+
+  @Test
   void aFailedLastFileSelectsTheLastFileThatOpened() throws Exception {
     Harness harness = harness();
     harness.open(files("shown", 1).get(0));

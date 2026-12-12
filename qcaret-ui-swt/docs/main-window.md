@@ -340,15 +340,16 @@ report a foreground close to the background. A left click calls
 `ApplicationController.collectGarbage`. Its width only grows, so a refresh
 does not move the fields beside it.
 
-The window title is `CommandStates.windowTitle`, set with the status fields and
-the menu and toolbar edit state on the UI turn after a state change; requests
-before then share that update (`StatusUpdates`). While an editor holds its
-redraws (`EditorView.holdRedraw`), updates wait for the release, which posts
-one. A macro run releases its view for one turn at each refresh
-([Macros](../../qcaret-app/docs/macros.md)), so the status bar updates and
-paints with the editor there and once after the run. `Gui` calls
-`showStatusNow` after `startSession`, so the untitled document's title does not
-wait for the startup events to drain.
+`documentStateChanged` sets the window title (`CommandStates.windowTitle`) at
+once, so it paints in the same frame as the tab selection. The status fields and
+the menu and toolbar edit state follow on the UI turn after a state change;
+requests before then share that update (`StatusUpdates`), which sets the title
+again. While an editor holds its redraws (`EditorView.holdRedraw`), updates
+wait for the release, which posts one. A macro run releases its view for one
+turn at each refresh ([Macros](../../qcaret-app/docs/macros.md)), so the status
+bar updates and paints with the editor there and once after the run. `Gui`
+calls `showStatusNow` after `startSession`, so the status bar does not wait for
+the startup events to drain.
 
 `StatusText` sets the field texts and the macro status:
 
