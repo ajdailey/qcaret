@@ -13,6 +13,7 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -32,6 +34,9 @@ class LauncherProcessTest {
   private static final long BOUND_SECONDS = 60;
   private static final String END = "end of output";
   private static final String NATIVE_ACCESS = "--enable-native-access=ALL-UNNAMED";
+  private static final String PRIMARY = Launcher.Handoff.PRIMARY.name();
+  private static final String HANDED = Launcher.Handoff.HANDED.name();
+  private static final long LOG_WAIT_SECONDS = 10;
 
   @TempDir Path temp;
 
@@ -40,11 +45,18 @@ class LauncherProcessTest {
     private final Process process;
     private final BufferedWriter in;
     private final BlockingQueue<String> lines = new LinkedBlockingQueue<String>();
+    private final List<String> log = Collections.synchronizedList(new ArrayList<String>());
+    private final CountDownLatch logEnded = new CountDownLatch(1);
 
+    /** A child whose handoff log {@link #log} returns. */
     Child(Path directory, Workers workers, String... mode) throws IOException {
-      this(directory, workers, NATIVE_ACCESS, ProcessBuilder.Redirect.DISCARD, mode);
+      this(directory, workers, NATIVE_ACCESS, ProcessBuilder.Redirect.PIPE, mode);
     }
 
+    /**
+     * A child with standard error sent to {@code errors}; {@link ProcessBuilder.Redirect#PIPE}
+     * applies the handoff log configuration and keeps the log for {@link #log}.
+     */
     Child(
         Path directory,
         Workers workers,
@@ -56,6 +68,10 @@ class LauncherProcessTest {
       command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
       command.add(nativeAccess);
       command.add("-XX:TieredStopAtLevel=1");
+      boolean keepsLog = errors == ProcessBuilder.Redirect.PIPE;
+      if (keepsLog) {
+        command.add("-Djava.util.logging.config.file=" + logConfiguration());
+      }
       command.add("-cp");
       command.add(System.getProperty("java.class.path"));
       command.add(LaunchMain.class.getName());
@@ -73,6 +89,53 @@ class LauncherProcessTest {
               readOutput();
             }
           });
+      if (keepsLog) {
+        workers.start(
+            Workers.Kind.IPC,
+            new Runnable() {
+              @Override
+              public void run() {
+                readLog();
+              }
+            });
+      } else {
+        logEnded.countDown();
+      }
+    }
+
+    private static String logConfiguration() throws IOException {
+      try {
+        return Path.of(
+                LauncherProcessTest.class.getResource("/launch-main-logging.properties").toURI())
+            .toString();
+      } catch (URISyntaxException e) {
+        throw new IOException(e);
+      }
+    }
+
+    /** Keeps standard error, where the child's logging configuration writes. */
+    private void readLog() {
+      try (BufferedReader err =
+          new BufferedReader(
+              new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
+        String line = err.readLine();
+        while (line != null) {
+          log.add(line);
+          line = err.readLine();
+        }
+      } catch (IOException e) {
+        log.add(e.toString());
+      } finally {
+        logEnded.countDown();
+      }
+    }
+
+    /** Returns the log, waiting a bounded time for the child to end it. */
+    List<String> log() throws InterruptedException {
+      logEnded.await(LOG_WAIT_SECONDS, TimeUnit.SECONDS);
+      synchronized (log) {
+        return new ArrayList<String>(log);
+      }
     }
 
     private void readOutput() {
@@ -134,8 +197,6 @@ class LauncherProcessTest {
         for (Child child : children) {
           assertEquals("", child.await(LaunchMain.READY));
         }
-        List<String> outcomes = new ArrayList<String>();
-        Child primary = null;
         try (InstanceServer ending = InstanceServer.claim(temp)) {
           assertNotNull(ending);
           assertTrue(ending.start(workers));
@@ -144,21 +205,7 @@ class LauncherProcessTest {
           }
           Thread.sleep(200);
         }
-        for (Child child : children) {
-          String outcome = child.await(LaunchMain.OUTCOME);
-          outcomes.add(outcome);
-          if (Launcher.Handoff.PRIMARY.name().equals(outcome)) {
-            primary = child;
-          }
-        }
-        String primaries = Launcher.Handoff.PRIMARY.name();
-        assertEquals(1, Collections.frequency(outcomes, primaries), outcomes.toString());
-        assertEquals(
-            launches - 1,
-            Collections.frequency(outcomes, Launcher.Handoff.HANDED.name()),
-            outcomes.toString());
-        primary.send();
-        assertEquals(String.valueOf(launches - 1), primary.await(LaunchMain.RECEIVED));
+        assertOnePrimaryAndTheRestHanded(children);
       } finally {
         for (Child child : children) {
           child.end();
@@ -187,31 +234,70 @@ class LauncherProcessTest {
         }
         Thread.sleep(200);
         holder.end();
-        List<String> outcomes = new ArrayList<String>();
-        Child primary = null;
-        for (Child child : children) {
-          String outcome = child.await(LaunchMain.OUTCOME);
-          outcomes.add(outcome);
-          if (Launcher.Handoff.PRIMARY.name().equals(outcome)) {
-            primary = child;
-          }
-        }
-        assertEquals(
-            1,
-            Collections.frequency(outcomes, Launcher.Handoff.PRIMARY.name()),
-            outcomes.toString());
-        assertEquals(
-            launches - 1,
-            Collections.frequency(outcomes, Launcher.Handoff.HANDED.name()),
-            outcomes.toString());
-        primary.send();
-        assertEquals(String.valueOf(launches - 1), primary.await(LaunchMain.RECEIVED));
+        assertOnePrimaryAndTheRestHanded(children);
       } finally {
         holder.end();
         for (Child child : children) {
           child.end();
         }
       }
+    }
+  }
+
+  /** Reads each launch's outcome, then has the primary count what it received. */
+  private static void assertOnePrimaryAndTheRestHanded(List<Child> children) throws Exception {
+    List<String> outcomes = new ArrayList<String>();
+    Child primary = null;
+    for (Child child : children) {
+      String outcome = child.await(LaunchMain.OUTCOME);
+      outcomes.add(outcome);
+      if (PRIMARY.equals(outcome)) {
+        primary = child;
+      }
+    }
+    String why = outcomes + otherLogs(children, outcomes);
+    assertEquals(1, Collections.frequency(outcomes, PRIMARY), why);
+    assertEquals(children.size() - 1, Collections.frequency(outcomes, HANDED), why);
+    primary.send();
+    assertEquals(String.valueOf(children.size() - 1), primary.await(LaunchMain.RECEIVED));
+  }
+
+  /** Returns the log of each launch that was neither PRIMARY nor HANDED; empty when none. */
+  private static String otherLogs(List<Child> children, List<String> outcomes)
+      throws InterruptedException {
+    StringBuilder text = new StringBuilder();
+    for (int i = 0; i < children.size(); i++) {
+      String outcome = outcomes.get(i);
+      if (PRIMARY.equals(outcome) || HANDED.equals(outcome)) {
+        continue;
+      }
+      text.append(System.lineSeparator()).append("launch ").append(i).append(' ').append(outcome);
+      appendCollapsed(text, children.get(i).log());
+    }
+    return text.toString();
+  }
+
+  /** Appends log lines, folding a run of lines that differ only in their timestamp into one. */
+  private static void appendCollapsed(StringBuilder text, List<String> log) {
+    String previous = null;
+    int repeats = 0;
+    for (String line : log) {
+      String message = line.substring(line.indexOf(' ') + 1);
+      if (message.equals(previous)) {
+        repeats++;
+        continue;
+      }
+      appendRepeats(text, repeats);
+      repeats = 0;
+      previous = message;
+      text.append(System.lineSeparator()).append("  ").append(line);
+    }
+    appendRepeats(text, repeats);
+  }
+
+  private static void appendRepeats(StringBuilder text, int repeats) {
+    if (repeats > 0) {
+      text.append(" (").append(repeats).append(" more)");
     }
   }
 
@@ -223,14 +309,14 @@ class LauncherProcessTest {
       try {
         assertEquals("", primary.await(LaunchMain.READY));
         primary.send();
-        assertEquals(Launcher.Handoff.PRIMARY.name(), primary.await(LaunchMain.OUTCOME));
+        assertEquals(PRIMARY, primary.await(LaunchMain.OUTCOME));
         primary.send(LaunchMain.READ.strip());
         // instance.lock, instance.endpoint, recovery.lock, and owner.lock and a mock buffer in
         // recovery/live.
         assertEquals("5", primary.await(LaunchMain.READ));
         assertEquals("", second.await(LaunchMain.READY));
         second.send();
-        assertEquals(Launcher.Handoff.HANDED.name(), second.await(LaunchMain.OUTCOME));
+        assertEquals(HANDED, second.await(LaunchMain.OUTCOME));
         primary.send();
         assertEquals("1", primary.await(LaunchMain.RECEIVED));
       } finally {
@@ -249,12 +335,12 @@ class LauncherProcessTest {
       try {
         assertEquals("", primary.await(LaunchMain.READY));
         primary.send();
-        assertEquals(Launcher.Handoff.PRIMARY.name(), primary.await(LaunchMain.OUTCOME));
+        assertEquals(PRIMARY, primary.await(LaunchMain.OUTCOME));
         primary.send(LaunchMain.SAVE.strip());
         assertEquals(LaunchMain.REFUSED, primary.await(LaunchMain.SAVE));
         assertEquals("", second.await(LaunchMain.READY));
         second.send();
-        assertEquals(Launcher.Handoff.HANDED.name(), second.await(LaunchMain.OUTCOME));
+        assertEquals(HANDED, second.await(LaunchMain.OUTCOME));
         primary.send();
         assertEquals("1", primary.await(LaunchMain.RECEIVED));
       } finally {
@@ -272,7 +358,7 @@ class LauncherProcessTest {
       try {
         assertEquals("", primary.await(LaunchMain.READY));
         primary.send();
-        assertEquals(Launcher.Handoff.PRIMARY.name(), primary.await(LaunchMain.OUTCOME));
+        assertEquals(PRIMARY, primary.await(LaunchMain.OUTCOME));
         primary.send(LaunchMain.SAVE_OWNER.strip());
         assertEquals(LaunchMain.REFUSED, primary.await(LaunchMain.SAVE_OWNER));
         Child second = new Child(temp, workers, LaunchMain.CLAIM.strip());
