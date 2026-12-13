@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.ui.swt.platform;
 
 import java.util.List;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Shell;
 
 /**
@@ -21,8 +22,8 @@ import org.eclipse.swt.widgets.Shell;
  *       <td>nothing</td><td>{@code setBounds}</td><td>{@code open}</td><td>nothing</td>
  *       <td>nothing</td></tr>
  *   <tr><td>GTK 3</td><td>{@link GtkWindowPlacement}</td><td>skipped under Wayland</td>
- *       <td>computed</td><td>nothing</td><td>{@code setBounds}</td><td>{@code open}</td><td>nothing</td>
- *       <td>nothing</td></tr>
+ *       <td>computed</td><td>maximizes again; placed size at the first unmaximize</td>
+ *       <td>{@code setBounds}</td><td>{@code open}</td><td>nothing</td><td>nothing</td></tr>
  *   <tr><td>GTK 4</td><td>{@link Gtk4WindowPlacement}</td><td>skipped</td><td>computed</td>
  *       <td>maximizes again</td><td>{@code setBounds}</td><td>{@code open}</td><td>nothing</td>
  *       <td>nothing</td></tr>
@@ -43,13 +44,17 @@ public interface WindowPlacement {
   void place(Shell shell, Placer placer);
 
   /**
-   * Runs after {@code Shell.open}. GTK 4 drops a maximize requested before the shell maps, so its
-   * class maximizes a shell that should be maximized and opened restored; the others do nothing.
+   * Runs after {@code Shell.open}. GTK 4, and GTK 3 under an X11 GNOME Shell, drop a maximize
+   * requested before the shell maps, so their classes maximize a shell that should be maximized and
+   * opened restored. GTK 3 under Wayland unmaximizes a shell maximized before it maps to more than
+   * its placed size, so {@link GtkWindowPlacement} also sets the placed size back at the first
+   * unmaximize ({@link UnmaximizedSize}). win32 and cocoa do nothing.
    *
    * @param shell the opened shell
    * @param maximized {@code getMaximized()} read before {@code open}
+   * @param size {@code getSize()} read before {@code open}
    */
-  void afterOpen(Shell shell, boolean maximized);
+  void afterOpen(Shell shell, boolean maximized, Point size);
 
   /**
    * Gives a shell the bounds of another shell it replaces, which keeps its place until the call

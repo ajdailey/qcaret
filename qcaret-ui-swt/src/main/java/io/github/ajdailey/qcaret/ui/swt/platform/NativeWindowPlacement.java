@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.ui.swt.platform;
 
 import java.util.List;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Shell;
 
@@ -13,7 +14,7 @@ class NativeWindowPlacement implements WindowPlacement {
   }
 
   @Override
-  public void afterOpen(Shell shell, boolean maximized) {}
+  public void afterOpen(Shell shell, boolean maximized, Point size) {}
 
   /**
    * Reports whether the window system takes a position; read at each placement.

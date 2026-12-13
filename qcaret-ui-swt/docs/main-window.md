@@ -388,17 +388,28 @@ list lacks, so OK does not drop it.
   the sized shell, then fitted into its monitor's work area
   (`WindowGeometry.fit`): a placement without a location keeps the position
   Windows chose at creation, which can put a tall window under the taskbar.
-- `open` reads `getMaximized`, opens the shell and passes both to
-  `WindowPlacement.afterOpen`. GTK 4 drops a maximize requested before the
-  shell maps, so `Gtk4WindowPlacement` maximizes the shell again; the other
-  classes do nothing. The launcher's first window, every later window
-  (`WindowSet.Factory`) and a theme rebuild's new window open through it.
-  Callers must place the shell before `setMaximized(true)`: on win32 a
+- `open` reads `getMaximized` and `getSize`, opens the shell and passes them
+  to `WindowPlacement.afterOpen`. The launcher's first window, every later
+  window (`WindowSet.Factory`) and a theme rebuild's new window open through
+  it. Callers must place the shell before `setMaximized(true)`: on win32 a
   `setBounds` or `setSize` on the hidden maximized shell cancels the maximize.
+  - GTK 4, and GTK 3 under an X11 GNOME Shell, drop a maximize requested
+    before the shell maps, so `Gtk4WindowPlacement` and `GtkWindowPlacement`
+    maximize the shell again.
+  - GTK 3 under Wayland unmaximizes a shell maximized before it mapped 52 px
+    larger each way (the client-side shadow under Yaru), so
+    `GtkWindowPlacement` sets the size read before `open` at the first
+    unmaximize (`UnmaximizedSize`). Without it each session grows the saved
+    window.
+  - win32 and cocoa do nothing.
 - `toFront` unminimizes the shell and raises it through `WindowRaise`
   ([Raise](#raise)).
 - Every unmaximized move and resize outside full screen records the normal
-  bounds, which `windowBounds` returns for the quit to save.
+  bounds, which `windowBounds` returns for the quit to save. On GTK 4, SWT
+  3.135 reads the surface state with GTK 3's bit values: a maximized shell
+  reads `getMinimized()` true, fires `SWT.Iconify` and reads `getMaximized()`
+  false. Tracking skips it as minimized, so the normal bounds stay right, but
+  `windowMaximized` reports false and the next session opens unmaximized.
 - `WindowDialogs.rememberSize` gives the resizable windows (`preferences`,
   `shortcuts`, `palette`, `quickOpen`, `hyperSearch`, `replace`, `report`,
   `compare`, `guide`, `text`, `log`) their last size after they open, inside

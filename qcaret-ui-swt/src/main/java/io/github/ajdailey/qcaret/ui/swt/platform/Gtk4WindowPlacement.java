@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.ui.swt.platform;
 
 import java.util.List;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Shell;
 
 /**
@@ -9,7 +10,7 @@ import org.eclipse.swt.widgets.Shell;
  */
 final class Gtk4WindowPlacement extends NativeWindowPlacement {
   @Override
-  public void afterOpen(Shell shell, boolean maximized) {
+  public void afterOpen(Shell shell, boolean maximized, Point size) {
     if (maximized && !shell.getMaximized()) {
       shell.setMaximized(true);
     }

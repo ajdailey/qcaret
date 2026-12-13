@@ -1860,8 +1860,9 @@ public final class MainWindow implements MainView {
       MainWindowMinimum.apply(
           shell, toolbarRow.more(), findBar.fieldHistory().control(), statusBar, notice);
     }
+    Point size = shell.getSize();
     shell.open();
-    WindowPlacement.PLATFORM.afterOpen(shell, maximized);
+    WindowPlacement.PLATFORM.afterOpen(shell, maximized, size);
   }
 
   /**
