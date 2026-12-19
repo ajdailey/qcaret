@@ -241,7 +241,9 @@ class ErrorExitGuiTest {
     Path crash = crashes.get(0);
     assertTrue(Files.readString(crash).contains("java.lang.StackOverflowError: mock error"));
     assertEquals(
-        List.of(UiText.ERROR_EXIT_BOX.format("java.lang.StackOverflowError: mock error", crash)),
+        List.of(
+            UiText.ERROR_EXIT_BOX.format(
+                "java.lang.StackOverflowError: mock error", crash.toRealPath())),
         exitNotices);
 
     Probe skipping = new Probe(1);

@@ -170,7 +170,7 @@ class UiFailuresTest {
     failures.error(new StackOverflowError("mock error"));
     Path crash = failures.crashFile();
     assertNotNull(crash);
-    assertEquals(temp.resolve(FileLog.FOLDER), crash.getParent());
+    assertEquals(temp.resolve(FileLog.FOLDER).toRealPath(), crash.getParent().toRealPath());
     String text = Files.readString(crash, StandardCharsets.UTF_8);
     assertTrue(text.contains("java.lang.StackOverflowError: mock error"), text);
     assertTrue(text.contains("at io.github.ajdailey.qcaret.launcher.UiFailuresTest"), text);
