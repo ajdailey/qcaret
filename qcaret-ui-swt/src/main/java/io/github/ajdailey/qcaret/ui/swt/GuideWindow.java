@@ -29,9 +29,10 @@ import org.slf4j.LoggerFactory;
  * and anchors within the page work.
  *
  * <p>An {@link SWTException} or {@link SWTError} from a browser call, a guide whose navigation has
- * not started within {@link #START_BOUND_MILLIS} of {@code setUrl}, or a guide not loaded within
- * {@link #LOAD_BOUND_MILLIS} of its navigation starting, closes the window and passes the guide's
- * file to the fallback; no browser exception reaches the caller. The bounds run on {@link
+ * not started within {@link #START_BOUND_MILLIS} of {@code setUrl}, a guide not loaded within
+ * {@link #LOAD_BOUND_MILLIS} of its navigation starting, or a browser failure the event loop
+ * reports through {@link MainWindow#failGuide}, closes the window and passes the guide's file to
+ * the fallback, once; no browser exception reaches the caller. The bounds run on {@link
  * UiDispatcher#timerExec}, so the UI thread never waits for the browser.
  *
  * <p>A bound that expires while this window's own browser or shell call is on the stack closes the
@@ -231,9 +232,11 @@ final class GuideWindow {
 
   /**
    * Closes the window once and hands the guide's file to the fallback, or defers that until this
-   * window's own call returns.
+   * window's own call returns. Does nothing once the window failed or closed.
+   *
+   * @param reason the failure, one line
    */
-  private void fail(String reason) {
+  void fail(String reason) {
     if (failed || shell.isDisposed()) {
       return;
     }

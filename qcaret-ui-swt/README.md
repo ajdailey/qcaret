@@ -23,7 +23,7 @@ which `ArchitectureTest` in `qcaret-launcher` excepts by name:
 |---|---|---|
 | `ui.swt` | `MainWindow`, `TabStrip`, `EditorTab`, `MainToolBar`, status bar, `WindowViews`, `MainWindowSlot`, `FocusCycle`, file drop | [Main window](docs/main-window.md) |
 | `ui.swt` | `MainMenuBar`, `EncodingCascade`, `RecentMenus`, `SavedMacroItems`, `AppMenu`, `ToolMenuBars` | [Menus](docs/menus.md) |
-| `ui.swt` | `WindowDialogs`, `PreferencesDialog`, `CommandPaletteWindow`, `QuickOpenWindow`, `WorkspaceDock`, `FindBar`, `SearchDialog`, `BookmarksDock`, `OutlineDock`, `DiffWindow`, `GuideWindow`, the macro dialogs | [Dialogs and docks](docs/dialogs-and-docks.md) |
+| `ui.swt` | `WindowDialogs`, `PreferencesDialog`, `CommandPaletteWindow`, `QuickOpenWindow`, `WorkspaceDock`, `FindBar`, `SearchDialog`, `BookmarksDock`, `OutlineDock`, `DiffWindow`, `GuideWindow`, `ErrorExitBox`, the macro dialogs | [Dialogs and docks](docs/dialogs-and-docks.md) |
 | `ui.swt.search` | `ResultsDock`, `ReplaceDialog`, `ReportWindow` | [Dialogs and docks](docs/dialogs-and-docks.md#results-dock) |
 | `ui.swt.editor` | `EditorPane`, `ContentAdapter`, `EditorGestures`, `EditorLayout`, `CompletionPopup`, the painters | [Editor pane](docs/editor.md) |
 | `ui.swt.platform` | `PlatformTraits` and its win32, cocoa, GTK 3 and GTK 4 classes; each platform seam and its per-platform classes | [Main window](docs/main-window.md#platform-traits) |

@@ -15,7 +15,7 @@ module except the bootstrap, so it holds the architecture rules.
 | `HandoffDocuments` | Files a launch that names none receives as open-document events |
 | `Gui` | Composition and the event loop on the UI thread |
 | `ShutdownHook` | Quit on SIGTERM, logoff or a parent ending the process |
-| `UiFailures`, `ErrorExitStart` | The Display's runtime-exception and error handlers; what a start does after an error exit |
+| `UiFailures`, `GuideFailures`, `CrashLog`, `ExitNotice`, `ErrorExitStart` | The Display's runtime-exception and error handlers, the guide-window fallback on a browser failure, the crash file, the exit message box; what a start does after an error exit |
 | `LogConfigurator`, `StderrHandler`, `RecentHandler`, `FileRelayHandler`, `LogFileHandler`, `LineFormatter`, `RetainingLogManager` | Logging |
 | `FileLog` | The debug log file (`LogFiles`) and pruning |
 | `UnopenedNames` | Command-line names a launch does not open, and the message |
@@ -31,7 +31,7 @@ from the bootstrap, is [Exit status](../docs/command-line.md#exit-status).
 | 0 | Help, version, a launch handed to the running instance, or the last window closed |
 | 1 | Bad command line, a `--settings` path that cannot be a directory, or an `IOException` out of the log or GUI setup |
 | 3 | SWT failed to start: its natives failed to load (`LinkageError`) or `SWTError`, from `Display` class initialization or `new Display()`; typically no loadable GTK |
-| 4 | `UiFailures` quit the application |
+| 4 | `UiFailures` quit the application ([UI-thread failures](#ui-thread-failures)) |
 
 `Main` calls `System.exit` only for a nonzero status, which arises before the
 Display exists or, for 4, after the quit. After a normal close `main` returns
@@ -176,7 +176,8 @@ window is open, so a caller reading them through a pipe reaches the end;
    After an error exit the restore skips the saved windows
    ([Error exit](../qcaret-app/docs/sessions-and-recovery.md#error-exit)).
 8. Runs the event loop until every main window is disposed, or until a quit
-   `UiFailures` ran throws, then disposes the Display and returns.
+   `UiFailures` ran throws. After a `UiFailures` quit that did not throw it
+   shows the exit message box. Then it disposes the Display and returns.
 
 A window close and Exit record the placement unless the run was given `-m` or a
 `--window-*` option, or runs beside a primary or without the session
@@ -213,15 +214,40 @@ asks nothing about unsaved documents.
 (`Display.setRuntimeExceptionHandler`, `setErrorHandler`), which SWT calls for a
 failure of a listener, `asyncExec` or timer task; the event loop passes it any
 failure out of `readAndDispatch` as well. Each failure is logged at ERROR with
-its stack, so the recent-log warning marker shows, and the loop continues. More
-than 10 runtime exceptions within 1 s, or any `Error`, writes
-`qcaret_error.flag` in the settings directory (`ErrorExitMarker`), runs
-`WindowSet.quit` once and makes `Gui.run` return 4. That quit shows no dialog:
-dirty buffers go to recovery files. A failure during the quit is logged and
-starts no second one. When the quit throws, `UiFailures` logs it at ERROR and
-the loop ends at once with status 4 and the marker written; disposing the
-Display disposes the windows left open. The marker write runs on the UI thread
-without SWT, because a dialog or a worker may not run after an `Error`.
+its stack, so the recent-log warning marker shows.
+
+| Failure | Action |
+|---|---|
+| Exception or `SWTError` | The loop continues |
+| Exception or `SWTError` with a stack frame in `org.eclipse.swt.browser.`, in the failure or a cause | `GuideFailures` calls `MainWindow.failGuide` on every open main window: an open guide window closes and the guide opens through its fallback, once ([User guide window](../qcaret-ui-swt/docs/dialogs-and-docks.md#user-guide-window)). The loop continues |
+| More than 10 exceptions or `SWTError`s within 1 s | Quit |
+| Any other `Error` (`VirtualMachineError`, `LinkageError` and the rest) | Quit |
+
+The browser row exists because WebView2 throws its initialization failure
+(`Aborting Edge initialization after 5 retries`) from a callback in the event
+loop, outside every `GuideWindow` call.
+
+The quit, on the UI thread and in order:
+
+1. `CrashLog` writes the failure's stack to
+   `<settings>/logs/crash-<yyyyMMdd'T'HHmmssSSS'Z'>-<pid>.log`, owner-only,
+   with or without `-l`, and deletes the crash files past the newest 10. A
+   failed write logs a WARN and the quit goes on.
+2. `ErrorExitMarker` writes `qcaret_error.flag` in the settings directory,
+   holding the crash file's name.
+3. `WindowSet.quit` runs once and `Gui.run` returns 4. That quit shows no
+   dialog: dirty buffers go to recovery files. A failure during the quit is
+   logged and starts no second one.
+4. Once the windows have closed, `Gui` shows the `ExitNotice`, by default
+   `ErrorExitBox`: a native message box with the error on one line and the
+   crash file (`ERROR_EXIT_BOX`), over a hidden shell from
+   `MainWindow.iconShell`. A failure to show it logs a WARN.
+
+When the quit throws, `UiFailures` logs it at ERROR and the loop ends at once
+with status 4, the crash file and the marker written, and no message box;
+disposing the Display disposes the windows left open. The crash file and the
+marker are written on the UI thread without SWT, because a dialog or a worker
+may not run after an `Error`.
 
 ### Event loop watchdog
 

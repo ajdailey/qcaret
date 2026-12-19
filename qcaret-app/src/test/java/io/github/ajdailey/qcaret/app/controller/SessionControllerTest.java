@@ -709,7 +709,7 @@ class SessionControllerTest {
     Files.delete(temp.resolve("a.txt"));
     final Harness harness = new Harness(temp);
     open.add(harness);
-    harness.application.noticeErrorExit(false);
+    harness.application.noticeErrorExit(false, null);
     harness.application.startSession(store(), store().load(), true);
     harness.application.noticeUnopenedNames("Not opened: ??.txt.");
     harness.await(

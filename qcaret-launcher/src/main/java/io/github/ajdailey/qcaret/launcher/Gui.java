@@ -24,6 +24,7 @@ import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.ui.swt.AppMenu;
+import io.github.ajdailey.qcaret.ui.swt.ErrorExitBox;
 import io.github.ajdailey.qcaret.ui.swt.MainWindow;
 import io.github.ajdailey.qcaret.ui.swt.MainWindowSlot;
 import io.github.ajdailey.qcaret.ui.swt.ModalShells;
@@ -77,9 +78,11 @@ import org.slf4j.LoggerFactory;
  * InstanceServer} accepts handoffs from the start of {@link #run} and, once the first window is
  * open and the session started, delivers handed launches to {@link WindowSet#receiveHandoff}; quit
  * closes it before the workers, and so does a run that ends before the first window. {@link
- * UiFailures} handles a failure of a UI-thread task; its quit writes the {@link ErrorExitMarker},
+ * UiFailures} handles a failure of a UI-thread task and passes a browser failure to the guide
+ * windows ({@link GuideFailures}); its quit writes the crash file and the {@link ErrorExitMarker},
  * which the next start reads before the Display ({@link ErrorExitStart}). The loop ends when every
- * main window is disposed or that quit threw, then the Display is disposed and {@link #run}
+ * main window is disposed or that quit threw. After that quit, unless it threw, the {@link
+ * ExitNotice} shows the error and the crash file. Then the Display is disposed and {@link #run}
  * returns.
  */
 final class Gui {
@@ -107,6 +110,8 @@ final class Gui {
   private final boolean beside;
   private SessionLock sessionLock;
   private final List<Shell> shells = new ArrayList<Shell>();
+  private final GuideFailures guides = new GuideFailures();
+  private ExitNotice exitNotice;
   private String message;
   private LaunchDocuments documentEvents = LaunchDocuments.PLATFORM;
 
@@ -181,6 +186,17 @@ final class Gui {
    */
   Gui withDocumentEvents(LaunchDocuments events) {
     documentEvents = events;
+    return this;
+  }
+
+  /**
+   * Sets what shows the message after a quit for UI-thread failures.
+   *
+   * @param notice the notice; {@link ErrorExitBox} by default
+   * @return this composition
+   */
+  Gui withExitNotice(ExitNotice notice) {
+    exitNotice = notice;
     return this;
   }
 
@@ -314,7 +330,13 @@ final class Gui {
     set.addQuitListener(this::releaseSession);
     set.theme().setColors(colors);
     set.setLogging(LogConfigurator.RECENT, logFiles);
-    final UiFailures failures = new UiFailures(System::nanoTime, set::quit, marker);
+    final UiFailures failures =
+        new UiFailures(
+            System::nanoTime,
+            set::quit,
+            marker,
+            new CrashLog(config.location().directory()),
+            guides);
     display.setRuntimeExceptionHandler(failures::runtime);
     display.setErrorHandler(failures::error);
     final WindowViews views =
@@ -384,7 +406,7 @@ final class Gui {
           }
         });
     if (errorExit.notice()) {
-      controller.noticeErrorExit(errorExit.skipped());
+      controller.noticeErrorExit(errorExit.skipped(), errorExit.crashFile());
     }
     controller.startSession(sessions, session, restore, start);
     if (message != null) {
@@ -422,9 +444,33 @@ final class Gui {
           failures.error(e);
         }
       }
+      if (failures.failed() && !failures.quitFailed()) {
+        showExitNotice(display, failures.exitText());
+      }
       return failures.failed() ? Launcher.EXIT_UI_FAILURE : 0;
     } finally {
       removeHook(hook);
+    }
+  }
+
+  /** Shows the exit notice; a failure to show it is logged at WARN. */
+  private void showExitNotice(final Display display, String text) {
+    ExitNotice notice = exitNotice;
+    if (notice == null) {
+      notice =
+          new ExitNotice() {
+            @Override
+            public void show(String message) {
+              ErrorExitBox.show(display, message);
+            }
+          };
+    }
+    try {
+      notice.show(text);
+    } catch (Exception | SWTError e) {
+      LOG.warn(
+          "Exit notice not shown: {}",
+          LogText.oneLine(e.getClass().getSimpleName() + ": " + e.getMessage()));
     }
   }
 
@@ -458,6 +504,7 @@ final class Gui {
    */
   private MainWindow register(MainWindow window, ApplicationController controller) {
     window.attach(controller);
+    guides.add(window);
     for (Iterator<Shell> i = shells.iterator(); i.hasNext(); ) {
       if (i.next().isDisposed()) {
         i.remove();

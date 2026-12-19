@@ -11,9 +11,10 @@ nested event loop: `open` returns at once and buttons act through listeners.
 visible modal dialog, if any (`ModalShells.owner`; Licenses opened from About).
 `ErrorDialog` escapes `&` in its message; callers pass the text unescaped.
 
-Four calls run a nested event loop, so code around them must tolerate
+Five calls run a nested event loop, so code around them must tolerate
 re-entrant events: `FileDialog.open`, `DirectoryDialog.open`,
-`PrintDialog.open`, and `Clipboard.getContents` on GTK, which
+`PrintDialog.open`, `MessageBox.open` (only `ErrorExitBox`, the launcher's
+exit message box), and `Clipboard.getContents` on GTK, which
 `MainWindow.clipboardText` uses. Open a native dialog through `NativeDialogs`,
 which counts it on its top-level shell so a window rebuild waits for it;
 `ArchitectureTest` fails any other `Dialog.open` call. `PrintSupport.choose`
@@ -477,9 +478,12 @@ guide's file, with or without an anchor, and `about:blank`.
 | cocoa | WebKit opens a modal "Page Load Failed" alert for a missing page, so the page is written before the load. A bound that expires in a nested run loop of this window's own `setUrl` or `Shell.open` closes the window after the call returns (`calls`, `deferredFailure`) |
 | win32 | WebView2 creation can stall; its data folder is `<settings>/cache/webview2` (`PlatformSetup`), inside the settings directory in every mode |
 
-An `SWTException` or `SWTError` from any browser call, or an expired bound,
-closes the window and calls `ApplicationController.showGuideElsewhere`; during
-`create` it returns null and `showGuide` returns false. Each `setUrl` arms the
+An `SWTException` or `SWTError` from any browser call, an expired bound, or a
+browser failure the launcher's `UiFailures` takes from the event loop
+(`MainWindow.failGuide`), closes the window and calls
+`ApplicationController.showGuideElsewhere`, once; during `create` it returns
+null and `showGuide` returns false. The event-loop path covers WebView2, which
+throws its initialization failure from a callback outside every browser call. Each `setUrl` arms the
 start bound, `START_BOUND_MILLIS` (60 s); the guide's own navigation
 (`changing` on its `file:` URL) replaces it with the load bound,
 `LOAD_BOUND_MILLIS` (15 s), and the loaded page meets either. Both are

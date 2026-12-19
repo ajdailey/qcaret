@@ -1246,10 +1246,17 @@ public final class ApplicationController {
    * Shows the notice that the last run closed after an internal error.
    *
    * @param windowsSkipped true when this launch did not restore the session's windows
+   * @param crashFile the last run's crash file, or null for none
    */
-  public void noticeErrorExit(boolean windowsSkipped) {
-    queueNotice(
-        (windowsSkipped ? UiText.SESSION_ERROR_EXIT : UiText.SESSION_ERROR_EXIT_LOG).text());
+  public void noticeErrorExit(boolean windowsSkipped, Path crashFile) {
+    if (crashFile == null) {
+      queueNotice(
+          (windowsSkipped ? UiText.SESSION_ERROR_EXIT : UiText.SESSION_ERROR_EXIT_LOG).text());
+    } else {
+      queueNotice(
+          (windowsSkipped ? UiText.SESSION_ERROR_EXIT_FILE : UiText.SESSION_ERROR_EXIT_LOG_FILE)
+              .format(crashFile));
+    }
   }
 
   /**

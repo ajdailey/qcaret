@@ -12,13 +12,14 @@ import org.slf4j.LoggerFactory;
  * What a start does about the {@link ErrorExitMarker}, decided before the Display. A start that
  * restores the session and finds the marker skips the session's windows, moves the snapshot files
  * into a recovery directory so the recovery dialog offers them, and deletes the marker. A start
- * that finds the marker pending shows the notice; one that does not restore rewrites the marker as
- * shown.
+ * that finds the marker pending shows the notice, naming the crash file the marker records when it
+ * is a {@link CrashLog} name; one that does not restore rewrites the marker as shown.
  *
  * @param skipped true when the session's windows are not restored
  * @param notice true when the start shows the notice
+ * @param crashFile the crash file the notice names, or null
  */
-record ErrorExitStart(boolean skipped, boolean notice) {
+record ErrorExitStart(boolean skipped, boolean notice, Path crashFile) {
   private static final Logger LOG = LoggerFactory.getLogger(ErrorExitStart.class);
 
   /**
@@ -34,6 +35,7 @@ record ErrorExitStart(boolean skipped, boolean notice) {
     ErrorExitMarker.State state = marker.read();
     boolean skipped = restore && state != ErrorExitMarker.State.ABSENT;
     boolean notice = state == ErrorExitMarker.State.PENDING;
+    Path crashFile = notice ? CrashLog.resolve(settings, marker.crashFile()) : null;
     if (skipped) {
       LOG.info("The last run closed after an internal error; its session windows are skipped");
       moveSnapshots(settings, now);
@@ -42,7 +44,7 @@ record ErrorExitStart(boolean skipped, boolean notice) {
       LOG.info("The last run closed after an internal error");
       marker.markShown();
     }
-    return new ErrorExitStart(skipped, notice);
+    return new ErrorExitStart(skipped, notice, crashFile);
   }
 
   /**

@@ -1064,7 +1064,7 @@ class ArchitectureTest {
 
   /**
    * A code unit that creates an owned shell calls {@code Dialogs.inheritIcons}, so every dialog
-   * carries the main window's icons. The main window creates the one top-level shell and sets the
+   * carries the main window's icons. {@code MainWindow} creates the top-level shells and sets their
    * images; the completion popup is borderless and shows no icon.
    */
   @Test

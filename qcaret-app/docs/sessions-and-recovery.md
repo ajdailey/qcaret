@@ -142,7 +142,9 @@ the start restoring and owning the session, with one WARN. Until `close`,
 ### Error exit
 
 `ErrorExitMarker` is `qcaret_error.flag` beside the session file. The
-launcher's `UiFailures` writes it empty through `AtomicFiles` before its quit
+launcher's `UiFailures` writes it through `AtomicFiles` before its quit,
+holding the name of the crash file it wrote in `logs/`, or empty when that
+write failed
 ([UI-thread failures](../../qcaret-launcher/README.md#ui-thread-failures)),
 outside `SessionStore`, so it is written after the store disabled saving too; a
 failed write logs one WARN and the quit runs. That quit is `WindowSet.quit`: no
@@ -151,12 +153,13 @@ saved unless the restore was running.
 
 `ErrorExitStart` reads the marker in `Gui` before the Display:
 
-| Start | Session | Notice, when the marker is empty | Marker afterwards |
+| Start | Session | Notice, when the marker is pending | Marker afterwards |
 |---|---|---|---|
-| Restores and owns the session | `Session.withoutWindows`: Recent Files and per-file state | `SESSION_ERROR_EXIT` | Deleted |
-| Any other: `--no-session`, `--diff` without `--session`, `-m`, `BESIDE`, the session lock held elsewhere | Restores none, as usual | `SESSION_ERROR_EXIT_LOG` | `noticeShown` |
+| Restores and owns the session | `Session.withoutWindows`: Recent Files and per-file state | `SESSION_ERROR_EXIT_FILE`, or `SESSION_ERROR_EXIT` without a crash file | Deleted |
+| Any other: `--no-session`, `--diff` without `--session`, `-m`, `BESIDE`, the session lock held elsewhere | Restores none, as usual | `SESSION_ERROR_EXIT_LOG_FILE`, or `SESSION_ERROR_EXIT_LOG` without a crash file | `noticeShown` |
 
-A marker holding `noticeShown` shows no notice. A start that skips the windows opens one
+A marker holding `noticeShown` shows no notice. The `_FILE` notices name the
+crash file; a marker naming anything but a `CrashLog` name counts as none. A start that skips the windows opens one
 window as a start over a session without windows does: placed from
 `qcaret.conf`, display toggles from the `ui.*` keys, `workspace.default` from
 `WorkspaceDefault`. Command-line files open in it. Before the Display it moves

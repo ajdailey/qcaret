@@ -10,6 +10,7 @@ import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.recovery.RecoveryStore;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -26,27 +27,41 @@ class ErrorExitStartTest {
 
   @Test
   void withoutTheMarkerNothingChanges() {
-    assertEquals(new ErrorExitStart(false, false), begin(true));
-    assertEquals(new ErrorExitStart(false, false), begin(false));
+    assertEquals(new ErrorExitStart(false, false, null), begin(true));
+    assertEquals(new ErrorExitStart(false, false, null), begin(false));
     assertEquals(ErrorExitMarker.State.ABSENT, marker().read());
   }
 
   @Test
   void aRestoringStartSkipsShowsTheNoticeAndDeletesTheMarker() {
     marker().write();
-    assertEquals(new ErrorExitStart(true, true), begin(true));
+    assertEquals(new ErrorExitStart(true, true, null), begin(true));
     assertEquals(ErrorExitMarker.State.ABSENT, marker().read());
-    assertEquals(new ErrorExitStart(false, false), begin(true));
+    assertEquals(new ErrorExitStart(false, false, null), begin(true));
   }
 
   @Test
   void aStartWithoutTheSessionShowsTheNoticeOnceAndARestoringStartStillSkips() {
     marker().write();
-    assertEquals(new ErrorExitStart(false, true), begin(false));
+    assertEquals(new ErrorExitStart(false, true, null), begin(false));
     assertEquals(ErrorExitMarker.State.SHOWN, marker().read());
-    assertEquals(new ErrorExitStart(false, false), begin(false));
-    assertEquals(new ErrorExitStart(true, false), begin(true));
+    assertEquals(new ErrorExitStart(false, false, null), begin(false));
+    assertEquals(new ErrorExitStart(true, false, null), begin(true));
     assertEquals(ErrorExitMarker.State.ABSENT, marker().read());
+  }
+
+  @Test
+  void aPendingNoticeNamesTheRecordedCrashFile() {
+    String name = CrashLog.fileName(Instant.EPOCH, 7);
+    marker().write(name);
+    assertEquals(
+        new ErrorExitStart(false, true, temp.resolve(FileLog.FOLDER).resolve(name)), begin(false));
+  }
+
+  @Test
+  void aMarkerNamingAnotherFileNamesNone() {
+    marker().write("../qcaret.conf");
+    assertEquals(new ErrorExitStart(false, true, null), begin(false));
   }
 
   @Test

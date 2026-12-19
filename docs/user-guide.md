@@ -1311,8 +1311,11 @@ start with `--diff`, `-m` or `--no-session`, or while another instance owns the
 session, asks about each unsaved document at Exit.
 
 When QCaret closes on an internal error, it asks nothing and keeps every
-unsaved buffer for the recovery list. The next start shows a status bar notice
-pointing to Help > Show Log, once. The next start that would restore the
+unsaved buffer for the recovery list. It writes the error to
+`logs/crash-<time>-<pid>.log` in the settings directory, keeping the newest 10
+such files, and once its windows have closed a message box names the error and
+that file. The next start shows a status bar notice naming the file, once. The
+next start that would restore the
 session opens one window without the session's windows and tabs; files named on
 the command line still open, and the recovery list offers the unsaved buffers,
 those Quit without asking kept included. Settings, Recent Files and file
@@ -1590,8 +1593,8 @@ inside the signed bundle; portable use there goes through `--settings`.
 | `snapshot/` | Unsaved buffers a quit wrote when Quit without asking is on |
 | `instance.lock`, `instance.endpoint` | Single-instance lock and handoff endpoint ([Windows and the running instance](#windows-and-the-running-instance)) |
 | `qcaret_session.lock` | Held by the instance that restores and saves the session |
-| `qcaret_error.flag` | Written by a quit after an internal error; the next start that restores the session skips its windows ([Sessions and recovery](#sessions-and-recovery)) |
-| `logs/` | Debug log files |
+| `qcaret_error.flag` | Written by a quit after an internal error, naming its crash file; the next start that restores the session skips its windows ([Sessions and recovery](#sessions-and-recovery)) |
+| `logs/` | Debug log files; `crash-<time>-<pid>.log` crash files ([Sessions and recovery](#sessions-and-recovery)) |
 | `cache/` | This guide's copy; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Linux, the graphics driver's shader cache in `cache/shaders` (explicit and portable mode, started by `bin/qcaret`); on Windows, the guide browser's data in `cache\webview2` |
 | `grammars/` | User grammars ([Syntax highlighting](#syntax-highlighting)) |
 | `themes/` | [Theme files](#theme-files) |

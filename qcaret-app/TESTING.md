@@ -60,7 +60,7 @@ permission skip where the user writes every file.
 | `SaveBackoffTest` | The retry delay doubling from 2 s to the 60 s cap |
 | `RecoveryFileTest` | Recovery file round trip over every buffer size, surrogates, damage |
 | `RecoveryStoreTest` | Liveness by lock, age limits, claims of a dead instance's files, a sibling's claim racing `open` (regression: the directory was deleted before `recovery.lock` was taken), a held `recovery.lock` |
-| `ErrorExitMarkerTest` | The error exit marker's write, shown, pending and clear states |
+| `ErrorExitMarkerTest` | The error exit marker's write, shown, pending and clear states; the crash file name a pending marker holds |
 | `RecoveryControllerTest` | Each recovery lifecycle step, the dialog's choices, failed writes, the snapshot quit, unreadable originals and recovery files, and `recovery.keepDays` on a fixed clock. Regression: a save replaced an unreadable original on Windows without asking |
 | `ConfigStoreTest` | `qcaret.conf`: merging stores, every key's round trip and default, invalid values and files, the `.invalid` copy, the 1 MiB cap, a read-only directory, owner-only creation, UTF-8 (with and without a BOM) and ISO-8859-1 files, a save through a link |
 | `SettingsTest` | The ordered write queue and `refresh`, a read-only directory, `setFrom` |

@@ -49,11 +49,14 @@ class ErrorExitGuiTest {
   private static final String TYPED = "mock unsaved";
   private static final String SKIPPED = UiText.SESSION_ERROR_EXIT.text();
   private static final String SHORT = UiText.SESSION_ERROR_EXIT_LOG.text();
+  private static final String SKIPPED_FILE = UiText.SESSION_ERROR_EXIT_FILE.format("");
+  private static final String SHORT_FILE = UiText.SESSION_ERROR_EXIT_LOG_FILE.format("");
 
   @TempDir Path temp;
   private Path settings;
   private Path a;
   private Path b;
+  private final List<String> exitNotices = new ArrayList<String>();
 
   @BeforeEach
   void files() throws IOException {
@@ -110,7 +113,10 @@ class ErrorExitGuiTest {
     for (Control child : parent.getChildren()) {
       if (child instanceof Label label) {
         String text = label.getText();
-        if (text.equals(SKIPPED) || text.equals(SHORT)) {
+        if (text.equals(SKIPPED)
+            || text.equals(SHORT)
+            || text.startsWith(SKIPPED_FILE)
+            || text.startsWith(SHORT_FILE)) {
           return text;
         }
       }
@@ -143,7 +149,15 @@ class ErrorExitGuiTest {
   private int run(StartupRequest request, Gui.Observer observer) {
     ConfigStore config = config();
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
-    return new Gui(request, config, config.load(), err, observer, LogFiles.NONE).run();
+    return new Gui(request, config, config.load(), err, observer, LogFiles.NONE)
+        .withExitNotice(
+            new ExitNotice() {
+              @Override
+              public void show(String text) {
+                exitNotices.add(text);
+              }
+            })
+        .run();
   }
 
   private List<String> sessionTabs() {
@@ -156,6 +170,21 @@ class ErrorExitGuiTest {
       }
     }
     return paths;
+  }
+
+  /** Returns the crash files in the logs folder. */
+  private List<Path> crashFiles() throws IOException {
+    List<Path> found = new ArrayList<Path>();
+    Path logs = settings.resolve(FileLog.FOLDER);
+    if (!Files.isDirectory(logs)) {
+      return found;
+    }
+    try (DirectoryStream<Path> files = Files.newDirectoryStream(logs, "crash-*.log")) {
+      for (Path file : files) {
+        found.add(file);
+      }
+    }
+    return found;
   }
 
   private List<Path> recoveryFiles() throws IOException {
@@ -207,10 +236,17 @@ class ErrorExitGuiTest {
     assertEquals(ErrorExitMarker.State.PENDING, marker().read());
     assertEquals(1, recoveryFiles().size());
     assertEquals(List.of(a.toString()), sessionTabs());
+    List<Path> crashes = crashFiles();
+    assertEquals(1, crashes.size());
+    Path crash = crashes.get(0);
+    assertTrue(Files.readString(crash).contains("java.lang.StackOverflowError: mock error"));
+    assertEquals(
+        List.of(UiText.ERROR_EXIT_BOX.format("java.lang.StackOverflowError: mock error", crash)),
+        exitNotices);
 
     Probe skipping = new Probe(1);
     assertEquals(0, run(request(List.of(b), SessionMode.RESTORE), skipping));
-    assertEquals(SKIPPED, skipping.notice);
+    assertEquals(UiText.SESSION_ERROR_EXIT_FILE.format(crash), skipping.notice);
     assertEquals(1, skipping.tabs);
     assertEquals(b, skipping.active);
     assertEquals(1, skipping.offered);
@@ -270,7 +306,7 @@ class ErrorExitGuiTest {
   }
 
   @Test
-  void aQuitThatThrowsEndsTheEventLoop() {
+  void aQuitThatThrowsEndsTheEventLoop() throws IOException {
     Gui.Observer failing =
         new Gui.Observer() {
           @Override
@@ -300,5 +336,7 @@ class ErrorExitGuiTest {
         };
     assertEquals(Launcher.EXIT_UI_FAILURE, run(request(List.of(a), SessionMode.DEFAULT), failing));
     assertEquals(ErrorExitMarker.State.PENDING, marker().read());
+    assertEquals(1, crashFiles().size());
+    assertTrue(exitNotices.isEmpty());
   }
 }

@@ -5,11 +5,12 @@ import org.eclipse.swt.printing.PrinterData;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.DirectoryDialog;
 import org.eclipse.swt.widgets.FileDialog;
+import org.eclipse.swt.widgets.MessageBox;
 import org.eclipse.swt.widgets.Shell;
 
 /**
- * Opens the platform's file, folder and print dialogs and counts each one on its top-level shell
- * while its nested event loop runs, so {@link WindowViews} replaces that window only after it
+ * Opens the platform's file, folder, print and message dialogs and counts each one on its top-level
+ * shell while its nested event loop runs, so {@link WindowViews} replaces that window only after it
  * returns. Every native dialog opens through here. Confined to the UI thread.
  */
 final class NativeDialogs {
@@ -28,6 +29,15 @@ final class NativeDialogs {
   }
 
   static String open(DirectoryDialog dialog) {
+    Shell top = enter(dialog.getParent());
+    try {
+      return dialog.open();
+    } finally {
+      leave(top);
+    }
+  }
+
+  static int open(MessageBox dialog) {
     Shell top = enter(dialog.getParent());
     try {
       return dialog.open();

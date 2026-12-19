@@ -388,6 +388,33 @@ class GuideWindowTest {
     assertFalse(guide.bound().armed());
   }
 
+  /**
+   * Regression: Edge threw its initialization failure from a WebView2 callback in the event loop,
+   * outside every browser call, and the open guide window never closed.
+   */
+  @Test
+  void aBrowserFailureWhileTheWindowIsOpenTakesTheFallbackOnce() throws Exception {
+    BrowserHosts.assumeBrowser(window.shell());
+    Path copy = page();
+    assertTrue(window.showGuideAt(copy, null));
+    GuideWindow guide = window.guideWindow();
+    assertNotNull(guide);
+    assertFalse(guide.shell().isDisposed());
+    window.failGuide("mock browser failure");
+    assertTrue(guide.shell().isDisposed());
+    window.failGuide("mock browser failure");
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return !launched.isEmpty();
+              }
+            }));
+    settle(200_000_000L);
+    assertEquals(List.of(copy), launched);
+  }
+
   @Test
   void theLoadBoundExpiresOnceUnlessMet() {
     final int[] expired = new int[1];
