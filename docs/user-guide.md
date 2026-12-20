@@ -1,165 +1,508 @@
 # QCaret User Guide
 
-QCaret is a programmer's text editor. It has no telemetry or account, never
-checks for updates on its own, and needs no network to run; a second launch
-passes its files to the running instance over a loopback connection. The
-optional Browser Markdown preview uses the system web engine and loads no
-remote content.
+QCaret is a programmer's text editor for Windows, Linux and macOS. It runs
+locally, needs no account and needs no network connection.
 
-On macOS, `Ctrl` in this guide is `Cmd` and `Alt` is `Option`, unless a key is
-named for macOS. Help > Keyboard Shortcuts lists every key for your platform
-and Tools > Preferences, Shortcuts changes them. Menus on Linux show modifiers
-in GTK's order, `Shift+Ctrl+T` for `Ctrl+Shift+T`.
-
-- [Installing](#installing)
-- [Opening files](#opening-files)
-- [The main window](#the-main-window)
-- [Editing](#editing)
+- [Network use and privacy](#network-use-and-privacy)
+- [Install QCaret](#install-qcaret)
+- [Start QCaret](#start-qcaret)
+- [Open files](#open-files)
+- [Encodings and line endings](#encodings-and-line-endings)
+- [Work with tabs and windows](#work-with-tabs-and-windows)
+- [Edit text](#edit-text)
 - [Multiple carets and block selection](#multiple-carets-and-block-selection)
-- [Search and HyperSearch](#search-and-hypersearch)
-- [Replace](#replace)
-- [Macros](#macros)
-- [Bookmarks](#bookmarks)
-- [Folding](#folding)
-- [Syntax highlighting](#syntax-highlighting)
+- [Format XML and JSON](#format-xml-and-json)
+- [Find and replace](#find-and-replace)
+- [Navigate a document](#navigate-a-document)
+- [Browse a workspace folder](#browse-a-workspace-folder)
+- [Save and print](#save-and-print)
 - [Markdown preview](#markdown-preview)
 - [Hex view](#hex-view)
-- [External changes](#external-changes)
-- [Workspace](#workspace)
-- [Quick Open](#quick-open)
-- [Compare](#compare)
+- [Compare files](#compare-files)
 - [Checksums](#checksums)
+- [Macros](#macros)
+- [Syntax highlighting](#syntax-highlighting)
+- [Files changed by another program](#files-changed-by-another-program)
 - [Sessions and recovery](#sessions-and-recovery)
-- [Windows and the running instance](#windows-and-the-running-instance)
-- [Menus](#menus)
-- [Preferences](#preferences)
-- [Help menu and logs](#help-menu-and-logs)
+- [Customize QCaret](#customize-qcaret)
+- [Settings folder](#settings-folder)
 - [Command line](#command-line)
-- [Known issues](#known-issues)
+- [Logs and troubleshooting](#logs-and-troubleshooting)
+- [Uninstall QCaret](#uninstall-qcaret)
+- [Menus](#menus)
 
-## Installing
+## Network use and privacy
 
-| System | Download | Result |
+QCaret has no telemetry and no account, and it never checks for updates on its
+own. It opens a web address in the system browser only when you choose one of
+these:
+
+- **Help > Report an Issue...**
+- **Help > Check for Updates...**
+- The project link in **Help > About QCaret**
+- A web link in a Markdown preview, after a prompt that shows the full address
+
+A second launch of QCaret passes its files to the running QCaret over a
+connection that stays on your computer (see
+[Launch QCaret again while it runs](#launch-qcaret-again-while-it-runs)). The
+optional Browser Markdown preview uses the system web engine and loads nothing
+from the network.
+
+Installing from the package repository or Homebrew uses the network. Every
+downloaded file in [Downloads](#downloads) installs without a network
+connection.
+
+## Install QCaret
+
+### Downloads
+
+Each release offers these files. `<arch>` is `x86_64` or `aarch64`.
+
+| File | Platform | Install type | Works offline |
+|---|---|---|---|
+| `qcaret-<version>-windows-<arch>-setup.exe` | Windows | Setup: for all users, for you only, or portable | Yes |
+| `qcaret-<version>-windows-<arch>-portable.zip` | Windows | Portable copy | Yes |
+| `qcaret-<version>-linux-<arch>.deb` | Debian, Ubuntu | Package | Yes |
+| `qcaret-<version>-linux-<arch>.rpm` | Fedora, RHEL | Package | Yes |
+| `qcaret-<version>-linux-<arch>-portable.tar.gz` | Linux | Portable copy | Yes |
+| `qcaret-<version>-macos-<arch>.dmg` | macOS | Disk image | Yes |
+| `qcaret-<version>-macos-<arch>.zip` | macOS | App without install | Yes |
+| `qcaret-<version>.zip` | Any platform with Java 21 installed | The universal `lib/qcaret.jar` with the `bin/qcaret` and `qcaret.cmd` scripts | Yes |
+
+Every file except the universal zip includes its own Java runtime. Silent
+setup, its switches and exit codes, the install folders and the package
+repository channels are in `docs/installing.md` in the QCaret source
+repository.
+
+### Install on Windows
+
+1. Run `qcaret-<version>-windows-<arch>-setup.exe`. Setup starts without
+   administrator rights.
+2. On the **Installation Type** page, choose one:
+   - **For all users (administrator rights required)**: installs into
+     Program Files. Windows asks for administrator approval when you click
+     **Next**.
+   - **For me only**: installs into your user profile.
+   - **Portable**: copies QCaret into a folder you choose and keeps its
+     settings in that folder. Nothing is registered with Windows.
+
+   ![Windows setup: installation type](images/guide/installer-type.png)
+
+3. For all users and for me only, the components page offers
+   **Add to Explorer right-click menu**, which adds **Edit in QCaret** to the
+   right-click menu of every file. Clear it to leave the menu out.
+
+   ![Windows setup: components page with Add to Explorer right-click menu](images/guide/installer-components.png)
+
+4. Choose the install folder.
+
+   ![Windows setup: install folder](images/guide/installer-folder.png)
+
+5. On the last page, select **Create a desktop shortcut** if you want one,
+   and leave **Run QCaret** selected to start QCaret. QCaret starts without
+   administrator rights.
+
+   ![Windows setup: last page with Run QCaret and the desktop shortcut box](images/guide/installer-finish.png)
+
+For all users and for me only, setup adds a Start menu shortcut, QCaret under
+**Open With** for text and source files, and an entry in **Installed apps**:
+**QCaret** for all users, **QCaret (current user)** for you only.
+
+Setup refuses a folder QCaret cannot start from, and **Next** on the folder
+page shows the reason:
+
+- A folder whose path holds characters outside the Windows code page for
+  non-Unicode programs, such as a profile folder with a Japanese user name on
+  an English system. For **For me only**, this can include the default folder.
+  Install for all users, or choose a folder without those characters.
+- For a regular install, a folder that holds a portable copy (`portable.txt`
+  or `qcaret.conf`).
+- For all users, a folder outside Program Files.
+
+To install without prompts, use silent setup, described in
+`docs/installing.md`.
+
+### Install on Linux from the package repository
+
+The signed package repository serves amd64 and arm64 packages, and the
+system's updates then keep QCaret current. apt needs version 2.0 or later
+(Ubuntu 20.04, Debian 11).
+
+Debian and Ubuntu, releases:
+
+```sh
+sudo mkdir -p /etc/apt/keyrings
+sudo curl -fsSLo /etc/apt/keyrings/ajdailey-packages.asc https://ajdailey.github.io/packages/ajdailey-packages.asc
+sudo curl -fsSLo /etc/apt/sources.list.d/ajdailey.sources https://ajdailey.github.io/packages/ajdailey.sources
+sudo apt update && sudo apt install qcaret
+```
+
+Fedora and RHEL, releases:
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/ajdailey.repo https://ajdailey.github.io/packages/ajdailey.repo && sudo dnf install qcaret
+```
+
+For release candidates as well as releases, use the testing channel:
+
+- Debian and Ubuntu: in the third command, replace `ajdailey.sources` at the
+  end of the address with `ajdailey-testing.sources`.
+- Fedora and RHEL: replace `ajdailey.repo` at the end of the address with
+  `ajdailey-testing.repo`.
+
+The package installs QCaret in `/opt/qcaret`, puts `qcaret` on the path, and
+adds QCaret to the applications menu and under **Open With** for text and
+source files.
+
+### Install a downloaded Linux package
+
+QCaret needs the system GTK 3 libraries (`libgtk-3-0t64` or `libgtk-3-0` on
+Debian and Ubuntu, `gtk3` on Fedora and RHEL). The package manager installs
+them when they are missing and a package source is available.
+
+- Debian and Ubuntu: `sudo apt install ./qcaret-<version>-linux-<arch>.deb`
+- Fedora and RHEL: `sudo dnf install ./qcaret-<version>-linux-<arch>.rpm`
+
+The result is the same as an install from the package repository, without the
+automatic updates.
+
+### Install on macOS
+
+- **Homebrew**: run the following commands. `qcaret` is then on the path, and
+  `brew upgrade` upgrades QCaret.
+
+  ```sh
+  brew tap ajdailey/tap && brew trust ajdailey/tap
+  brew install --cask ajdailey/tap/qcaret
+  ```
+
+  For release candidates as well as releases, install `ajdailey/tap/qcaret@beta`
+  instead. The two casks cannot be installed together.
+- **Disk image**: open `qcaret-<version>-macos-<arch>.dmg` and drag QCaret
+  onto the Applications folder beside it. To run `qcaret` from a terminal,
+  link it onto the path:
+
+  ```sh
+  sudo ln -s /Applications/QCaret.app/Contents/Resources/bin/qcaret /usr/local/bin/qcaret
+  ```
+
+- **Zip**: extract `qcaret-<version>-macos-<arch>.zip` and run `QCaret.app`.
+
+On macOS, settings are per user for every install type (see
+[Settings folder](#settings-folder)).
+
+### Use a portable copy
+
+A portable copy keeps its settings, logs and cache in its own folder and
+registers nothing with the system.
+
+1. Extract `qcaret-<version>-windows-<arch>-portable.zip` or
+   `qcaret-<version>-linux-<arch>-portable.tar.gz` into a folder you can
+   write to. On Windows, **Portable** in setup gives the same result.
+2. Run `qcaret.exe` on Windows, or `bin/qcaret` on Linux.
+
+The folder holds `portable.txt`, which keeps QCaret's files in the folder. To
+upgrade, extract the newer archive over the old folder: an archive holds no
+`qcaret.conf`, so the settings stay.
+
+### Upgrade QCaret
+
+| Install | Upgrade |
+|---|---|
+| Windows setup | Run the newer setup. It upgrades the existing install in place, including a portable folder |
+| Package repository | The system's updates install the new version (`sudo apt upgrade`, `sudo dnf upgrade`) |
+| Downloaded `.deb` or `.rpm` | Install the newer package with the same command |
+| Homebrew | `brew upgrade` |
+| Disk image | Drag the new QCaret onto the Applications folder and replace the old one |
+| Portable copy | Extract the newer archive over the old folder |
+
+An upgrade keeps your settings. On Windows, setup and the uninstaller stop when
+QCaret is running from the install folder: close every QCaret window and click
+**Retry**, or click **Cancel** to leave QCaret as it is. They show the same
+prompt, naming the file, when another program holds a file in the install
+folder open.
+
+### Open files from the file manager
+
+Installing QCaret never makes it the default program for a file type.
+
+| System | How to open a file in QCaret |
+|---|---|
+| Windows | Right-click the file and choose **Open With** or **Edit in QCaret**. On Windows 11, **Edit in QCaret** is under **Show more options**. With several files selected, each opens in its own tab of one window |
+| Linux | Right-click the file and choose **Open With**, then QCaret |
+| macOS | Right-click the file and choose **Open With**, then QCaret, or drop the file on the QCaret icon in the Dock |
+
+Where a file type has programs but no default, Windows asks which app to use
+the next time you open such a file. A file type with no program of its own
+opens in QCaret.
+
+A portable copy registers nothing. To add the file manager entries for your
+account only:
+
+- Windows: run `register-associations.cmd` in the QCaret folder. It adds
+  **Open With** and **Edit in QCaret**. `register-associations /u` removes
+  them.
+- Linux: run `bin/install-desktop-entry`. It adds QCaret to the applications
+  menu and **Open With**. `bin/install-desktop-entry --uninstall` removes them.
+- macOS: `QCaret.app` declares its document types itself.
+
+## Start QCaret
+
+### Start QCaret for the first time
+
+Start QCaret from the Start menu on Windows, the applications menu on Linux, or
+the Applications folder on macOS, or run `qcaret` in a terminal.
+
+Releases are signed. A downloaded copy can show one of these prompts at first
+start:
+
+| System | Prompt | Action |
 |---|---|---|
-| Windows | `qcaret-<version>-windows-<arch>-setup.exe` | Setup asks for all users (Program Files; Windows then asks for administrator approval), for you only (your profile), or portable (a folder you choose, with the settings kept in it). The first two add a Start menu shortcut, QCaret under Open With for text and source files, an Installed apps entry, Edit in QCaret on the right-click menu of every file unless you clear it on the components page, and a desktop shortcut when you tick it on the last page; a portable copy registers nothing, and deleting its folder removes it. Run QCaret on the last page starts QCaret without administrator rights |
-| Debian, Ubuntu | `qcaret-<version>-linux-<arch>.deb` | `sudo apt install ./<file>.deb`: `qcaret` on the path, QCaret in the applications menu and under Open With for text and source files |
-| Fedora, RHEL | `qcaret-<version>-linux-<arch>.rpm` | `sudo dnf install ./<file>.rpm`, the same |
-| Windows, Linux, no install | `qcaret-<version>-windows-<arch>-portable.zip`, `qcaret-<version>-linux-<arch>-portable.tar.gz` | Extract it and run `qcaret.exe` or `bin/qcaret`. The folder holds `portable.txt`, so QCaret keeps its settings, logs and cache there; extracting a newer version over it keeps the settings. On Windows, `register-associations.cmd` in the folder adds Open With and Edit in QCaret for your account, and `register-associations /u` removes them |
-| macOS | `qcaret-<version>-macos-<arch>.dmg` | Open it and drag QCaret onto the Applications folder beside it; settings are per user. Delete QCaret from Applications to remove it. For `qcaret` on the command line: `sudo ln -s /Applications/QCaret.app/Contents/Resources/bin/qcaret /usr/local/bin/qcaret` |
-| macOS, no install | `qcaret-<version>-macos-<arch>.zip` | Extract it and run `QCaret.app`; settings are per user |
+| Windows | SmartScreen: "Windows protected your PC" | Choose **More info**, then **Run anyway** |
+| Windows | "The publisher could not be verified", for `qcaret.cmd` from a zip extracted without unblocking it (**Properties**, **Unblock**) | Choose **Run** |
+| macOS | macOS asks whether to open an app downloaded from the Internet | Choose **Open** |
 
-On Debian, Ubuntu, Fedora and RHEL, QCaret also installs from a signed
-package repository, which the system's updates then keep current. On macOS,
-`brew install --cask ajdailey/tap/qcaret` installs QCaret from Homebrew, puts
-`qcaret` on the path and upgrades with `brew upgrade` once `brew trust
-ajdailey/tap` has trusted the tap; `qcaret@beta` adds the release candidates. The commands are under Installing in the README, and
-setup's command-line switches and exit codes in `docs/installing.md`, at
-`github.com/ajdailey/qcaret`.
+The first start creates the settings folder (see
+[Settings folder](#settings-folder)) and opens one window with an untitled
+document.
 
-Running a newer setup or package upgrades QCaret in place. On Windows, setup
-and the uninstaller ask you to close QCaret when it is running from the install
-folder: close every QCaret window and click Retry, or click Cancel to leave
-QCaret as it is. They ask the same, naming the file, when another program has a
-file in the install folder open. Installed apps lists an install for all users
-as QCaret and one for you only as QCaret (current user); each uninstalls only itself. Uninstalling keeps
-your settings, and an upgrade of a portable copy keeps the settings in its
-folder. Installing QCaret does not set it as the default program for any file
-type. Where one of those file types has programs but no default chosen,
-Windows asks which app to open it with the next time you open such a file;
-where it has no program of its own, such a file opens in QCaret.
+### Main window
 
-Setup refuses a folder QCaret cannot start from, one whose path holds
-characters outside the Windows code page (see [Known issues](#known-issues)):
-Next on the folder page shows the reason. For you only, that includes the
-default folder under a profile with a Japanese name on an English system.
-Install for all users, into Program Files, or choose a folder without those
-characters.
+![Main window with the workspace browser, a highlighted file, the find bar and search results](images/guide/main.png)
 
-Edit in QCaret opens the file in the running QCaret. With several files
-selected, each opens in its own tab of one window. On Windows 11 it is under
-Show more options.
+| Part | Shows |
+|---|---|
+| Title bar | The selected document's name, `*` while it has unsaved changes, and its path |
+| Toolbar | New, Open, Save, Save All, Print, Undo, Redo, Cut, Copy, Paste, Find, Replace, HyperSearch, Zoom In and Zoom Out; for a Markdown tab, the preview buttons and the Markdown actions menu. A tool tip names each button's keys. In a narrow window, a **More** button at the end lists the buttons that do not fit. **View > Toolbar** hides the toolbar in every window |
+| Tab row | One tab per document. See [Tabs](#tabs) |
+| Gutter | Line numbers, bookmarks and fold marks |
+| Overview strip | Beside the scroll bar: find matches, HyperSearch matches, bookmarks and an XML or JSON format error across the whole document. Click or drag to scroll there |
+| Docks | **View > Workspace Browser**, **Search > Search Results**, **Search > Bookmarks > Bookmarks List** and **View > Markdown View > Outline** |
+| Status bar | Notices, the read-only marker, line and column, the selection, encoding, line endings, language and, while a Markdown preview shows, its renderer. Click the language, encoding or line endings to change them. A **Warnings** link appears when QCaret logs a warning and opens **Help > Show Log** |
 
-![Windows setup: installation type](images/guide/installer-type.png)
+A command that works in the background, such as a load, a save or a search,
+shows its progress and a **Cancel** button, and the window stays usable.
 
-![Windows setup: components page with Add to Explorer right-click menu](images/guide/installer-components.png)
+On Linux and Windows, common menu items show the same icon as their toolbar
+button. macOS menus show no icons.
 
-![Windows setup: install folder](images/guide/installer-folder.png)
+### Find a command or key
 
-![Windows setup: last page with Run QCaret and the desktop shortcut box](images/guide/installer-finish.png)
+- **View > Command Palette...** (`Ctrl+Shift+P`, macOS: `Cmd+Shift+P`) finds
+  and runs any menu command by name. Commands that cannot run now are gray.
+- **Help > Keyboard Shortcuts** (`F1`) lists every key for your platform, with
+  a filter and **Copy**. To change a key, see
+  [Change key bindings](#change-key-bindings).
+- **Help > Tip of the Day** shows a tip about a feature, with its menu path and
+  key. **Next Tip** shows the next one. Select **Show tips on startup** to see a
+  tip at each start.
+- **Help > User Guide** opens this guide in a read-only tab, which the session
+  does not keep. **View > Markdown View > Outline** lists its sections.
+- **Help > User Guide in Web Browser** writes the guide to `cache/guide.html` in
+  the settings folder and opens it in the application your system opens web
+  pages with. When no application opens it, a notice names the file.
 
-## Opening files
+On Linux, menus show modifiers in GTK's order, such as `Shift+Ctrl+T` for
+`Ctrl+Shift+T`.
 
-Open files with File > Open (`Ctrl+O`), File > Recent Files (the last 20),
-[Quick Open](#quick-open), the workspace browser, the [command
-line](#command-line), or by dropping them on the window, where a dropped folder
-is ignored; on Linux with GTK 4 (`SWT_GTK4=1`) a file dropped from another
-program does not open. Each file opens in its own tab; a file already open
-selects its tab, in any window. Files opened together take their tabs in the
-order given, whatever order they finish loading in. File > New (`Ctrl+N`) opens
-an untitled document. An empty Untitled document with no unsaved changes that
-is a window's only tab closes when a file opens in that window. File > Reopen
-Closed Tab (`Ctrl+Shift+T`) opens the file of the window's last closed tab
-again, up to 20 back, where the caret was; File >
-Recently Closed lists those files to choose from. Open All in either list opens
-every listed file; a missing or unreadable one is skipped and named in the
-status bar. A file Open All could not open stays in Recently Closed. Clear
-Recent Files empties Recent Files in every window, and Clear Recently Closed
-empties the window's Recently Closed. Recent Files > Clean Up
-removes the entries whose path holds no file, or holds a folder, and names the
-count in the status bar. A file on a share that cannot be reached, or one
-access is denied to, stays listed.
+### Use QCaret with the keyboard or a screen reader
 
-A load still running after 0.3 seconds shows a row above the status bar with its
-progress and Cancel. The window stays usable. Cancel or `Esc` stops every
-running load, and no tab opens.
+| Keys | Action |
+|---|---|
+| `F6`, `Shift+F6` | Move the focus to the next or previous region: each editor view, the Markdown preview or hex view, the tab row, then each shown dock. On a Mac keyboard, press `Fn+F6` unless the function keys act as standard function keys |
+| `Shift+F10` or the Menu key | Open the context menu of the caret, the selected row or the selected tab. On Linux with GTK 4 only `Shift+F10` works. macOS has no such key: use VoiceOver's `VO+Shift+M` |
+| `Ctrl+Tab`, `Ctrl+Shift+Tab` | Move the focus out of the editor, forward or back. `Ctrl+Shift+Tab` from the editor reaches the tab row |
+| Arrow keys on the focused tab row | Select a tab and keep the focus on the tab row |
 
-A file that does not open shows a notice with the reason, for example `Cannot
-open CON: the path names a Windows device` for a Windows device name such as
-`CON` or `nul.txt`. The commands that save, create or rename a file, Open Path
-at Caret and the HyperSearch folder name the same reason.
+Clicking a tab focuses its editor; clicking the selected tab focuses the tab
+row.
 
-File > Reload from Disk reads the selected document's file again. With unsaved
-changes it asks first, and Undo brings them back.
+A screen reader reads each editor by its tab title, each toolbar button by its
+command (on Linux with GTK 4, by its tool tip), the overview strip as
+"Overview", the memory indicator as "Memory" with its figures, and the Outline
+dock as "Outline" (except on Linux with GTK 4). A search field reads by its
+label, and its history button as "Show history".
 
-File > Open Path at Caret opens the file whose path is at the caret, such as
-`src/Main.java` or `C:\work\notes.txt`, and goes to a trailing `:line` or
-`:line:column`, or to a Markdown heading after `#` (see [Opening at a
-heading](#opening-at-a-heading)). A relative path is read from the document's folder, or from
-the workspace folder for an untitled document. A path with spaces needs quotes
-around it; otherwise the path ends at a space, a quote or one of
-`< > | ( ) [ ] { } , ; = * ?`, and a period or colon ending it is dropped. A
-URL is never opened, and a path naming no file shows a notice in the status
-bar.
+## Open files
 
-### Encodings
+### Open a file
 
-The file's encoding comes from its byte order mark, an XML, HTML or Python
-declaration, a modeline or `.editorconfig` file (see [Per-file
-settings](#per-file-settings)), or the content; UTF-8 is tried before
-windows-1252. windows-1252 reads every byte: 0x81, 0x8D, 0x8F, 0x90 and 0x9D,
-which the charset leaves undefined, read as the control characters U+0081,
-U+008D, U+008F, U+0090 and U+009D, as web browsers read them, and save back as
-the same bytes. Encoding >
-Reopen with Encoding reads the file again with another charset, and QCaret
-remembers it for that file; its Automatic Detection entry returns the file to
-detection. Encoding > Save with Encoding changes what the next
-save writes. Encoding > Line Endings converts every line break in one undo step;
-a file with mixed endings keeps them until then, and Enter inserts the ending
-last converted to.
+- **File > Open...** (`Ctrl+O`, macOS: `Cmd+O`).
+- **File > Recent Files**: the last 20 files. **Open All** opens every listed
+  file; **Clean Up** removes entries whose file is gone, but keeps a file on a
+  share that cannot be reached; **Clear Recent Files** empties the list in
+  every window.
+- **File > Reopen Closed Tab** (`Ctrl+Shift+T`, macOS: `Cmd+Shift+T`): opens the
+  window's last closed tab again, up to 20 back, where the caret was.
+  **File > Recently Closed** lists those files.
+- [Find a file with Quick Open](#find-a-file-with-quick-open), the
+  [workspace browser](#workspace-browser) or the
+  [command line](#command-line).
+- Drop files on the window. A dropped folder is ignored. On Linux with GTK 4,
+  a file dropped from another program does not open.
 
-A new document is UTF-8 with LF line breaks. Preferences, Editor chooses
-another encoding and line ending for new documents; they also apply to a file
-opened by a name that does not exist yet, to an empty file and to Enter in a
-file without line breaks. A forced encoding and `.editorconfig` settings take
-precedence.
+Each file opens in its own tab, in the order given. A file already open selects
+its tab, in any window. **File > New** (`Ctrl+N`, macOS: `Cmd+N`) opens an
+untitled document. An empty, unchanged untitled document that is a window's
+only tab closes when a file opens in that window.
+
+A load still running after 0.3 seconds shows its progress above the status bar,
+with **Cancel**. **Cancel** or `Esc` stops every running load, and no tab
+opens.
+
+A file that cannot be opened shows a notice with the reason, such as
+`Cannot open CON: the path names a Windows device`. **Open All** skips a
+missing or unreadable file and names it in the status bar.
+
+A binary file asks first: **Open in Hex Viewer**, the default, shows its bytes
+in a [Hex Viewer](#open-a-file-in-the-hex-viewer) window, and
+**Open as Text** shows it read-only as ISO-8859-1 text.
+
+### Open the path at the caret
+
+**File > Open Path at Caret** opens the file whose path is at the caret, such as
+`src/Main.java` or `C:\work\notes.txt`.
+
+- A trailing `:line` or `:line:column` goes to that position.
+- A trailing `#heading` goes to a Markdown heading (see
+  [Open a Markdown file at a heading](#open-a-markdown-file-at-a-heading)).
+- A relative path is read from the document's folder, or from the workspace
+  folder for an untitled document.
+- Put quotes around a path with spaces. Otherwise the path ends at a space, a
+  quote or one of `< > | ( ) [ ] { } , ; = * ?`, and a final period or colon is
+  dropped.
+- A web address is never opened. A path that names no file shows a notice.
+
+### Open a Markdown file at a heading
+
+Add `#` and the heading's link name to a Markdown file name: `guide.md#setup`
+opens `guide.md` with the caret at that heading, at the top of the editor and
+the preview. Preview links, the command line, **Open Path at Caret** and Quick
+Open accept this form. A file already open has its tab selected and its caret
+moved.
+
+The link name follows GitLab's rules: lower case, a space as `-`, other
+punctuation dropped, and `-1`, `-2` added to repeated headings. An escape such
+as `%20` is decoded once.
+
+When no heading has that name, or the file is not Markdown, the file opens at
+its first line (a file already open stays where it was) and the status bar
+shows `No heading #<id> in <file>`. A file whose name contains `#`, such as
+`notes.md#1`, opens as named.
+
+### Open large files
+
+A file opens only when it fits in the memory QCaret sets aside for open
+documents, 60% of the maximum Java heap. No file over 2 GiB opens. With nothing
+else open, an ASCII file of about half the maximum heap opens, and a file of
+non-ASCII text about a quarter of it.
+
+A file that does not fit is refused before it is read. The notice names its
+size, the memory it needs and the `-Xmx` value to start QCaret with. Its
+**Open in Hex Viewer** button shows the file's bytes instead. A file whose text
+needs more memory than its start suggests can also be refused partway through
+its load.
+
+QCaret sets the maximum heap to half of the physical memory. To raise it:
+
+- **Windows and Linux**: create a text file named `qcaret.vmoptions` that holds
+  the option, such as `-Xmx8g`, then restart QCaret.
+
+  | Install | File |
+  |---|---|
+  | Windows | `qcaret.vmoptions` beside `qcaret.exe` |
+  | Linux package | `/opt/qcaret/qcaret.vmoptions` (root), or `~/.config/qcaret/qcaret.vmoptions` for your account only |
+  | Linux portable copy | `qcaret.vmoptions` in the QCaret folder, the parent of `bin` |
+
+  A value out of range stops the start with a message naming the file and line.
+  The file format and limits are in `docs/command-line.md`.
+- **macOS**: start QCaret from a terminal with the option in
+  `JAVA_TOOL_OPTIONS`, such as `JAVA_TOOL_OPTIONS=-Xmx8g qcaret`.
+- **Any bundle**: run the jar with the bundle's runtime, from the QCaret
+  folder:
+  - Windows and Linux:
+    `runtime/bin/java --enable-native-access=ALL-UNNAMED -Xmx8g -jar lib/qcaret.jar`
+  - macOS, from the folder that holds `QCaret.app`:
+    `QCaret.app/Contents/runtime/Contents/Home/bin/java -XstartOnFirstThread --enable-native-access=ALL-UNNAMED -Xmx8g -jar QCaret.app/Contents/app/lib/qcaret.jar`.
+    `-XstartOnFirstThread` is required; without it, QCaret restarts Java and
+    drops `-Xmx8g`.
+
+**View > Memory Indicator** shows, at the right end of every status bar, the
+Java heap kept after garbage collection and the maximum heap, as `used/max MB`
+over a bar. Its tool tip adds the heap in use now and the memory open documents
+hold. Click it to run a garbage collection; the status bar names the memory
+freed. The indicator is off by default.
+
+After a file of 500,000 lines or more is read, the window pauses once while the
+editor takes its lines, and the status bar shows
+`Preparing <name> for display: <n> lines`.
+
+**Note:** A theme or font change, a zoom, and the commands that replace the
+whole text (Sort Lines, the **Edit > Line** commands, Encode/Decode Text,
+Format XML and JSON, line-ending conversion) pause the window: about one to
+two seconds for a file of a million lines.
+
+A reload holds only the text between the first and last change. Near these
+limits, a reload whose changed part is larger than about 19 MiB leaves the text
+as it is and shows a notice.
+
+### Reload a file
+
+**File > Reload from Disk** reads the selected document's file again. With
+unsaved changes it asks first, and **Undo** brings them back.
+
+## Encodings and line endings
+
+### How QCaret detects the encoding
+
+QCaret takes a file's encoding from the first of these that applies:
+
+1. An encoding you chose for the file with **Reopen with Encoding** or
+   **Save with Encoding**.
+2. A byte order mark.
+3. An XML or HTML declaration or a coding line, then a vim or Emacs modeline,
+   then an `.editorconfig` `charset` (see
+   [Per-file settings](#per-file-settings)). A declared encoding that does not
+   read the file is skipped.
+4. The content: UTF-8 when the file is valid UTF-8, otherwise windows-1252.
+
+A new document is UTF-8 with LF line breaks. **Tools > Preferences...**,
+**Editor** tab, **Encoding for new documents** and
+**Line ending for new documents** change that. They also apply to a file
+opened by a name that does not exist yet, to an empty file, and to `Enter` in a
+file without line breaks.
+
+### Reopen a file in another encoding
+
+1. Select **Encoding > Reopen with Encoding**, or click the encoding in the
+   status bar.
+2. Choose the encoding, or **Other** for the full list.
+
+QCaret reads the file again in that encoding and remembers it for the file.
+**Automatic Detection** returns the file to detection.
+
+### Save in another encoding
+
+Select **Encoding > Save with Encoding** and choose the encoding. The next save
+writes the file in it.
+
+### Convert line endings
+
+Select **Encoding > Line Endings**, then **Windows (CR LF)**, **Unix (LF)** or
+**Classic Mac (CR)**, or click the line endings in the status bar. Every line
+break converts in one undo step. A file with mixed line endings keeps them until
+converted, and `Enter` inserts the ending last converted to.
+
+### Files that open read-only
 
 A file that cannot be written back byte for byte in its encoding opens
-read-only with a notice, and Save stays off. Save As writes a converted copy;
-turning off Read-Only lets Save convert the file itself. A reload that brings in
-such bytes does the same, and a later reload of bytes that write back ends it. A
-binary file asks first: Open in Hex Viewer, the default, shows its bytes in a
-[Hex Viewer](#hex-view) window, and Open as Text shows it as ISO-8859-1 text,
-with editing and saving off.
+read-only with a notice, and **Save** stays off. To convert it:
+
+- **File > Save As...** writes a converted copy.
+- Turn off **Edit > Read-Only**, then **Save** converts the file itself.
+
+A binary file opened with **Open as Text** stays read-only, and QCaret does not
+write it.
 
 ### Per-file settings
 
@@ -172,415 +515,361 @@ modelines in its first and last five lines:
 | Tab width and indentation | `indent_style`, `indent_size`, `tab_width` | `ts`, `sw`, `sts`, `et`, `noet` | `tab-width`, `indent-tabs-mode` |
 | Line ending of a file without line breaks | `end_of_line` | `ff` | a `-unix`, `-dos` or `-mac` coding |
 | Encoding | `charset` | `fenc` | `coding` |
-| Clean up at Save | `trim_trailing_whitespace`, `insert_final_newline` | none | none |
+| Clean up at save | `trim_trailing_whitespace`, `insert_final_newline` | none | none |
 
-A modeline wins over `.editorconfig`, and both win over the tab settings
-QCaret remembers for the file and over Preferences. An encoding you chose with
-Reopen with Encoding or Save with Encoding wins over both, and a byte order mark
-wins over a declared encoding; a declared encoding that does not read the file
-is skipped. `end_of_line` never converts a file's existing line breaks; use
-Encoding > Line Endings for that. Trim and the final newline happen at each Save
-as one Undo step, so the file holds what the window shows. An `.editorconfig`
-section that is not a valid pattern, or that needs too many steps to match, is
-ignored with a warning; the file's other sections still apply.
+- A modeline wins over `.editorconfig`. Both win over the tab settings QCaret
+  remembers for the file and over Preferences.
+- `end_of_line` never converts existing line breaks; use
+  **Encoding > Line Endings** for that.
+- The trim and the final newline happen at each save, as one undo step, so the
+  file holds what the window shows.
+- An `.editorconfig` section with an invalid pattern, or one that needs too
+  many steps to match, is ignored with a warning; the other sections still
+  apply.
+- The tab's tool tip names the files and modeline the settings came from.
+- **Save As...** to another folder, a rename in the workspace browser,
+  **Reload from Disk** and **Reopen with Encoding** read the settings again.
+- **Tools > Preferences...**, **Editor** tab, **Use .editorconfig files** and
+  **Use vim and Emacs modelines** turn each source off.
 
-The tab's tool tip names the files and the modeline a document's settings came
-from. Save As to another folder, a rename in the workspace browser, Reload and
-Reopen with Encoding read them again. Tools > Preferences, Editor, turns each
-source off.
+## Work with tabs and windows
 
-### Saving
+### Tabs
 
-Save (`Ctrl+S`), Save As (`Ctrl+Shift+S`) and Save All (`Cmd+Option+S` on macOS,
-no default key elsewhere) write in the background while you keep editing; `Esc` cancels a running save and leaves the file
-as it was. A save writes a temporary file and moves it over the target, keeps
-the file's permissions and group (on Windows its ACL), and follows a symbolic
-link. POSIX ACLs and extended attributes on Linux and macOS are not kept. A file you have
-no write permission for is not saved, and a message says so. A file in a folder
-you cannot write to is written in place, and so is a file with hard links on
-Linux and macOS, which keeps its links; once an in-place write has begun, `Esc`
-does not stop it. On Windows a save replaces a hard-linked file and splits the
-link: its other names keep the old text. Save As onto a file open
-in another tab closes that tab, after asking when the tab has unsaved changes.
-
-File > Save a Copy As writes the current text, unsaved changes included, to
-another file and leaves the document as it was: same file, same unsaved
-changes, same Undo history. The copy is saved as Save would save it, in the
-document's encoding and line endings with the trimming and final newline its
-`.editorconfig` asks for, and is added to Recent Files. Choosing the document's
-own file, or a hard link of it, saves it. A copy written over a file open in
-another tab reaches that tab as a change made by another program. `Esc` cancels
-a running copy. Closing the tab, Don't Save and closing the window let it finish and report; Exit waits
-for it, and a failed copy stops the Exit. After 30 seconds Exit names each copy
-still being written and asks: Quit exits and may leave those files incomplete,
-Wait waits another 30 seconds. The tab cannot move to another
-window until the copy ends.
-
-### Printing
-
-File > Print opens the system print dialog; it has no default key, because
-`Ctrl+P` is Quick Open, and Preferences can assign one. The dialog chooses the
-printer, the copies, and all pages, a page range or the selection; with text
-selected it opens on the selection. The Windows 11 dialog offers no selection
-choice, so there File > Print prints what the dialog shows, all pages or a
-range of the whole document.
-
-File > Print Selection, enabled while text is selected, opens the same dialog
-and prints only the selection on every platform; a page range counts the
-selection's pages. It has no default key either. A job prints
-the document as it stood when you chose the command, folded text included and
-word wrap ignored: a line wider than the page wraps at the column. Each page
-has the file name and Page N of M at the top, line numbers, and Light's syntax
-colors on white whatever Editor colors shows, in the editor's font at 10
-points. A row above the status bar shows the progress with Cancel, and you can
-keep editing. One window runs one print job at a time; closing the window cancels it.
-On macOS the dialog's Save as PDF proposes the document's name with `.pdf`.
-
-On Linux with GTK 4 (`SWT_GTK4=1`) the print dialog does not open: File > Print
-asks for a PDF file name, proposing the document's name with `.pdf`, and writes
-the whole document to it, one copy; File > Print Selection writes the selection
-the same way.
-
-### Large files
-
-A file opens only when its memory cost fits the 60% of the Java heap that open
-documents share. The cost is 1 byte per file byte when the first 64 KiB are
-ASCII and 2 otherwise, plus undo room of the same size, at most 64 MiB. A file
-that does not fit is refused unread, and the notice names its size, the memory
-it needs and the `-Xmx` value to start with; its Open in Hex Viewer button shows
-the file's bytes instead. A file whose text costs more past
-its first 64 KiB is refused while it loads when the memory is not there. No
-file over 2 GiB opens. With nothing else open, an ASCII file of about half the
-maximum heap opens, and a file of non-ASCII text about a quarter of it.
-
-The launchers set the maximum heap to half of the physical memory. To raise it
-on Windows or Linux, put `-Xmx8g` in a `qcaret.vmoptions` file
-([Command line](#command-line)), or run the jar with the bundle's
-runtime:
-`runtime/bin/java --enable-native-access=ALL-UNNAMED -Xmx8g -jar lib/qcaret.jar`.
-On macOS the runtime and jar sit inside the bundle, and `-XstartOnFirstThread`
-is required, since without it QCaret restarts Java and drops `-Xmx8g`:
-`QCaret.app/Contents/runtime/Contents/Home/bin/java -XstartOnFirstThread --enable-native-access=ALL-UNNAMED -Xmx8g -jar QCaret.app/Contents/app/lib/qcaret.jar`.
-
-After a file of 500,000 lines or more is read, the window pauses once while the
-editor takes its lines: the status bar shows
-`Preparing <name> for display: <n> lines` and the busy cursor until the editor
-shows.
-
-A reload holds only the text between the first and last change. A file at these
-limits reloads a change of about 19 MiB of text at most; a larger one leaves
-the text as it is, with a notice.
-
-A theme or font change, including zoom, and the commands that replace the
-whole text (Sort, the Edit > Line commands, Encode/Decode Text, Format XML and
-JSON, line-ending conversion) apply in the window, which does not respond
-meanwhile: one to two seconds for a file of a million lines.
-
-## The main window
-
-![Main window with the workspace browser, a highlighted file, the find bar and search results](images/guide/main.png)
-
-- The toolbar under the menu bar holds New, Open, Save, Save All, Print, Undo,
-  Redo, Cut, Copy, Paste, Find, Replace, HyperSearch, Zoom In and Zoom Out, and
-  for a Markdown tab the [Markdown preview](#markdown-preview) mode buttons and
-  Markdown actions menu. Each button runs its menu command, and its tool tip
-  names the keys. Undo and Redo are
-  available when the document has a step to take, Cut and Copy with a selection;
-  the keys work the same in the find bar and in dialogs. View > Toolbar hides it
-  in every window, and the choice is saved. In a window too narrow for every
-  button, a More button at the row's end lists the ones that do not fit
-  whole, with their state; choosing one runs it. A screen reader reads each
-  button by its command, or on Linux with `--gtk4` by its tool tip.
-- The window does not narrow past the width the status bar fields and the
-  find field need.
-- Common menu items show an icon on Linux and Windows, the same one as their
-  toolbar button. macOS menus show none.
-- The title bar shows the selected document's name, a `*` while it has unsaved
-  changes, and its path.
-- The tab row holds one tab per document. A dirty document's tab is marked, and
-  so is a file missing on disk. A middle click or the close button closes a tab;
-  dragging moves it. `Ctrl+W` closes the selected tab and `Ctrl+Shift+W`
-  closes all; `Ctrl+PageDown` and `Ctrl+PageUp` select the next and previous
-  tab. A tab's menu offers Close, Close Others, Close to the Left,
-  Close to the Right, Close All, Copy Full Path, Copy File Name, Open
-  Containing Folder and Move to New Window, for that tab. File > Close Multiple
-  Tabs runs Close Others, Close to the Left and Close to the Right on the
-  selected tab.
-- Closing the selected tab selects the tab after it, or the one before when it
-  was last. Preferences, Files, "After closing the shown tab, show the last used
-  tab" selects the tab used most recently instead. Close All, Close Others and
-  Close to the Left or Right close the selected tab last, so no other tab shows
-  on the way; tabs with unsaved changes ask in tab order.
-- Three buttons end the tab row. `+` opens a new document and `x` closes the
-  selected one, asking first about unsaved changes. The arrow between them
-  lists every tab, with the number of tabs that do not fit in the row beside
-  it; separators set the tabs shown in the row apart from the others, and the
-  selected one is checked. Choosing a tab selects it and brings it into the
-  row. The mouse wheel or a trackpad scroll over the row selects the previous
-  or next tab, one tab per notch, stopping at the first and last.
-- A screen reader reads each editor by its tab title, the three buttons by
-  their tool tips, the overview strip as Overview and the memory indicator as
-  Memory with its figures. A search field reads by its label, and its history
-  arrow as Show history.
-- Closing a window's last tab opens an empty Untitled document in its place. An
-  empty Untitled document with no unsaved changes stays open when it is the
-  only tab. Preferences, Files, "Close the window with its last tab" closes the
-  window instead; with the last window, QCaret quits as File > Exit (`Ctrl+Q`;
-  Quit in the application menu on macOS) does. A tab dragged or moved to
-  another window leaves its window empty.
-- The editor shows line numbers, bookmark and fold marks in its gutter. View >
-  Word Wrap, Show Whitespace, Show Line Endings, Overview Strip and Line Numbers
-  apply to the window's editors. Zoom is `Ctrl+=`, `Ctrl+-` and `Ctrl`+wheel
-  (`Cmd` on macOS); `Ctrl+0` returns to the Preferences size, and a new size
-  or font in Preferences ends the zoom. When a Markdown preview, not the
-  editor, had the focus last, the zoom keys, buttons and menu items act on the
-  preview instead ([Markdown preview](#markdown-preview)).
-- Those five and View > Workspace Browser change only their window, and the
-  choice is saved as the start for new windows and for a start without the
-  session; a window the session restores keeps its own. Preferences, View sets
-  the same choices.
-- A control character (U+0000 to U+001F except tab, U+007F and U+0080 to
-  U+009F) shows as its two hex digits in a small box, such as `1B`, two columns
-  wide, in the editor, a comparison, the replace preview's before and after
-  view and File > Print. Caret moves, Backspace
-  and Delete take it as one character; copy, save and search keep the
-  character. A row holds at most 128 of them: a line with more continues on the
-  next row, also with word wrap off. Search Results, the replace preview's
-  matches, the Bookmarks list and the Outline show it as text, such as `<1B>`;
-  Copy and Copy Line there copy the character. The Markdown preview, Basic and
-  Browser, its printout and Export as HTML show it as text too, and the
-  preview copies that text.
-
-![The editor with the right margin, indent guides and modified-line marks](images/guide/guides.png)
-
-- View > Right Margin draws a line after column 80 in every editor, also with
-  word wrap on; Preferences, Editor sets another column. The choice is saved.
-- View > Indent Guides draws a faint line at each indent level of a line's
-  leading spaces and tabs, at the document's tab width. A blank line carries the
-  guides of the lines around it; a wrapped line's later rows have none.
-- View > Modified Line Marks marks, right of the gutter, the lines added (green)
-  or changed (amber) since the file was opened, saved or reloaded, and a red
-  triangle where lines were removed. A document restored after a crash is
-  marked against its file on disk. Saving clears the marks, and so does
-  undoing back to the saved text. A document or saved text over 100,000 lines
-  or 16 Mi chars shows no marks; the gutter's tooltip says so. Both choices are saved.
-- Edit > Line > Wrap Paragraph rewraps the selected lines, or the paragraph at
-  the caret, to the right margin column. Every line keeps the first line's
-  indent, and a comment paragraph keeps its comment marker, such as `//` or
-  `#`. A blank line ends a paragraph. Undo restores the text in one step.
-- A right click in the text opens Undo, Redo, Cut, Copy, Paste, Select All,
-  Toggle Bookmark, Edit Bookmark Comment, Toggle Fold, Open Path at Caret, the
-  Format XML and JSON and Encode/Decode Text cascades, Toggle Line Comment and
-  the Convert Case cascade for that view. A click in a selection keeps it; a
-  click elsewhere moves the caret there first.
-- `Shift+F10` or the Menu key opens a context menu from the keyboard: in text
-  and the hex view below the caret, in a list or the workspace browser below
-  the selected row, on the tab strip below the selected tab, and it acts on
-  that item. On Linux with GTK 4 only `Shift+F10` does; macOS has no such key,
-  and VoiceOver's `VO+Shift+M` opens the same menus. On a tab,
-  `VO+Shift+M` selects that tab and opens its menu, and the keyboard focus
-  stays on the tab strip. `Ctrl+Shift+Tab` from the
-  editor moves the keyboard focus to the tab strip.
-- `F6` and `Shift+F6` (Window > Focus Next Region, Focus Previous Region) move
-  the keyboard focus to the next or previous region: each editor view of the
-  selected tab and the Markdown preview or hex view beside them, the tab
-  strip, then the shown Workspace Browser, Search Results, Bookmarks and
-  Outline. A list reached this way with no selected row selects its first row.
-  On a Mac keyboard press `Fn+F6` unless the function keys are set to act as
-  standard function keys. On the focused tab strip the arrow keys select
-  a tab and keep the focus there, and `Shift+F10` opens its menu. Clicking
-  another tab focuses its editor; clicking the selected tab focuses the strip.
-- The overview strip beside the scroll bar marks find matches, HyperSearch
-  matches, bookmarks and an XML or JSON format error across the whole
-  document; a click or drag scrolls there.
-- View > Split shows a document in two views, side by side or one above the
-  other, each with its own carets and scroll position. View > Split > Focus
-  Other View moves between them.
-  View > Split > Unsplit returns to one view.
-- View > Workspace Browser, Search > Search Results, Search > Bookmarks >
-  Bookmarks List and View > Markdown View > Outline show the docks around the
-  editor.
-- The status bar shows notices, the read-only marker, line and column, the
-  selection, encoding, line endings, language and, while a Markdown preview
-  shows, its renderer. A click on the language
-  chooses a grammar, one on the encoding reopens or saves with another
-  encoding, and one on the line endings converts them to LF, CRLF or CR. A
-  Warnings link appears when QCaret logs a warning and opens Help > Show Log.
-- Each notice shows for 8 seconds. The result of a command you choose shows at
-  once. Other notices, such as several at startup, show one after another, and
-  one that a command's result interrupts shows again afterward. A repeat of a
-  notice showing or waiting is skipped.
-- The pointer shows the busy cursor, an arrow with a spinner, while a command
-  works in the background, and the window stays usable: over the window for
-  file operations, over the editor for a command that rewrites its text, and
-  for one second after a command that starts another application. HyperSearch,
-  Replace in Files, checksums of files, statistics, printing, Quick Open and the
-  workspace browser's folders show their own progress instead.
-- View > Memory Indicator shows, at the right end of every window's status bar,
-  the Java heap kept after garbage collection and the maximum heap, as
-  `used/max MB` over a bar filled to that share. Its tool tip adds the heap in
-  use now, the memory open documents hold of their 60% share, and the `-Xmx`
-  option that raises the maximum (see [Large files](#large-files)). A
-  click runs a garbage collection and the status bar names the memory it freed.
-  The figures refresh every 2 seconds while the indicator shows. The choice is
-  saved; it is off at first.
-- View > Theme chooses Light, Dark or System, and every window changes at
-  once. On Windows each window is rebuilt for the new theme and takes the old
-  one's place: tabs, unsaved text, carets, splits, the find bar, the docks and
-  running searches stay, and the other QCaret windows reopen where they were,
-  except Statistics, Checksums, Generate and Tip of the Day, which close. A
-  window with an open dialog or menu finishes the change once it closes; on
-  Windows open dialogs change in place. Under Dark, dialogs are dark, fields
-  included.
-
-  | System | Theme switch |
-  |---|---|
-  | Windows | System follows a change of the Windows setting. The title bar, menu bar, controls and dialogs turn dark |
-  | Linux | The GTK theme must have a dark variant; without one, native controls stay light and QCaret's own views still change. System takes the desktop setting at start; a change applies at the next start |
-  | macOS | Every theme applies to windows, dialogs and controls at once, and System follows a change of the macOS setting. Menus from the menu bar follow the macOS setting |
-
-- Editor colors, on the Editor tab of Tools > Preferences, colors the editors,
-  the tab strip, comparison windows and the replace preview, as a terminal
-  profile colors only its text area; see [Editor colors](#editor-colors). Menus,
-  docks, dialogs and title bars keep following View > Theme. On Windows under
-  Dark, the toolbar, find bar, status bar and docks are the gray of the title
-  bar under every scheme.
-- View > Command Palette (`Ctrl+Shift+P`) finds and runs any menu command by
-  name, Window > Minimize and Zoom included on every platform. Commands that
-  cannot run now are gray and list below the commands that can run with an
-  equally good match.
-
-## Editing
-
-Undo (`Ctrl+Z`) and Redo (`Ctrl+Shift+Z`, and `Ctrl+Y` off macOS) restore every
-caret. Typing an opening bracket or quote inserts its closer; the grammar names
-the pairs, and Preferences turns this off. Enter and a typed closer indent from
-the grammar's rules.
-
-| Keys | Action |
+| Action | How |
 |---|---|
-| `Shift+Delete`, `Ctrl+Insert`, `Shift+Insert` (not on macOS) | Cut, copy, paste, beside `Ctrl+X`, `Ctrl+C`, `Ctrl+V` |
-| `Ctrl+D` | Duplicate the selection, or the line |
-| `Ctrl+Shift+L` | Delete the line |
-| `Alt+Up`, `Alt+Down` | Move the lines up or down |
-| `Ctrl+J` | Join lines |
-| `Ctrl+Shift+U`, `Ctrl+U` | Upper case, lower case (Edit > Convert Case only on Linux) |
-| `Ctrl+Backspace`, `Ctrl+Delete` (`Option` on macOS) | Delete the word before or after each caret |
-| `Ctrl+T` (`Control+T` on macOS) | Transpose: swap the characters around each caret, or rotate the texts of two or more selections |
-| `Ctrl+]`, `Ctrl+[`, `Shift+Tab` | Indent, outdent |
-| `Tab` on a selection that holds a line break | Indent the lines it touches; a selection within one line is replaced by a tab |
-| `Ctrl+Tab`, `Ctrl+Shift+Tab` | Move the keyboard focus out of the editor, forward or back |
-| `Ctrl+/`, `Ctrl+Shift+/` (`Cmd+Option+/` on macOS) | Toggle a line or block comment |
-| `Ctrl+Space` (`Option+Esc` on macOS) | Complete the word from the open documents |
-| `Ctrl+B`, `Ctrl+Shift+B` | Go or select to the matching bracket |
-| `Ctrl+G` (`Cmd+L` on macOS) | Go to a line, as `line`, `line:column` or `line,column`; OK stays disabled until the text is one |
-| `Alt+Left`, `Alt+Right` (`Ctrl+Cmd+Left` and `Right` on macOS) | Go Back and Go Forward through jumps, across documents |
+| Close a tab | Middle-click it, click its close button, or `Ctrl+W` (macOS: `Cmd+W`) |
+| Close every tab | `Ctrl+Shift+W` (macOS: `Cmd+Shift+W`) |
+| Select the next or previous tab | `Ctrl+PgDn`, `Ctrl+PgUp` (macOS: `Cmd+PgDn`, `Cmd+PgUp`), or scroll over the tab row |
+| Reorder tabs | Drag a tab |
+| List every tab | The arrow at the end of the tab row. It shows the number of tabs that do not fit in the row; choosing a tab selects it and brings it into the row |
+| Open a new document | `+` at the end of the tab row |
 
-Edit > Sort Lines (Ascending, Descending, Ignoring Case or Numerically), and
-Remove Duplicate Lines, Remove Blank Lines, Reverse Lines, Trim Leading and
-Trailing Whitespace and Convert Indentation to Spaces and to Tabs in Edit >
-Line, act on the selected lines, or every line. Each is
-one undo step, and `Esc` stops one still computing, as it stops a running
-comparison. A line holding only spaces and tabs is blank. Sort Lines >
-Numerically orders lines by the number at their start (after spaces and tabs:
-an optional sign, digits and a decimal fraction, so `-2.5` before `10`); lines
-without one follow in their order, and lines with equal numbers keep theirs.
-Convert Indentation rewrites only the spaces and tabs at the start of each line
-at the document's tab width; converting to tabs keeps as spaces the columns
-short of a tab stop. In a file mixing CR and LF line endings, these commands,
-Delete Line, Move Lines, Transpose and the trim at Save leave alone any line
-whose change would merge a CR and an LF into one CR LF line ending, and the
-status bar names how many lines they left. Edit > Tab Width (any width from 1
-to 16 through Other), Indent with Spaces and Read-Only apply to the selected
-document. Preferences, Editor sets the width and the indentation a document
-without saved settings starts with. The bracket beside the caret and the other
-occurrences of the word at the caret are highlighted.
+A tab with unsaved changes is marked, and so is a tab whose file is missing on
+disk. A tab's right-click menu offers **Close**, **Close Others**,
+**Close to the Left**, **Close to the Right**, **Close All**,
+**Copy Full Path**, **Copy File Name**, **Open Containing Folder** and
+**Move to New Window**. **File > Close Multiple Tabs** offers the same
+closing commands for the selected tab.
 
-Edit > Encode/Decode Text converts each selection in place and leaves it
-selected; every selection converts or none does, as one undo step, and `Esc`
-stops one still computing. With nothing selected, or when a selection is not
-valid input, the status bar says so and the text stays as it is; a refusal
-names the selection by its number, counting from the top.
+Closing the selected tab selects the tab after it, or the one before it when it
+was last. Closing several tabs asks about unsaved changes in tab order.
+
+Closing a window's last tab opens an empty untitled document in its place. Two
+settings on the **Files** tab of **Tools > Preferences...** change this:
+
+- **Close the window with its last tab**: closes the window instead; in the
+  last window, QCaret quits.
+- **After closing the shown tab, show the last used tab**: selects the tab you
+  used most recently instead of the next one.
+
+### Move a tab to another window
+
+A tab moves with its unsaved changes, undo history, carets, folds and
+bookmarks; nothing is read again.
+
+- Drag the tab onto another QCaret window. Over its tab row, the tab lands where
+  you drop it; anywhere else, after the last tab.
+- Drag the tab outside every QCaret window. A new window opens at the drop
+  point. Under Wayland or GTK 4, the window system places it.
+- Right-click the tab and choose **Move to New Window**, or select
+  **Window > Move to New Window**.
+
+A window left without tabs stays open. A tab does not move into a window that
+already shows the same file, or while a save, copy, reload, conversion or
+rename of its file runs or a change prompt is open; a notice says so. Search
+results stay in their window and still lead to the moved tab.
+
+### Open another window
+
+**Window > New Window** opens another window. Settings, the theme, key bindings,
+grammars and Recent Files are shared. Each window has its own tabs, find bar,
+workspace folder and search results. A document is open in one tab of one
+window at a time.
+
+On macOS, the Window menu starts with **Minimize** (`Cmd+M`) and **Zoom**. While
+a tool window such as Preferences or a comparison is in front, the menu bar
+keeps the main window's menus, which act on the window that opened it;
+**File > Close** (`Cmd+W`), **Minimize** and **Zoom** act on the tool window.
+On Windows and Linux, the title bar has minimize and maximize, and the Command
+Palette lists **Minimize** and **Zoom**.
+
+### Split the editor
+
+**View > Split > Split Horizontally** or **Split Vertically** shows the document
+in two views, each with its own carets and scroll position.
+**View > Split > Focus Other View** moves between them, and **Unsplit** returns
+to one view. Each view folds on its own.
+
+### Keep a window on top or full screen
+
+- **View > Always on Top** keeps the window, and its dialogs, above other
+  windows. The session restores it per window; a new window starts without it.
+  On Linux it needs GTK 3 on X11. Under Wayland or GTK 4 the item is disabled;
+  use the window manager's window menu (`Alt+Space` on most desktops).
+- **View > Full Screen** (`F11`, macOS: `Ctrl+Cmd+F`) fills the screen with the
+  window; the same command returns it. `Esc` does not leave full screen. On
+  Windows and Linux the menu bar stays. On macOS the window moves to its own
+  space, the menu bar shows at the top edge, and the window's green button does
+  the same. Full screen is not saved.
+
+### Close windows and quit
+
+**File > Exit** (`Ctrl+Q`; macOS: **Quit** in the QCaret menu, `Cmd+Q`) asks
+about unsaved documents in every window before anything closes. **Cancel**
+leaves everything open, and a save that fails stops the quit. Closing a window
+asks about its own documents; closing the last window quits.
+
+With **Quit without asking** on (see [Quit without asking](#quit-without-asking)),
+closing a window that is not the last asks nothing: its unsaved tabs move to the
+window used last, and its saved tabs close.
+
+## Edit text
+
+### Editing keys
+
+| Windows and Linux | macOS | Action |
+|---|---|---|
+| `Ctrl+Z` | `Cmd+Z` | Undo, restoring every caret |
+| `Ctrl+Shift+Z`, `Ctrl+Y` | `Cmd+Shift+Z` | Redo |
+| `Ctrl+X`, `Ctrl+C`, `Ctrl+V` | `Cmd+X`, `Cmd+C`, `Cmd+V` | Cut, copy, paste |
+| `Shift+Delete`, `Ctrl+Insert`, `Shift+Insert` | none | Cut, copy, paste |
+| `Ctrl+D` | `Cmd+D` | Duplicate the selection, or the line |
+| `Ctrl+Shift+L` | `Cmd+Shift+L` | Delete the line |
+| `Alt+Up`, `Alt+Down` | `Option+Up`, `Option+Down` | Move the lines up or down |
+| `Ctrl+J` | `Cmd+J` | Join lines |
+| `Ctrl+Backspace`, `Ctrl+Delete` | `Option+Backspace`, `Option+Delete` | Delete the word before or after each caret |
+| `Ctrl+T` | `Ctrl+T` | Transpose: swap the characters around each caret, or rotate the texts of two or more selections |
+| `Ctrl+B`, `Ctrl+Shift+B` | `Cmd+B`, `Cmd+Shift+B` | Go or select to the matching bracket |
+
+Typing an opening bracket or quote inserts its closer; the language's grammar
+names the pairs. `Enter` and a typed closer indent by the grammar's rules. The
+bracket beside the caret and the other occurrences of the word at the caret are
+highlighted.
+
+To turn off automatic closers, clear **Auto-close brackets and quotes** on the
+**Editor** tab of **Tools > Preferences...**.
+
+A control character (U+0000 to U+001F except tab, U+007F and U+0080 to U+009F)
+shows as its two hex digits in a small box, such as `1B`. Caret moves,
+`Backspace` and `Delete` treat it as one character, and copy, save and search
+keep the character. Lists such as Search Results, the Bookmarks list and the
+Outline, and the Markdown preview, show it as text, such as `<1B>`.
+
+### Sort and clean up lines
+
+These commands act on the selected lines, or on every line, each as one undo
+step. `Esc` stops one still running.
+
+- **Edit > Sort Lines**: **Ascending**, **Descending**, **Ignoring Case** or
+  **Numerically**. **Numerically** orders lines by the number at their start,
+  such as `-2.5` before `10`; lines without a number follow in their order, and
+  lines with equal numbers keep their order.
+- **Edit > Line**: **Remove Duplicate Lines**, **Remove Blank Lines** (a line of
+  only spaces and tabs is blank), **Reverse Lines**,
+  **Trim Leading Whitespace**, **Trim Trailing Whitespace**,
+  **Convert Indentation to Spaces** and **Convert Indentation to Tabs**.
+  Converting indentation rewrites only the spaces and tabs at the start of each
+  line, at the document's tab width; converting to tabs keeps as spaces the
+  columns short of a tab stop.
+
+In a file that mixes CR and LF line endings, these commands, **Delete Line**,
+**Move Line Up**, **Move Line Down**, **Transpose** and the trim at save leave
+alone any line whose change would merge a CR and an LF into one CR LF ending.
+The status bar names how many lines were left.
+
+### Indent and set the tab width
+
+| Windows and Linux | macOS | Action |
+|---|---|---|
+| `Ctrl+]` | `Cmd+]` | Indent |
+| `Ctrl+[`, `Shift+Tab` | `Cmd+[`, `Shift+Tab` | Outdent |
+| `Tab` on a selection that holds a line break | `Tab` on a selection that holds a line break | Indent the lines it touches |
+
+**Edit > Tab Width** (2, 4, 8, or **Other...** for 1 to 16) and
+**Edit > Indent with Spaces** apply to the selected document. The **Editor** tab
+of **Tools > Preferences...** sets the width and indentation a document without
+saved settings starts with.
+
+### Change case
+
+| Windows | Linux | macOS | Action |
+|---|---|---|---|
+| `Ctrl+Shift+U` | none | `Cmd+Shift+U` | Upper case |
+| `Ctrl+U` | none | `Cmd+U` | Lower case |
+
+**Edit > Convert Case** also offers **Title Case**, which capitalizes each word,
+and **Swap Case**. Each acts on the selections, or the word at each caret. On
+Linux, use the menu: the input method takes `Ctrl+Shift+U`.
+
+### Complete words
+
+`Ctrl+Space` (macOS: `Option+Esc`) completes the word at the caret from the
+words of the open documents. `Up`, `Down`, `Enter`, `Tab` and `Esc` work in the
+list, and typing narrows it.
+
+To open the list automatically, set **Word chars before completion opens** on
+the **Editor** tab of **Tools > Preferences...** to the number of characters to
+type first.
+
+### Comment out lines
+
+- **Edit > Toggle Line Comment** (`Ctrl+/`, macOS: `Cmd+/`)
+- **Edit > Toggle Block Comment** (`Ctrl+Shift+/`, macOS: `Cmd+Option+/`)
+
+Both use the comment markers of the document's language.
+
+### Wrap a paragraph
+
+**Edit > Line > Wrap Paragraph** rewraps the selected lines, or the paragraph at
+the caret, to the right margin column (80 by default). Every line keeps the
+first line's indent, and a comment paragraph keeps its comment marker, such as
+`//` or `#`. A blank line ends a paragraph. **Undo** restores the text in one
+step.
+
+### Encode and decode text
+
+**Edit > Encode/Decode Text** converts each selection in place and leaves it
+selected. Every selection converts or none does, as one undo step. With nothing
+selected, or when a selection is not valid input, the status bar says so,
+naming the selection by its number from the top.
 
 | Command | Converts |
 |---|---|
-| Base64 Encode, Base64 Decode | The text's UTF-8 bytes to Base64 on one line, and back. Decode skips spaces, tabs and line breaks and accepts missing `=` padding; input outside the Base64 alphabet (including the URL-safe `-` and `_`) or bytes that are not UTF-8 text are refused |
-| URL Encode, URL Decode | Percent-encoding of the UTF-8 bytes (RFC 3986): everything but letters, digits and `- . _ ~` becomes `%XX`, a space `%20`. Decode leaves `+` as it is and refuses a `%` without two hex digits or bytes that are not UTF-8 text |
-| Escape XML Entities, Unescape XML Entities | `&`, `<`, `>`, `"` and `'` to `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`. Unescape reads those, the HTML 4.01 named entities such as `&nbsp;` and `&euro;`, and `&#65;` and `&#x41;` references; anything else, such as `&bogus;` or an `&` without `;`, stays as it is |
-| Escape JSON String, Unescape JSON String | The selection as the content of a JSON string, without the quotes: `"`, backslash and control characters get backslash escapes. Unescape refuses an unknown escape and an escaped surrogate without its pair |
+| **Base64 Encode**, **Base64 Decode** | The text's UTF-8 bytes to Base64 on one line, and back. Decode skips spaces, tabs and line breaks and accepts missing `=` padding. It refuses characters outside the Base64 alphabet (including the URL-safe `-` and `_`) and bytes that are not UTF-8 text |
+| **URL Encode**, **URL Decode** | Percent-encoding of the UTF-8 bytes (RFC 3986): everything except letters, digits and `- . _ ~` becomes `%XX`, a space `%20`. Decode leaves `+` as it is and refuses a `%` without two hex digits or bytes that are not UTF-8 text |
+| **Escape XML Entities**, **Unescape XML Entities** | `&`, `<`, `>`, `"` and `'` to `&amp;`, `&lt;`, `&gt;`, `&quot;` and `&apos;`. Unescape also reads the HTML 4.01 named entities, such as `&nbsp;` and `&euro;`, and `&#65;` and `&#x41;` references; anything else stays as it is |
+| **Escape JSON String**, **Unescape JSON String** | The selection as the content of a JSON string, without the quotes: `"`, backslash and control characters get backslash escapes. Unescape refuses an unknown escape and an escaped surrogate without its pair |
 
-Completion opens on its key, or by itself after the number of word chars set in
-Preferences. Up, Down, Enter, Tab and `Esc` work in the list; typing narrows it.
+### Insert the date and time
 
-Edit > Convert Case > Title Case capitalizes each word of the selections, or
-the word at each caret; Swap Case swaps upper and lower case.
+1. Select **Edit > Insert Date and Time...**.
+2. Choose a format. Each shows the current time; the format used last is
+   selected.
 
-Edit > Insert Date and Time lists formats with the current time in each:
-the one set in Preferences, Editor (a Java `DateTimeFormatter` pattern such as
-`yyyy-MM-dd HH:mm`) first, the format used last selected. The chosen one
-replaces every selection, as one undo step. Month and day names follow the
-system's language.
+The chosen text replaces every selection, as one undo step. The first format is
+set by **Date and time format** on the **Editor** tab of
+**Tools > Preferences...**, as a Java `DateTimeFormatter` pattern such as
+`yyyy-MM-dd HH:mm`. Month and day names follow the system's language.
 
-Edit > Insert Number Sequence asks for a start, a step, a width and a base
-(decimal, or hex in upper or lower case), then writes one number at each caret,
-in text order, or on each row of a block selection from the top, replacing
-selected text, as one undo step. Start and step may be negative and take `0x`
-before hex digits; the dialog refuses a number outside 64 bits, and nothing is
-inserted when a later number would leave that range. Width pads with zeros
-after any minus sign, so `-1` at width 3 is `-01`. Hex is written with a minus
-sign, never as two's complement. The dialog starts from the values used last.
+### Insert a number sequence
+
+1. Select **Edit > Insert Number Sequence...**.
+2. Enter a start, a step and a width, and choose a base: decimal, or hex in
+   upper or lower case. The dialog starts from the values used last.
+3. Click **OK**.
+
+QCaret writes one number at each caret, in text order, or on each row of a block
+selection from the top, replacing selected text, as one undo step.
+
+- Start and step can be negative and take `0x` before hex digits.
+- The dialog refuses a number outside 64 bits, and nothing is inserted when a
+  later number would leave that range.
+- Width pads with zeros after any minus sign: `-1` at width 3 is `-01`. Hex is
+  written with a minus sign, never as two's complement.
 
 ![The Insert Number Sequence dialog with a hex sequence](images/guide/number-sequence.png)
 
-Tools > Document Statistics shows the selected document's lines, words,
+### Make a document read-only
+
+**Edit > Read-Only** stops edits to the selected document. The status bar shows
+the read-only marker. `-r` on the command line opens files read-only.
+
+### Count lines and words
+
+**Tools > Document Statistics** shows the selected document's lines, words,
 characters, characters without spaces and bytes in its encoding, and the same
-for the selections. A word is a run of characters that are not spaces, tabs or
-line breaks; a character is a Unicode code point, so an emoji counts once. A
-large document shows the percent counted; Refresh counts again after an edit.
-In an encoding that can only be read, such as `x-JISAutoDetect`, bytes show as
-unknown.
+for the selections.
 
-### Formatting XML and JSON
+- A word is a run of characters that are not spaces, tabs or line breaks.
+- A character is a Unicode code point, so an emoji counts once.
+- A large document shows the percent counted. **Refresh** counts again after an
+  edit.
+- In an encoding that can only be read, such as `x-JISAutoDetect`, the byte
+  count shows as unknown.
 
-Edit > Format XML and JSON pretty-prints, minifies or checks XML and JSON:
-each selection on its own, or the whole document when nothing is selected. Pretty
-Print puts each element, member or array item on its own line, indented with
-the document's tab width and Indent with Spaces; Minify removes that
-whitespace. Only whitespace between tags and tokens changes: attribute spacing,
-text, comments, CDATA, escapes and number spelling stay as they are. XML text
-mixed with tags, text-only elements and `xml:space="preserve"` stay as written.
-Each command is one undo step, and `Esc` stops one still computing.
+## Multiple carets and block selection
 
-A document that is not well-formed is not changed: the status bar names the
-line, column and reason, the caret moves to the error, and a wavy underline
-at the error and a mark in the overview strip, both in the color of invalid
-text, show it until the next edit or the next format command that succeeds. Check
-Well-Formed reports the same, or that the text is well-formed.
+![Three carets with selected occurrences of a word](images/guide/carets.png)
 
-When Pretty Print or Minify has nothing to change, the status bar says why. It
-names the first element whose content stays as written, with its line: one
-holding text or CDATA beside child elements, or under `xml:space="preserve"`.
-When that text is only a character that looks like a space or nothing, such
-as a no-break space, the notice names the character. Otherwise it says the
-text is already formatted or minified.
+| Windows and Linux | macOS | Action |
+|---|---|---|
+| `Ctrl`+click | `Cmd`+click | Add a caret, or remove the one clicked |
+| `Ctrl`+drag | `Cmd`+drag | Add a selection |
+| `Ctrl+Shift+Up`, `Ctrl+Shift+Down` | `Ctrl+Shift+Up`, `Ctrl+Shift+Down` | Add a caret above or below |
+| `Ctrl+E` | `Cmd+E` | Select the word, then add its next occurrence |
+| `Ctrl+K` | `Cmd+K` | Skip the occurrence added last and select the next one |
+| `Alt+Enter` | `Option+Enter` | Select every occurrence of the selection, or of the word at the caret |
+| `Ctrl+Shift+Space` | `Ctrl+Cmd+Shift+Right` | Expand the selection: word, quotes, brackets, line, then the whole text |
+| `Ctrl+L` | `Ctrl+L` | Select the line; again to add the next line |
+| `Alt`+drag, `Ctrl+Alt`+drag | `Option`+drag | Select a block |
+| `Alt+Shift`+arrow | `Cmd+Option+Shift`+arrow | Extend a block by one row or column |
+| `Alt+Shift`+click | `Option+Shift`+click | Extend a block to the point clicked |
+| `Esc` | `Esc` | Drop the extra carets or the block |
 
-A selection may hold several XML elements, with comments or text between them,
-without one enclosing element: it is formatted as a fragment, each element on
-its own line at the indent of the selection's first line, and Check reports a
-well-formed fragment. Text between the elements leaves the selection as
-written. A fragment cannot hold an XML declaration or a DOCTYPE. With nothing
-selected, the document must have one root element. QCaret never reads a DTD,
-schema or entity from a file or the network; an internal DTD subset is read.
+- Typing, `Backspace`, `Delete`, caret moves and the Edit commands apply at
+  every caret.
+- **Copy** joins the selections with the line ending. **Paste** with as many
+  lines as selections puts one line at each.
+- A block can reach past the end of a short line, and typing there pads the
+  line.
+- **Selection > Split into Lines** makes one selection per line of each
+  selection.
+- **Selection > Column Selection Mode** makes a plain drag and `Shift` with an
+  arrow key select a block.
+- **Selection > Undo Selection** and **Redo Selection** step through the
+  caret and selection changes of the view, up to 100, without changing the
+  text. An edit starts the history again.
+- **Select All Occurrences** selects nothing past 10,000 occurrences.
 
-JSON may hold `//` and `/* */` comments: Pretty Print keeps each where it
-stood, Check says the comments are not standard JSON, and Minify keeps `/* */`
-comments and refuses a `//` comment. Preferences, Editor, Strict JSON refuses
-every comment. Trailing commas, single quotes, unquoted names, `NaN` and
-`Infinity` are errors either way.
+## Format XML and JSON
 
-Copy XML Path and Copy JSON Path, in the same cascade, copy the path of the
-element, attribute, member or array item at the caret and show it in the status
-bar:
+### Reformat or check a document
+
+**Edit > Format XML and JSON** acts on each selection, or on the whole document
+when nothing is selected:
+
+- **Pretty Print XML**, **Pretty Print JSON**: put each element, member or array
+  item on its own line, indented with the document's tab width and
+  **Indent with Spaces** setting.
+- **Minify XML**, **Minify JSON**: remove that whitespace.
+- **Check XML Well-Formed**, **Check JSON Well-Formed**: report whether the
+  text is well-formed.
+
+Only whitespace between tags and tokens changes. Attribute spacing, text,
+comments, CDATA, escapes and number spelling stay as written, and so do XML text
+mixed with tags, text-only elements and `xml:space="preserve"`. Each command is
+one undo step, and `Esc` stops one still running.
+
+A document that is not well-formed is not changed. The status bar names the
+line, column and reason, the caret moves to the error, and a wavy underline and
+an overview strip mark show it until the next edit or successful format. When
+Pretty Print or Minify has nothing to change, the status bar says why, naming
+the first element whose content stays as written.
+
+- A selection can hold several XML elements without one enclosing element. It
+  is formatted as a fragment, each element on its own line at the indent of the
+  selection's first line. A fragment cannot hold an XML declaration or a
+  DOCTYPE.
+- With nothing selected, the document must have one root element.
+- QCaret never reads a DTD, schema or entity from a file or the network. An
+  internal DTD subset is read.
+
+### JSON comments and strict JSON
+
+JSON can hold `//` and `/* */` comments. Pretty Print keeps each comment where
+it stood, Check reports that comments are not standard JSON, and Minify keeps
+`/* */` comments and refuses a `//` comment. Trailing commas, single quotes,
+unquoted names, `NaN` and `Infinity` are errors.
+
+To treat every comment as an error, select **Format only strict JSON, without
+comments** on the **Editor** tab of **Tools > Preferences...**.
+
+### Copy an XML or JSON path
+
+**Edit > Format XML and JSON > Copy XML Path** or **Copy JSON Path** copies the
+path of the element, attribute, member or array item at the caret and shows it
+in the status bar:
 
 | Format | Example | Rules |
 |---|---|---|
@@ -590,199 +879,724 @@ bar:
 Text that is not well-formed before the caret gives the same error as Check;
 errors after the caret do not matter.
 
-## Multiple carets and block selection
+## Find and replace
 
-![Three carets with selected occurrences of a word](images/guide/carets.png)
+### Find in a document
 
-| Keys | Action |
-|---|---|
-| `Ctrl`+click (`Cmd` on macOS) | Add a caret, or remove the one clicked |
-| `Ctrl`+drag (`Cmd` on macOS) | Add a selection |
-| `Ctrl+Shift+Up`, `Ctrl+Shift+Down` (`Control+Shift` on macOS) | Add a caret above or below |
-| `Ctrl+E` | Select the word, then add its next occurrence |
-| `Ctrl+K` | Skip Occurrence: drop the occurrence added last and select the next one |
-| `Alt+Enter` | Select every occurrence of the selection, or of the word at the caret |
-| `Ctrl+Shift+Space` (`Ctrl+Cmd+Shift+Right` on macOS) | Expand Selection: word, quotes, brackets, line, then the whole text |
-| `Ctrl+L` (`Control+L` on macOS) | Select the line; again to add the next line |
-| Selection > Split into Lines | One selection per line of each selection |
-| `Alt`+drag, `Ctrl+Alt`+drag | Select a block |
-| `Alt+Shift`+arrow (`Cmd+Option+Shift` on macOS) | Extend a block by one row or column |
-| `Alt+Shift`+click | Extend a block to the point clicked |
-| `Esc` | Drop the extra carets or the block |
+1. Select **Search > Find...** (`Ctrl+F`, macOS: `Cmd+F`). The find bar opens,
+   with a selection on one line as its text.
+2. Type the text. QCaret finds as you type and highlights every match in view.
+3. Press `F3` or `Enter` for the next match, `Shift+F3` or `Shift+Enter` for the
+   previous one (macOS also: `Cmd+G`, `Cmd+Shift+G`). The search wraps at the
+   ends with a notice.
 
-Typing, Backspace, Delete, caret moves and the Edit commands apply at every
-caret. Copy joins the selections with the line ending. Paste with as many lines
-as selections puts one line at each. A block can reach past the end of a short
-line, and typing there pads the line.
+**Match case**, **Whole word** and **Regex** are toggles. An invalid regular
+expression shows its error and the column where it fails. `Esc` closes the bar.
 
-Selection > Column Selection Mode makes a plain drag and `Shift` with an arrow
-key select a block.
+Each field keeps a history. The arrow beside the field or `Down` opens the list;
+`Up` and `Down` move through it, and `Enter` or a click puts the entry in the
+field and finds it. `Esc` closes only the list.
 
-Selection > Undo Selection and Redo Selection step back and forward through the
-caret and selection changes of the view, up to 100, without changing the text.
-An edit starts the history again. Select All Occurrences selects nothing past
-10,000 occurrences. Occurrences that touch, such as `ab` twice in `abab`, stay
-separate selections.
+### Replace in a document
 
-## Search and HyperSearch
+1. Select **Search > Replace...** (`Ctrl+H`, macOS: `Cmd+Option+F`). The find bar
+   adds the replace row.
+2. Enter the text to find and the replacement. A regex replacement can name
+   groups with `$1` or `${name}`.
+3. Click **Replace** or **Replace All**.
 
-### Find bar
+Each is one undo step. **Replace All** keeps running when you switch tabs.
+Closing its document cancels it, and an edit to the document before it finishes
+cancels it with a notice. Over 10,000 replacements apply as one change: collapsed
+folds between the first and last match expand, and bookmarks there move to the
+last match's line.
 
-Search > Find (`Ctrl+F`) opens the find bar, with a selection on one line as
-its text. Typing finds as you type and every match in view is highlighted. `F3`
-and `Shift+F3` (also `Cmd+G` and `Cmd+Shift+G` on macOS), or Enter and
-`Shift+Enter` in the bar, move between matches and wrap at the ends with a
-notice. Match case, Whole word and Regex are toggles. `Esc` closes the bar.
-Both fields keep a history: the arrow beside a field or `Down` opens its list,
-`Up` and `Down` move through it without searching, and Enter or a click puts
-the entry in the field and finds it. `Esc` closes only the list. An invalid
-regular expression shows its error and the column where it fails.
+### Search files with HyperSearch
 
-### HyperSearch
+1. Select **Search > HyperSearch...** (`Ctrl+Shift+F`, macOS: `Cmd+Shift+F`).
+2. Enter the text and choose where to search:
 
-Search > HyperSearch (`Ctrl+Shift+F`) finds every match in a scope and lists them
-in the results dock while you work.
+   | Search in | Reads |
+   |---|---|
+   | Current document, Selection | The selected document, or the view's selections |
+   | Open documents | Every document open in the window |
+   | Workspace folder | The window's workspace folder and its subfolders |
+   | Directory | The files of one folder |
+   | Directory and subdirectories | A folder and its subfolders |
+
+3. Optional: in **Files** and **Exclude**, enter masks separated by `;`, such as
+   `*.java;*.xml`.
+4. Click **Search**.
 
 ![The HyperSearch dialog](images/guide/hypersearch.png)
 
-| Search in | Reads |
-|---|---|
-| Current document, Selection | The selected document, or the view's selections |
-| Open documents | Every document open in the window |
-| Workspace folder | The window's workspace folder and its subdirectories |
-| Directory | The files of one directory |
-| Directory and subdirectories | A directory's tree |
-
-The text, directory and Files fields keep a history, opened and used as in the
-find bar; Enter and `Esc` in an open list do not run the search or close the
-dialog. Files and Exclude take masks separated by `;`, such as `*.java;*.xml`. Open
-documents are searched as edited, in every scope, so a folder search reads an
-unsaved buffer and not its file.
+The matches fill the **Search Results** dock while you work. Open documents are
+searched as edited, so a folder search reads an unsaved buffer, not its file.
+The text, folder and **Files** fields keep a history, as in the find bar.
 
 ### Search results
 
-The dock keeps ten sets, newest first; Pin keeps one past that. A set stops at
-100,000 matches. Files over 64 MiB, binary and unreadable files and very long
-lines are skipped, and the set's row counts them. Enter or a double click opens
-a match; `F4` and `Shift+F4` step through the set, wrapping at the ends with a
-notice. Stop ends a running search and keeps what it found; Rerun runs it again;
-Clear and Clear All drop sets.
+- Press `Enter` or double-click a match to open it. `F4` and `Shift+F4` step
+  through the set, wrapping at the ends with a notice.
+- The dock keeps ten sets, newest first; **Pin** keeps a set past that.
+- A set stops at 100,000 matches. Files over 64 MiB, binary and unreadable
+  files and very long lines are skipped, and the set's row counts them.
+- **Stop** ends a running search and keeps what it found. **Rerun** runs it
+  again. **Clear** and **Clear All** remove sets.
+- A match in text changed since the search shows as stale. Opening it goes to
+  its line with a notice. **Rerun File** searches that file again.
 
-Right-click a row for Open, Copy, Copy All Results, Rerun, Pin, Remove Set,
-Expand All and Collapse All. Copy puts one line per match on the clipboard, as
-`path:line: text`: the row's match, a file's matches or a set's. The text keeps
-the line's tabs and control characters. Copy All
-Results copies every set. Expand All and Collapse All open and close every file
-of the row's set.
+Right-click a row for **Open**, **Copy**, **Copy All Results**, **Rerun**,
+**Pin**, **Remove Set**, **Expand All** and **Collapse All**. **Copy** puts one
+line per match on the clipboard, as `path:line: text`, for the row's match, file
+or set. **Copy All Results** copies every set.
 
-A match in text changed since the search shows as stale. Opening one goes to its
-line with a notice. Rerun File searches that file again.
+### Replace across files
 
-## Replace
+1. Run a HyperSearch and wait for it to finish.
+2. Click **Replace...** in the dock, or select **Search > Replace in Results...**
+   (`Ctrl+Shift+H`, macOS: `Cmd+Shift+H`).
+3. Enter the replacement. The preview lists every file and match with a check
+   box and shows the selected file before and after. Clear the matches to leave
+   out.
 
-In the find bar, Search > Replace (`Ctrl+H`, `Cmd+Option+F` on macOS) adds the
-replace row. Replace and Replace All are one undo step each. A regex
-replacement can name groups with `$1` or `${name}`. Replace All keeps running
-when you switch tabs and replaces in the document it started in; closing that
-document cancels it, and an edit to it before the replace finishes drops the
-replace with a notice. Over 10,000 replacements apply as one change, as Sort
-Lines does: collapsed folds between the first and last match expand, and
-bookmarks there move to the last match's line.
+   ![The replace preview with the before and after view](images/guide/replace.png)
 
-Across files, use the dock's Replace or Search > Replace in Results
-(`Ctrl+Shift+H`) on a finished set.
+4. Click **Apply**.
 
-![The replace preview with the before and after view](images/guide/replace.png)
+**Warning:** A file that is not open is rewritten on disk. No undo spans files;
+to put files back, use [Undo a replace across files](#undo-a-replace-across-files)
+within the backup period.
 
-The preview lists every file and match with a check box and shows the selected
-file before and after. Apply runs the replacement and opens a report of each
-file: replaced, skipped with the reason, failed, or not attempted.
+**Apply** opens a report of each file: replaced, skipped with the reason,
+failed, or not attempted.
 
 - An open document takes the replacement as one undo step and stays unsaved.
-- A file not open is rewritten, with its original bytes kept under
-  `replace-backups/` in the settings directory for 7 days.
+- A file that is not open is rewritten, and its original bytes are kept in
+  `replace-backups` in the settings folder for 7 days.
 - A file changed since the search is skipped.
 
-No undo spans files. Restore Run in the report, or Search > Restore Replace Run,
-writes a run's backups back, and refuses a file changed since the run. A file
-whose write failed partway keeps its backup, and Restore Run puts the original
-back.
+### Undo a replace across files
+
+Click **Restore Run** in the report, or select
+**Search > Restore Replace Run...** and choose the run. QCaret writes the run's
+backups back. A file changed since the run is refused. A file whose write failed
+partway keeps its backup, and **Restore Run** puts the original back.
+
+**Days a replace run's backups are kept** on the **Search and Workspace** tab
+of **Tools > Preferences...** sets the backup period, 1 to 365 days.
+
+## Navigate a document
+
+### Go to a line or symbol
+
+| Windows and Linux | macOS | Action |
+|---|---|---|
+| `Ctrl+G` | `Cmd+L` | **Search > Go to Line...**: enter `line`, `line:column` or `line,column` |
+| `Ctrl+R` | `Cmd+R` | **Search > Go to Symbol...**: list the functions, classes, headings and other definitions of the document |
+| `Alt+Left`, `Alt+Right` | `Ctrl+Cmd+Left`, `Ctrl+Cmd+Right` | **Search > Go Back**, **Go Forward** through jumps, across documents |
+
+In **Go to Symbol**, typing narrows the list and `Enter` moves the caret to the
+selected definition. Definitions inside comments and strings are left out.
+
+### Bookmark lines
+
+| Windows and Linux | macOS | Action |
+|---|---|---|
+| `Ctrl+F2` | `Cmd+F2` | Toggle a bookmark on each caret's line |
+| `F2`, `Shift+F2` | `F2`, `Shift+F2` | Next and previous bookmark, wrapping |
+| `Ctrl+Shift+F2` | `Cmd+Shift+F2` | Edit the line's comment, bookmarking the line |
+
+A bookmark shows as a bar in the gutter, and a bookmark with a comment as a
+flag with the comment as its tool tip. Bookmarks follow their lines through
+edits.
+
+**Search > Bookmarks > Bookmarks List** shows the document's bookmarks with
+**Go To**, **Edit Comment** and **Remove**. Right-click a row for those,
+**Copy Line** and **Clear All**. **Search > Bookmarks > Clear Bookmarks**
+removes every bookmark of the document. A document holds up to 1,000 comments
+of 1,000 characters each.
+
+### Folding
+
+![Collapsed regions with their gutter marks](images/guide/folds.png)
+
+A box in the gutter marks each line that starts a fold region; click it to fold
+or unfold. A collapsed region's first line ends in a box with an ellipsis.
+
+| Windows and Linux | macOS | Action |
+|---|---|---|
+| `Ctrl+Shift+[`, `Ctrl+Shift+]` | `Cmd+Shift+[`, `Cmd+Shift+]` | Fold, unfold |
+| `Alt+[`, `Alt+]` | `Cmd+Option+[`, `Cmd+Option+]` | Fold all, unfold all |
+
+**View > Folding > Toggle Fold** folds or unfolds at the caret.
+
+Regions come from the language's brackets, block keywords or section headers,
+such as Markdown headings, TOML tables, INI sections, Dockerfile stages and diff
+files and hunks, and from indentation otherwise. Multi-line comments and strings
+fold in every language, as do Markdown code fences and region markers: `#region`
+in C# and VB.NET, `#pragma region` in C and C++, and `// #region` in
+JavaScript, TypeScript, Java and Kotlin, each closed by its `endregion` line.
+
+An edit inside a collapsed region expands it. A command that puts the caret in
+hidden lines, such as a find or **Go to Line**, expands the regions hiding it.
+
+### Overview strip and line marks
+
+![The editor with the right margin, indent guides and modified-line marks](images/guide/guides.png)
+
+| View menu item | Shows |
+|---|---|
+| **Overview Strip** | Find matches, HyperSearch matches, bookmarks and a format error beside the scroll bar |
+| **Right Margin** | A line after column 80, also with word wrap on. **Right margin column** on the **Editor** tab of **Tools > Preferences...** sets another column |
+| **Indent Guides** | A faint line at each indent level, at the document's tab width |
+| **Modified Line Marks** | Lines added (green) or changed (amber) since the file was opened, saved or reloaded, and a red triangle where lines were removed |
+
+Saving clears the modified-line marks, and so does undoing back to the saved
+text. A document restored after a crash is marked against its file on disk. A
+document or saved text over 100,000 lines or 16 Mi characters shows no marks,
+and the gutter's tool tip says so.
+
+## Browse a workspace folder
+
+### Set the workspace folder
+
+Select **File > Set Workspace Folder...** and choose a folder. Each window has
+one workspace folder. It is the scope of HyperSearch's **Workspace folder** and
+of Quick Open's file list.
+
+**Default workspace folder** on the **Search and Workspace** tab of
+**Tools > Preferences...** sets the workspace folder of a new window and of a
+start that restores no session: **Choose** picks it, **Clear** removes it. A
+default folder that no longer exists leaves the workspace folder unset.
+
+### Workspace browser
+
+![The workspace browser with a filter, the Size and Modified columns and a row's menu](images/guide/browser.png)
+
+**View > Workspace Browser** shows the workspace folder's tree.
+
+- Press `Enter` or double-click a file to open it, or drag it onto any QCaret
+  window. A drag to another program copies the file.
+- Hover over a row for its full path, size and modified date and time.
+- Click a column header to sort by name, size or modified time, and again to
+  reverse.
+- `Ctrl`+click (macOS: `Cmd`+click) adds or removes a row, and `Shift`+click
+  selects a range. **Open**, **Open in Default Application**,
+  **Open in Hex Viewer** and dragging take every selected file (on GTK 4, a drag
+  takes only the row pressed).
+
+The buttons above the tree:
+
+| Button | Action |
+|---|---|
+| **Refresh** | List the folder again, keeping the selection, expanded folders and scroll position |
+| **Reveal Active File** | Select the current document's file |
+| **Parent Folder**, **Home Folder** | Show the folder above, or your home folder |
+| **Workspace Folder** | Show the workspace folder again |
+| **Favorites** | List your favorite folders, and add or remove the shown one |
+| **Hide Browser** | Hide the browser |
+
+The browser can show any folder without changing the workspace folder. Type a
+path in the path field and press `Enter`: a path relative to the shown folder,
+or `~` for your home folder. The filter field takes patterns such as
+`*.java;*.md` and applies to files only; it ignores case on Windows and macOS.
+**Hidden** lists hidden entries. Each window keeps its shown folder, filter and
+**Hidden** setting in the session.
+
+The browser lists the folder again when you switch to a QCaret window or show
+the browser. A folder lists its first 50,000 entries. A folder that cannot be
+listed shows one row with the reason, such as `Access denied: My Documents`.
+On Windows, `My Documents`, `Application Data` and the other compatibility
+links in your profile cannot be listed, and show only with **Hidden** checked.
+
+Hidden entries and the excluded folders (`.git`, `.svn`, `.hg`, `target`,
+`node_modules` and `build`) stay out of the browser, Quick Open and folder
+searches. **Excluded directories** on the **Search and Workspace** tab of
+**Tools > Preferences...** changes the list.
+
+### Manage files and folders
+
+Right-click a row for these commands; right-click empty space to act on the
+shown folder itself.
+
+| Command | Action |
+|---|---|
+| **New File**, **New Folder** | Ask a name and create the entry in the folder; a new file opens in a tab |
+| **Rename** (`F2`) | Ask a new name in the same folder; open documents under it follow with their unsaved changes |
+| **Delete** (`Delete`; macOS: `Delete` or `Fn+Delete`) | Ask first, naming what goes and how many files and folders a folder holds, then delete |
+| **Copy Path** | Copy the path of each selected row, one per line |
+| **Search in Folder** | Open HyperSearch on the folder and its subfolders, or on a file's folder |
+| **Set as Workspace Folder** | Make the folder the workspace folder |
+
+**Warning:** **Delete** is permanent. Deleted files and folders do not go to
+the trash or recycle bin, and there is no undo.
+
+- A name must be a single file or folder name, and a name already in use is
+  refused. On Windows a name ending in a dot or space is refused.
+- A link is renamed or deleted as the link; its target stays.
+- **Rename** and **Delete** are refused while a save or other file operation on
+  the entry runs, or a change prompt about a file in it is open.
+- Open documents under a deleted entry stay open, marked missing, and **Save**
+  writes them again.
+- A folder delete that fails partway stops and says what is left.
+- Renaming the workspace folder, or a folder above it, moves the workspace
+  folder in every window. Deleting it leaves no workspace folder set.
+- **New File**, **New Folder**, **Set as Workspace Folder** and `Enter` act on
+  the row clicked last. **Search in Folder** and **Rename** take one row.
+
+### Open a file in its default application
+
+Right-click a file and choose **Open in Default Application**. For more than 10
+files, QCaret asks first. QCaret refuses a file the system would run, with a
+notice:
+
+| System | Refused |
+|---|---|
+| Windows | Programs, scripts, shortcuts, installers and other types Windows runs, such as `.exe`, `.bat`, `.ps1`, `.jar`, `.lnk` and `.url`, and any extension listed in `PATHEXT` |
+| Linux | A file with the execute permission |
+| macOS | `.command`, `.terminal`, `.tool`, `.jar`, `.webloc`, `.inetloc` and `.fileloc` files, and a file with the execute permission |
+
+Open such a file in QCaret instead.
+
+### Find a file with Quick Open
+
+![Quick Open with a typed query](images/guide/quick-open.png)
+
+1. Select **File > Quick Open...** (`Ctrl+P`, macOS: `Cmd+P`).
+2. Type letters of the file name. They match in order and need not be adjacent.
+3. Press `Enter` to open the selected file.
+
+Quick Open lists the open documents first, in bold, then the workspace files,
+up to 200,000, then Recent Files. With nothing typed, it lists the open
+documents and Recent Files.
+
+- `name:line` or `name:line:column` opens the file at that position.
+- `guide#setup` opens `guide.md` at that heading.
+- `@total` goes to a definition in the current document, and `Shop@total` opens
+  `Shop.java` at `total`.
+
+**Window > Switch Document...** (`Ctrl+Shift+O`, macOS: `Cmd+Shift+O`) is the
+same list over the open documents only.
+
+## Save and print
+
+### Save a document
+
+| Command | Windows and Linux | macOS |
+|---|---|---|
+| **File > Save** | `Ctrl+S` | `Cmd+S` |
+| **File > Save As...** | `Ctrl+Shift+S` | `Cmd+Shift+S` |
+| **File > Save All** | none | `Cmd+Option+S` |
+
+A save runs in the background while you keep editing, and `Esc` cancels it,
+leaving the file as it was. QCaret writes a temporary file and moves it over the
+target, keeping the file's permissions and group (on Windows, its access control
+list), and follows a symbolic link.
+
+- On Linux and macOS, POSIX access control lists and extended attributes are
+  not kept.
+- A file you have no write permission for is not saved, and a message says so.
+- A file in a folder you cannot write to is written in place, and so is a file
+  with hard links on Linux and macOS, which keeps its links. Once an in-place
+  write has begun, `Esc` does not stop it.
+- **Save As...** onto a file open in another tab closes that tab, after asking
+  when it has unsaved changes.
+
+**Caution:** On Windows, saving a file that has hard links replaces the file
+and splits the link: the file's other names keep the old text.
+
+### Save a copy
+
+**File > Save a Copy As...** writes the current text, unsaved changes included,
+to another file and leaves the document as it was: same file, same unsaved
+changes, same undo history.
+
+- The copy is written as **Save** writes, in the document's encoding and line
+  endings, with any trim and final newline from `.editorconfig`, and is added
+  to Recent Files.
+- Choosing the document's own file saves the document.
+- A copy written over a file open in another tab reaches that tab as a change
+  made by another program.
+- `Esc` cancels a running copy. **File > Exit** waits for it, and a failed copy
+  stops the exit. After 30 seconds, **Exit** names each copy still being
+  written: **Quit** exits and can leave those files incomplete, **Wait** waits
+  another 30 seconds.
+
+### Print a document
+
+1. Select **File > Print...**, or **File > Print Selection...** while text is
+   selected. Neither has a default key; to assign one, see
+   [Change key bindings](#change-key-bindings).
+2. In the system print dialog, choose the printer, copies and pages, and click
+   **Print**.
+
+The job prints the document as it stood when you chose the command, with the
+file name and `Page N of M` at the top of each page, line numbers, and the Light
+theme's syntax colors on white, in the editor's font at 10 points. Folded text
+is included, word wrap is ignored, and a line wider than the page wraps. Progress
+and **Cancel** show above the status bar while you keep editing. A window runs
+one print job at a time; closing the window cancels it.
+
+- **Print...** opens on the selection when text is selected. The Windows 11
+  dialog has no selection choice; use **Print Selection...** there.
+- **Print Selection...** prints only the selection on every platform, and a page
+  range counts the selection's pages.
+- On macOS, **Save as PDF** in the dialog proposes the document's name with
+  `.pdf`.
+
+**Note:** On Linux with GTK 4, the print dialog does not open. **Print...** and
+**Print Selection...** ask for a PDF file name, proposing the document's name
+with `.pdf`, and write one copy to it.
+
+## Markdown preview
+
+### Switch between source and preview
+
+A tab whose language is Markdown, detected from a `.md` or `.markdown` name or
+chosen in **View > Syntax**, shows one of three modes:
+
+| Mode | Shows |
+|---|---|
+| Source | The editor alone |
+| Split | The editor with the preview on its right |
+| Preview | The preview alone |
+
+![A Markdown file in Split, the Basic renderer wrapping a table to the preview's width, and the Markdown buttons at the end of the toolbar](images/guide/markdown-basic.png)
+
+To switch, click **Source**, **Split** or **Preview** at the end of the toolbar,
+select them in **View > Markdown View**, or press `Ctrl+Shift+M` (macOS:
+`Cmd+Shift+M`) to step from Source to Split to Preview and back.
+
+A Markdown file opens in the mode set by **Markdown files open in** on the
+**Appearance** tab of **Tools > Preferences...** (Split by default). Once you
+pick a mode for a file, it opens in that mode from then on, and a session
+restores each tab's mode.
+
+The Markdown actions button after the mode buttons offers **Basic**,
+**Browser**, **Sync Scrolling**, **Outline**, **Export as HTML** and
+**Print Rendered Markdown**.
+
+![The Markdown actions menu open below its toolbar button](images/guide/markdown-actions.png)
+
+- The preview renders again 0.3 seconds after you stop typing. A document over
+  1 MiB of text renders only when you click **Render** above the preview.
+- **View > Markdown View > Sync Scrolling**, on by default, scrolls the editor
+  and the preview together in Split.
+- Find, Replace and HyperSearch act on the source. In Split and Preview, the
+  preview scrolls to each match, and the Basic renderer also selects the
+  match's rendered text where it appears once in its block. The find bar keeps
+  the focus, and closing it returns the focus to the preview.
+- Preview text can be selected and copied. In the Basic preview, `Ctrl+A`
+  (macOS: `Cmd+A`) selects all of it and `Ctrl+C` (macOS: `Cmd+C`) copies the
+  selection; its context menu has **Copy** and **Select All**.
+
+### Choose the preview renderer
+
+Select **View > Markdown View > Basic** or **Browser**, or click the renderer
+name in the status bar. The choice applies to every window.
+
+| Renderer | Shows |
+|---|---|
+| Basic | QCaret's own view: headings, emphasis, lists and task lists, quotes, alerts, footnotes, tables fitted to the preview's width, code blocks with syntax colors, and local PNG, JPEG, GIF, BMP and TIFF images. An SVG, an image that does not decode, or a remote image shows as a box with its name or alt text |
+| Browser | A web page in the system's browser control, styled like GitLab, with HTML in the document shown as written. JavaScript is off; local images are embedded, and a remote image shows as a link |
+
+- In a preview too narrow for one character per column, a table shows
+  `Table too wide for this pane` until the preview is widened.
+- With Browser in Split, the preview follows the editor, but scrolling the
+  preview does not move the editor. On Windows and macOS, the Browser preview
+  does not follow the editor, the Outline or a find match.
+- **Browser** is disabled on Linux with GTK 4, and for the rest of the run after
+  the browser control fails to start or a page fails to load in time. Its tool
+  tip gives the reason. A saved Browser choice then shows Basic with the notice
+  `Browser preview unavailable; showing Basic`.
+
+![The same file in Split with the Browser renderer](images/guide/markdown-browser.png)
+
+### Follow links in the preview
+
+Click a link in the preview:
+
+- A link to a heading or footnote scrolls there.
+- A local file, as a path relative to the document or a `file:` address, opens
+  in QCaret; with `#heading`, at that heading.
+- An `http`, `https`, `mailto` or `ftp` address opens in the system browser
+  after a prompt that shows the full address. **Cancel** is the default for
+  `Enter` and `Esc`.
+- A link with any other scheme does nothing. Nothing loads without a click.
+
+### Navigate with the Outline
+
+**View > Markdown View > Outline** shows the selected Markdown tab's headings as
+a tree right of the editor, in any mode.
+
+- Click a heading to move the caret there and put it at the top of the editor
+  and the preview. `Enter` or a double click also returns the focus to the
+  editor, or to the preview in Preview.
+- The arrow keys and typing a heading's first letters move the selection
+  without moving the caret, and the selection follows the caret.
+- The Outline lists nothing for a document over 1 MiB of text. On a tab that is
+  not Markdown it hides, and it returns at the next Markdown tab.
+
+### Zoom the preview
+
+The preview has its own zoom. When the preview had the focus last, `Ctrl+=`,
+`Ctrl+-` and `Ctrl+0` (macOS: `Cmd+=`, `Cmd+-`, `Cmd+0`), the toolbar's zoom
+buttons and **View > Zoom In**, **Zoom Out** and **Reset Zoom** act on the
+preview. `Ctrl`+wheel (macOS: `Cmd`+wheel) over the preview zooms it whatever
+has the focus.
+
+Each step is 10 percent, from 50 to 300 percent, and every window's previews
+follow. Images keep their size, and printing and export do not zoom.
+
+### Export a Markdown file as HTML
+
+Select **File > Export as HTML...** and choose the file. QCaret writes the
+selected Markdown tab, unsaved edits included, as one HTML file in the Light
+theme that opens without QCaret or a network.
+
+- Local PNG, JPEG, GIF, BMP, WebP, SVG and TIFF images are embedded. An image
+  over 16 MiB, or one that would take the embedded images past 64 MiB, shows as
+  its alt text.
+- Remote images become links, and links stay as written.
+- Choosing the document's own file writes nothing and says so.
+
+### Print rendered Markdown
+
+**File > Print Rendered Markdown...**, enabled on a Markdown tab, prints the
+document as the Basic preview draws it, in the Light theme's colors on white,
+in any mode. It opens the same dialog as **File > Print...** (on Linux with
+GTK 4, it asks for a PDF file name) and prints the whole document; a page range
+applies, a selection does not.
+
+- Each page has the file name and `Page N of M` at the top.
+- A table row, code line or image never splits across pages, a heading does not
+  end a page, and a table continued on a new page repeats its header row.
+- A table wider than the page has its columns narrowed to fit. A column keeps
+  its longest word, so a table of long words can stay wider than the page.
+
+The guide tab in **Help > User Guide** shows its images, but its export and
+rendered printout show each image as its alt text.
+
+## Hex view
+
+### Show the bytes of a document
+
+**View > Hex View** shows a tab's bytes in one of three modes:
+
+| Mode | Shows |
+|---|---|
+| Text | The editor alone |
+| Split | The editor with the hex pane on its right |
+| Hex | The hex pane alone |
+
+`Ctrl+Shift+X` (macOS: `Cmd+Shift+X`), or **View > Hex View > Cycle Hex View**,
+steps from Text to Split to Hex and back.
+
+![A file in Split with the hex pane right of the editor and a selection in both](images/guide/hex-pane.png)
+
+Each row shows its offset in hex, the bytes as two hex digits each, and the same
+bytes as text, where a byte outside printable ASCII shows as a dimmed `.`. The
+hex pane does not edit bytes.
+
+- The pane shows the bytes **Save** would write: the text in the document's
+  encoding, with any byte order mark, unsaved edits included. After an edit the
+  rows dim until they update, 0.3 seconds after you stop typing.
+- A character the encoding cannot hold shows its replacement bytes in red,
+  because **Save** refuses it.
+- In Split and Hex, the selection follows the editor's main caret in both
+  directions.
+- A tab shows the hex pane or the Markdown preview, not both: Split or Hex
+  switches a Markdown tab to Source.
+- Once you pick a mode for a file, it opens in that mode from then on, and a
+  session restores each tab's mode.
+
+**Bytes per row in hex views** on the **Appearance** tab of
+**Tools > Preferences...** sets 8, 16 or 32 bytes per row (16 by default).
+
+### Open a file in the Hex Viewer
+
+**File > Open Bytes in Hex Viewer...**, or **Open in Hex Viewer** in the
+workspace browser, opens a window with a file's bytes as they are on disk. The
+Hex Viewer reads only the part on screen, so a file of any size opens at once.
+
+![A Hex Viewer window over a binary file](images/guide/hex-viewer.png)
+
+- When the file changes on disk, a bar with **Reload** shows.
+- A session does not reopen Hex Viewer windows.
+- On macOS, while a Hex Viewer is the front window, the menu bar's **Copy**,
+  **Select All**, **Find...**, **Replace...**, **Find Next**,
+  **Find Previous**, **Go to Line...** and **Close** act on it.
+
+### Hex view keys and commands
+
+These work in a hex pane and a Hex Viewer:
+
+| Windows and Linux | macOS | Action |
+|---|---|---|
+| Arrow keys, `PgUp`, `PgDn`, `Home`, `End` | The same | Move the caret; with `Shift`, select |
+| `Ctrl+Home`, `Ctrl+End` | `Cmd+Up`, `Cmd+Down` | Go to the first or last byte |
+| `Tab` | `Tab` | Move between the hex and text columns |
+| `Ctrl+C` | `Cmd+C` | Copy the selection from the caret's column: hex pairs such as `4D 5A 90 00`, or text |
+| `Ctrl+G` | `Cmd+L` | Go to Offset: a decimal offset, `0x` and hex digits, or `+n` or `-n` bytes from the caret |
+| `Ctrl+F` | `Cmd+F` | Open the find bar below the rows |
+
+- Click a byte to put the caret on it; drag or `Shift`+click to select.
+- The right-click menu adds **Copy as Hex**, **Copy as Text** and
+  **Copy Offset**, which copies the selection's first offset, or the caret's. A
+  hex pane's text is the document's characters; a Hex Viewer's is one
+  ISO-8859-1 character per byte. A selection over 16 MiB is not copied.
+- In the find bar, with **Hex bytes** selected, the pattern is hex pairs with
+  `??` for any byte, such as `4D 5A ?? 00`; otherwise it is text in the view's
+  encoding. `Enter` and **Next** find forward, `Shift+Enter` and **Previous**
+  backward, and `F3` and `Shift+F3` repeat, continuing from the other end.
+  `Esc` stops a long search and closes the bar.
+- The status line shows the caret's offset and the size, each in hex and
+  decimal, and the selection's length.
+
+## Compare files
+
+- **View > Compare > Compare Documents...** compares the selected document with
+  another open one.
+- **View > Compare > Compare with File on Disk** compares it with its file, as
+  does **Compare** in a change prompt.
+- `qcaret --diff <a> <b>` compares two files from the command line.
+
+![The comparison window](images/guide/compare.png)
+
+The comparison is a read-only window with the two sides scrolling together.
+`F7` and `Shift+F7` step through the differences, and `Esc` closes it.
+
+- A side over 100,000 lines or 16 MiB of text is not compared, and a notice
+  says so.
+- Past 1,000 inserted and removed lines, the rest of a comparison shows as
+  removed, then added.
+- A line over 10,000 characters shows cut, with a notice.
+
+## Checksums
+
+### Generate a checksum
+
+The **Tools** menu has a submenu for each of **MD5**, **SHA-1**, **SHA-256** and
+**SHA-512**. MD5 and SHA-1 detect accidental changes only; use SHA-256 or
+SHA-512 where someone could alter a file on purpose. An algorithm the Java
+runtime does not offer shows disabled, with the reason in its tool tip.
+
+| Command | Result |
+|---|---|
+| **Generate...** | The hash of the text you type, encoded in UTF-8, with **Copy** |
+| **Generate from Files...** | A list of the hashes of the files you choose, in the `sha256sum` format (`<hash>  <name>`), with progress and **Cancel**. **Copy** and **Save As...** take the list |
+| **Generate from Selection into Clipboard** | The hash of the selected text as the document saves it: its encoding, no byte order mark, its line breaks. Several selections join with the document's line ending. The notice shows the encoding, line ending and hash |
+
+Files from several folders are named by their path below the common folder,
+such as `a/x.txt`. Save the list in that common folder so that
+**Verify Checksums** can check it.
+
+### Verify a checksum list
+
+1. Optional: open the checksum list in QCaret and select its tab.
+2. Select **Tools > Verify Checksums...**. QCaret checks the selected
+   document's saved file, or click **Choose List...** to check another list.
+
+Each file shows `OK`, `FAILED`, `MISSING` or `unreadable` with the reason, and
+the totals end the list. Lines that are not checksum lines are listed.
+
+- A line can use `*` before the name. Names are relative to the list's folder;
+  an absolute name on a local drive is checked where it points.
+- A file behind a folder you cannot open is unreadable, not missing.
+- Verify opens only regular files. A folder, pipe or device is unreadable.
+- On Windows, a device name (`CON`, `\\.\`, `\\?\`) is unreadable, and so is a
+  network name (`\\server\share\...`) unless the list is on that share.
+- Lines can end in LF, CR LF or CR, and a chosen list can start with a UTF-8
+  byte order mark.
 
 ## Macros
 
-A macro replays editing you recorded: commands, typed text, finds and
-replaces, and the answers you gave Go to Line, Tab Width > Other, Insert Date
-and Time and Insert Number Sequence. It records the commands, not the keys, so
-a command chosen from the menu, a key or the command palette replays the same.
+### Record and play a macro
+
+1. Select **Macros > Record Macro** (`Ctrl+Shift+R`, macOS: `Cmd+Shift+R`). The
+   status bar shows `Recording macro`.
+2. Edit the text.
+3. Select **Macros > Record Macro** again to stop.
+4. Select **Macros > Play Recorded Macro** (`Ctrl+Shift+E`, macOS:
+   `Cmd+Shift+E`) to play it once in the selected tab.
 
 ![The Macros menu with three saved macros](images/guide/macros-menu.png)
 
-| Macros menu | Does |
-|---|---|
-| Record Macro (`Ctrl+Shift+R`) | Starts recording in the window; choose it again to stop. The status bar shows "Recording macro" meanwhile. The recording is kept as the recorded macro until the next recording or until QCaret exits |
-| Play Recorded Macro (`Ctrl+Shift+E`) | Plays the recorded macro once in the selected tab |
-| Run Multiple Times | Plays the recorded macro or a saved one 1 to 999,999 times, or to the end of the document |
-| Save Recorded Macro | Saves the recorded macro under a name, with an optional key |
-| Manage Macros | Runs, renames and deletes saved macros and sets their keys |
-| The saved macros, after the separator | Each plays its macro once; its key shows beside it |
+The recording stays until the next recording or until QCaret exits. A run is one
+undo step: one **Undo** restores the text and selections from before it, unless
+the macro recorded **Undo** or **Redo**.
 
-The command palette lists each saved macro as "Macros: name".
+While a macro runs, its document takes no typing, the window runs only view
+commands, and `Esc` stops the run. The status bar shows the iteration, such as
+`Macro 12 of 50`. A run never wraps a find. It stops at a step that cannot run:
+a disabled command, a find with no match, or a command that fails. The notice
+names the iteration and the step, and the steps before it stay done.
 
-A run is one undo step: one Undo restores the text and selections from before
-it. A macro that recorded Undo or Redo runs without that single step. While a
-macro runs, its document takes no typing and the window runs only view
-commands; `Esc` stops the run. The status bar shows the iteration, such as
-"Macro 12 of 50", and for a run to the end the share of the document behind the
-caret. The editor shows the run's text about ten times a second. A run never wraps a find. It stops at a step that cannot run: a disabled
-command, a find with no match, or a command that fails. The notice names the
-iteration and the step, and the steps before it stay done. A run to the end
-ends when a find finds no match, at the end of the document, or after an
-iteration that did not bring the caret closer to the end.
+### Run a macro many times
 
-These run but are not recorded, and the status bar names each one:
+Select **Macros > Run Multiple Times...**, choose the recorded macro or a saved
+one under **Macro**, and enter 1 to 999,999 under **Run this many times**, or
+select **Run to the end of the document**.
+A run to the end stops when a find finds no match, at the end of the document,
+or after a run that did not move the caret closer to the end.
 
-- Mouse clicks, drags and drops, and middle-click paste in the text.
-- Switching tabs or windows, Go Back and Go Forward, Quick Open, Go to Symbol
-  and Switch Document.
-- File commands, printing, Export as HTML, Compare, HyperSearch and its
-  results, checksums, Read Only, encodings, Preferences and the Macros menu's
-  commands.
+### Save and manage macros
 
-View and help commands, such as zoom, theme, word wrap, split and the command
-palette, are not recorded and show no notice. Paste pastes the clipboard as it
-is when the macro runs, and Insert Date and Time inserts the time of the run.
-The result also depends on the settings that shape typing: auto-close, the
-syntax's indent rules, tab width, Indent with Spaces, folds and the word wrap
-width.
+1. Select **Macros > Save Recorded Macro...**.
+2. Enter a name: 1 to 64 letters, digits, spaces, `-` and `_`, with no space at
+   either end. Names ignore case, and a Windows device name such as `CON` is
+   refused.
+3. Optional: click the **Key** field and press a key. The key needs `Ctrl`,
+   `Alt` or `Cmd`; on Windows and Linux it cannot hold both `Ctrl` and `Alt`;
+   and no command or other macro can hold it.
+4. Click **OK**.
 
-### Saved macros
+Saved macros are listed after the separator in the **Macros** menu, with their
+keys, and in the Command Palette as `Macros: name`. A macro's key works anywhere
+in the window and is listed in **Help > Keyboard Shortcuts**.
 
-A name is 1 to 64 letters, digits, spaces, `-` and `_`, with no space at either
-end. Names ignore case, so `Wrap` and `wrap` cannot both exist, and a Windows
-device name such as `CON` or `COM1` is refused. To give a macro a key, click
-the Key field and press the key; while the field has focus it takes every key,
-a menu key such as `Ctrl+S` included, and on macOS `Cmd+Q`, `Cmd+H` and
-`Cmd+,` too. A key needs `Ctrl`, `Alt` or `Cmd`; off macOS it
-cannot hold both `Ctrl` and `Alt`, which Windows sends for AltGr; and no command
-or other macro may hold it. A macro's key works anywhere in the window. Help >
-Keyboard Shortcuts and Tools > Preferences, Shortcuts list it; Manage Macros changes
-it.
+**Macros > Manage Macros...** lists the saved macros. Select one to fill its
+**Name** and **Key**:
+
+- **Rename** gives it the name typed.
+- **Set Key** gives it the key shown; **Clear**, then **Set Key**, removes it.
+- **Run** closes the dialog and plays the macro.
+- **Delete** asks, then deletes the macro's file.
+
+A file QCaret cannot read shows the reason under **Problem** and is left out of
+the Macros menu.
 
 ![Manage Macros with a readable macro selected and an unreadable file](images/guide/manage-macros.png)
 
-Manage Macros reads the `macros` folder again each time it opens. Select a
-macro to fill its Name and Key: Rename gives it the name typed, Set Key gives
-it the key shown (Clear, then Set Key, removes it), Run closes the dialog and
-plays it, and Delete asks, then deletes its file. A file QCaret cannot read
-shows why under Problem and is left out of the Macros menu.
+### What a macro records
+
+A macro records commands, typed text, finds and replaces, and the answers you
+gave **Go to Line**, **Tab Width > Other**, **Insert Date and Time** and
+**Insert Number Sequence**. It records commands, not keys, so a command chosen
+from a menu, a key or the Command Palette replays the same.
+
+These run but are not recorded, and the status bar names each one:
+
+- Mouse clicks, drags, drops and middle-click paste in the text.
+- Switching tabs or windows, **Go Back**, **Go Forward**, Quick Open,
+  **Go to Symbol** and **Switch Document**.
+- File commands, printing, **Export as HTML**, Compare, HyperSearch and its
+  results, checksums, **Read-Only**, encodings, Preferences and the Macros
+  menu's commands.
+
+View and Help commands, such as zoom, theme, word wrap and split, are not
+recorded and show no notice. **Paste** pastes the clipboard as it is when the
+macro runs, and **Insert Date and Time** inserts the time of the run. The result
+also depends on the settings that shape typing: auto-close, the language's
+indent rules, tab width, **Indent with Spaces**, folds and the word wrap width.
 
 ### Macro files
 
 Each saved macro is a UTF-8 text file, `<name>.qcmacro`, in the `macros` folder
-of the [settings directory](#settings-directory). The file name is the macro's
-name. You can write or change one in any editor; Manage Macros reads the folder
-again. Setting a key in Manage Macros writes the file again and drops its
-comment lines.
+of the [settings folder](#settings-folder). You can write or change one in any
+editor; **Manage Macros...** reads the folder again each time it opens. Setting
+a key in **Manage Macros...** rewrites the file and drops its comment lines.
 
 ```text
 qcaret-macro 1
@@ -795,14 +1609,14 @@ command CARET_DOWN
 
 The first line is `qcaret-macro 1`, then one step per line. Lines starting with
 `#` and blank lines are skipped. Text is in double quotes with JSON escapes such
-as `\"`, `\\`, `\n`, `\t` and `é`. A line QCaret cannot read makes the
-whole file unreadable, and Manage Macros shows the line's number. A file holds
-at most 1 MiB.
+as `\"`, `\\`, `\n` and `\t`. A file holds at most 1 MiB. A line QCaret cannot
+read makes the whole file unreadable, and **Manage Macros...** shows the line's
+number.
 
 | Line | Step |
 |---|---|
 | `key Mod+Shift+1` | The macro's key, once; `Mod` is `Ctrl`, or `Cmd` on macOS |
-| `command CARET_DOWN` | A command, by the name `shortcut.` lines in `qcaret.conf` use |
+| `command CARET_DOWN` | A command, by its name in the `shortcut.` lines of `qcaret.conf` |
 | `type "text"` | Typed text; auto-close and indent act as when typed |
 | `insert "text"` | Text an input method committed |
 | `complete "word"` | A word chosen from the completion list |
@@ -813,45 +1627,6 @@ at most 1 MiB.
 | `date-time "yyyy-MM-dd"` | Insert Date and Time with a format |
 | `number-sequence start=1 step=1 pad=3 base=decimal` | Insert Number Sequence; `pad` is the zero-padded width, `base` is `decimal`, `hexUpper` or `hexLower` |
 
-## Bookmarks
-
-| Keys | Action |
-|---|---|
-| `Ctrl+F2` | Toggle a bookmark on each caret's line |
-| `F2`, `Shift+F2` | Next and previous bookmark, wrapping |
-| `Ctrl+Shift+F2` | Edit the line's comment, bookmarking the line |
-
-A bookmark shows as a bar in the gutter and a commented one as a flag, with the
-comment as its tooltip. Bookmarks follow their lines through edits. Search >
-Bookmarks > Bookmarks List shows the document's bookmarks with Go To, Edit
-Comment and Remove. Right-click a row for those, Copy Line, which copies the
-whole line, and Clear All. Search > Bookmarks > Clear Bookmarks removes every
-bookmark of the document. A document holds up to 1,000 comments of 1,000
-chars.
-
-## Folding
-
-![Collapsed regions with their gutter marks](images/guide/folds.png)
-
-A box in the gutter marks each line that starts a fold region; a click toggles
-it. A collapsed region's first line ends in a box with an ellipsis. Regions come
-from the grammar's brackets, block keywords or section headers, such as
-Markdown headings, TOML tables, INI sections, Dockerfile stages and diff files
-and hunks, and from indentation otherwise. Multi-line comments and strings fold
-in every language, as do Markdown code fences and region markers: `#region` in
-C# and VB.NET, `#pragma region` in C and C++, `// #region` in JavaScript,
-TypeScript, Java and Kotlin, each closed by its `endregion` line.
-
-| Keys | Action |
-|---|---|
-| `Ctrl+Shift+[`, `Ctrl+Shift+]` | Fold, unfold |
-| `Alt+[`, `Alt+]` (`Cmd+Option+[`, `Cmd+Option+]` on macOS) | Fold all, unfold all |
-| View > Folding > Toggle Fold | Either, at the caret |
-
-An edit inside a collapsed region expands it. A command that puts the caret in
-hidden lines, such as find or Go to Line, expands the regions hiding it. Each
-split view folds on its own.
-
 ## Syntax highlighting
 
 QCaret highlights 35 languages and 12 file formats:
@@ -861,562 +1636,504 @@ QCaret highlights 35 languages and 12 file formats:
 | Languages | Plain Text, Java, XML, HTML (with embedded JavaScript and CSS), JSON, YAML, SQL, Python, JavaScript, TypeScript, C, C++, Shell Script, PowerShell, Windows Batch, Properties, INI, CSS, Markdown, Go, Rust, C#, Kotlin, Ruby, PHP, Perl, Lua, Groovy, Scala, Swift, Dart, R, Haskell, Objective-C, VB.NET |
 | File formats | Dockerfile, Makefile, CMake, TOML, diff and patch, CSV and TSV (one color per column), log files (levels, timestamps, stack traces), HCL and Terraform, Protocol Buffers, GraphQL, nginx configuration |
 
-The grammar follows the file name, its extension or its first line (a shebang,
-`<?xml`, `<!DOCTYPE html>`). View > Syntax, or a click on the status bar's
-language, chooses another one for the document, from the last five chosen or a
-category submenu. A line over 10,000 chars shows without colors; Preferences
-changes that limit. Edit > Toggle Line Comment and Toggle Block Comment use the
-grammar's comment delimiters.
+### Choose a language
 
-User grammars are XML files in `grammars/` in the settings directory, read at
-startup. One with a built-in grammar's id replaces it, and its `category`
-attribute picks its Syntax submenu (User without one). View > Syntax > Reload
-Grammars reads them again, and an invalid file is skipped with a notice. The
-format is in `qcaret-core/docs/grammars.md` in the QCaret source repository.
+QCaret picks the language from the file name, its extension or its first line
+(a shebang, `<?xml`, `<!DOCTYPE html>`). To choose another one for the
+document, select **View > Syntax** or click the language in the status bar, then
+choose from the last five chosen or a category submenu.
 
-## Markdown preview
+A line over 10,000 characters shows without colors. **Longest line with syntax
+colors** on the **Editor** tab of **Tools > Preferences...** changes that limit.
 
-A tab whose language is Markdown, detected from a `.md` or `.markdown` name or
-chosen in View > Syntax, shows its document in one of three modes:
+### Add a user grammar
 
-| Mode | Shows |
-|---|---|
-| Source | The editor alone |
-| Split | The editor with the preview on its right, scrolling together while Sync Scrolling is on; with a split editor, right of both views |
-| Preview | The preview alone |
+1. Write the grammar as an XML file. The format is in
+   `qcaret-core/docs/grammars.md` in the QCaret source repository.
+2. Put the file in the `grammars` folder of the
+   [settings folder](#settings-folder).
+3. Select **View > Syntax > Reload Grammars**, or restart QCaret.
 
-![A Markdown file in Split, the Basic renderer wrapping a table to the preview's width, and the Markdown buttons at the end of the toolbar](images/guide/markdown-basic.png)
+A grammar with a built-in grammar's id replaces it, and its `category`
+attribute picks its Syntax submenu (**User** without one). An invalid file is
+skipped with a notice.
 
-The `Source | Split | Preview` buttons at the end of the toolbar and View >
-Markdown View switch the selected tab. After them, the Markdown actions button
-opens a menu of Basic and Browser, Sync Scrolling, Outline, Export as HTML and
-Print Rendered Markdown, each doing what its menu item does and showing the
-same state. `Ctrl+Shift+M` (`Cmd+Shift+M` on macOS)
-steps the tab from Source to Split to Preview and back to Source, from the editor or
-the preview; View > Markdown View > Cycle Markdown View does the same. A file opens in the
-mode chosen in Tools > Preferences, Appearance, Markdown files open in (Split
-by default). Once you pick a mode for a file, it opens in that mode from then
-on, whatever the setting; a session restores each tab's mode. Find, Replace and
-HyperSearch act on the source; in Split the preview follows the editor to a
-match. In Preview, each match Find, Replace or a HyperSearch result selects
-scrolls the preview to the match's paragraph, heading or other block, and the
-Basic renderer also selects the match's rendered text when that text appears
-once in the block; a match in markup that does not render, such as a link
-address, only scrolls. The find bar keeps the focus, and closing it returns to
-the preview. Preview text can
-be selected and copied.
-
-![The Markdown actions menu open below its toolbar button](images/guide/markdown-actions.png)
-
-The preview renders again 0.3 seconds after you stop typing. A document over
-1 MiB of chars renders only when you click Render above the preview. A click on
-a link scrolls to a heading or footnote, opens a local file in QCaret (a path
-relative to the document or a `file:` address, in either renderer; with a
-`#heading`, at that heading), or opens an `http`, `https`, `mailto` or `ftp`
-address in the system browser after asking: the dialog shows the full address,
-and Cancel, the default for Enter and Esc, opens nothing. A link with another
-scheme does nothing, and nothing loads without a click.
-
-### Opening at a heading
-
-`guide.md#setup` opens `guide.md` with the caret at the start of the heading
-`setup` names and that line at the top of the editor; in Split or Preview the
-preview scrolls to it. Preview links, the command line, Open Path at Caret and
-Quick Open take this form, and a file already open has its tab selected and its
-caret moved. The heading is named as a link inside the document names it, by
-GitLab's rules: lower case, a space as `-`, other punctuation dropped, and `-1`,
-`-2` added to repeated headings. An escape such as `%20` is decoded once. An id
-no heading has opens the file at its first line, or leaves a file already open
-where it was, and a file that is not Markdown ignores the `#heading`; each shows
-`No heading #<id> in <file>` in the status bar. A file whose name holds the `#`, such as `notes.md#1`, opens as named.
-
-The preview has its own zoom, kept apart from the editor's: `Ctrl+=`, `Ctrl+-`
-and `Ctrl+0` (`Cmd` on macOS), the toolbar's Zoom buttons and View > Zoom In,
-Zoom Out and Reset Zoom act on the preview when it, not the editor, had the
-focus last, and `Ctrl`+wheel over the preview zooms it
-whatever has the focus. Each step is 10 percent, from 50 to 300 percent; every
-window's previews follow, and `qcaret.conf` keeps the size as
-`markdown.previewZoom`. Images keep their size, and Print Rendered Markdown and
-Export as HTML do not zoom.
-
-The Basic renderer draws headings, emphasis, lists and task lists, quotes,
-alerts, footnotes, tables, code blocks in a bordered box with QCaret's grammar
-colors, and local PNG, JPEG, GIF, BMP and TIFF images in the current theme. A table narrows its
-columns to the preview's width, and a long cell wraps inside its column. In a
-narrow preview the cell padding narrows before a cell wraps or a word breaks,
-a word breaks only when it is wider than its column's share of the preview,
-and the table stays inside the preview. A preview too narrow for one character
-per column shows "Table too wide for this pane" in place of the table until it
-is widened, for example by switching to Preview mode. A wrapped code line continues under
-its own indent. The cell and code box padding follow the preview's zoom. An SVG
-or an image that does not decode shows as a box with its name; a remote image
-shows its alt text and address. View > Markdown View, or the Appearance tab of Preferences,
-chooses the renderer for every window; the status bar names it, a click on
-that name offers Basic and Browser, and `qcaret.conf` keeps the choice as
-`markdown.previewRenderer` (`basic` or `browser`).
-
-View > Markdown View > Sync Scrolling, on by default, makes the editor and the
-preview in Split scroll together in every window; the Appearance tab of
-Preferences has the same check box, and `qcaret.conf` keeps it as
-`markdown.syncScroll` (`true` or `false`). With it off, neither side moves the
-other; the Outline dock, a find match and a link to a heading still scroll the
-preview.
-
-In the Basic preview, Ctrl+A (Cmd+A on macOS) selects all its text and Ctrl+C
-(Cmd+C) copies the selection; its context menu has Copy and Select All. In
-Split, Ctrl+A selects only the side that has the focus.
-
-![The same file in Split with the Browser renderer](images/guide/markdown-browser.png)
-
-The Browser renderer shows the preview as a web page in the system's browser
-control, with a stylesheet resembling GitLab's in the current theme, and shows
-HTML in the document as written. JavaScript is off and nothing outside the
-page loads: local images are embedded in the page, and a remote image shows as
-a link. In Split the preview follows the editor; scrolling the preview does not
-move the editor. On Windows and macOS the preview does not scroll to follow the
-editor, the Outline dock or a find match. View > Markdown View >
-Browser is disabled under GTK 4, where WebKitGTK does not start, and for the
-rest of the run after the browser control fails to start or a page does not
-load in time (60 seconds for the browser control to start, then 15 seconds);
-its tool tip, or its
-label under GTK 4, gives the reason. Browser in the Markdown actions menu and in
-the status bar's renderer menu is disabled with the same reason. A saved Browser choice then shows Basic
-with the notice "Browser preview unavailable; showing Basic".
-
-File > Export as HTML writes the selected Markdown tab, unsaved edits
-included, as one HTML file in the Light theme that opens without QCaret or a
-network: local PNG, JPEG, GIF, BMP, WebP, SVG and TIFF images are embedded,
-remote images are links, and links stay as written. An image over 16 MiB, or
-one that would take the document's embedded images past 64 MiB, shows as its
-alt text. Choosing the document's own file as the target writes nothing and
-says so.
-
-View > Markdown View > Outline, also in the Markdown actions menu, shows the Outline dock right of the editor: the
-selected Markdown tab's headings as a tree, in any mode, updated 0.3 seconds
-after you stop typing. Clicking a heading moves the caret to it and puts it at
-the top of the editor and the preview; Enter or a double click also returns the
-focus to the editor, or to the preview in Preview. The arrow keys and typing a heading's first letters move
-the selection without moving the caret, and the selection follows the caret.
-The dock lists nothing for a document over 1 MiB of chars. On a tab that is not
-Markdown the dock folds away and returns at the next Markdown tab. A screen reader reads
-the tree as Outline, except on Linux with `--gtk4`.
-
-File > Print Rendered Markdown, enabled on a Markdown tab, prints the document
-in the Basic renderer's fonts, colors and table layout, in any mode, with code
-blocks on a plain shade and no extra space between blocks. It opens the same dialog as File >
-Print (on Linux with GTK 4, the PDF file name) and prints the whole document; a
-page range applies, a selection does not. Each page has the file name and Page
-N of M at the top, and the colors are the light theme's on white. A table row,
-a code line or an image never splits across pages, a heading does not end a
-page, and a table continued on a new page repeats its header row. A table wider
-than the page has its columns narrowed to fit, each cell wrapping inside its
-column; a column keeps its longest word, so a table of long words can stay
-wider than the page. It has no
-default key; progress, Cancel and the one-job limit are as for File > Print.
-
-## Hex view
-
-A hex view shows bytes: each row starts with its offset in hex, then the bytes
-as two hex digits each, then the same bytes as text, where a byte outside
-printable ASCII shows as a dimmed `.`. It does not edit bytes.
-
-A tab shows its document's bytes in one of three modes, from View > Hex View:
-
-| Mode | Shows |
-|---|---|
-| Text | The editor alone |
-| Split | The editor with the hex pane on its right; with a split editor, right of both views |
-| Hex | The hex pane alone |
-
-`Ctrl+Shift+X` (`Cmd+Shift+X` on macOS), or View > Hex View > Cycle Hex View,
-steps the tab from Text to Split to Hex and back. The pane shows the bytes Save
-would write: the text encoded in the document's encoding, a BOM first, unsaved
-edits included. After an edit the rows dim until the bytes are encoded again,
-0.3 seconds after you stop typing. A char the encoding cannot hold shows its
-replacement bytes in red, since Save refuses it. A tab shows the hex pane or the
-Markdown preview, not both: Split or Hex switches a Markdown tab to Source, and
-Split or Preview returns the tab to Text. Once you pick a mode for a file, it
-opens in that mode from then on, and a session restores each tab's mode.
-
-![A file in Split with the hex pane right of the editor and a selection in both](images/guide/hex-pane.png)
-
-In Split and Hex the caret and selection follow the editor's: selecting chars
-selects their bytes, and a click or selection in the pane moves the editor to
-the chars those bytes belong to. Only the main caret takes part.
-
-The Hex Viewer is a window that shows a file's bytes as they are on disk,
-reading only the part on screen, so a file of any size opens at once. File >
-Open Bytes in Hex Viewer and the Workspace Browser's Open in Hex Viewer open
-one per file. When the file changes on disk, a bar with Reload shows. A session
-does not reopen Hex Viewer windows. On macOS, while a Hex Viewer is the front
-window, the menu bar's Copy, Select All, Find, Replace, Find Next, Find
-Previous, Go to Line and Close act on it, and its other items act on the main
-window.
-
-![A Hex Viewer window over a binary file](images/guide/hex-viewer.png)
-
-In a hex pane or a Hex Viewer:
-
-- The arrow keys, Page Up, Page Down, Home and End move the caret, and with
-  `Shift` select; `Ctrl+Home` and `Ctrl+End` (`Cmd+Up` and `Cmd+Down` on macOS)
-  go to the first and last byte. Click a byte to put the caret on it, and drag
-  or `Shift`+click to select. Tab moves the caret between the hex and the text
-  column.
-- When the pane is narrower than a row, a scroll bar under the rows reaches the
-  other columns, and a caret move scrolls the caret's byte into view.
-- Copy (`Ctrl+C`) copies the selection from the caret's column: hex pairs such
-  as `4D 5A 90 00`, or text. The right-click menu also has Copy as Hex, Copy as
-  Text and Copy Offset, which copies the selection's first offset, or the
-  caret's without a selection. A hex pane's text is the document's chars; a Hex
-  Viewer's is one ISO-8859-1 char per byte. A selection over 16 MiB is not
-  copied.
-- Go to Line (`Ctrl+G`, `Cmd+L` on macOS) opens Go to Offset, which takes a
-  decimal offset, `0x` and hex digits, or `+n` or `-n` bytes from the caret.
-- Find (`Ctrl+F`) opens a find bar below the rows. With Hex bytes checked, the
-  pattern is hex pairs, with `??` for any byte, such as `4D 5A ?? 00`;
-  otherwise it is text, encoded as the view's bytes are. Enter and Next find
-  forward from the selection, `Shift+Enter` and Previous backward, F3 and
-  `Shift+F3` again, continuing from the other end. `Esc` stops a long search
-  and closes the bar. In a Hex Viewer, F3, `Shift+F3`, Go to Line and Close
-  also work with the cursor in the find field.
-- The status line shows the caret's offset and the size, each in hex and in
-  decimal, and the selection's length.
-- In a narrow view the find bar's controls, its message and the status line
-  wrap onto further rows.
-
-Tools > Preferences, Appearance, Bytes per row in hex views sets 8, 16 or 32
-bytes per row for every hex view (16 by default).
-
-## External changes
+## Files changed by another program
 
 QCaret checks each open file every 5 seconds and when a window activates. On
-Windows and Linux a change to the file's folder also starts a check at once; on
-macOS a change shows at the next check.
+Windows and Linux, a change in the file's folder also starts a check at once.
 
 | The file on disk | Without unsaved changes | With unsaved changes |
 |---|---|---|
-| Changed | Reloads | Asks: Keep Mine, Reload or Compare |
-| Deleted | Stays open, unsaved, marked missing | Same |
+| Changed | Reloads | Asks: **Keep Mine**, **Reload** or **Compare** |
+| Deleted | Stays open, unsaved, marked missing | The same |
 | Back with the same bytes | The mark clears | The mark clears |
 
-QCaret waits until the file stops changing, for up to half a second, so one
-write by another program asks once. A reload is one undo step and keeps each
-view's caret line and column. It reads the file as an open does, so a file
-another program converted shows its new encoding; a charset chosen with Reopen
-with Encoding stays. Text typed during a reload stays, and QCaret asks. When the
-change does not fit in memory or the file cannot be read as text, the tab keeps
-its text and a notice shows once per change. Keep Mine makes the next save ask.
-A save that finds the file changed asks: Overwrite, Reload, Compare or Cancel.
-Preferences, Files sets the interval and can make a clean document ask too.
+- QCaret waits until the file stops changing, up to half a second, so one write
+  by another program asks once.
+- A reload is one undo step and keeps each view's caret line and column. It
+  reads the file as an open does, so a new encoding shows; an encoding chosen
+  with **Reopen with Encoding** stays.
+- When the change does not fit in memory or the file cannot be read as text,
+  the tab keeps its text and a notice shows once per change.
+- **Keep Mine** makes the next save ask. A save that finds the file changed
+  asks: **Overwrite**, **Reload**, **Compare** or **Cancel**.
 
-## Workspace
-
-![The workspace browser with a filter, the Size and Modified columns and a row's menu](images/guide/browser.png)
-
-File > Set Workspace Folder gives each window one folder, the scope of
-HyperSearch's Workspace folder and of Quick Open's file list. View > Workspace
-Browser shows its tree. Enter or a double click opens a file, and so does
-dragging it onto the editor, the tabs or anywhere on a QCaret window; a drag to
-another program copies the file. Hover over a row for its full path, size and
-modified date and time. The icons above the tree show their names when you
-hover over them. Tab reaches each icon and Space runs it. Refresh lists the folder
-again; switching to a QCaret window, or showing a hidden browser, also lists it
-again, so files other programs created or removed show. Both keep the selected row,
-the expanded folders and the scroll position; a selected file that went leaves
-the selection on the row in its place. Reveal Active File selects the current document's file, and Hide Browser
-hides the browser. A row's menu offers Open, Open in Default Application, Open
-in Hex Viewer, New File, New Folder, Rename, Delete, Copy Path, Search in Folder and Set as
-Workspace Folder; right-click empty space in the browser to act on the shown
-folder itself. Open in Default Application refuses a file the system would run
-and shows a notice: on Windows a program, script, shortcut, installer or other
-type Windows runs (`.exe`, `.bat`, `.ps1`, `.jar`, `.lnk`, `.url` and others)
-or an extension listed in `PATHEXT`; on macOS a `.command`, `.terminal`,
-`.tool`, `.jar`, `.webloc`, `.inetloc` or `.fileloc` file, or a file with the
-execute permission; on Linux a file with the execute permission. Open such a
-file in QCaret instead.
-
-Ctrl-click (Cmd-click on macOS) adds or removes a row, and Shift-click selects
-a range. With several rows selected, Open, Open in Default Application, Open
-in Hex Viewer and dragging take every selected file (on GTK 4 a drag takes only the row pressed),
-and Open in Default Application asks first for more than 10 files; Copy Path
-copies every path, one per line; Delete deletes every selected file and folder
-after one prompt. New File, New Folder, Set as Workspace Folder and Enter act
-on the row you clicked last. Search in Folder and Rename take one row.
-
-The browser can show any folder without changing the workspace folder, which
-stays the scope of Quick Open and HyperSearch. The path field shows the shown
-folder; hover over it to see whether that is the workspace folder. Type a path
-there and press Enter: a path relative to the shown folder, or `~` for your home
-folder. Parent Folder and Home Folder move up and home; Workspace Folder shows
-the workspace folder again. Favorites lists your favorite folders and adds or
-removes the shown one. The filter field takes patterns such as `*.java;*.md`
-and applies to files, not folders; it ignores case on Windows and macOS. Hidden
-lists hidden entries. The Modified column shows the date; the row's tool tip
-adds the time. Sizes, dates and times follow the system's language. Click a
-column header to sort by name, size or modified time, and again to reverse. Each window keeps its shown folder, filter and Hidden
-setting in the session. A change made in one window's browser shows in every
-window's.
-
-| Command | Effect |
-|---|---|
-| Search in Folder | Opens HyperSearch on the folder and its subdirectories, or on a file's folder; press Search to run it |
-| New File, New Folder | Asks a name and creates the entry in the folder; a new file opens in a tab |
-| Rename (F2) | Asks a new name in the same folder; open documents under it follow with their unsaved changes |
-| Delete (Delete key; on macOS delete or fn-Delete) | Asks first, naming what goes and how many files and folders a folder holds, then deletes permanently: there is no trash and no undo |
-
-A name must be a single file or folder name, and a name already in use is
-refused. On Windows a name ending in a dot or space is refused, since Windows
-would drop it. A link is renamed or deleted as the link; its target stays. Rename
-and Delete refuse with a notice while a file operation on or into the entry is
-running, or a change question about a file in it is open. Open
-documents under a deleted entry stay open, marked missing, and Save writes them
-again. A folder delete that fails partway stops and says what is left. Renaming
-the workspace folder or a folder above it moves the workspace folder in every
-window; deleting it leaves no workspace folder set. A notice says so.
-
-Hidden entries and the excluded directories (`.git`, `.svn`, `.hg`, `target`,
-`node_modules` and `build` by default) stay out of the browser, Quick Open and
-folder searches; the browser lists hidden entries with Hidden checked.
-Preferences, Search and Workspace changes the list.
-
-Preferences, Search and Workspace, Default workspace folder sets the workspace
-folder of a new window and of the window of a start that restores no session:
-Choose picks it, Clear removes it. A restored window keeps its own. A default
-folder that no longer exists leaves the workspace folder unset.
-
-A folder lists its first 50,000 entries. A folder the browser cannot list
-shows one row saying why, such as
-`Access denied: My Documents`. On Windows, `My Documents`, `Application Data`
-and the other compatibility links in your profile deny listing; Windows marks
-them hidden and system, so they show only with Hidden checked.
-
-## Quick Open
-
-![Quick Open with a typed query](images/guide/quick-open.png)
-
-File > Quick Open (`Ctrl+P`) matches a typed name against the open documents, in
-bold, then the workspace files, up to 200,000 indexed, then Recent Files. The
-query's letters match in order and need not be adjacent. A query ending in
-`:line` or `:line:column` opens there, and `guide#setup` opens `guide.md` at
-that heading (see [Opening at a heading](#opening-at-a-heading)). With nothing typed it lists the open
-documents and Recent Files. Window > Switch Document (`Ctrl+Shift+O`) is the same
-list over the open documents.
-
-Search > Go to Symbol (`Ctrl+R`, `Cmd+R` on macOS) lists the functions, classes,
-headings and other definitions of the document, found by its language; typing
-narrows the list, and Enter moves the caret to the one selected. In Quick Open,
-`@` followed by a name does the same, and `Shop@total` opens `Shop.java` at
-`total`. Definitions inside comments and strings are left out. The list of a
-document unchanged since it was last shown opens at once; after an edit, the
-document is read again from the edited lines.
-
-## Compare
-
-View > Compare > Compare Documents compares the selected document with another
-open one; Compare with File on Disk compares it with its file, and so does the
-Compare button of a change prompt. `--diff <a> <b>` compares two files from the
-command line.
-
-![The comparison window](images/guide/compare.png)
-
-The comparison is a read-only window with the two sides scrolling together. `F7`
-and `Shift+F7` step through the differences, and `Esc` closes it. A side over
-100,000 lines or 16 Mi chars gets a notice instead. Past 1,000 inserted and
-removed lines, the rest of a comparison shows as removed, then added. A line
-over 10,000 chars shows cut, with a notice.
-
-## Checksums
-
-The Tools menu has a submenu for each of MD5, SHA-1, SHA-256 and SHA-512. MD5
-and SHA-1 detect accidental changes only; use SHA-256 or SHA-512 where someone
-could alter a file on purpose. An algorithm your Java runtime does not offer
-shows disabled, with the reason in its tool tip.
-
-- Generate shows the hash of the text you type, encoded in UTF-8, with Copy.
-- Generate from Files hashes the files you choose into a list in the
-  `sha256sum` format, `<hash>  <name>`, with a progress bar and Cancel. Files
-  from several folders are named by their path below the common folder, such
-  as `a/x.txt`. Copy and Save As take the list; saved in that common folder,
-  the list verifies with Verify Checksums. Save As writes the list as Save
-  writes a file and refuses, with a notice, a folder the workspace browser is
-  renaming. A list saved over a file open in a tab reaches that tab as a change
-  made by another program.
-- Generate from Selection into Clipboard copies the hash of the selected
-  text as the document saves it: in the document's encoding, without a byte
-  order mark, line breaks as the document holds them. Several selections join
-  with the document's line ending, as Copy joins them. The notice shows the
-  encoding, the line ending and the hash.
-
-Tools > Verify Checksums checks a `sha256sum`-style list: the selected
-document, when it has a file, or a list chosen with Choose List. A line may use
-`*` before the name. Names are relative to the list's folder; an absolute name
-on a local drive is checked where it points. Each file shows OK, FAILED,
-MISSING or unreadable with the reason (a file behind a folder you cannot open is
-unreadable, not MISSING), lines that are not checksum lines are listed,
-and the totals end the list. Lines may end in LF, CR LF or CR, and a chosen
-list may start with a UTF-8 byte order mark.
-
-Verify opens only regular files: a folder, pipe or device is unreadable and is
-not opened. On Windows, a device name (`CON`, `\\.\`, `\\?\`) is unreadable,
-and so is a network name (`\\server\share\...`) unless the list is on that
-share.
+The **Files** tab of **Tools > Preferences...** sets
+**Seconds between checks of open files**, and clearing
+**Reload a changed file without asking when the buffer has no unsaved changes**
+makes every change ask.
 
 ## Sessions and recovery
 
-A start restores the last session: every window at its position, with its tabs,
-carets, scroll, splits, folds, bookmarks, read-only state, view options,
-workspace and dock contents. A file that does not open is skipped and named in a
-status bar notice and in Help > Show Log. Search results return as requests, and Rerun fills them. A
-closed file keeps its caret, tab settings, encoding and grammar for when it
-opens again. Files named at the start (`qcaret file.txt`, a double-click in the
-file manager, Open With, on macOS a drop on the Dock icon) open after the
-restore in the first window, and the last one opened is selected; a file a
-restored tab already shows has that tab selected. A start with `--diff`, `-m` or
-`--no-session`, or while another instance owns the session, restores none.
+### Session restore
 
-With Preferences, Files, "Restore the session at start" off, a start opens one
-window, with an untitled document when it names no file, and saves that window
-as the session; Recent Files and file positions are kept, `--session` restores the
-windows of the previous run, and buffers that Quit without asking kept are
-offered in the recovery list.
+QCaret restores the last session at start: every window at its position, with
+its tabs, carets, scroll, splits, folds, bookmarks, read-only state, view
+options, workspace folder and docks. Search results return as requests; click
+**Rerun** to fill them. A file that does not open is skipped and named in a
+status bar notice and in **Help > Show Log**.
 
-The session holds at most 32 windows, 256 tabs over all windows and 20 Recent
-Files; each window keeps at most 32 retained searches, 1,000 expanded folders
-and 20 Recently Closed files. A save past a limit leaves the rest out, and the
-first such save in a run names what in the status bar. Bookmark comments past
-1,000 are left out and reported at the next start. The remembered state of
-closed files keeps the last 500.
+- A closed file keeps its caret, tab settings, encoding and language for when it
+  opens again.
+- Files named at the start, by the command line, a double-click in the file
+  manager, **Open With** or a drop on the Dock icon, open after the restore in
+  the first window.
+- A start with `--diff`, `-m` or `--no-session`, or while another QCaret owns
+  the session, restores none.
+- The session holds at most 32 windows and 256 tabs. Past a limit, the first
+  save in a run names what was left out.
 
-While a document has unsaved changes, QCaret writes it to `recovery/` in the
-settings directory every 30 seconds. After a crash the next start lists those
-buffers with the state of each original file:
+To start without the session, clear **Restore the session at start** on the
+**Files** tab of **Tools > Preferences...**. A start then opens one window,
+Recent Files and file positions are kept, and `qcaret --session` restores the
+previous run's windows.
 
-- Restore opens the buffer with its unsaved changes and leaves the original file
-  alone. When the original cannot be read, the next save asks first.
-- Discard deletes the recovery file.
-- Later keeps it for the next start.
+### Recover unsaved changes after a crash
 
-A recovery file that cannot be read is listed as such and kept, and the other
-buffers are listed as usual.
+While a document has unsaved changes, QCaret writes it to the `recovery` folder
+of the settings folder every 30 seconds. After a crash, the next start opens
+**Recover Unsaved Buffers**, which lists those buffers with the state of each
+original file:
 
-Recovery files left by a crash are kept for 30 days. Preferences, Files, Quit
-without asking is on by default with the per-user settings folder and off in
-portable mode and with `--settings`. With it on, Exit asks nothing and the
-next start restores unsaved and untitled buffers, and closing one of several
-windows moves its unsaved tabs to another window (see [Windows and the running
-instance](#windows-and-the-running-instance)). Exit during a restore waits for
-the restore to end; Cancel on the load row ends a slow one, and that tab leaves
-the next session. This holds only for the instance that owns the session. A
-start with `--diff`, `-m` or `--no-session`, or while another instance owns the
-session, asks about each unsaved document at Exit.
+- **Restore** opens the buffer with its unsaved changes and leaves the original
+  file alone. When the original cannot be read, the next save asks first.
+- **Discard** deletes the recovery file.
+- **Later** keeps it for the next start.
 
-When QCaret closes on an internal error, it asks nothing and keeps every
-unsaved buffer for the recovery list. It writes the error to
-`logs/crash-<time>-<pid>.log` in the settings directory, keeping the newest 10
-such files, and once its windows have closed a message box names the error and
-that file. The next start shows a status bar notice naming the file, once. The
-next start that would restore the
-session opens one window without the session's windows and tabs; files named on
-the command line still open, and the recovery list offers the unsaved buffers,
-those Quit without asking kept included. Settings, Recent Files and file
-positions are kept.
+A recovery file that cannot be read is listed as damaged and kept. Recovery
+files are kept for 30 days. The **Files** tab of **Tools > Preferences...** sets
+**Write recovery files every (seconds)** and
+**Keep recovery files for (days)**.
 
-## Windows and the running instance
+### Quit without asking
 
-Window > New Window opens another window. Settings, the theme, key bindings,
-grammars and Recent Files are shared; each window has its own tabs, find bar,
-workspace folder and search results. A document is open in one tab of one
-window at a time.
+**Quit without asking; restore unsaved and untitled buffers at the next start**,
+on the **Files** tab of **Tools > Preferences...**, is on by default with the
+per-user settings folder and off in a portable copy or with `--settings`.
 
-On macOS the Window menu starts with Minimize (`Cmd+M`) and Zoom, which
-switches the window between its size and filling the screen; while a tool
-window such as Preferences, Statistics or a comparison is in front, the menu
-bar keeps the main window's menus and shortcuts, which act on the window that
-opened it, and File > Close (`Cmd+W`), Minimize and Zoom act on the tool
-window. Minimizing a tool window, from the menu or its title bar, leaves the
-main window on screen. Elsewhere the title bar has Minimize and Zoom and the
-Window menu leaves them out; the command palette and Tools > Preferences,
-Shortcuts still list them, and they act on the window in front.
+With it on:
 
-View > Always on Top keeps a window above other windows, with its dialogs above
-it. Each window has its own setting, which the session restores; a new window
-starts without it. It has no default key. On Linux it needs GTK 3 on X11; under
-Wayland or GTK 4 the item is disabled, and the window manager's window menu
-(`Alt+Space` on most desktops) offers the same.
+- **File > Exit** asks nothing, and the next start restores unsaved and untitled
+  buffers.
+- Closing one of several windows moves its unsaved tabs to another window.
+- An exit during a session restore waits for the restore. **Cancel** on the load
+  progress row ends a slow one, and that tab leaves the next session.
 
-View > Full Screen (`F11`; `Ctrl+Cmd+F` on macOS) fills the screen with the
-window; the same command returns it. Each window has its own state, and none is
-saved. On Linux and Windows the menu bar stays; on macOS the window moves to its
-own space, the menu bar shows at the top edge, and the window's green button
-does the same. `Esc` does not leave full screen. A restart opens each window at
-its size before full screen.
+This applies only to the QCaret that owns the session. A start with `--diff`,
+`-m` or `--no-session`, or while another QCaret owns the session, asks about
+each unsaved document at exit.
 
-Dialogs and tool windows open centered over their window, inside the screen's
-work area clear of the taskbar or Dock, and shrunk to fit when the work area is
-smaller. HyperSearch, Preferences, Keyboard Shortcuts, the command palette,
-Quick Open, Show Log, text windows, the replace preview and report, comparisons
-and the Guide reopen at the size they last closed with.
+### After an internal error
 
-File > Exit (Quit in the application menu on macOS) asks about unsaved documents
-in every window before anything closes; Cancel leaves everything as it was, and
-a save that fails stops the quit. Closing a window asks about its own documents;
-closing the last one quits. With Quit without asking on, closing a window that
-is not the last asks nothing: its unsaved tabs, untitled ones included, move to
-the window used last, as a tab move does, and its saved tabs close. A tab whose
-save or other file operation is running stays and is asked about. While Exit
-runs, closing a window does nothing. A document edited while its save from a
-close prompt runs stays open and asks again.
+When QCaret closes on an internal error, it asks nothing and keeps every unsaved
+buffer for the recovery list. It writes the error to
+`logs/crash-<time>-<pid>.log` in the settings folder, keeping the newest 10
+such files, and a message box names the error and the file.
 
-File associations: on Linux run `bin/install-desktop-entry`; on Windows run
-the portable zip's `register-associations.cmd`; the macOS bundle declares its
-document types itself.
+The next start shows a status bar notice naming the file, and opens one window
+without the session's windows and tabs. Files named on the command line still
+open, and **Recover Unsaved Buffers** offers the unsaved buffers. Settings,
+Recent Files and file positions are kept. To report the error, see
+[Report an issue](#report-an-issue).
 
-### Moving tabs between windows
+## Customize QCaret
 
-A tab moves between windows with its live document, and nothing is read again:
-undo history, unsaved changes, carets, scroll, folds, bookmarks and its
-recovery file go with it.
+### Change preferences
 
-- Drag a tab onto another QCaret window: over its tab row, the tab lands where
-  it is dropped; anywhere else in that window, after the last tab.
-- Drag a tab outside every QCaret window: a new window opens with its top-left
-  corner at the drop point, moved onto the screen where it does not fit there.
-  Under Wayland or GTK 4 the window system places it.
-- The tab menu and Window > Move to New Window move a tab to a new window. A
-  window left without tabs stays open.
+1. Select **Tools > Preferences...** (`Ctrl+,`; macOS: **QCaret > Preferences...**,
+   `Cmd+,`).
+2. Select a tab. `Ctrl+PgDn` and `Ctrl+PgUp` from a field select the next and
+   previous tab.
+3. Change the settings and click **OK** or **Apply**.
 
-A tab does not move into a window that already shows the same file, or while a
-save, copy, reload, conversion, Reopen with Encoding or workspace browser
-rename runs or a change question is open; a notice says so. Search results stay
-in their window and still lead to the moved tab.
+![Preferences on the Editor tab](images/guide/preferences.png)
 
-### Launching QCaret again
+Every setting applies to the running windows without a restart.
+**Restore Defaults** fills every tab with the default values; nothing changes
+until **OK** or **Apply**.
 
-A launch without `-m` hands its files to the QCaret already running for the
-same settings directory and exits. The files open in the window used last,
-which comes to the front, or in a new window with `-n`. A file a window shows
-already is shown in that tab instead of a second one, with `+<line>` applied.
-On macOS, files opened from the Finder or dropped on the Dock icon arrive the
-same way, also when Finder's Open With starts another copy of QCaret, such as
-one installed at another path. Launches that arrive within 0.2 seconds of each
-other, such as Explorer's Edit in QCaret on several files or several files
-from the Finder, open together: their tabs follow arrival order and the last
-file's tab shows. A launch with `-n`, a `--window-*` option or `--diff` opens
-on its own. A launch's files open about 0.2 seconds after it arrives. `-m`
-runs an independent instance that saves no window placement or session. One
-instance at a time keeps the session: a
-launch that cannot hand its files over while another instance keeps it opens a
-window without the session and saves none.
+| Tab | Setting | Default | Effect |
+|---|---|---|---|
+| Editor | Word chars before completion opens | 0 (never) | Word completion opens after this many typed word characters, 0 to 20 |
+| Editor | Auto-close brackets and quotes | On | Typing an opening bracket or quote inserts its closer |
+| Editor | Longest line with syntax colors | 10,000 | A longer line shows without syntax colors, 1,000 to 1,000,000 |
+| Editor | Tab width for new documents | 4 | Columns per tab stop of a document without saved settings, 1 to 16 |
+| Editor | Indent new documents with spaces | Off | Such a document indents with spaces |
+| Editor | Right margin column | 80 | The right margin line and the widest line Wrap Paragraph makes, 1 to 1,000 |
+| Editor | Date and time format | `yyyy-MM-dd HH:mm` | The first format of Insert Date and Time |
+| Editor | Use .editorconfig files, Use vim and Emacs modelines | On | [Per-file settings](#per-file-settings) |
+| Editor | Format only strict JSON, without comments | Off | A JSON comment is an error |
+| Editor | Line ending for new documents | LF | LF, CRLF, or Platform (CRLF on Windows, else LF) |
+| Editor | Encoding for new documents | UTF-8 | Also for a missing file opened by name and an empty file |
+| Editor | Editor colors | Follow theme | [Choose editor colors](#choose-editor-colors) |
+| View | New windows start with: Word wrap, Whitespace marks, Line ending marks, Workspace browser | Off | What a window not restored from the session starts with |
+| View | New windows start with: Overview strip, Line numbers | On | As above |
+| View | Every window shows: Toolbar | On | As the View menu item |
+| View | Every window shows: Right margin, Indent guides, Modified line marks, Memory indicator | Off | As the View menu items |
+| Files | Seconds between checks of open files | 5 | 1 to 3,600 |
+| Files | Reload a changed file without asking when the buffer has no unsaved changes | On | [Files changed by another program](#files-changed-by-another-program) |
+| Files | Write recovery files every (seconds), Keep recovery files for (days) | 30, 30 | 5 to 600 seconds; 1 to 365 days |
+| Files | Quit without asking; restore unsaved and untitled buffers at the next start | On per user; Off in a portable copy or with `--settings` | [Quit without asking](#quit-without-asking) |
+| Files | Restore the session at start | On | [Session restore](#session-restore) |
+| Files | Close the window with its last tab | Off | Closing the last tab closes the window; in the last window, QCaret quits |
+| Files | After closing the shown tab, show the last used tab | Off | Closing the shown tab shows the tab used before it |
+| Search and Workspace | Longest line searched (chars) | 1,000,000 | HyperSearch and replace skip and count a longer line, 10,000 to 100,000,000 |
+| Search and Workspace | Days a replace run's backups are kept | 7 | 1 to 365 |
+| Search and Workspace | Excluded directories | `.git;.svn;.hg;target;node_modules;build` | The workspace browser, Quick Open and folder searches skip them |
+| Search and Workspace | Default workspace folder | None | The workspace folder of a window not restored from the session |
+| Appearance | Theme | Light | Light, Dark or System |
+| Appearance | Editor font size, Editor font | Platform default | 4 to 72 points; [Change the editor font](#change-the-editor-font) |
+| Appearance | Markdown preview | Basic | Basic or Browser |
+| Appearance | Sync Markdown scrolling in Split | On | A scroll of the editor or the preview scrolls the other |
+| Appearance | Markdown files open in | Split | Source, Split or Preview, for a Markdown file without a remembered mode |
+| Appearance | Bytes per row in hex views | 16 | 8, 16 or 32 |
+| Shortcuts | The command list | Built-in keys | [Change key bindings](#change-key-bindings) |
 
-When the running QCaret's `instance.endpoint` file is not owned by the user or
-is open to other accounts, the launch opens its own window and QCaret's log
-names the reason. Another account that can write to the settings directory, as
-with a portable installation in a shared folder, can delete that file and so
-make the next launch open its own window.
+**Clear History** removes the saved search texts, replacements, folders and
+masks, and the searches kept in the session. When another QCaret window owns the
+session, its saved searches stay and a notice says so: close that window, then
+click **Clear History** again.
+
+When `qcaret.conf` cannot be read, Preferences keeps the running settings and a
+notice says so. The next save first copies the file to `qcaret.conf.invalid`.
+
+### Change key bindings
+
+1. Select **Tools > Preferences...**, then the **Shortcuts** tab.
+2. Select a command. The filter narrows the list.
+3. Click the key field and press the key. While the field has the focus it
+   takes every key, including a menu key such as `Ctrl+S`.
+4. Click **Add**. **Clear**, **Remove**, **Default Keys** and
+   **Restore All Defaults** change or reset the keys.
+5. Click **OK** or **Apply**.
+
+**Add** refuses a key that types text, or that another command or a saved macro
+holds, and names the holder. A command holds at most eight keys. A changed
+command reads `(changed)`. A saved macro's key is set in
+**Macros > Manage Macros...**.
+
+### Change the theme
+
+Select **View > Theme**, then **Light**, **Dark** or **System**. Every window
+changes at once. Under Dark, dialogs are dark too.
+
+| System | Theme |
+|---|---|
+| Windows | System follows a change of the Windows setting. The title bar, menu bar, controls and dialogs turn dark. Each window is rebuilt for the new theme, keeping its tabs, unsaved text and running searches; Statistics, Checksums, Generate and Tip of the Day windows close |
+| Linux | Native controls turn dark only when the GTK theme has a dark variant; QCaret's own views change either way. System takes the desktop setting at start, and a change applies at the next start |
+| macOS | Windows, dialogs and controls change at once, and System follows a change of the macOS setting. Menus follow the macOS setting |
+
+A window with an open dialog or menu finishes the change once it closes.
+
+### Change the editor font
+
+On the **Appearance** tab of **Tools > Preferences...**, choose
+**Editor font (monospace)** and **Editor font size**. The list shows the
+installed monospace families, filled in a moment after the dialog opens.
+
+- Only TrueType and OpenType fonts in the system and user font folders are
+  listed. Proportional fonts are not offered.
+- The font applies to every editor, comparison windows, the replace preview and
+  the log and license windows.
+- If the chosen family is uninstalled, QCaret logs a warning and uses the
+  platform's font until the family returns.
+
+**View > Zoom In** (`Ctrl+=`, macOS: `Cmd+=`), **Zoom Out** (`Ctrl+-`, macOS:
+`Cmd+-`) and `Ctrl`+wheel (macOS: `Cmd`+wheel) change the editor's size.
+**Reset Zoom** (`Ctrl+0`, macOS: `Cmd+0`) returns to the Preferences size, and
+a new size or font in Preferences ends the zoom.
+
+### Choose editor colors
+
+![The Editor colors list](images/guide/editor-colors.png)
+
+**Editor colors** on the **Editor** tab of **Tools > Preferences...** colors the
+editors, the tab row, comparison windows and the replace preview. Menus, docks,
+dialogs and title bars follow **View > Theme**. A choice applies at once.
+
+| Choice | Colors |
+|---|---|
+| Follow theme (default) | Light or Dark, following **View > Theme** |
+| Light, Dark | Navy text on white; light text on navy |
+| Sandstone, Nightwater | Muted accents on warm cream; the same accents on deep teal |
+| Garden Light, Garden Dark | Clear accents on light gray; bright accents on charcoal |
+| Legal Pad | Black on light yellow |
+| Paper | Black on white |
+| Midnight | White on black |
+| Phosphor | Green on black |
+| Graphite | Gray on black |
+| Your theme files | See [Create a theme file](#create-a-theme-file) |
+
+Every scheme keeps syntax colors at a contrast ratio of at least 4.5 to 1 on the
+background, the current line and the find and bracket highlights, and line
+numbers at the same ratio on the gutter. On Windows under Dark, the toolbar,
+find bar, status bar and docks stay the gray of the title bar under every
+scheme.
+
+### Create a theme file
+
+A theme file changes colors of Light or Dark.
+
+1. Create a file named `<name>.theme` in the `themes` folder of the
+   [settings folder](#settings-folder). A name holds letters, digits, `.`, `_`
+   and `-`, and the file is at most 64 KiB. A file named like a scheme, such as
+   `paper.theme`, is not listed.
+2. Add one line per color, `light.<color> = #RRGGBB` or
+   `dark.<color> = #RRGGBB`:
+
+   ```text
+   # Harbor. A line starting with # is a comment.
+   light.background = #FDFBF5
+   light.currentLine = #F3EFE3
+   light.token.keyword = #7A3E9D
+   light.token.comment = #6B7B5E
+   dark.background = #10202E
+   dark.gutter = #0C1924
+   dark.token.string = #E6C07B
+   ```
+
+3. Select the file under **Editor colors**. After later edits to the file,
+   click **Apply**.
+
+The `light.` lines apply while the theme is light and the `dark.` lines while it
+is dark. A color left out keeps its built-in value. A value that is not
+`#RRGGBB` logs one warning and keeps the built-in value; an unknown key is
+ignored. A theme file sets colors only: bold, italic and underline stay as built
+in.
+
+| Color | Paints |
+|---|---|
+| `text`, `background` | Plain text and the view behind it |
+| `selection`, `selectionText` | Selected text's background and text |
+| `currentLine` | The caret line's background |
+| `lineNumbers`, `gutter` | Line numbers and the gutter; `gutter` also colors the tab row |
+| `caret`, `whitespace` | Carets and whitespace marks |
+| `findMatch`, `occurrence`, `bracket` | Backgrounds of a find match, the word at the caret, a matching bracket |
+| `tabText` | The hidden-tab count beside the tab list button |
+| `overviewFind`, `overviewSearch` | Overview strip marks of a find match and a HyperSearch match |
+| `bookmarkComment` | The gutter mark of a bookmark with a comment |
+| `diffRemoved`, `diffAdded`, `diffChanged` | Comparison window line backgrounds |
+| `rightMargin` | The right margin line |
+| `indentGuide` | Indent guides |
+| `lineAdded`, `lineChanged`, `lineRemoved` | Modified-line marks of an added line, a changed line and removed lines |
+| `token.<role>` | Syntax colors; the role is `comment`, `string`, `escape`, `keyword`, `keyword2`, `type`, `number`, `constant`, `operator`, `delimiter`, `function`, `preprocessor`, `tag`, `attribute`, `heading`, `emphasis`, `link` or `invalid` |
+
+## Settings folder
+
+### Find the settings folder
+
+Select **Help > Open Settings Folder** to open it in the file manager.
+**Help > About QCaret** also names it. QCaret uses the first of these that
+applies:
+
+| Mode | When | Settings folder |
+|---|---|---|
+| Explicit | QCaret started with `--settings <dir>` | `<dir>` |
+| Portable | `portable.txt` or `qcaret.conf` is in the QCaret folder, the parent of `lib` | The QCaret folder |
+| Portable (Linux) | `portable.txt` or `qcaret.conf` is in `bin`, beside the `qcaret` script, and in neither place in the QCaret folder | `bin` |
+| Per user | Otherwise | Windows: `%APPDATA%\QCaret`. Linux: `$XDG_CONFIG_HOME/qcaret`, by default `~/.config/qcaret`. macOS: `~/Library/Application Support/QCaret` |
+
+Either file selects portable mode whatever it holds, so an empty `qcaret.conf`
+does too. On macOS the app bundle is signed and cannot hold settings; use
+`--settings` for a portable setup.
+
+### Files in the settings folder
+
+| File or folder | Contents |
+|---|---|
+| `qcaret.conf` | Settings, written the first time a setting is saved |
+| `qcaret_session.conf` | The session: windows, tabs, docks and Recent Files |
+| `recovery` | Recovery files of unsaved buffers ([Recover unsaved changes after a crash](#recover-unsaved-changes-after-a-crash)) |
+| `snapshot` | Unsaved buffers kept at exit when Quit without asking is on |
+| `logs` | Debug log files and crash files ([Logs and troubleshooting](#logs-and-troubleshooting)) |
+| `macros` | [Macro files](#macro-files) |
+| `themes` | Theme files ([Create a theme file](#create-a-theme-file)) |
+| `grammars` | User grammars ([Add a user grammar](#add-a-user-grammar)) |
+| `replace-backups` | Original files a replace across files rewrote ([Undo a replace across files](#undo-a-replace-across-files)) |
+| `cache` | Files QCaret recreates, such as the copy of this guide for the web browser |
+
+To back up your settings, copy `qcaret.conf`, `macros`, `themes` and
+`grammars`. QCaret also keeps lock files in the folder; do not delete them while
+QCaret runs.
+
+In a portable copy on Linux, the system's graphics and toolkit files that
+QCaret writes also go into the settings folder.
+
+### Move a portable installation
+
+Close QCaret, then move or copy the QCaret folder. A portable copy saves paths
+inside its folder relative to it, so open tabs, Recent Files, workspace and
+browser folders, favorites and HyperSearch folders follow the move. A path
+outside the folder is saved in full. Recovery files and replace backups keep
+full paths, so after a move a recovered buffer names its file's old location.
+
+## Command line
+
+### Command syntax
+
+```text
+qcaret [options] [[+<line>[:<column>]] file]...
+java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
+```
+
+On Windows, `qcaret` is `qcaret.exe`. Options combine, as in `-ml`,
+`--option=value` and `-d2`. A command-line error prints a message to standard
+error. For example:
+
+```text
+qcaret +120:8 src/Mock.java -r notes.txt
+```
+
+**Help > Command-Line Options** shows the `--help` text. Exit statuses, the
+Windows launchers and the JVM options file format are in
+`docs/command-line.md` in the QCaret source repository.
+
+### Options
+
+| Option | Effect |
+|---|---|
+| `-h`, `--help` | Print usage and exit |
+| `-v`, `--version` | Print `qcaret <version>` and exit |
+| `-d`, `--debug <level>` | Log level on standard error: `1` INFO, `2` DEBUG, `3` or more TRACE, or `error`, `warn`, `info`, `debug`, `trace`; WARN by default. **Show Log** and the `-l` file take a finer level too |
+| `-l`, `--log` | Also write the log at DEBUG to `logs/qcaret.log` in the settings folder for this run; a QCaret that is not the running one (`-m`, or a failed handoff) writes `logs/qcaret-<pid>.log` |
+| `-m`, `--multi` | Run as an independent QCaret: no handoff, no session, and the window placement is not saved |
+| `-n`, `--new-window` | Open in a new window of the running QCaret, placed by any `--window-*` option; cannot be combined with `-m` |
+| `-r`, `--read-only` | Open the following files read-only, also a file already open |
+| `-e`, `--encoding <name>` | Open the following files in this encoding; a file already open keeps its own |
+| `+<line>[:<column>]` | Place the caret in the next file, counting from 1, also in a file already open |
+| `file.md#heading` | Place the caret at a Markdown heading, unless `+<line>` is given |
+| `--session`, `--no-session` | Restore the previous session's windows, also with `--diff` or with **Restore the session at start** off; or skip the session. A launch handed to the running QCaret ignores both |
+| `--diff <a> <b>` | Open the read-only comparison of two files |
+| `--window-width <px>`, `--window-height <px>` | Client-area size for this run, not saved; without them, the remembered size, else 1024 x 768 |
+| `--window-x <px>`, `--window-y <px>` | Window position for this run; ignored on Wayland and under GTK 4 |
+| `--settings <dir>` | Use this [settings folder](#settings-folder), created for your account only when missing |
+| `--gtk4` | Linux, `bin/qcaret` only: start with the experimental GTK 4 toolkit (linux-x86_64). Without the GTK 4 libraries QCaret starts on GTK 3 and logs a warning. `java -jar`, `qcaret.exe` and `qcaret.cmd` reject it; after `--` it is a file name |
+| `--` | End of options; the remaining arguments are files, a `+<line>` too |
+| `file` | Opened in a tab. A missing file opens an empty document that saves to that path. Without a file, an untitled document opens |
+
+### Launch QCaret again while it runs
+
+A launch without `-m` hands its files to the QCaret already running with the
+same settings folder, and exits. The files open in the window used last, which
+comes to the front, or in a new window with `-n`.
+
+- A file a window already shows selects that tab, with any `+<line>` applied.
+- Launches within 0.2 seconds of each other, such as **Edit in QCaret** on
+  several files, open together; the last file's tab shows.
+- On macOS, files opened from the Finder or dropped on the Dock icon arrive the
+  same way, also when another copy of QCaret is started.
+- A launch with `-n`, a `--window-*` option or `--diff` opens on its own.
+- One QCaret at a time keeps the session. A launch that cannot hand its files
+  over while another QCaret keeps the session opens its own window without the
+  session.
+
+## Logs and troubleshooting
+
+### Show the log
+
+**Help > Show Log** shows QCaret's recent log lines and clears the
+**Warnings** link in the status bar. **Help > Open Log Folder** opens the
+`logs` folder of the settings folder.
+
+### Write a debug log file
+
+1. Select **Help > Debug Log File**. QCaret writes the log at DEBUG to
+   `logs/qcaret.log` in the settings folder until you turn it off. The setting
+   stays on across restarts.
+2. Reproduce the problem.
+3. Select **Help > Debug Log File** again to stop.
+
+A QCaret started with `-m`, or one that could not reach the running QCaret,
+writes `logs/qcaret-<pid>.log`. The running QCaret deletes those files older
+than 7 days when it starts with the debug log on. For one run only, start QCaret
+with `-l`.
+
+### Report an issue
+
+**Help > About QCaret** shows the version, the Java runtime and the settings
+folder. **Copy Details** copies them, and **Licenses** shows the license
+notices.
+
+Select **Help > Report an Issue...**. QCaret copies the About details (version,
+runtime and settings folder) to the clipboard and opens the project's issue
+page in the browser. Paste the details into the report, and attach the debug log
+or crash file if there is one.
+
+### Troubleshooting
+
+| Problem | Action |
+|---|---|
+| A file is refused as too large | Close other documents, or raise the maximum heap as in [Open large files](#open-large-files) |
+| `Cannot open <name>: the path names a Windows device` | Rename the file; Windows reserves names such as `CON` and `nul.txt` |
+| A file opens read-only with a notice | It cannot be written back in its encoding. See [Files that open read-only](#files-that-open-read-only) |
+| `Browser preview unavailable; showing Basic` | The system web engine did not start, or the platform has none (Linux with GTK 4). Use the Basic renderer; restart QCaret to try Browser again |
+| **View > Always on Top** is disabled | Linux under Wayland or GTK 4: use the window manager's window menu (`Alt+Space`) |
+| A second launch opens its own window instead of a tab in the running QCaret | The running QCaret's handoff file in the settings folder is not owned by you or is open to other accounts, as with a portable copy in a shared folder. **Help > Show Log** names the reason. Make sure only your account can write to the settings folder |
+| `Settings file can't be read` | QCaret keeps its running settings; the next save copies the file to `qcaret.conf.invalid`. Correct or delete `qcaret.conf` |
+| QCaret closed after an internal error | Restart it and restore your buffers from **Recover Unsaved Buffers**. Report the crash file named in the message (see [After an internal error](#after-an-internal-error)) |
+| Windows: QCaret does not start from a folder | See [Known issues](#known-issues) |
+
+### Known issues
+
+- Windows: QCaret does not start from a folder whose path holds characters
+  outside the Windows code page for non-Unicode programs, such as a profile
+  folder with a Japanese user name on an English system. Setup refuses such a
+  folder, and `qcaret.exe` started from one shows a message naming the folder
+  and exits. Install or extract QCaret into a folder whose path the code page
+  can represent.
+- Windows: a folder above the folder of an open file cannot be renamed outside
+  QCaret while QCaret runs, because Windows reports it in use. Rename it in the
+  workspace browser, or close the file first.
+- macOS: menus and the menu bar follow the macOS appearance setting, not the
+  QCaret theme.
+- Linux: GTK 4 is an experimental option on linux-x86_64
+  (`bin/qcaret --gtk4`).
+
+## Uninstall QCaret
+
+| Install | Uninstall |
+|---|---|
+| Windows setup | Open **Settings > Apps > Installed apps**, find **QCaret** (all users) or **QCaret (current user)**, and choose **Uninstall**. Each entry removes only its own install |
+| Package repository or downloaded package | Debian and Ubuntu: `sudo apt remove qcaret`. Fedora and RHEL: `sudo dnf remove qcaret` |
+| macOS disk image or zip | Delete `QCaret.app` from Applications, and the `/usr/local/bin/qcaret` link if you made one |
+| Homebrew | `brew uninstall --cask qcaret` (or `qcaret@beta`). `brew uninstall --zap --cask qcaret` also deletes the settings |
+| Portable copy | Delete the folder. If you ran `register-associations.cmd` or `bin/install-desktop-entry`, run `register-associations /u` or `bin/install-desktop-entry --uninstall` first |
+
+Uninstalling keeps the per-user settings folder. To delete your settings, delete
+the folder after uninstalling:
+
+- Windows: `%APPDATA%\QCaret`
+- Linux: `~/.config/qcaret`
+- macOS: `~/Library/Application Support/QCaret`
+
+The Windows uninstaller and the Linux packages also leave a `qcaret.vmoptions`
+you created in the install folder. To remove the package repository, see
+`docs/installing.md`.
 
 ## Menus
 
-Each menu in order; `;` separates the groups and a cascade's items are in
+Each menu in order. `;` separates the groups, and a submenu's items are in
 parentheses.
 
 | Menu | Items |
@@ -1429,266 +2146,16 @@ parentheses.
 | Encoding | Reopen with Encoding (Automatic Detection; the common encodings; Other), Save with Encoding (the common encodings; Other); Line Endings (Windows CR LF, Unix LF, Classic Mac CR) |
 | Tools | MD5, SHA-1, SHA-256, SHA-512 (each: Generate, Generate from Files, Generate from Selection into Clipboard); Verify Checksums; Document Statistics; Preferences |
 | Macros | Record Macro, Play Recorded Macro, Run Multiple Times; Save Recorded Macro, Manage Macros; the saved macros |
-| Window | (macOS: Minimize `Cmd+M`, Zoom;) New Window, Move to New Window; Next Tab, Previous Tab, Switch Document; Focus Next Region, Focus Previous Region; the open windows and documents |
+| Window | (macOS: Minimize, Zoom;) New Window, Move to New Window; Next Tab, Previous Tab, Switch Document; Focus Next Region, Focus Previous Region; the open windows and documents |
 | Help | User Guide, User Guide in Web Browser, Keyboard Shortcuts, Command-Line Options, Tip of the Day; Show Log, Debug Log File, Open Log Folder, Open Settings Folder; Report an Issue, Check for Updates; About QCaret |
 
-On macOS, About QCaret, Preferences and Exit (as Quit) are in the QCaret menu.
-The editor's and a tab's context menus are in [The main window](#the-main-window).
+On macOS, About QCaret, Preferences and Quit are in the QCaret menu.
 
-## Preferences
-
-![Preferences on the Editor tab](images/guide/preferences.png)
-
-Tools > Preferences (`Ctrl+,`; on macOS, QCaret > Preferences) applies to the
-running windows without a restart. `Ctrl+PageDown` and `Ctrl+PageUp` from a
-field select the next and previous tab; on macOS focus moves into the new tab,
-so the keys repeat.
-
-| Tab | Setting | Default | Effect |
-|---|---|---|---|
-| Editor | Word chars before completion opens | 0, never | Word completion opens after this many typed word chars, 0 to 20 |
-| Editor | Auto-close brackets and quotes | On | Typing an opener inserts its closer |
-| Editor | Longest line with syntax colors | 10,000 | A longer line shows without syntax colors, 1,000 to 1,000,000 |
-| Editor | Tab width for new documents | 4 | Columns per tab stop of a document without saved settings, 1 to 16 |
-| Editor | Indent new documents with spaces | Off | Such a document indents with spaces |
-| Editor | Right margin column | 80 | Where the right margin line sits and the widest line Wrap Paragraph makes, 1 to 1,000 |
-| Editor | Date and time format | `yyyy-MM-dd HH:mm` | Insert Date and Time's first format |
-| Editor | Use .editorconfig files, Use vim and Emacs modelines | On | [Per-file settings](#per-file-settings) |
-| Editor | Format only strict JSON | Off | [Formatting XML and JSON](#formatting-xml-and-json) treats a comment as an error |
-| Editor | Line ending for new documents | LF | Also for a missing file opened by path, unless per-file settings set one |
-| Editor | Encoding for new documents | UTF-8 | Also for a missing file opened by path and an empty file |
-| Editor | Editor colors | Follow theme | [Editor colors](#editor-colors) |
-| View | New windows start with: Word wrap, Whitespace marks, Line ending marks, Workspace browser | Off | What a window not restored from the session starts with |
-| View | New windows start with: Overview strip, Line numbers | On | As above |
-| View | Every window shows: Toolbar | On | As the View menu item |
-| View | Every window shows: Right margin, Indent guides, Modified line marks, Memory indicator | Off | As the View menu items |
-| Files | Seconds between checks of open files | 5 | 1 to 3,600 ([External changes](#external-changes)) |
-| Files | Reload a changed file without asking when the buffer has no unsaved changes | On | [External changes](#external-changes) |
-| Files | Write recovery files every (seconds), Keep recovery files for (days) | 30, 30 | 5 to 600 seconds; 1 to 365 days ([Sessions and recovery](#sessions-and-recovery)) |
-| Files | Quit without asking; restore unsaved and untitled buffers at the next start | On per user; Off in portable and explicit mode | [Sessions and recovery](#sessions-and-recovery) |
-| Files | Restore the session at start | On | [Sessions and recovery](#sessions-and-recovery) |
-| Files | Close the window with its last tab | Off | Closing the last tab closes the window; in the last window, QCaret quits |
-| Files | After closing the shown tab, show the last used tab | Off | Closing the shown tab shows the tab you used before it, not the next tab |
-| Search and Workspace | Longest line searched (chars) | 1,000,000 | HyperSearch and replace skip and count a longer line, 10,000 to 100,000,000 |
-| Search and Workspace | Days a replace run's backups are kept | 7 | 1 to 365 ([Replace](#replace)) |
-| Search and Workspace | Excluded directories | `.git;.svn;.hg;target;node_modules;build` | The workspace browser, Quick Open and directory searches skip them |
-| Search and Workspace | Default workspace folder | None | The workspace folder of a window not restored from the session |
-| Appearance | Theme | Light | Light, Dark or System, as View > Theme |
-| Appearance | Editor font size, Editor font | Platform default | 4 to 72 points; [Editor font](#editor-font) |
-| Appearance | Markdown preview | Basic | Basic or Browser ([Markdown preview](#markdown-preview)) |
-| Appearance | Sync Markdown scrolling in Split | On | A scroll of the editor or the preview scrolls the other |
-| Appearance | Markdown files open in | Split | Source, Split or Preview, for a Markdown file without a remembered mode |
-| Appearance | Bytes per row in hex views | 16 | 8, 16 or 32 ([Hex view](#hex-view)) |
-| Shortcuts | The command list, with a filter | Built-in keys | The key field takes every key while it has focus, a menu key such as `Ctrl+S` included; Clear, Add, Remove, Default Keys and Restore All Defaults change the keys; a saved macro's key is set in Manage Macros |
-
-Restore Defaults fills every tab with the default values; nothing changes until
-OK or Apply. A theme chosen from View > Theme while the dialog is open shows in
-its Theme field. Add refuses a key that types text or that another command or a
-saved macro holds, and names the holder; a command holds at most eight keys. A
-changed command reads "(changed)". Restore All Defaults drops every key change
-on OK or Apply. Clear History removes the saved search texts, replacements,
-directories and masks, and the searches kept in the session. When another QCaret window owns
-the session, its saved searches stay and a notice says so: close that window,
-then press Clear History again.
-
-### Editor font
-
-Editor font lists the installed monospace families, filled in a moment after the
-dialog opens; columns need letters of equal width, so proportional fonts are not
-offered. Only TrueType and OpenType files in the system and user font folders
-are listed, and only families the platform reports as installed. If the chosen
-family is uninstalled, QCaret logs a warning and uses the platform's font until
-it returns. The font applies to every editor, the
-comparison windows, the replace preview and the log and license windows.
-
-### Editor colors
-
-![The Editor colors list](images/guide/editor-colors.png)
-
-Editor colors lists Follow theme (the default), Light, Dark, the bundled schemes
-and then your theme files. A choice applies at once.
-
-| Choice | Colors |
+| Context menu | Items |
 |---|---|
-| Follow theme | Light or Dark, as View > Theme resolves |
-| Light, Dark | Navy text on white; light text on navy |
-| Sandstone, Nightwater | Muted accents on warm cream; the same accents on deep teal |
-| Garden Light, Garden Dark | Clear accents on light gray; bright accents on charcoal |
-| Legal Pad | Black on light yellow |
-| Paper | Black on white |
-| Midnight | White on black |
-| Phosphor | Green on black |
-| Graphite | Gray on black |
+| Editor text | Undo, Redo, Cut, Copy, Paste, Select All, Toggle Bookmark, Edit Bookmark Comment, Toggle Fold, Open Path at Caret, Format XML and JSON, Encode/Decode Text, Toggle Line Comment, Convert Case |
+| Tab | Close, Close Others, Close to the Left, Close to the Right, Close All, Copy Full Path, Copy File Name, Open Containing Folder, Move to New Window |
+| Workspace browser row | Open, Open in Default Application, Open in Hex Viewer, New File, New Folder, Rename, Delete, Copy Path, Search in Folder, Set as Workspace Folder |
 
-Every scheme keeps syntax colors at a contrast ratio of at least 4.5 to 1 on
-the background, the current line and the find and bracket highlights, and
-line numbers at the same ratio on the gutter.
-
-### Theme files
-
-A theme file changes colors of Light or Dark. Put a file named `<name>.theme` in
-the `themes` folder of the settings directory, then choose it under Editor
-colors. Its `light.*` lines apply while View > Theme resolves to light and its
-`dark.*` lines while it resolves to dark, as Follow theme does. To see an edit
-to the chosen file, press Apply. A name holds letters, digits, `.`, `_` and
-`-`, and a file is at most 64 KiB; a file named like a scheme, such as
-`paper.theme`, is not listed.
-
-```text
-# Harbor. A line starting with # is a comment.
-light.background = #FDFBF5
-light.currentLine = #F3EFE3
-light.token.keyword = #7A3E9D
-light.token.comment = #6B7B5E
-dark.background = #10202E
-dark.gutter = #0C1924
-dark.token.string = #E6C07B
-```
-
-Each line is `light.<color> = #RRGGBB` or `dark.<color> = #RRGGBB`. A color left
-out keeps its built-in value. A value that is not `#RRGGBB` logs one warning and
-keeps the built-in value; a key QCaret does not know is ignored.
-
-| Color | Paints |
-|---|---|
-| `text`, `background` | Plain text and the view behind it |
-| `selection`, `selectionText` | Selected text's background and text |
-| `currentLine` | The caret line's background |
-| `lineNumbers`, `gutter` | Line numbers and the gutter; `gutter` also colors the tab strip |
-| `caret`, `whitespace` | Carets and whitespace marks |
-| `findMatch`, `occurrence`, `bracket` | Backgrounds of a find match, the word at the caret, a matching bracket |
-| `tabText` | The hidden-tab count beside the tab list button |
-| `overviewFind`, `overviewSearch` | Overview strip marks of a find match and a HyperSearch match |
-| `bookmarkComment` | The gutter mark of a bookmark with a comment |
-| `diffRemoved`, `diffAdded`, `diffChanged` | Comparison window line backgrounds |
-| `rightMargin` | The right margin line |
-| `indentGuide` | Indent guides |
-| `lineAdded`, `lineChanged`, `lineRemoved` | Modified-line marks of an added line, a changed line and removed lines |
-| `token.<role>` | Syntax colors; the role is `comment`, `string`, `escape`, `keyword`, `keyword2`, `type`, `number`, `constant`, `operator`, `delimiter`, `function`, `preprocessor`, `tag`, `attribute`, `heading`, `emphasis`, `link` or `invalid` |
-
-A theme file sets colors only: bold, italic and underline stay as built in.
-
-### Settings directory
-
-QCaret keeps its files in the first of these that applies:
-
-| Mode | When | Directory |
-|---|---|---|
-| Explicit | `--settings <dir>` | `<dir>` |
-| Portable | `portable.txt` or `qcaret.conf` exists in the installation directory, the parent of `lib/` | The installation directory |
-| Portable (Linux) | `portable.txt` or `qcaret.conf` exists in `bin/`, beside the `qcaret` script, and neither in the installation directory | `bin/` |
-| Per-user | Otherwise | Linux `$XDG_CONFIG_HOME/qcaret` (default `~/.config/qcaret`), Windows `%APPDATA%\QCaret`, macOS `~/Library/Application Support/QCaret` |
-
-Either file selects portable mode whatever it holds, so an empty `qcaret.conf`
-does too. QCaret writes `qcaret.conf` at its first save; an archive never holds
-one, so unpacking a newer archive over a portable folder keeps the settings.
-In a macOS bundle the installation directory is `QCaret.app/Contents/app`,
-inside the signed bundle; portable use there goes through `--settings`.
-
-| File | Contents |
-|---|---|
-| `qcaret.conf` | Settings (Java properties, `version=1`) |
-| `qcaret_session.conf` | The session: each window's tabs and docks, Recent Files, the state of the last 500 files |
-| `recovery/` | Recovery files of unsaved buffers, one directory per running instance |
-| `snapshot/` | Unsaved buffers a quit wrote when Quit without asking is on |
-| `instance.lock`, `instance.endpoint` | Single-instance lock and handoff endpoint ([Windows and the running instance](#windows-and-the-running-instance)) |
-| `qcaret_session.lock` | Held by the instance that restores and saves the session |
-| `qcaret_error.flag` | Written by a quit after an internal error, naming its crash file; the next start that restores the session skips its windows ([Sessions and recovery](#sessions-and-recovery)) |
-| `logs/` | Debug log files; `crash-<time>-<pid>.log` crash files ([Sessions and recovery](#sessions-and-recovery)) |
-| `cache/` | The copy of this guide that User Guide in Web Browser opens; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Linux, the graphics driver's shader cache in `cache/shaders` (explicit and portable mode, started by `bin/qcaret`); on Windows, the Markdown Browser renderer's data in `cache\webview2` |
-| `grammars/` | User grammars ([Syntax highlighting](#syntax-highlighting)) |
-| `themes/` | [Theme files](#theme-files) |
-| `macros/` | [Macro files](#macro-files) |
-| `replace-backups/` | Original bytes of the files a replace run rewrote ([Replace](#replace)) |
-
-In explicit and portable mode on Linux, QCaret uses the settings directory as
-its home folder, so GTK's `.swt/trims.prefs` lands there too.
-`bin/qcaret` sets `MESA_SHADER_CACHE_DIR` and `__GL_SHADER_DISK_CACHE_PATH` to
-`cache/shaders` in the settings directory, unless either is already set, so the
-graphics driver's shader cache lands there too; programs QCaret starts inherit
-both. Outside the settings directory QCaret then writes only an empty
-`~/.config/ibus/bus` and, while the Markdown preview uses the Browser renderer,
-the embedded browser's files under `~/.cache` and `~/.local/share`.
-
-In explicit and portable mode QCaret saves a path inside the installation
-directory relative to it: tabs, Recent Files, the remembered state of closed
-files, workspace and browser folders, favorites, HyperSearch folders and the
-default workspace folder. A moved or copied installation keeps them. A path
-outside the installation, and every path in per-user mode, is saved in full.
-Recovery files and replace backups record full paths, so after a move a
-recovered buffer names its file's old location.
-
-When Preferences or Clear History finds `qcaret.conf` unreadable or not valid,
-the running settings stay and a notice says so once per run. The next save
-first copies the file to `qcaret.conf.invalid` in the same directory.
-
-## Help menu and logs
-
-| Item | Action |
-|---|---|
-| User Guide | This guide, in a read-only tab in Preview. Choosing User Guide again selects that tab. The tab is not kept in the session |
-| User Guide in Web Browser | This guide in the application your system opens web pages with. QCaret writes the page, with its images, to `cache/guide.html` in the settings directory; when no application opens it, a notice names the file |
-| Keyboard Shortcuts (`F1`) | Every key, with a filter and Copy, updated when Preferences changes a key; opens wide enough for every column, within the screen; a cell cut off shows its full text as a tool tip |
-| Command-Line Options | The `--help` text |
-| Tip of the Day | A short tip about a feature, with its menu path and key; Next Tip shows the next one, and the next show, in any window, continues the list. Show tips on startup, off by default, opens it at each start after the session restore and the recovery prompt |
-| Show Log | QCaret's recent log lines; clears the Warnings link |
-| Debug Log File | Writes the log at DEBUG to `qcaret.log` in the settings directory's `logs` folder until turned off; a QCaret started with `-m`, or one that could not reach the running instance, writes `qcaret-<pid>.log` there, and the running instance deletes those older than 7 days when it starts with this on |
-| Open Log Folder, Open Settings Folder | The folder in the file manager |
-| Report an Issue | Copies the About details, then opens the project's issue page in the browser |
-| Check for Updates | Opens the project's latest release page in the browser |
-| About QCaret | Version, runtime and settings directory; Licenses shows the license notices and Copy Details copies the details |
-
-QCaret opens a web address only when you pick Report an Issue, Check for
-Updates, the project link in About or a web link in a Markdown preview, and
-asks first for a preview link.
-
-## Command line
-
-```text
-qcaret [options] [[+<line>[:<column>]] file]...
-java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
-```
-
-| Option | Effect |
-|---|---|
-| `-h`, `--help` | Print usage and exit 0 |
-| `-v`, `--version` | Print `qcaret <version>` and exit 0 |
-| `-d`, `--debug <level>` | Log level on stderr: `1` INFO, `2` DEBUG, `3` or more TRACE, or `error`, `warn`, `info`, `debug`, `trace`; WARN by default. Show Log (INFO) and the `-l` file (DEBUG) take it when it is finer. It applies to QCaret's own loggers; the Java runtime's stay at INFO |
-| `-l`, `--log` | Also write the log at DEBUG to `logs/qcaret.log` in the settings directory for this run; a QCaret that is not the running instance (`-m`, or a failed handoff) writes `logs/qcaret-<pid>.log` |
-| `-m`, `--multi` | Run as an independent instance: no handoff, no session, and the window placement is not saved |
-| `-n`, `--new-window` | Open in a new window of the running instance, placed by any `--window-*` option; cannot be combined with `-m` |
-| `-r`, `--read-only` | Open the following files read-only; also applies to a file already open |
-| `-e`, `--encoding <name>` | Open the following files in this encoding; a file already open keeps its own |
-| `+<line>[:<column>]` | Place the caret in the next file, counting from 1; also applies to a file already open |
-| `file.md#heading` | Place the caret at a Markdown heading, unless `+<line>` is given (see [Opening at a heading](#opening-at-a-heading)) |
-| `--session`, `--no-session` | Restore the previous session's windows also with `--diff` or with "Restore the session at start" off, or skip the session; a launch handed to the running instance ignores both |
-| `--diff <a> <b>` | Open the read-only comparison of two files |
-| `--window-width <px>`, `--window-height <px>` | Client-area size for this run, each independently, not saved; without them, the remembered size, else 1024 x 768 |
-| `--window-x <px>`, `--window-y <px>` | Window position for this run; ignored on Wayland, where the compositor places windows, and under GTK 4, which cannot move a window |
-| `--settings <dir>` | [Settings directory](#settings-directory), created owner-only when missing; holds `qcaret.conf` and QCaret's SWT native cache |
-| `--gtk4` | Linux, `bin/qcaret` only: start with the experimental GTK 4 backend (linux-x86_64) by setting `SWT_GTK4=1`; without the GTK 4 libraries QCaret starts on GTK 3 and logs a warning. It is not passed to Java, so `java -jar`, `qcaret.exe` and `qcaret.cmd` reject it; after `--` it is a file name |
-| `--` | End of options; the remaining arguments are files, a `+<line>` too |
-| `file` | Opened in a tab; a missing file opens an empty document that saves to that path. Without a file, an untitled document opens. Without `-m` the files go to the [running instance](#windows-and-the-running-instance) for the same settings directory |
-
-Options combine: `-ml`, `--opt=value`, `-d2`. A command-line error prints a
-message to stderr.
-
-Exit statuses, the Windows launchers and the JVM options file
-(`qcaret.vmoptions`) are in `docs/command-line.md`, at
-`github.com/ajdailey/qcaret`.
-
-## Known issues
-
-- Windows: QCaret does not start from a folder whose path holds characters
-  outside the Windows code page for non-Unicode programs, such as a profile
-  folder with a Japanese user name on an English system. Setup refuses such a
-  folder, and `qcaret.exe` started from one, such as an unpacked zip, shows a
-  message naming the folder and exits. Install or unpack QCaret in a folder
-  whose path the code page can represent.
-- Windows: a folder above the folder of an open file cannot be renamed
-  outside QCaret while QCaret runs: Windows reports it in use. Rename it from
-  the Workspace Browser, or close the file first.
-- macOS: menus and the menu bar follow the macOS appearance setting, not the
-  QCaret theme.
-- Linux: GTK 4 is an experimental opt-in on linux-x86_64
-  (`bin/qcaret --gtk4`).
+A right click in the text keeps a selection when you click inside it, and moves
+the caret first otherwise.

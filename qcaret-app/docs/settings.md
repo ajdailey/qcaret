@@ -2,9 +2,9 @@
 
 The settings directory, `qcaret.conf`, the running `Settings` copy and key
 binding overrides, in `app.config` and `app.controller` of
-[qcaret-app](../README.md). The directory modes and the files beside
-`qcaret.conf` are in the user guide's
-[Settings directory](../../docs/user-guide.md#settings-directory).
+[qcaret-app](../README.md). The user guide's
+[Settings folder](../../docs/user-guide.md#settings-folder) describes the
+directory modes and the files a user acts on.
 
 ## Settings directory
 
@@ -18,6 +18,30 @@ the per-user directory of the OS. A `qcaret.home`, `XDG_CONFIG_HOME` or
 The bootstrap applies the same order to the SWT native cache.
 In explicit and portable mode on Linux, `PlatformSetup` moves `user.home` to
 the settings directory through `FileConfinement.confineHome`.
+
+## Directory contents
+
+| File | Contents |
+|---|---|
+| `qcaret.conf` | Settings (Java properties, `version=1`), written at the first save |
+| `qcaret_session.conf` | Each window's tabs and docks, Recent Files, the state of the last 500 files ([Sessions and recovery](sessions-and-recovery.md)) |
+| `recovery/` | Recovery files of unsaved buffers, one directory per running instance |
+| `snapshot/` | Unsaved buffers a quit wrote with `session.snapshot` on |
+| `instance.lock`, `instance.endpoint` | Single-instance lock and handoff endpoint ([Single instance](single-instance.md)) |
+| `qcaret_session.lock` | Held by the instance that restores and saves the session (`SessionLock`) |
+| `qcaret_error.flag` | Written by a quit after an internal error, naming its crash file; the next start that would restore the session skips its windows (`ErrorExitMarker`) |
+| `logs/` | `qcaret.log`, `qcaret-<pid>.log` and `crash-<time>-<pid>.log` (newest 10 kept) |
+| `cache/` | `guide.html` for User Guide in Web Browser; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Linux the shader cache in `cache/shaders` (explicit and portable mode, set by `bin/qcaret`); on Windows the WebView2 data in `cache\webview2` |
+| `grammars/`, `themes/`, `macros/` | User grammars, theme files, saved macros |
+| `replace-backups/` | Original bytes of the files a replace run rewrote |
+
+In explicit and portable mode on Linux, `user.home` is the settings directory,
+so GTK's `.swt/trims.prefs` lands there, and `bin/qcaret` points
+`MESA_SHADER_CACHE_DIR` and `__GL_SHADER_DISK_CACHE_PATH` at `cache/shaders`
+unless either is set; programs QCaret starts inherit both. Outside the settings
+directory QCaret then writes only an empty `~/.config/ibus/bus` and, while the
+Markdown preview uses the Browser renderer, WebKitGTK's files under `~/.cache`
+and `~/.local/share`.
 
 ## Saved paths
 

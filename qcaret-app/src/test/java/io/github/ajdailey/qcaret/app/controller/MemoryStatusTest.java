@@ -65,7 +65,7 @@ class MemoryStatusTest {
         "Heap in use now: 300 MB\n"
             + "Maximum heap: 1000 MB\n"
             + "Open documents: 100 of 600 MB (60% of the maximum)\n"
-            + "Start Java with -Xmx to raise the maximum; see Large files in the user guide.\n"
+            + "Start Java with -Xmx to raise the maximum; see Open large files in the user guide.\n"
             + "Click to run a garbage collection.",
         status.tip(budget));
   }

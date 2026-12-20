@@ -19,11 +19,11 @@ the source, formats and checks XML and JSON, compares documents, records
 macros, and restores unsaved edits after a crash. It runs locally, needs no
 account and has no telemetry.
 
-QCaret is written in Java 21 with SWT. It makes no automatic network calls:
-Help > Check for Updates opens the releases page in the browser, and the only
-socket is a loopback endpoint that passes files from a second launch to the
-running instance. The optional Browser Markdown preview uses the system web
-engine (WebKitGTK, WebView2, WebKit) and loads no remote content.
+QCaret is written in Java 21 with SWT. It makes no network calls on its own:
+**Help > Check for Updates...** opens the releases page in the browser, and a
+second launch passes its files to the running QCaret over a connection that
+stays on the computer. The optional Browser Markdown preview uses the system
+web engine (WebKitGTK, WebView2, WebKit) and loads no remote content.
 
 QCaret records and replays editor commands; it runs no scripts or plugins.
 
@@ -36,42 +36,39 @@ QCaret records and replays editor commands; it runs no scripts or plugins.
 
 | Area | Summary | Guide |
 |---|---|---|
-| Editing | Tabs with undo and redo, line commands, case and indent commands, Transpose, Delete Word, Wrap Paragraph, word completion, bracket matching, auto-close, smart indent, sort (also numeric), duplicate and blank line removal, reverse, whitespace trims, indentation conversion, Encode/Decode Text (Base64, URL, XML entities, JSON strings), Insert Date and Time, Insert Number Sequence, Document Statistics, read-only documents, a command palette, context menus | [Editing](docs/user-guide.md#editing) |
-| XML and JSON | Pretty Print, Minify and Check Well-Formed of a selection or the document, JSON comments kept unless Strict JSON is on, Copy XML Path and Copy JSON Path | [Formatting XML and JSON](docs/user-guide.md#formatting-xml-and-json) |
+| Editing | Tabs with undo and redo, line commands, case and indent commands, Transpose, Delete Word, Wrap Paragraph, word completion, bracket matching, auto-close, smart indent, sort (also numeric), duplicate and blank line removal, reverse, whitespace trims, indentation conversion, Encode/Decode Text (Base64, URL, XML entities, JSON strings), Insert Date and Time, Insert Number Sequence, Document Statistics, read-only documents, a command palette, context menus | [Editing](docs/user-guide.md#edit-text) |
+| XML and JSON | Pretty Print, Minify and Check Well-Formed of a selection or the document, JSON comments kept unless Strict JSON is on, Copy XML Path and Copy JSON Path | [Format XML and JSON](docs/user-guide.md#format-xml-and-json) |
 | Carets | Multiple carets and selections (Mod+click, Mod+drag, a key per row, next occurrence, every occurrence, Skip Occurrence), Expand Selection, Select Line, Undo Selection, block selection by Alt+drag or keys, column selection mode | [Multiple carets](docs/user-guide.md#multiple-carets-and-block-selection) |
-| Encodings | Detection from the byte order mark, a declaration or the content; Reopen with Encoding and Save with Encoding; line-ending conversion, also from the status bar; files that would not write back byte for byte open read-only; binary files open read-only after a prompt | [Encodings](docs/user-guide.md#encodings) |
+| Encodings | Detection from the byte order mark, a declaration or the content; Reopen with Encoding and Save with Encoding; line-ending conversion, also from the status bar; files that would not write back byte for byte open read-only; binary files open read-only after a prompt | [Encodings and line endings](docs/user-guide.md#encodings-and-line-endings) |
 | Per-file settings | Tab width, indentation, line ending, encoding and Save cleanup from `.editorconfig` files and vim and Emacs modelines | [Per-file settings](docs/user-guide.md#per-file-settings) |
-| Editor display | Right margin line, indent guides, modified-line marks against the saved text, word wrap, whitespace and line-ending marks, split views | [Main window](docs/user-guide.md#the-main-window) |
+| Editor display | Right margin line, indent guides, modified-line marks against the saved text, word wrap, whitespace and line-ending marks, split views | [Overview strip and line marks](docs/user-guide.md#overview-strip-and-line-marks), [Split the editor](docs/user-guide.md#split-the-editor) |
 | Syntax highlighting | 35 languages and 12 file formats, user grammars, comment commands, folding by brackets, block keywords, section headers, comments and strings, region markers or indentation | [Syntax highlighting](docs/user-guide.md#syntax-highlighting), [Folding](docs/user-guide.md#folding) |
 | Markdown preview | Source, Split and Preview per tab; Basic and Browser renderers, tables fitted to the pane, Sync Scrolling, an Outline dock, a zoom of its own, Export as HTML, Print Rendered Markdown; a web link asks before it opens | [Markdown preview](docs/user-guide.md#markdown-preview) |
-| Search and HyperSearch | Find bar with incremental find and history; HyperSearch over a document, a selection, the open documents, the workspace folder or a directory tree, into a results dock that keeps ten sets, marks stale matches and copies matches as `path:line: text` | [Search](docs/user-guide.md#search-and-hypersearch) |
-| Replace across files | Replace in a finished result set with a preview, a report per file, backups and a restore | [Replace](docs/user-guide.md#replace) |
+| Search and HyperSearch | Find bar with incremental find and history; HyperSearch over a document, a selection, the open documents, the workspace folder or a directory tree, into a results dock that keeps ten sets, marks stale matches and copies matches as `path:line: text` | [Find and replace](docs/user-guide.md#find-and-replace) |
+| Replace across files | Replace in a finished result set with a preview, a report per file, backups and a restore | [Replace across files](docs/user-guide.md#replace-across-files) |
 | Macros | Record editing and replay it as one undo step, a number of times or to the end of the document; saved macros with a name and a key, kept as text files | [Macros](docs/user-guide.md#macros) |
-| Bookmarks and navigation | Bookmarks with comments and a Bookmarks list, Go Back and Go Forward, Go to Line, the overview strip | [Bookmarks](docs/user-guide.md#bookmarks), [Main window](docs/user-guide.md#the-main-window) |
-| Workspace and Quick Open | A workspace folder per window; a browser that shows any folder, with favorites, a filter, Size and Modified columns, several rows selected at once, drag to open or copy, Search in Folder, New File, New Folder, Rename and Delete; Quick Open over the open documents, the folder's files and Recent Files; Switch Document; Go to Symbol; Open Path at Caret, honoring a `:line` suffix | [Workspace](docs/user-guide.md#workspace), [Quick Open](docs/user-guide.md#quick-open), [Opening files](docs/user-guide.md#opening-files) |
+| Bookmarks and navigation | Bookmarks with comments and a Bookmarks list, Go Back and Go Forward, Go to Line, the overview strip | [Navigate a document](docs/user-guide.md#navigate-a-document) |
+| Workspace and Quick Open | A workspace folder per window; a browser that shows any folder, with favorites, a filter, Size and Modified columns, several rows selected at once, drag to open or copy, Search in Folder, New File, New Folder, Rename and Delete; Quick Open over the open documents, the folder's files and Recent Files; Switch Document; Go to Symbol; Open Path at Caret, honoring a `:line` suffix | [Browse a workspace folder](docs/user-guide.md#browse-a-workspace-folder), [Open files](docs/user-guide.md#open-files) |
 | Checksums | MD5, SHA-1, SHA-256 and SHA-512 of typed text, files or the selection; Verify Checksums over a `sha256sum` list | [Checksums](docs/user-guide.md#checksums) |
-| Compare | Side-by-side read-only comparison of two documents, a document and its file, or two files from the command line | [Compare](docs/user-guide.md#compare) |
-| Printing | Page ranges, copies, the selection, line numbers and syntax colors, in the background | [Printing](docs/user-guide.md#printing) |
-| External changes | Each open file checked on a poll and on window activation; a clean document reloads, a dirty one asks: Keep Mine, Reload or Compare | [External changes](docs/user-guide.md#external-changes) |
+| Compare | Side-by-side read-only comparison of two documents, a document and its file, or two files from the command line | [Compare files](docs/user-guide.md#compare-files) |
+| Printing | Page ranges, copies, the selection, line numbers and syntax colors, in the background | [Print a document](docs/user-guide.md#print-a-document) |
+| External changes | Each open file checked on a poll and on window activation; a clean document reloads, a dirty one asks: Keep Mine, Reload or Compare | [Files changed by another program](docs/user-guide.md#files-changed-by-another-program) |
 | Sessions and recovery | Session restore of windows, tabs, carets, splits, folds, bookmarks and docks; per-file state; recovery files for unsaved buffers after a crash | [Sessions](docs/user-guide.md#sessions-and-recovery) |
-| Windows and single instance | Several windows with live tab moves; Always on Top per window; Full Screen; a second launch hands its files to the running QCaret over an authenticated loopback connection, or to the next one while it quits, and any other failure opens a window of its own; file associations | [Windows](docs/user-guide.md#windows-and-the-running-instance) |
-| Large files | Loads with progress and Cancel; a file must fit the heap; no file over 2 GiB opens; a status bar memory indicator | [Large files](docs/user-guide.md#large-files) |
-| Preferences and themes | Preferences applied without a restart, key bindings, editor font, light, dark and system themes, bundled editor color schemes, theme files | [Preferences](docs/user-guide.md#preferences) |
-| Help | Keyboard Shortcuts, Command-Line Options, the user guide in a tab or the web browser, Tip of the Day, Show Log with a warning marker, debug log file, Report an Issue, Check for Updates (opens the releases page), About and Licenses | [Help](docs/user-guide.md#help-menu-and-logs) |
+| Windows and single instance | Several windows with live tab moves; Always on Top per window; Full Screen; a second launch hands its files to the running QCaret; file associations | [Work with tabs and windows](docs/user-guide.md#work-with-tabs-and-windows) |
+| Large files | Loads with progress and Cancel; a file must fit the heap; no file over 2 GiB opens; a status bar memory indicator | [Open large files](docs/user-guide.md#open-large-files) |
+| Preferences and themes | Preferences applied without a restart, key bindings, editor font, light, dark and system themes, bundled editor color schemes, theme files | [Customize QCaret](docs/user-guide.md#customize-qcaret) |
+| Help | Keyboard Shortcuts, Command-Line Options, the user guide in a tab or the web browser, Tip of the Day, Show Log with a warning marker, debug log file, Report an Issue, Check for Updates (opens the releases page), About and Licenses | [Logs and troubleshooting](docs/user-guide.md#logs-and-troubleshooting) |
 
 The guide's [Menus](docs/user-guide.md#menus) section lists every menu item,
-and Help > Keyboard Shortcuts every key binding.
+and **Help > Keyboard Shortcuts** lists every key binding.
 
 ## Installing
 
-The installers, packages and disk images hold the same tree as the target's
-bundle ([Targets](#targets)).
-
 Each release offers a Windows setup, portable zip and tar.gz archives,
-`.deb` and `.rpm` packages and a macOS disk image. Each download, the
-Windows setup choices, silent setup and its exit codes, Homebrew trust and
-switching package repositories are in
-[docs/installing.md](docs/installing.md).
+`.deb` and `.rpm` packages and a macOS disk image. The
+[user guide](docs/user-guide.md#install-qcaret) has the install steps for each;
+[docs/installing.md](docs/installing.md) has the install folders, silent setup
+and its exit codes, the package repository channels and the Homebrew casks.
 
 On Debian and Ubuntu, or Fedora and RHEL, install from the signed package
 repository, amd64 or arm64, and upgrade with the system's updates. apt needs
@@ -131,12 +128,12 @@ prompts at first launch:
 
 | Platform | First launch |
 |---|---|
-| Windows | A new release can show SmartScreen's "Windows protected your PC"; choose More info, then Run anyway. `qcaret.cmd` cannot be signed: from a zip extracted without unblocking it first (Properties, Unblock), choose Run at "The publisher could not be verified". |
-| macOS | macOS asks once whether to open an app downloaded from the Internet; choose Open. |
+| Windows | A new release can show SmartScreen's "Windows protected your PC"; choose **More info**, then **Run anyway**. `qcaret.cmd` cannot be signed: from a zip extracted without unblocking it first (**Properties**, **Unblock**), choose **Run** at "The publisher could not be verified". |
+| macOS | macOS asks once whether to open an app downloaded from the Internet; choose **Open**. |
 
-A local or container build is not signed. On Windows, choose More info, then
-Run anyway at SmartScreen; on macOS, choose Open Anyway in System Settings >
-Privacy & Security, or run `xattr -dr com.apple.quarantine QCaret.app` before
+A local or container build is not signed. On Windows, choose **More info**,
+then **Run anyway** at SmartScreen; on macOS, choose **Open Anyway** in
+**System Settings > Privacy & Security**, or run `xattr -dr com.apple.quarantine QCaret.app` before
 the first launch. Signing detail is in [docs/ci.md](docs/ci.md); each release
 lists the SHA-256 of every archive in `SHA256SUMS`.
 
@@ -170,7 +167,7 @@ the split gate, coverage, archives and the container build;
   portable zip.
 - Each bundle adds a Java runtime for its target, so it needs no installed
   Java. The Linux and Windows bundles hold `portable.txt` and run in
-  [portable mode](#settings-directory); the universal zip and the macOS
+  [portable mode](#settings-folder); the universal zip and the macOS
   bundles hold no marker.
 - Linux targets need the system GTK 3 libraries. GTK 4 is an experimental
   opt-in on linux-x86_64: start QCaret with `bin/qcaret --gtk4` or
@@ -213,18 +210,23 @@ java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
 
 - `qcaret --help` prints every option; the user guide's
   [Command line](docs/user-guide.md#command-line) has the full table.
-- [Command line](docs/command-line.md) has the exit statuses, the Windows
-  launchers' rules and the JVM options file.
+- [docs/command-line.md](docs/command-line.md) has the exit statuses, the
+  Windows launchers' rules and the JVM options file.
 
-## Settings directory
+## Settings folder
 
-QCaret keeps its settings, session, recovery files, logs and cache per user
-(Linux `$XDG_CONFIG_HOME/qcaret`, by default `~/.config/qcaret`; Windows
-`%APPDATA%\QCaret`; macOS `~/Library/Application Support/QCaret`), in the
-installation directory or on Linux beside `bin/qcaret` when `portable.txt` or
-`qcaret.conf` is there, or in `--settings <dir>`. The user guide's
-[Settings directory](docs/user-guide.md#settings-directory) has the rules and
-the files.
+QCaret keeps its settings, session, recovery files, logs and cache in one
+folder:
+
+- Per user: Windows `%APPDATA%\QCaret`; Linux `$XDG_CONFIG_HOME/qcaret`, by
+  default `~/.config/qcaret`; macOS `~/Library/Application Support/QCaret`.
+- Portable: the installation folder, or on Linux `bin`, when `portable.txt` or
+  `qcaret.conf` is there.
+- The folder given with `--settings <dir>`.
+
+**Help > Open Settings Folder** opens it. The user guide's
+[Settings folder](docs/user-guide.md#settings-folder) has the rules and the
+files.
 
 ## Layout
 

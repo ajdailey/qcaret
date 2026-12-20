@@ -48,7 +48,7 @@ are in `Resources/swt/`.
 `portable.txt` (from `src/dist/`, CRLF in the Windows zip) or `qcaret.conf` in
 `qcaret/` selects portable mode on Linux and Windows; on Linux either in
 `qcaret/bin/` also does, and `qcaret/` wins when both directories hold one
-([Settings directory](../docs/user-guide.md#settings-directory)). Only the
+([Settings directory](../qcaret-app/docs/settings.md#settings-directory)). Only the
 archives hold the marker: `posix-bundle` adds it to the tree for `tar` and
 deletes it before the packages are built, and the Windows zip adds it from
 outside the tree, which the setup lists whole. No archive holds `qcaret.conf`,

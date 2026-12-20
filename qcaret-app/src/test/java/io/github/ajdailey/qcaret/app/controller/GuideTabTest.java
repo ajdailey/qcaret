@@ -117,7 +117,7 @@ class GuideTabTest {
     assertEquals("User Guide", harness.view.selected.title);
     assertEquals(MarkdownViewMode.PREVIEW, documents.markdownMode());
     assertNull(preview().shown().html(), "Basic, though Browser is chosen");
-    assertTrue(preview().shown().rendered().text().contains("Opening files"));
+    assertTrue(preview().shown().rendered().text().contains("Open files"));
     FakeMarkdownPane pane = (FakeMarkdownPane) harness.view.selected.markdown;
     assertTrue(pane.decoded.size() > 10, "images: " + pane.decoded.size());
     for (DecodedImage image : pane.decoded) {
@@ -138,8 +138,8 @@ class GuideTabTest {
     int count = documents.count();
     documents.newDocument();
     assertFalse(documents.activeGuide());
-    documents.showGuide("opening-files");
-    final int heading = lineStarting("## Opening files");
+    documents.showGuide("open-files");
+    final int heading = lineStarting("## Open files");
     harness.await(
         new BooleanSupplier() {
           @Override
@@ -189,7 +189,7 @@ class GuideTabTest {
           public boolean getAsBoolean() {
             List<OutlineEntry> entries = outline.entries();
             for (OutlineEntry entry : entries) {
-              if (entry.text().equals("Opening files")) {
+              if (entry.text().equals("Open files")) {
                 return true;
               }
             }

@@ -144,7 +144,7 @@ class GuideTabWindowTest {
             PreviewSlot slot = window.tabs().getSelection() == null ? null : slot();
             return slot != null
                 && slot.created() != null
-                && slot.created().text().getText().contains("Opening files");
+                && slot.created().text().getText().contains("Open files");
           }
         },
         "Basic shows the guide");
