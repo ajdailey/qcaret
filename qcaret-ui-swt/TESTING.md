@@ -25,7 +25,11 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   `-Dqcaret.target=<target>` the fragment is another platform's, so SWT exits
   the test JVM.
 - `EventLoop.runUntil` dispatches events until a condition holds, with no fixed
-  sleep.
+  sleep. A condition that waits on a worker result must not print a control on
+  every check: win32 `readAndDispatch` runs `asyncExec` runnables only on an
+  empty message queue, and a print per check kept the queue from emptying, so
+  the decoded image never reached `RestoredPreviewImageTest`'s pane within its
+  30 s bound. That test prints at most every 250 ms.
 - A test's teardown disposes the Display in `finally`: an exception from an
   earlier teardown call otherwise leaves it open, and every later class in the
   JVM fails with `Not implemented [multiple displays]`.
@@ -245,7 +249,7 @@ guards; the test methods hold the cases.
 | `ViewDefaultsSurfaceTest` | `ui.workspaceBrowser`, `ui.wordWrap` and `ui.lineNumbers` applied at attach with the View menu checks to match |
 | `FilePollSurfaceTest` | `file.pollSeconds` reloading a clean buffer changed through a hard link, which no Linux directory watch reports |
 | `RecoverySurfaceTest` | The recovery dialog; the skipped files of a restore named in the notice with no modal shell under the recovery dialog; a restored split with its top line and fold. Regression: the skipped-files message opened as a modal dialog under the recovery dialog and blocked every window |
-| `RestoredPreviewImageTest` | A restored Markdown tab behind the active tab, with Browser saved and its data folder unusable, showing its image once selected (regression, seen on Windows: the image drew 1 px wide) |
+| `RestoredPreviewImageTest` | A restored Markdown tab behind the active tab, with Browser saved and its data folder unusable, showing its image once selected |
 | `ModalShellsTest` | `ModalShells.owner`, the waits for a modal shell, a native dialog and a disposed window, a closed prompt that never opens, `ModalStackingCheck.violation`, and a slot's change prompt opening after another window's modal closes. Ownership and visibility only: Xvfb has no window manager to stack windows |
 | `GuideTabWindowTest` | User Guide with Browser chosen shows the guide in the tab's Basic pane, creates no `Browser` in any shell and writes nothing to the settings directory |
 | `PrintOutputTest` | Printing to a PDF read back with PDFBox: pages, header, lines, wrap, range, selection, copies, Cancel, token colors and control chars. Uses only GTK's Print to File or a Windows printer named PDF, and skips when neither exists |

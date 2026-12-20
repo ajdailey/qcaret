@@ -581,19 +581,22 @@ class MarkdownPaneTest {
 
   /**
    * Regression: a pane rendered before it was laid out decoded its images one pixel wide and kept
-   * them so; a resize wider than the decoder's width reports it, a narrower one does not.
+   * them so; a resize wider than the decoder's width reports it, a narrower one does not. A 10 px
+   * shell leaves a wider text area on some platforms (55 px on Windows, 646 on GTK 4), and one
+   * resize can deliver several events, so the test compares widths and asserts no exact count.
    */
   @Test
   void aResizeWiderThanTheDecoderReportsThePaneWidened() {
     shell.setSize(10, 500);
     flush();
     pane.showRendered(content(FIXTURE));
-    assertEquals(1, pane.imageDecoder().maxWidth());
-    shell.setSize(700, 500);
+    int narrow = pane.imageDecoder().maxWidth();
+    shell.setSize(1000, 500);
     flush();
+    int wide = pane.imageDecoder().maxWidth();
+    assertTrue(wide > narrow, wide + " > " + narrow);
     assertTrue(widened > 0);
     int reported = widened;
-    pane.imageDecoder();
     shell.setSize(500, 500);
     flush();
     assertEquals(reported, widened);

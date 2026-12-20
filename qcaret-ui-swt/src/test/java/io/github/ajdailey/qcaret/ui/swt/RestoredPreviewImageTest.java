@@ -47,12 +47,15 @@ class RestoredPreviewImageTest {
   private static final Duration BOUND = Duration.ofSeconds(30);
   private static final RGB RED = new RGB(255, 0, 0);
   private static final int SIDE = 80;
+  private static final long PRINT_NANOS = 250_000_000L;
 
   @TempDir Path temp;
 
   /**
-   * Regression, seen on Windows: with Browser saved and its data folder unusable, the first Basic
-   * render of a restored Markdown tab showed its image one pixel wide until a later render.
+   * With Browser saved and its data folder unusable, the first Basic render of a restored Markdown
+   * tab shows its image once the tab is selected. The pane is printed at most every 250 ms: on
+   * win32 a print on every check kept the message queue from emptying, and {@code readAndDispatch}
+   * runs the {@code asyncExec} that delivers the decoded image only on an empty queue.
    */
   @Test
   void aRestoredTabWithBrowserUnavailableShowsItsImageInTheFirstBasicRender() throws Exception {
@@ -159,6 +162,7 @@ class RestoredPreviewImageTest {
               BOUND),
           "the background tab's render");
       controller.documents().select(0);
+      final long[] nextPrint = {System.nanoTime()};
       assertTrue(
           EventLoop.runUntil(
               display,
@@ -169,6 +173,11 @@ class RestoredPreviewImageTest {
                   if (pane == null || !pane.text().getText().contains("Probe")) {
                     return false;
                   }
+                  long now = System.nanoTime();
+                  if (now - nextPrint[0] < 0) {
+                    return false;
+                  }
+                  nextPrint[0] = now + PRINT_NANOS;
                   ImageData shown = ControlPrint.of(display, pane.control());
                   return shown != null && count(shown, RED) >= SIDE * SIDE / 2;
                 }
