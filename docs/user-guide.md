@@ -921,8 +921,8 @@ last match's line.
    | Current document, Selection | The selected document, or the view's selections |
    | Open documents | Every document open in the window |
    | Workspace folder | The window's workspace folder and its subfolders |
-   | Directory | The files of one folder |
-   | Directory and subdirectories | A folder and its subfolders |
+   | Folder | The files of one folder |
+   | Folder and subfolders | A folder and its subfolders |
 
 3. Optional: in **Files** and **Exclude**, enter masks separated by `;`, such as
    `*.java;*.xml`.
@@ -1112,7 +1112,7 @@ links in your profile cannot be listed, and show only with **Hidden** checked.
 
 Hidden entries and the excluded folders (`.git`, `.svn`, `.hg`, `target`,
 `node_modules` and `build`) stay out of the browser, Quick Open and folder
-searches. **Excluded directories** on the **Search and Workspace** tab of
+searches. **Excluded folders** on the **Search and Workspace** tab of
 **Tools > Preferences...** changes the list.
 
 ### Manage files and folders
@@ -1801,7 +1801,7 @@ until **OK** or **Apply**.
 | Files | After closing the shown tab, show the last used tab | Off | Closing the shown tab shows the tab used before it |
 | Search and Workspace | Longest line searched (characters) | 1,000,000 | HyperSearch and replace skip and count a longer line, 10,000 to 100,000,000 |
 | Search and Workspace | Days a replace run's backups are kept | 7 | 1 to 365 |
-| Search and Workspace | Excluded directories | `.git;.svn;.hg;target;node_modules;build` | The workspace browser, Quick Open and folder searches skip them |
+| Search and Workspace | Excluded folders | `.git;.svn;.hg;target;node_modules;build` | The workspace browser, Quick Open and folder searches skip them |
 | Search and Workspace | Default workspace folder | None | The workspace folder of a window not restored from the session |
 | Appearance | Theme | Light | Light, Dark or System |
 | Appearance | Editor font size, Editor font | Platform default | 4 to 72 points; [Change the editor font](#change-the-editor-font) |
@@ -2018,7 +2018,7 @@ Windows launchers and the JVM options file format are in
 | `-v`, `--version` | Print `qcaret <version>` and exit |
 | `-d`, `--debug <level>` | Log level on standard error: `1` INFO, `2` DEBUG, `3` or more TRACE, or `error`, `warn`, `info`, `debug`, `trace`; WARN by default. **Show Log** and the `-l` file take a finer level too |
 | `-l`, `--log` | Also write the log at DEBUG to `logs/qcaret.log` in the settings folder for this run; a QCaret that is not the running one (`-m`, or a failed handoff) writes `logs/qcaret-<pid>.log` |
-| `-m`, `--multi` | Run as an independent QCaret: no handoff, no session, and the window placement is not saved |
+| `-m`, `--multi` | Open in a separate QCaret: no handoff, no session, and the window placement is not saved |
 | `-n`, `--new-window` | Open in a new window of the running QCaret, placed by any `--window-*` option; cannot be combined with `-m` |
 | `-r`, `--read-only` | Open the following files read-only, also a file already open |
 | `-e`, `--encoding <name>` | Open the following files in this encoding; a file already open keeps its own |
@@ -2026,7 +2026,7 @@ Windows launchers and the JVM options file format are in
 | `file.md#heading` | Place the caret at a Markdown heading, unless `+<line>` is given |
 | `--session`, `--no-session` | Restore the previous session's windows, also with `--diff` or with **Restore the session at start** off; or skip the session. A launch handed to the running QCaret ignores both |
 | `--diff <a> <b>` | Open the read-only comparison of two files |
-| `--window-width <px>`, `--window-height <px>` | Client-area size for this run, not saved; without them, the remembered size, else 1024 x 768 |
+| `--window-width <px>`, `--window-height <px>` | Window size in pixels, without the frame, for this run, not saved; without them, the remembered size, else 1024 x 768 |
 | `--window-x <px>`, `--window-y <px>` | Window position for this run; ignored on Wayland and under GTK 4 |
 | `--settings <dir>` | Use this [settings folder](#settings-folder), created for your account only when missing |
 | `--gtk4` | Linux, `bin/qcaret` only: start with the experimental GTK 4 toolkit (linux-x86_64). Without the GTK 4 libraries QCaret starts on GTK 3 and logs a warning. `java -jar`, `qcaret.exe` and `qcaret.cmd` reject it; after `--` it is a file name |

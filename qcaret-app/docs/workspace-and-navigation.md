@@ -134,7 +134,7 @@ over empty space). Names are checked on the UI thread, files are touched on
 `qcaret-io-` workers (`FileOperations` in qcaret-core), and no operation follows a symbolic
 link or a Windows junction.
 
-- Search in Folder opens HyperSearch with Directory and subdirectories set to
+- Search in Folder opens HyperSearch with Folder and subfolders set to
   the row's directory, or a file row's parent; the user still presses Search.
 - A name must be one file name: not blank, `.` or `..`, and without `/`, `\`
   or NUL, on every platform. `SafePaths.userFile` then rejects a Windows device

@@ -338,7 +338,7 @@ class PreferencesControllerTest {
       {"poll", "0", PreferencesForm.Group.FILES, "Seconds between"},
       {"days", "366", PreferencesForm.Group.SEARCH, "Days a replace"},
       {"lines", "", PreferencesForm.Group.SEARCH, "Longest line searched"},
-      {"excluded", "a/b", PreferencesForm.Group.SEARCH, "Excluded directories"},
+      {"excluded", "a/b", PreferencesForm.Group.SEARCH, "Excluded folders"},
       {"font", "3", PreferencesForm.Group.APPEARANCE, "Editor font size"}
     };
     for (Object[] c : cases) {

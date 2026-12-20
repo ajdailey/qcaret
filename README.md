@@ -44,7 +44,7 @@ QCaret records and replays editor commands; it runs no scripts or plugins.
 | Editor display | Right margin line, indent guides, modified-line marks against the saved text, word wrap, whitespace and line-ending marks, split views | [Overview strip and line marks](docs/user-guide.md#overview-strip-and-line-marks), [Split the editor](docs/user-guide.md#split-the-editor) |
 | Syntax highlighting | 35 languages and 12 file formats, user grammars, comment commands, folding by brackets, block keywords, section headers, comments and strings, region markers or indentation | [Syntax highlighting](docs/user-guide.md#syntax-highlighting), [Folding](docs/user-guide.md#folding) |
 | Markdown preview | Source, Split and Preview per tab; Basic and Browser renderers, tables fitted to the pane, Sync Scrolling, an Outline dock, a zoom of its own, Export as HTML, Print Rendered Markdown; a web link asks before it opens | [Markdown preview](docs/user-guide.md#markdown-preview) |
-| Search and HyperSearch | Find bar with incremental find and history; HyperSearch over a document, a selection, the open documents, the workspace folder or a directory tree, into a results dock that keeps ten sets, marks stale matches and copies matches as `path:line: text` | [Find and replace](docs/user-guide.md#find-and-replace) |
+| Search and HyperSearch | Find bar with incremental find and history; HyperSearch over a document, a selection, the open documents, the workspace folder or a folder and its subfolders, into a results dock that keeps ten sets, marks stale matches and copies matches as `path:line: text` | [Find and replace](docs/user-guide.md#find-and-replace) |
 | Replace across files | Replace in a finished result set with a preview, a report per file, backups and a restore | [Replace across files](docs/user-guide.md#replace-across-files) |
 | Macros | Record editing and replay it as one undo step, a number of times or to the end of the document; saved macros with a name and a key, kept as text files | [Macros](docs/user-guide.md#macros) |
 | Bookmarks and navigation | Bookmarks with comments and a Bookmarks list, Go Back and Go Forward, Go to Line, the overview strip | [Navigate a document](docs/user-guide.md#navigate-a-document) |
@@ -198,15 +198,15 @@ java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
 
 | Option | Effect |
 |---|---|
-| `-m`, `--multi` | Run as an independent instance; without it, the files go to the running QCaret as tabs |
+| `-m`, `--multi` | Open in a separate QCaret; without it, the files go to the running QCaret as tabs |
 | `-n`, `--new-window` | Open the files in a new window of the running QCaret |
 | `-r`, `--read-only`, `-e`, `--encoding <name>` | Open the following files read-only, or in this encoding |
 | `+<line>[:<column>]` | Place the caret in the next file |
 | `--diff <a> <b>` | Compare two files |
 | `--session`, `--no-session` | Restore the previous session, or skip it |
 | `-d`, `--debug <level>`, `-l`, `--log` | Log level on stderr; also write the debug log file |
-| `--window-width <px>`, `--window-height <px>` | Client-area size; without them, the remembered size, else 1024 x 768 |
-| `--settings <dir>` | Settings directory |
+| `--window-width <px>`, `--window-height <px>` | Window size in pixels, without the frame; without them, the remembered size, else 1024 x 768 |
+| `--settings <dir>` | Settings folder |
 
 - `qcaret --help` prints every option; the user guide's
   [Command line](docs/user-guide.md#command-line) has the full table.

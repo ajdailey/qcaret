@@ -168,8 +168,7 @@ class BrowserListingsTest {
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return harness.view.notices.contains(
-                ".hidden.txt is hidden or in an excluded directory");
+            return harness.view.notices.contains(".hidden.txt is hidden or in an excluded folder");
           }
         },
         "refused");

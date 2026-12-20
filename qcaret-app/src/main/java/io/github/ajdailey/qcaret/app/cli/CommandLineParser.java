@@ -396,7 +396,7 @@ public final class CommandLineParser {
           -v, --version            Print the version and exit
           -d, --debug <level>      Log level: 1 info, 2 debug, 3 trace, or a level name
           -l, --log                Also write the log to a file
-          -m, --multi              Run as an independent instance; window placement is not saved
+          -m, --multi              Open in a separate QCaret, not the running one; window placement is not saved
           -n, --new-window         Open in a new window of the running instance
           -r, --read-only          Open the following files read-only
           -e, --encoding <name>    Open the following files in this encoding
@@ -404,11 +404,11 @@ public final class CommandLineParser {
               --session            Restore the session's windows, also with --diff
               --no-session         Start without the previous session
               --diff <a> <b>       Open the read-only comparison of two files
-              --window-width <px>  Initial client-area width
-              --window-height <px> Initial client-area height
-              --window-x <px>      Initial left edge of the window
-              --window-y <px>      Initial top edge of the window
-              --settings <dir>     Settings directory
+              --window-width <px>  Window width in pixels, without the frame
+              --window-height <px> Window height in pixels, without the frame
+              --window-x <px>      Window left edge in pixels
+              --window-y <px>      Window top edge in pixels
+              --settings <dir>     Settings folder
           --                       End of options; the remaining arguments are files
         """;
   }
