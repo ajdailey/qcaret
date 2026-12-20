@@ -25,8 +25,9 @@ final class PlatformSetup {
   /**
    * Applies the system's {@link FileConfinement}: in explicit and portable mode on Linux, moves
    * {@code user.home} to the settings directory; on Windows, in every mode, creates WebView2's data
-   * folder {@code <settings>/cache/webview2} and grants it to the user. A folder that cannot be
-   * prepared logs one WARN. Runs on the main thread before the Display exists.
+   * folder {@code <settings>/cache/webview2} and grants it to the user. A cleared folder logs one
+   * INFO line, and a folder that cannot be prepared one WARN. Runs on the main thread before the
+   * Display exists.
    *
    * @param os the system
    * @param settings the settings directory
@@ -53,6 +54,13 @@ final class PlatformSetup {
             Path folder = SafePaths.child(SafePaths.child(settings.directory(), CACHE), WEBVIEW2);
             SafePaths.settingsDirectory(folder);
             return folder;
+          }
+
+          @Override
+          public void cleared(Path folder) {
+            LOG.info(
+                "Cleared WebView2 data folder {} to give the user write access",
+                LogText.oneLine(folder));
           }
 
           @Override

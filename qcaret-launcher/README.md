@@ -48,8 +48,9 @@ loads `qcaret.conf`. Before the load, `PlatformSetup` sets, from
 | `user.home` | Explicit and portable mode, Linux | The settings directory | GTK SWT writes `.swt/trims.prefs` there |
 | `org.eclipse.swt.browser.EdgeDataDir` | Windows, every mode | `<settings>/cache/webview2`, created and granted to the user | An embedded WebView2 browser keeps its data in the settings directory |
 
-`PlatformSetup.apply` runs on the main thread. When the folder cannot be
-created or granted, it logs a WARN and returns false; `Launcher` passes that to
+`PlatformSetup.apply` runs on the main thread. When the grant deletes the
+folder's contents, it logs one INFO line. When the folder cannot be created or
+granted, it logs a WARN and returns false; `Launcher` passes that to
 `Gui.withBrowserData`, which marks the Display (`BrowserPreview.withoutData`)
 before the first window. The Browser preview renderer is then unavailable and a
 saved Browser choice shows Basic with its notice, without creating a `Browser`.
