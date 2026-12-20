@@ -132,8 +132,9 @@ class DialogColorsTest {
       assertTrue(Contrast.ratio(ink, FIELD.getRGB()) >= 4.5, text + " " + ink);
     }
     filter.setText("mock");
-    // SWT 3.135 on GTK 4 reads getCharCount 0 for this shown entry holding text (measured); the
-    // listener reads getCharCount, which win32 takes from the edit control.
+    // SWT 3.135 on GTK 4 reads getCharCount 0 for this shown entry holding text (measured); 3.136.0
+    // reads the entry buffer. The listener reads getCharCount, which win32 takes from the edit
+    // control.
     if (filter.getCharCount() > 0) {
       assertEquals(OWN, TextPaint.at(TextPaint.paint(filter, OWN), 1, 1), "holding text");
     }

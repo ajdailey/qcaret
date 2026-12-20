@@ -708,7 +708,7 @@ Linux, use the menu: the input method takes `Ctrl+Shift+U`.
 words of the open documents. `Up`, `Down`, `Enter`, `Tab` and `Esc` work in the
 list, and typing narrows it.
 
-To open the list automatically, set **Word chars before completion opens** on
+To open the list automatically, set **Word characters before completion opens** on
 the **Editor** tab of **Tools > Preferences...** to the number of characters to
 type first.
 
@@ -1776,9 +1776,9 @@ until **OK** or **Apply**.
 
 | Tab | Setting | Default | Effect |
 |---|---|---|---|
-| Editor | Word chars before completion opens | 0 (never) | Word completion opens after this many typed word characters, 0 to 20 |
+| Editor | Word characters before completion opens | 0 (never) | Word completion opens after this many typed word characters, 0 to 20 |
 | Editor | Auto-close brackets and quotes | On | Typing an opening bracket or quote inserts its closer |
-| Editor | Longest line with syntax colors | 10,000 | A longer line shows without syntax colors, 1,000 to 1,000,000 |
+| Editor | Longest line with syntax colors (characters) | 10,000 | A longer line shows without syntax colors, 1,000 to 1,000,000 |
 | Editor | Tab width for new documents | 4 | Columns per tab stop of a document without saved settings, 1 to 16 |
 | Editor | Indent new documents with spaces | Off | Such a document indents with spaces |
 | Editor | Right margin column | 80 | The right margin line and the widest line Wrap Paragraph makes, 1 to 1,000 |
@@ -1799,7 +1799,7 @@ until **OK** or **Apply**.
 | Files | Restore the session at start | On | [Session restore](#session-restore) |
 | Files | Close the window with its last tab | Off | Closing the last tab closes the window; in the last window, QCaret quits |
 | Files | After closing the shown tab, show the last used tab | Off | Closing the shown tab shows the tab used before it |
-| Search and Workspace | Longest line searched (chars) | 1,000,000 | HyperSearch and replace skip and count a longer line, 10,000 to 100,000,000 |
+| Search and Workspace | Longest line searched (characters) | 1,000,000 | HyperSearch and replace skip and count a longer line, 10,000 to 100,000,000 |
 | Search and Workspace | Days a replace run's backups are kept | 7 | 1 to 365 |
 | Search and Workspace | Excluded directories | `.git;.svn;.hg;target;node_modules;build` | The workspace browser, Quick Open and folder searches skip them |
 | Search and Workspace | Default workspace folder | None | The workspace folder of a window not restored from the session |
@@ -2091,7 +2091,7 @@ or crash file if there is one.
 | `Browser preview unavailable; showing Basic` | The system web engine did not start, or the platform has none (Linux with GTK 4). On Windows, QCaret also uses Basic when it cannot set up the browser's data folder in the settings folder; **Help > Show Log** names the reason. Use the Basic renderer; restart QCaret to try Browser again |
 | **View > Always on Top** is disabled | Linux under Wayland or GTK 4: use the window manager's window menu (`Alt+Space`) |
 | A second launch opens its own window instead of a tab in the running QCaret | The running QCaret's handoff file in the settings folder is not owned by you or is open to other accounts, as with a portable copy in a shared folder. **Help > Show Log** names the reason. Make sure only your account can write to the settings folder |
-| `Settings file can't be read` | QCaret keeps its running settings; the next save copies the file to `qcaret.conf.invalid`. Correct or delete `qcaret.conf` |
+| `Settings file cannot be read` | QCaret keeps its running settings; the next save copies the file to `qcaret.conf.invalid`. Correct or delete `qcaret.conf` |
 | QCaret closed after an internal error | Restart it and restore your buffers from **Recover Unsaved Buffers**. Report the crash file named in the message (see [After an internal error](#after-an-internal-error)) |
 | Windows: QCaret does not start from a folder | See [Known issues](#known-issues) |
 

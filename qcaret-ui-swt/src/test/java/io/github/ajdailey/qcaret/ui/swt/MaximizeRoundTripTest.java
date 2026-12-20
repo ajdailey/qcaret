@@ -23,8 +23,9 @@ import org.junit.jupiter.api.Test;
  * unmaximize. Two more maximize and unmaximize cycles keep the saved size. Skips where the platform
  * does not maximize a shell (Xvfb without a window manager).
  *
- * <p>SWT 3.135 on GTK 4 reads the surface state with GTK 3's bit values, so a maximized shell reads
- * {@code getMinimized()} true and {@code getMaximized()} false; {@link #isMaximized} reads either.
+ * <p>SWT 3.136.0 on GTK 4 reads the surface state with GTK 3's bit values, so a maximized shell
+ * reads {@code getMinimized()} true and {@code getMaximized()} false; {@link #isMaximized} reads
+ * either.
  */
 @Tag("swt")
 class MaximizeRoundTripTest {

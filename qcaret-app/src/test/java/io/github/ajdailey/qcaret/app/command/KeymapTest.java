@@ -85,9 +85,9 @@ class KeymapTest {
     assertTrue(
         reference.endsWith(
             "  New Line\tEnter, Shift+Enter\n"
-                + "  Delete Previous Char\tBackspace, Shift+Backspace\n"
-                + "  Delete Next Char\tDelete\n"
-                + "  Cancel Running Work, Extra Carets or Find Bar\tEsc\n"),
+                + "  Delete Previous Character\tBackspace, Shift+Backspace\n"
+                + "  Delete Next Character\tDelete\n"
+                + "  Cancel Save, Running Edit, Extra Carets or Find Bar\tEsc\n"),
         reference);
   }
 

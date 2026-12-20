@@ -95,8 +95,8 @@ QCaret's has none) paints the dark row while `DialogColors.nativeDark` holds.
 `Win32DialogColors.dialog` tells the two cases apart: `apply` marks every shell
 it runs on.
 
-SWT gives a combo's list `DarkMode_Explorer` at each drop-down under the dark
-native setting (`Combo.updateDropDownTheme`) and never removes it, and the
+SWT 3.135.0 gives a combo's list `DarkMode_Explorer` at each drop-down under the
+dark native setting (`Combo.updateDropDownTheme`) and never removes it, and the
 themed list draws the white-on-white row under light too: after Light -> Dark ->
 Light, a light-created Preferences combo opened under dark shows no selected
 row. Outside a colored dialog, `ListHook.before` clears the theme

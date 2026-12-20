@@ -44,7 +44,7 @@ Run setup with `/S` and these switches:
 
 | Switch | Effect |
 |---|---|
-| `/MACHINE`, `/USER`, `/PORTABLE` | Install type. `/MACHINE` requires an elevated caller, such as an administrator command prompt, and a folder under Program Files |
+| `/MACHINE`, `/USER`, `/PORTABLE` | Install type. `/MACHINE` requires an administrator command prompt and a folder under Program Files |
 | `/DESKTOP` | Desktop shortcut; ignored for portable |
 | `/NOEXPLORERMENU` | Leaves out **Edit in QCaret** |
 | `/D=<folder>` | Install folder; must come last and be unquoted |

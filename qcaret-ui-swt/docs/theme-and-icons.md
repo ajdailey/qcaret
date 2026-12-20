@@ -83,9 +83,11 @@ process. A link or call that fails logs one WARN, and menus keep the start side
 
 #### Unfocused selection
 
-Under the dark native setting a selected row in a table or tree without focus
-draws `#252525` on the `#2b2b2b` field (1.1:1). `Win32UnfocusedSelection` draws
-it `#747474` with white text (3.03:1 on the field, text 4.67:1) in every dark
+Under the dark native setting SWT 3.135.0 draws a selected row in a table or
+tree without focus `#252525` on the `#2b2b2b` field (1.1:1). SWT 3.136.0 fills
+it about `#3b3b3b`, 8% toward white (`Composite.getUnfocusedSelectionPixel`,
+read from source), still under 3:1. `Win32UnfocusedSelection` draws it
+`#747474` with white text (3.03:1 on the field, text 4.67:1) in every dark
 table and tree `Win32DialogColors` and `Win32ChromeColors` color; a focused one
 keeps the native `#223e55`.
 
@@ -149,12 +151,12 @@ line under the tabs and around the selected tab in
 
 #### Header text
 
-Header colors make SWT 3.135's win32 header custom draw paint the text with
-`DrawText` and no `DT_END_ELLIPSIS`, so a column narrower than its text clips
-it. `Win32HeaderText.follow` runs wherever `Win32ChromeColors` and
-`Win32DialogColors` set header colors: at each column resize it sets the column
-text shortened with `...` to the width less 6 px insets, and the whole text as
-the column's tool tip. `HeaderTexts.full` returns the whole text, which
+Header colors make SWT 3.136.0's win32 header custom draw paint the text with
+`DrawText` and no `DT_END_ELLIPSIS` (`Table.java:6862-6992`), so a column
+narrower than its text clips it. `Win32HeaderText.follow` runs wherever
+`Win32ChromeColors` and `Win32DialogColors` set header colors: at each column
+resize it sets the column text shortened with `...` to the width less 6 px
+insets, and the whole text as the column's tool tip. `HeaderTexts.full` returns the whole text, which
 `TableFit.spread` measures (`Win32HeaderTextTest`).
 
 #### Live switch
@@ -396,7 +398,7 @@ set takes its ink from one of two sources:
 On GTK 4, `ToolIcons.apply` calls `ToolItemSizing.keepIconSize`, which in
 `Gtk4ToolItemSizing` turns off shrinking on a tool item's GtkPicture through SWT
 internals (`ToolItem.imageHandle`, `GTK4.gtk_picture_set_can_shrink`). SWT
-3.135.0 wraps that picture in a box that measures 0 high for any width under
+3.136.0 wraps that picture in a box that measures 0 high for any width under
 GTK 4.14, so the tool bar lays an image-only item out at its 12 px padding and
 shows no icon. If an SWT upgrade renames either internal, the items fall back
 to that layout and `ToolbarAndMenusTest.everyButtonIsWideEnoughForItsIcon`

@@ -312,7 +312,7 @@ class ToolbarAndMenusTest {
   }
 
   /**
-   * GTK 4 SWT 3.135.0 laid out an image-only item at its padding alone, 12 px wide, and drew no
+   * GTK 4 SWT 3.136.0 lays out an image-only item at its padding alone, 12 px wide, and draws no
    * icon: its picture measures 0 high for any width under GTK 4.14.
    */
   @Test

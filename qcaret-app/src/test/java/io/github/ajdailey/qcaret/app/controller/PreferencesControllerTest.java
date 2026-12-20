@@ -333,7 +333,7 @@ class PreferencesControllerTest {
     PreferencesForm good = input.form();
     Preferences before = harness.application.preferences();
     Object[][] cases = {
-      {"completion", "21", PreferencesForm.Group.EDITOR, "Word chars"},
+      {"completion", "21", PreferencesForm.Group.EDITOR, "Word characters"},
       {"highlight", "x", PreferencesForm.Group.EDITOR, "Longest line with syntax colors"},
       {"poll", "0", PreferencesForm.Group.FILES, "Seconds between"},
       {"days", "366", PreferencesForm.Group.SEARCH, "Days a replace"},

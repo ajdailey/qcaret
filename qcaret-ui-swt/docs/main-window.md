@@ -218,7 +218,7 @@ puts one lightweight `Accessible` per tab in the folder's `AXChildren` and hit
 test, answering what `CTabFolder` answers for the tab's child id: role, name,
 tool tip, bounds, state and selection. `AXTabs` and the focused element stay
 SWT's child-id elements, whose action is the folder's and opens the selected
-tab's menu: SWT 3.135 `Accessible` answers a lightweight `Accessible` in
+tab's menu: SWT 3.136.0 `Accessible` answers a lightweight `Accessible` in
 `AXTabs` and as the focused element with its control's view, the folder. The
 docks' table and tree rows are AppKit elements that carry no SWT action (SWT 3.135 `Control.accessibilityPerformAction`), so they do not
 take this path.
@@ -406,10 +406,11 @@ list lacks, so OK does not drop it.
   ([Raise](#raise)).
 - Every unmaximized move and resize outside full screen records the normal
   bounds, which `windowBounds` returns for the quit to save. On GTK 4, SWT
-  3.135 reads the surface state with GTK 3's bit values: a maximized shell
-  reads `getMinimized()` true, fires `SWT.Iconify` and reads `getMaximized()`
-  false. Tracking skips it as minimized, so the normal bounds stay right, but
-  `windowMaximized` reports false and the next session opens unmaximized.
+  3.136.0 reads the surface state with GTK 3's bit values (`GDK.java:206-207`,
+  `Shell.java:2341-2345`): a maximized shell reads `getMinimized()` true, fires
+  `SWT.Iconify` and reads `getMaximized()` false. Tracking skips it as
+  minimized, so the normal bounds stay right, but `windowMaximized` reports
+  false and the next session opens unmaximized.
 - `WindowDialogs.rememberSize` gives the resizable windows (`preferences`,
   `shortcuts`, `palette`, `quickOpen`, `hyperSearch`, `replace`, `report`,
   `compare`, `guide`, `text`, `log`) their last size after they open, inside
@@ -566,7 +567,7 @@ Read through AT-SPI under Xvfb (GTK 3.24.41, GTK 4.14.5):
 | Platform | Toolbar icon buttons | Outline `Tree` |
 |---|---|---|
 | GTK 3 | The command title, such as `Find`; the tool tip is the description | `Outline` |
-| GTK 4 | The tool tip, which GTK 4 reads as the name: `Find (Ctrl+F)` | Absent from AT-SPI, items included; SWT 3.135.0 binds no `gtk_accessible_*` call |
+| GTK 4 | The tool tip, which GTK 4 reads as the name: `Find (Ctrl+F)` | Absent from AT-SPI, items included; SWT 3.136.0 binds no `gtk_accessible_*` call |
 | win32 | The command title, from `ToolBarNames` (unverified) | `AccessibleName` (unverified) |
 | cocoa | The item's tool tip | `AccessibleName` (unverified) |
 
