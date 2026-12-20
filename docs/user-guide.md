@@ -1306,8 +1306,9 @@ name in the status bar. The choice applies to every window.
 - With Browser in Split, the preview follows the editor, but scrolling the
   preview does not move the editor. On Windows and macOS, the Browser preview
   does not follow the editor, the Outline or a find match.
-- **Browser** is disabled on Linux with GTK 4, and for the rest of the run after
-  the browser control fails to start or a page fails to load in time. Its tool
+- **Browser** is disabled on Linux with GTK 4, on Windows when QCaret cannot
+  set up the browser's data folder, and for the rest of the run after the
+  browser control fails to start or a page fails to load in time. Its tool
   tip gives the reason. A saved Browser choice then shows Basic with the notice
   `Browser preview unavailable; showing Basic`.
 
@@ -2087,7 +2088,7 @@ or crash file if there is one.
 | A file is refused as too large | Close other documents, or raise the maximum heap as in [Open large files](#open-large-files) |
 | `Cannot open <name>: the path names a Windows device` | Rename the file; Windows reserves names such as `CON` and `nul.txt` |
 | A file opens read-only with a notice | It cannot be written back in its encoding. See [Files that open read-only](#files-that-open-read-only) |
-| `Browser preview unavailable; showing Basic` | The system web engine did not start, or the platform has none (Linux with GTK 4). Use the Basic renderer; restart QCaret to try Browser again |
+| `Browser preview unavailable; showing Basic` | The system web engine did not start, or the platform has none (Linux with GTK 4). On Windows, QCaret also uses Basic when it cannot set up the browser's data folder in the settings folder; **Help > Show Log** names the reason. Use the Basic renderer; restart QCaret to try Browser again |
 | **View > Always on Top** is disabled | Linux under Wayland or GTK 4: use the window manager's window menu (`Alt+Space`) |
 | A second launch opens its own window instead of a tab in the running QCaret | The running QCaret's handoff file in the settings folder is not owned by you or is open to other accounts, as with a portable copy in a shared folder. **Help > Show Log** names the reason. Make sure only your account can write to the settings folder |
 | `Settings file can't be read` | QCaret keeps its running settings; the next save copies the file to `qcaret.conf.invalid`. Correct or delete `qcaret.conf` |

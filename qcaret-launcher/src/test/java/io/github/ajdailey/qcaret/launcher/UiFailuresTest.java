@@ -13,6 +13,8 @@ import io.github.ajdailey.qcaret.app.i18n.UiText;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.LongSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.SWTError;
@@ -24,6 +26,7 @@ class UiFailuresTest {
 
   private long now;
   private int quits;
+  private final List<String> browserFailures = new ArrayList<String>();
 
   private UiFailures failures() {
     return failures(
@@ -45,7 +48,13 @@ class UiFailuresTest {
         },
         quit,
         marker(),
-        new CrashLog(temp));
+        new CrashLog(temp),
+        new UiFailures.BrowserFailures() {
+          @Override
+          public void fail(String reason) {
+            browserFailures.add(reason);
+          }
+        });
   }
 
   private ErrorExitMarker marker() {
@@ -112,6 +121,7 @@ class UiFailuresTest {
     assertFalse(failures.failed());
     assertEquals(0, quits);
     assertEquals(ErrorExitMarker.State.ABSENT, marker().read());
+    assertTrue(browserFailures.isEmpty());
   }
 
   @Test
@@ -138,12 +148,20 @@ class UiFailuresTest {
   }
 
   @Test
-  void aBrowserFailureKeepsRunning() {
+  void aBrowserFailureReachesTheBrowserPreviewsAndKeepsRunning() {
     UiFailures failures = failures();
     failures.error(browserError());
     failures.runtime(new IllegalStateException("mock wrapper", browserError()));
+    failures.runtime(failure());
+    assertEquals(List.of("mock browser failure", "mock wrapper"), browserFailures);
     assertFalse(failures.failed());
-    assertEquals(0, quits);
+  }
+
+  @Test
+  void aBrowserFrameIsFoundInTheFailureOrACause() {
+    assertTrue(UiFailures.fromBrowser(browserError()));
+    assertTrue(UiFailures.fromBrowser(new RuntimeException(new RuntimeException(browserError()))));
+    assertFalse(UiFailures.fromBrowser(failure()));
   }
 
   @Test

@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.launcher;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -204,8 +205,26 @@ class LauncherTest {
     }
   }
 
+  @Test
+  void aBrowserDataFolderThatCannotBePreparedReturnsFalse() {
+    FileConfinement refused =
+        new FileConfinement() {
+          @Override
+          public void confineHome(boolean perUser, Path settings) {}
+
+          @Override
+          public boolean placeBrowserData(BrowserData data) {
+            return false;
+          }
+        };
+    assertFalse(PlatformSetup.apply(refused, new SettingsLocation(SettingsMode.PER_USER, temp)));
+    assertTrue(
+        PlatformSetup.apply(
+            OsTraits.of("Linux"), new SettingsLocation(SettingsMode.PER_USER, temp)));
+  }
+
   private static void assertWebView2(Path settings, SettingsLocation location) {
-    PlatformSetup.apply(OsTraits.of("Windows 11"), location);
+    assertTrue(PlatformSetup.apply(OsTraits.of("Windows 11"), location));
     assertEquals(
         settings.resolve("cache").resolve("webview2").toString(),
         System.getProperty(FileConfinement.EDGE_DATA_DIR));

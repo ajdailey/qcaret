@@ -24,6 +24,7 @@ import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.ui.swt.AppMenu;
+import io.github.ajdailey.qcaret.ui.swt.BrowserPreview;
 import io.github.ajdailey.qcaret.ui.swt.ErrorExitBox;
 import io.github.ajdailey.qcaret.ui.swt.MainWindow;
 import io.github.ajdailey.qcaret.ui.swt.MainWindowSlot;
@@ -78,7 +79,8 @@ import org.slf4j.LoggerFactory;
  * InstanceServer} accepts handoffs from the start of {@link #run} and, once the first window is
  * open and the session started, delivers handed launches to {@link WindowSet#receiveHandoff}; quit
  * closes it before the workers, and so does a run that ends before the first window. {@link
- * UiFailures} handles a failure of a UI-thread task; its quit writes the crash file and the {@link
+ * UiFailures} handles a failure of a UI-thread task and passes a browser failure to the Browser
+ * preview panes ({@link PreviewFailures}); its quit writes the crash file and the {@link
  * ErrorExitMarker}, which the next start reads before the Display ({@link ErrorExitStart}). The
  * loop ends when every main window is disposed or that quit threw. After that quit, unless it
  * threw, the {@link ExitNotice} shows the error and the crash file. Then the Display is disposed
@@ -109,8 +111,10 @@ final class Gui {
   private final boolean beside;
   private SessionLock sessionLock;
   private final List<Shell> shells = new ArrayList<Shell>();
+  private final PreviewFailures previews = new PreviewFailures();
   private ExitNotice exitNotice;
   private String message;
+  private boolean browserData = true;
   private LaunchDocuments documentEvents = LaunchDocuments.PLATFORM;
 
   /**
@@ -173,6 +177,17 @@ final class Gui {
    */
   Gui withMessage(String text) {
     message = text;
+    return this;
+  }
+
+  /**
+   * Sets whether the embedded browser has its data folder ({@link PlatformSetup#apply}).
+   *
+   * @param placed false makes the Browser preview renderer unavailable; true by default
+   * @return this composition
+   */
+  Gui withBrowserData(boolean placed) {
+    browserData = placed;
     return this;
   }
 
@@ -330,9 +345,16 @@ final class Gui {
     set.setLogging(LogConfigurator.RECENT, logFiles);
     final UiFailures failures =
         new UiFailures(
-            System::nanoTime, set::quit, marker, new CrashLog(config.location().directory()));
+            System::nanoTime,
+            set::quit,
+            marker,
+            new CrashLog(config.location().directory()),
+            previews);
     display.setRuntimeExceptionHandler(failures::runtime);
     display.setErrorHandler(failures::error);
+    if (!browserData) {
+      BrowserPreview.withoutData(display);
+    }
     final WindowViews views =
         new WindowViews(
             display,
@@ -354,6 +376,7 @@ final class Gui {
             ApplicationController controller = new ApplicationController(owner, slot);
             register(window, controller);
             views.add(slot, controller);
+            previews.add(slot);
             window.place(
                 at,
                 new WindowGeometry.Request(null, null, remembered.width(), remembered.height()));
@@ -378,6 +401,7 @@ final class Gui {
     ApplicationController controller = new ApplicationController(set, slot);
     register(window, controller);
     views.add(slot, controller);
+    previews.add(slot);
     controller.loadGrammars();
     boolean restore = start.ownsSession(without);
     WindowState remembered =

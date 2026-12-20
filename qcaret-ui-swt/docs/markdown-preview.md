@@ -52,7 +52,8 @@ for `ToolBarNames` and lets `ToolbarOverflow` list it as a cascade.
 | Cause | Reason |
 |---|---|
 | GTK 4 (`BrowserBehavior.unavailable`, `Gtk4BrowserBehavior`) | `MARKDOWN_BROWSER_GTK4`: WebKitGTK does not start under GTK 4 |
-| A preview's `Browser` failed to create, a call on it threw `SWTException` or `SWTError`, or its start or load bound expired | `MARKDOWN_BROWSER_FAILED` with the error's message, or `MARKDOWN_BROWSER_TIMEOUT` for a bound |
+| The WebView2 data folder could not be prepared (`BrowserPreview.withoutData`, set by the launcher before the first window) | `MARKDOWN_BROWSER_DATA` |
+| A preview's `Browser` failed to create, a call on it threw `SWTException` or `SWTError`, its start or load bound expired, or a browser failure reached the event loop (`MainWindow.failBrowserPreview`) | `MARKDOWN_BROWSER_FAILED` with the error's message, or `MARKDOWN_BROWSER_TIMEOUT` for a bound |
 
 A failure disables the Browser renderer for the rest of the Display's life.
 `PreviewSlot` catches it, shows the content in the `MarkdownPane` and calls

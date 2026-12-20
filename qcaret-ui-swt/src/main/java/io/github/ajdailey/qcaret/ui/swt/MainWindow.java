@@ -928,6 +928,19 @@ public final class MainWindow implements MainView {
     return preview;
   }
 
+  /**
+   * Fails every Browser preview pane of this window, each then showing Basic, and makes the Browser
+   * renderer unavailable on this Display ({@link BrowserPreview#failed}).
+   *
+   * @param reason the failure, one line
+   */
+  public void failBrowserPreview(String reason) {
+    BrowserPreview.failed(shell.getDisplay(), reason);
+    for (BrowserPane pane : tabStrip.browserPreviews()) {
+      pane.fail(reason);
+    }
+  }
+
   @Override
   public String previewBrowserUnavailable() {
     return BrowserPreview.unavailable(shell.getDisplay());

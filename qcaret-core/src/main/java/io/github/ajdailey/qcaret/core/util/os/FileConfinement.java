@@ -13,7 +13,7 @@ import java.nio.file.Path;
  *   <tr><td>Linux</td><td>{@link LinuxFileConfinement}</td><td>the settings directory in
  *       explicit and portable mode</td><td>not placed</td></tr>
  *   <tr><td>Windows</td><td>{@link WindowsFileConfinement}</td><td>kept</td>
- *       <td>{@code <settings>\cache\webview2}</td></tr>
+ *       <td>{@code <settings>\cache\webview2}, granted to the user</td></tr>
  *   <tr><td>macOS</td><td>{@link MacFileConfinement}</td><td>kept</td><td>not placed</td></tr>
  * </table>
  */
@@ -36,22 +36,33 @@ public interface FileConfinement {
   void confineHome(boolean perUser, Path settings);
 
   /**
-   * Places the embedded browser's user data inside the settings directory: on Windows, where the
-   * browser is WebView2, sets {@link #EDGE_DATA_DIR}, in every mode.
+   * Prepares the WebView2 data folder on Windows, in every mode: sets {@link #EDGE_DATA_DIR} to it
+   * and grants the user running QCaret full access to it, inherited by everything inside. WebView2
+   * writes the folder as that user even when QCaret runs elevated. Returns true elsewhere without
+   * touching {@code data}.
    *
-   * @param data gives the folder
-   * @throws IOException when the folder cannot be resolved
+   * @param data names and creates the folder, and receives a failure
+   * @return true when the embedded browser may use the folder; false after {@link
+   *     BrowserData#failed}
    */
-  void placeBrowserData(BrowserData data) throws IOException;
+  boolean placeBrowserData(BrowserData data);
 
-  /** The embedded browser's data folder. */
+  /** Names the WebView2 data folder and receives a failure to prepare it. */
   interface BrowserData {
     /**
-     * Returns the folder.
+     * Returns the folder, created.
      *
-     * @return the folder, which need not exist
-     * @throws IOException when it cannot be resolved
+     * @return {@code <settings>/cache/webview2}
+     * @throws IOException when the folder cannot be named or created
      */
     Path folder() throws IOException;
+
+    /**
+     * Receives the reason the folder cannot be used; called at most once per {@link
+     * #placeBrowserData}.
+     *
+     * @param reason the failure, possibly multi-line
+     */
+    void failed(String reason);
   }
 }

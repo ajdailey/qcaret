@@ -13,13 +13,14 @@ import org.slf4j.LoggerFactory;
 /**
  * The Display's runtime-exception and error handlers. Each failure of a listener, {@code asyncExec}
  * or timer task on the UI thread is logged at ERROR with its stack. An exception or an {@link
- * SWTError} lets the event loop continue. More than {@link #LIMIT} of them within {@link
- * #WINDOW_NANOS}, or any other {@link Error}, quits: the failure's stack goes to a {@link CrashLog}
- * file and the {@link ErrorExitMarker} records the file, both on the UI thread, then the quit runs
- * once and {@link #failed} turns true. A failed crash-file write logs a WARN and the quit still
- * runs. A failure after that is logged and starts no second quit. A quit that throws is logged at
- * ERROR and makes {@link #quitFailed} true, which ends the event loop: the windows that quit hid
- * are never disposed. Confined to the UI thread.
+ * SWTError} lets the event loop continue; one with a stack frame in {@value #BROWSER_PACKAGE}, in
+ * the failure or a cause, also goes to the {@link BrowserFailures}. More than {@link #LIMIT} of
+ * them within {@link #WINDOW_NANOS}, or any other {@link Error}, quits: the failure's stack goes to
+ * a {@link CrashLog} file and the {@link ErrorExitMarker} records the file, both on the UI thread,
+ * then the quit runs once and {@link #failed} turns true. A failed crash-file write logs a WARN and
+ * the quit still runs. A failure after that is logged and starts no second quit. A quit that throws
+ * is logged at ERROR and makes {@link #quitFailed} true, which ends the event loop: the windows
+ * that quit hid are never disposed. Confined to the UI thread.
  */
 final class UiFailures {
   /** Failures tolerated within {@link #WINDOW_NANOS}. */
@@ -28,12 +29,30 @@ final class UiFailures {
   /** One second. */
   static final long WINDOW_NANOS = 1_000_000_000L;
 
+  /** The package prefix of a browser failure's stack frame. */
+  static final String BROWSER_PACKAGE = "org.eclipse.swt.browser.";
+
+  /** Causes followed when looking for a browser frame. */
+  private static final int MAX_CAUSES = 16;
+
   private static final Logger LOG = LoggerFactory.getLogger(UiFailures.class);
+
+  /** Receives a browser failure the event loop survives. Called on the UI thread. */
+  interface BrowserFailures {
+    /**
+     * Fails every Browser Markdown preview pane, which then shows Basic, and makes the Browser
+     * renderer unavailable until the Display ends.
+     *
+     * @param reason the failure, one line
+     */
+    void fail(String reason);
+  }
 
   private final LongSupplier clock;
   private final Runnable quit;
   private final ErrorExitMarker marker;
   private final CrashLog crashLog;
+  private final BrowserFailures browser;
   // The last LIMIT failure times, oldest at next once full.
   private final long[] times = new long[LIMIT];
   private int count;
@@ -50,12 +69,19 @@ final class UiFailures {
    * @param quit the quit that asks nothing; must return without waiting
    * @param marker written before the quit
    * @param crashLog written before the marker
+   * @param browser receives browser failures
    */
-  UiFailures(LongSupplier clock, Runnable quit, ErrorExitMarker marker, CrashLog crashLog) {
+  UiFailures(
+      LongSupplier clock,
+      Runnable quit,
+      ErrorExitMarker marker,
+      CrashLog crashLog,
+      BrowserFailures browser) {
     this.clock = clock;
     this.quit = quit;
     this.marker = marker;
     this.crashLog = crashLog;
+    this.browser = browser;
   }
 
   /**
@@ -86,6 +112,13 @@ final class UiFailures {
 
   private void survive(Throwable failure) {
     LOG.error("UI task failed", failure);
+    if (fromBrowser(failure) && !failed) {
+      try {
+        browser.fail(LogText.oneLine(failure.getMessage()));
+      } catch (Exception e) {
+        LOG.error("Failing the Browser previews failed", e);
+      }
+    }
     long now = clock.getAsLong();
     boolean over = count == LIMIT && now - times[next] <= WINDOW_NANOS;
     times[next] = now;
@@ -95,6 +128,25 @@ final class UiFailures {
       LOG.error("More than {} UI task failures within 1 s; quitting", LIMIT);
       quit(failure);
     }
+  }
+
+  /**
+   * Reports whether a failure or one of its causes has a stack frame in {@value #BROWSER_PACKAGE}.
+   *
+   * @param failure the failure
+   * @return true for a browser failure
+   */
+  static boolean fromBrowser(Throwable failure) {
+    Throwable current = failure;
+    for (int i = 0; current != null && i < MAX_CAUSES; i++) {
+      for (StackTraceElement frame : current.getStackTrace()) {
+        if (frame.getClassName().startsWith(BROWSER_PACKAGE)) {
+          return true;
+        }
+      }
+      current = current.getCause() == current ? null : current.getCause();
+    }
+    return false;
   }
 
   /**

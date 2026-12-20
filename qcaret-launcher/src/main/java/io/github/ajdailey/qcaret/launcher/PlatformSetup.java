@@ -24,25 +24,41 @@ final class PlatformSetup {
 
   /**
    * Applies the system's {@link FileConfinement}: in explicit and portable mode on Linux, moves
-   * {@code user.home} to the settings directory; on Windows, in every mode, places WebView2's data
-   * in {@code <settings>/cache/webview2}.
+   * {@code user.home} to the settings directory; on Windows, in every mode, creates WebView2's data
+   * folder {@code <settings>/cache/webview2} and grants it to the user. A folder that cannot be
+   * prepared logs one WARN. Runs on the main thread before the Display exists.
    *
    * @param os the system
    * @param settings the settings directory
+   * @return false when the Browser preview must not use the embedded browser, because its data
+   *     folder could not be prepared
    */
-  static void apply(OsTraits os, final SettingsLocation settings) {
-    FileConfinement confinement = os.fileConfinement();
+  static boolean apply(OsTraits os, SettingsLocation settings) {
+    return apply(os.fileConfinement(), settings);
+  }
+
+  /**
+   * Applies a given confinement as {@link #apply(OsTraits, SettingsLocation)} does.
+   *
+   * @param confinement the confinement
+   * @param settings the settings directory
+   * @return the result of {@link FileConfinement#placeBrowserData}
+   */
+  static boolean apply(FileConfinement confinement, final SettingsLocation settings) {
     confinement.confineHome(settings.perUser(), settings.directory());
-    try {
-      confinement.placeBrowserData(
-          new FileConfinement.BrowserData() {
-            @Override
-            public Path folder() throws IOException {
-              return SafePaths.child(SafePaths.child(settings.directory(), CACHE), WEBVIEW2);
-            }
-          });
-    } catch (IOException e) {
-      LOG.warn("No WebView2 data folder: {}", LogText.oneLine(e.getMessage()));
-    }
+    return confinement.placeBrowserData(
+        new FileConfinement.BrowserData() {
+          @Override
+          public Path folder() throws IOException {
+            Path folder = SafePaths.child(SafePaths.child(settings.directory(), CACHE), WEBVIEW2);
+            SafePaths.settingsDirectory(folder);
+            return folder;
+          }
+
+          @Override
+          public void failed(String reason) {
+            LOG.warn("No WebView2 data folder: {}", LogText.oneLine(reason));
+          }
+        });
   }
 }

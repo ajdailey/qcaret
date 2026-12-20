@@ -283,12 +283,33 @@ system's answers from `OsTraits.of(name)`.
 | `userSettings` | `SettingsLocation` per-user mode | `%APPDATA%\QCaret` | `~/Library/Application Support/QCaret` | `$XDG_CONFIG_HOME/qcaret`, else `~/.config/qcaret` |
 | `launcherDirectory` | `SettingsLocation` portable marker beside `bin/qcaret` | null | null | `<qcaret.home>/bin` |
 | `macMajorVersion` | `CocoaMenuBehavior.POPUP_RISE` | 0 | The major version in `os.version`; 0 where it does not parse | 0 |
-| `fileConfinement` | `PlatformSetup` | `WindowsFileConfinement`: WebView2's data in `<settings>\cache\webview2` | `MacFileConfinement`: nothing moves | `LinuxFileConfinement`: in explicit and portable mode, `user.home` in the settings directory |
+| `fileConfinement` | `PlatformSetup` | `WindowsFileConfinement`: WebView2's data in `<settings>\cache\webview2`, granted to the user ([below](#browser-data-folder)) | `MacFileConfinement`: nothing moves | `LinuxFileConfinement`: in explicit and portable mode, `user.home` in the settings directory |
 | `foregroundRights` | `Launcher.handOff` | `WindowsForegroundRights`: user32 `AllowSetForegroundWindow(ASFW_ANY)` | `NoForegroundRights` | `NoForegroundRights` |
 | `fontDirectories` | `FontFiles.installedFamilies` | `%WINDIR%\Fonts`, `%LOCALAPPDATA%\Microsoft\Windows\Fonts` | `/System/Library/Fonts`, `/Library/Fonts`, `~/Library/Fonts` | `~/.fonts`, the XDG data `fonts` folders |
 | `hidden` | `HiddenFiles` | the entry's own DOS hidden attribute, not a junction's or link's target's | `Files.isHidden` | `Files.isHidden` |
 | `runsInsteadOfOpening` | `WorkspaceController` Open in Default Application | `RunnableTypes.windows` with `PATHEXT` | `RunnableTypes.mac`, or the execute bit | the execute bit |
 | `watchServiceByDefault` | `ExternalChanges`, for the `FileMonitor` it creates | true | false: the JDK 21 `WatchService` scans each directory every 2 s | true |
+
+#### Browser data folder
+
+`FileConfinement.placeBrowserData` throws nothing: on a failure it calls
+`BrowserData.failed`, where `PlatformSetup` logs one WARN, and returns false.
+The Browser preview renderer is then unavailable
+([launcher](../../qcaret-launcher/README.md#before-the-display)). Linux and
+macOS return true without touching `BrowserData`. `WindowsFileConfinement`:
+
+- Sets `org.eclipse.swt.browser.EdgeDataDir` to the folder `BrowserData.folder`
+  creates. WebView2 writes the folder as the unelevated user, even under an
+  elevated QCaret.
+- Adds one inheritable full-access ALLOW entry for the user (`Accounts.user`,
+  never the folder's owner) after the leading DENY entries, unless one already
+  lets the user write.
+- When it adds the entry, or a directory directly inside lacks a user write
+  entry, first deletes the folder's contents without following links: Windows
+  does not pass a new inheritable entry to existing children.
+- Fails on a DENY write entry naming the user, before any delete. A DENY entry
+  for a group (Everyone, Users) is not checked: Java cannot test the token's
+  group membership.
 
 `RunnableTypes` lists the extensions a system runs, or follows to another
 target, when asked to open the file with its default application.

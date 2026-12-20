@@ -20,5 +20,7 @@ final class LinuxFileConfinement implements FileConfinement {
   }
 
   @Override
-  public void placeBrowserData(BrowserData data) {}
+  public boolean placeBrowserData(BrowserData data) {
+    return true;
+  }
 }

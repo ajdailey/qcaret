@@ -1,6 +1,6 @@
 package io.github.ajdailey.qcaret.app.ipc;
 
-import io.github.ajdailey.qcaret.core.io.Accounts;
+import io.github.ajdailey.qcaret.core.util.os.Accounts;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;

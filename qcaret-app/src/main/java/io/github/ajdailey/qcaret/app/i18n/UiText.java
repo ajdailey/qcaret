@@ -2100,6 +2100,8 @@ public enum UiText {
   ACCESSIBLE_MARKDOWN_PREVIEW,
   /** Why the Browser renderer is disabled after the browser control failed: the error. */
   MARKDOWN_BROWSER_FAILED,
+  /** Why the Browser renderer is disabled when the browser's data folder could not be prepared. */
+  MARKDOWN_BROWSER_DATA,
   /** A disabled menu item's label with its reason, where menus show no tool tip. */
   MENU_ITEM_REASON,
   /** File > Export as HTML. */

@@ -440,8 +440,12 @@ final class BrowserPane {
     }
   }
 
-  /** Records the failure and runs the failure action once, or defers it past this pane's call. */
-  private void fail(String reason) {
+  /**
+   * Records the failure and runs the failure action once, or defers it past this pane's call.
+   *
+   * @param reason the error's message
+   */
+  void fail(String reason) {
     if (calls > 0) {
       if (deferredFailure == null) {
         deferredFailure = reason;

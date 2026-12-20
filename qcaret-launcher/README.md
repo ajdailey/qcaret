@@ -11,11 +11,11 @@ module except the bootstrap, so it holds the architecture rules.
 |---|---|
 | `Main` | Entry point; installs logging, calls `Launcher.run`, exits on a nonzero status |
 | `Launcher` | Settings directory, platform setup, single-instance handoff, debug log file |
-| `PlatformSetup` | `user.home` and the WebView2 data folder |
+| `PlatformSetup` | `user.home` and the WebView2 data folder, and whether the Browser preview may use the embedded browser |
 | `HandoffDocuments` | Files a launch that names none receives as open-document events |
 | `Gui` | Composition and the event loop on the UI thread |
 | `ShutdownHook` | Quit on SIGTERM, logoff or a parent ending the process |
-| `UiFailures`, `CrashLog`, `ExitNotice`, `ErrorExitStart` | The Display's runtime-exception and error handlers, the crash file, the exit message box; what a start does after an error exit |
+| `UiFailures`, `PreviewFailures`, `CrashLog`, `ExitNotice`, `ErrorExitStart` | The Display's runtime-exception and error handlers, the Browser preview fallback on a browser failure, the crash file, the exit message box; what a start does after an error exit |
 | `LogConfigurator`, `StderrHandler`, `RecentHandler`, `FileRelayHandler`, `LogFileHandler`, `LineFormatter`, `RetainingLogManager` | Logging |
 | `FileLog` | The debug log file (`LogFiles`) and pruning |
 | `UnopenedNames` | Command-line names a launch does not open, and the message |
@@ -46,7 +46,13 @@ loads `qcaret.conf`. Before the load, `PlatformSetup` sets, from
 | Property | When | Value | Why |
 |---|---|---|---|
 | `user.home` | Explicit and portable mode, Linux | The settings directory | GTK SWT writes `.swt/trims.prefs` there |
-| `org.eclipse.swt.browser.EdgeDataDir` | Windows, every mode | `<settings>/cache/webview2` | An embedded WebView2 browser keeps its data in the settings directory |
+| `org.eclipse.swt.browser.EdgeDataDir` | Windows, every mode | `<settings>/cache/webview2`, created and granted to the user | An embedded WebView2 browser keeps its data in the settings directory |
+
+`PlatformSetup.apply` runs on the main thread. When the folder cannot be
+created or granted, it logs a WARN and returns false; `Launcher` passes that to
+`Gui.withBrowserData`, which marks the Display (`BrowserPreview.withoutData`)
+before the first window. The Browser preview renderer is then unavailable and a
+saved Browser choice shows Basic with its notice, without creating a `Browser`.
 
 ### Single-instance handoff
 
@@ -219,13 +225,14 @@ its stack, so the recent-log warning marker shows.
 | Failure | Action |
 |---|---|
 | Exception or `SWTError` | The loop continues |
+| Exception or `SWTError` with a stack frame in `org.eclipse.swt.browser.`, in the failure or a cause | `PreviewFailures` calls `MainWindow.failBrowserPreview` on every open main window, through its `MainWindowSlot` so a window a theme switch rebuilt is reached: each Browser preview pane shows Basic and the Browser renderer stays unavailable until the Display ends. The loop continues |
 | More than 10 exceptions or `SWTError`s within 1 s | Quit |
 | Any other `Error` (`VirtualMachineError`, `LinkageError` and the rest) | Quit |
 
-WebView2 throws its initialization failure (`Aborting Edge initialization
-after 5 retries`) from a callback in the event loop, outside every
-`BrowserPane` call, so a Browser preview pane meets it only through its start
-bound.
+The browser row exists because WebView2 throws its initialization failure
+(`Aborting Edge initialization after 5 retries`) from a callback in the event
+loop, outside every `BrowserPane` call; without it the pane falls back only
+when its 60 s start bound expires.
 
 The quit, on the UI thread and in order:
 

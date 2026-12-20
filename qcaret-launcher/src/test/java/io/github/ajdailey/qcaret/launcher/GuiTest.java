@@ -27,7 +27,9 @@ import io.github.ajdailey.qcaret.app.theme.Rgb;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.testkit.Poll;
+import io.github.ajdailey.qcaret.core.util.os.FileConfinement;
 import io.github.ajdailey.qcaret.ui.swt.MainWindow;
+import io.github.ajdailey.qcaret.ui.swt.platform.BrowserBehavior;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.Charset;
@@ -183,6 +185,45 @@ class GuiTest {
     assertEquals(
         0, new Gui(request, config(), Preferences.DEFAULTS, err, observer, LogFiles.NONE).run());
     assertEquals(UNTITLED, title[0]);
+  }
+
+  /**
+   * A confinement that cannot prepare the browser data folder makes the Browser preview renderer
+   * unavailable in every window; a platform without the browser reports its own reason first.
+   */
+  @Test
+  void anUnpreparedBrowserDataFolderMakesTheBrowserPreviewUnavailable() {
+    FileConfinement refused =
+        new FileConfinement() {
+          @Override
+          public void confineHome(boolean perUser, Path settings) {}
+
+          @Override
+          public boolean placeBrowserData(BrowserData data) {
+            return false;
+          }
+        };
+    boolean placed =
+        PlatformSetup.apply(
+            refused, new SettingsLocation(SettingsMode.EXPLICIT, temp.resolve("settings")));
+    final String[] reason = new String[1];
+    Gui.Observer observer =
+        new Gui.Observer() {
+          @Override
+          public void opened(MainWindow window, ApplicationController controller, Workers owned) {
+            reason[0] = window.previewBrowserUnavailable();
+            controller.quit();
+          }
+        };
+    PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
+    StartupRequest request = request(List.of(), 600, 400, 0, 0, true);
+    assertEquals(
+        0,
+        new Gui(request, config(), Preferences.DEFAULTS, err, observer, LogFiles.NONE)
+            .withBrowserData(placed)
+            .run());
+    String platform = BrowserBehavior.PLATFORM.unavailable();
+    assertEquals(platform != null ? platform : UiText.MARKDOWN_BROWSER_DATA.text(), reason[0]);
   }
 
   @Test

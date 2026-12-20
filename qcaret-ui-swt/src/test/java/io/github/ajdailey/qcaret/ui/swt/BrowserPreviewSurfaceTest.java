@@ -265,6 +265,25 @@ class BrowserPreviewSurfaceTest {
   }
 
   /**
+   * A browser failure the event loop survives, as WebView2 throws its initialization failure from a
+   * callback, reaches the shown Browser pane through {@link MainWindow#failBrowserPreview}: Basic
+   * shows at once, without the start bound, and the renderer gives the reason.
+   */
+  @Test
+  void anEventLoopBrowserFailureShowsBasicAtOnce() throws Exception {
+    BrowserHosts.assumeBrowser(window.shell());
+    openMarkdown("# Mock guide\n");
+    controller.execute(CommandId.PREVIEW_BROWSER);
+    controller.execute(CommandId.MARKDOWN_PREVIEW);
+    awaitBrowser(true);
+    window.failBrowserPreview("Mock event loop failure");
+    awaitBasic("Mock guide");
+    String reason = window.previewBrowserUnavailable();
+    assertNotNull(reason);
+    assertTrue(reason.contains("Mock event loop failure"), reason);
+  }
+
+  /**
    * The mode steps once per press. On a win32 CI runner a posted key reaches the {@code Browser}'s
    * own window and its menu accelerator, not WebView2, so the window filter must not run it again;
    * the WebView2 path is {@link #aWindowKeyTheBrowserReportsRunsItsCommandOnce}.

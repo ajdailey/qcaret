@@ -31,7 +31,7 @@ the settings directory through `FileConfinement.confineHome`.
 | `qcaret_session.lock` | Held by the instance that restores and saves the session (`SessionLock`) |
 | `qcaret_error.flag` | Written by a quit after an internal error, naming its crash file; the next start that would restore the session skips its windows (`ErrorExitMarker`) |
 | `logs/` | `qcaret.log`, `qcaret-<pid>.log` and `crash-<time>-<pid>.log` (newest 10 kept) |
-| `cache/` | `guide.html` for User Guide in Web Browser; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Linux the shader cache in `cache/shaders` (explicit and portable mode, set by `bin/qcaret`); on Windows the WebView2 data in `cache\webview2` |
+| `cache/` | `guide.html` for User Guide in Web Browser; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Linux the shader cache in `cache/shaders` (explicit and portable mode, set by `bin/qcaret`); on Windows the WebView2 data in `cache\webview2`, which QCaret grants the current user full access to at each start |
 | `grammars/`, `themes/`, `macros/` | User grammars, theme files, saved macros |
 | `replace-backups/` | Original bytes of the files a replace run rewrote |
 

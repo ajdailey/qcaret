@@ -85,24 +85,6 @@ class OsTraitsTest {
     }
   }
 
-  /**
-   * Only Windows reads the browser's data folder. {@code LauncherTest} checks the properties each
-   * system sets.
-   */
-  @Test
-  void eachSystemConfinesItsFiles() throws IOException {
-    for (OsTraits os : List.of(MAC, LINUX)) {
-      os.fileConfinement()
-          .placeBrowserData(
-              new FileConfinement.BrowserData() {
-                @Override
-                public Path folder() {
-                  throw new AssertionError("asked for the browser data folder");
-                }
-              });
-    }
-  }
-
   @Test
   void eachSystemAnswersItsQuestions() {
     assertEquals(

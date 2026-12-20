@@ -6,12 +6,13 @@ import org.eclipse.swt.widgets.Display;
 
 /**
  * Whether the Browser Markdown preview renderer can run: the one check every window asks. It cannot
- * where the platform allows no browser ({@link BrowserBehavior#unavailable}), nor on a Display
- * where a preview's browser control failed to create or failed a call; that failure holds until the
- * Display ends.
+ * where the platform allows no browser ({@link BrowserBehavior#unavailable}), on a Display marked
+ * {@link #withoutData}, nor on a Display where a preview's browser control failed to create or
+ * failed a call; either mark holds until the Display ends.
  */
-final class BrowserPreview {
+public final class BrowserPreview {
   private static final String FAILURE = "qcaret.browserPreviewFailure";
+  private static final String NO_DATA = "qcaret.browserPreviewNoData";
 
   private BrowserPreview() {}
 
@@ -26,8 +27,21 @@ final class BrowserPreview {
     if (platform != null) {
       return platform;
     }
+    if (display.getData(NO_DATA) != null) {
+      return UiText.MARKDOWN_BROWSER_DATA.text();
+    }
     Object failure = display.getData(FAILURE);
     return failure == null ? null : UiText.MARKDOWN_BROWSER_FAILED.format(failure);
+  }
+
+  /**
+   * Records that the embedded browser's data folder could not be prepared; {@link #unavailable}
+   * reports it from now on. Call before the first window.
+   *
+   * @param display the Display
+   */
+  public static void withoutData(Display display) {
+    display.setData(NO_DATA, Boolean.TRUE);
   }
 
   /**

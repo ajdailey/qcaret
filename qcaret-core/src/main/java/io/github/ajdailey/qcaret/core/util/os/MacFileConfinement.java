@@ -12,5 +12,7 @@ final class MacFileConfinement implements FileConfinement {
   public void confineHome(boolean perUser, Path settings) {}
 
   @Override
-  public void placeBrowserData(BrowserData data) {}
+  public boolean placeBrowserData(BrowserData data) {
+    return true;
+  }
 }
