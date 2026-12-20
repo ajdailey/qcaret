@@ -11,14 +11,13 @@ import io.github.ajdailey.qcaret.app.view.MarkdownViewMode;
  * The view mode belongs to the selected tab; the renderer is {@code markdown.previewRenderer} and
  * Sync Scrolling {@code markdown.syncScroll}, both shared by every window. Browser draws only where
  * {@link MainView#previewBrowserUnavailable} gives no reason; a saved Browser choice otherwise
- * shows Basic, and the first preview the window shows posts a notice saying so. Confined to the UI
+ * shows Basic, and the window's {@link BrowserFallbackNotice} says so once. Confined to the UI
  * thread.
  */
 final class MarkdownCommands {
   private final Settings settings;
   private final DocumentController documents;
   private final MainView view;
-  private boolean fallbackNoticed;
 
   MarkdownCommands(Settings settings, DocumentController documents, MainView view) {
     this.settings = settings;
@@ -55,13 +54,15 @@ final class MarkdownCommands {
   }
 
   private void setMode(MarkdownViewMode mode) {
+    // Shown before the switch, whose render would otherwise queue the notice behind others.
+    if (mode != MarkdownViewMode.SOURCE
+        && documents.activeMarkdown()
+        && !documents.activeGuide()
+        && browserChosen()
+        && renderer() == PreviewRenderer.BASIC) {
+      documents.browserFallbackNotice().show();
+    }
     if (documents.setMarkdownMode(mode)) {
-      if (mode != MarkdownViewMode.SOURCE
-          && !fallbackNoticed
-          && settings.current().options().previewRenderer() != renderer()) {
-        fallbackNoticed = true;
-        view.showNotice(UiText.MARKDOWN_BROWSER_FALLBACK.text());
-      }
       view.documentStateChanged();
     }
   }

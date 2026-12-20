@@ -1038,6 +1038,11 @@ public final class DocumentController {
     return add(document, null, null, 0, layout, documents.size(), false, name);
   }
 
+  /** Returns the window's Browser fallback notice; for {@link MarkdownCommands}. */
+  BrowserFallbackNotice browserFallbackNotice() {
+    return markdown.fallbackNotice();
+  }
+
   /** Reports whether the selected tab is the user guide's; for {@link CommandStates}. */
   boolean activeGuide() {
     return active != null && active.guide;

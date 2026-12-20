@@ -199,6 +199,7 @@ after the change.
 | `MarkdownHtmlWriterTest`, `MarkdownPageTest`, `InertMetaTest` | The Browser and export HTML, its content security policy and stylesheets, and `<meta` disarmed in the body |
 | `MarkdownExportTest` | File > Export as HTML: the page, images, refusals |
 | `MarkdownCommandsTest`, `MarkdownOpenModeTest` | View > Markdown View, Cycle Markdown View, Sync Scrolling; `markdown.openMode` and a picked mode kept |
+| `BrowserFallbackNoticeTest` | The Browser fallback notice once per window on a restored or opened preview, none where Browser runs, with Basic saved or on the user guide tab. Regression: a restored Preview tab showed Basic for a saved Browser choice with no notice |
 | `HeadingJumpTest` | `file.md#id` from the command line, links, Open Path at Caret and Quick Open |
 | `MarkdownOutlineTest`, `OutlineTreeTest` | The Outline dock; heading nesting |
 | `MarkdownImagesTest` | Image sizes and decoding on a worker |

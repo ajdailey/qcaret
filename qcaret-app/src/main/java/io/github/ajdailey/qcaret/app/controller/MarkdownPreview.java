@@ -108,7 +108,7 @@ final class MarkdownPreview implements MarkdownPreviewInput {
     /** Opens a URL in the system browser. */
     void openUrl(String url);
 
-    /** Reports whether renders build the Browser preview's HTML. */
+    /** Reports whether the render about to start builds the Browser preview's HTML. */
     boolean browser();
 
     /** The palette of the Browser preview's page. */

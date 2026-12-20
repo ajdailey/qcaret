@@ -24,7 +24,8 @@ import org.slf4j.LoggerFactory;
  * Split with scroll sync on, the tab's focused editor reports its top line through {@link
  * #sourceScrolled}. A web link asks before it opens ({@link MainView#askOpenUrl}). The user guide
  * tab ({@link GuideTab}) renders Basic whatever {@code markdown.previewRenderer} says, and reads
- * its images from the jar. Confined to the UI thread.
+ * its images from the jar. The first render of another tab that shows Basic for a saved Browser
+ * choice queues the window's {@link BrowserFallbackNotice}. Confined to the UI thread.
  */
 final class MarkdownPreviews {
   private static final Logger LOG = LoggerFactory.getLogger(MarkdownPreviews.class);
@@ -47,6 +48,7 @@ final class MarkdownPreviews {
   private final BiConsumer<Path, String> openFile;
   private final MemoryBudget budget;
   private final MarkdownImages images;
+  private final BrowserFallbackNotice fallback;
   private boolean browserChosen;
   private boolean syncScroll = true;
   private Palette palette = Palette.LIGHT;
@@ -77,6 +79,12 @@ final class MarkdownPreviews {
     this.openFile = openFile;
     this.budget = budget;
     this.images = new MarkdownImages(workers, ui);
+    this.fallback = new BrowserFallbackNotice(view);
+  }
+
+  /** Returns the window's Browser fallback notice, shared with {@link MarkdownCommands}. */
+  BrowserFallbackNotice fallbackNotice() {
+    return fallback;
   }
 
   /** Returns a tab's preview, creating it in Source with the tab's pane attached. */
@@ -160,7 +168,14 @@ final class MarkdownPreviews {
 
                 @Override
                 public boolean browser() {
-                  return !d.guide && browserChosen && view.previewBrowserUnavailable() == null;
+                  if (d.guide || !browserChosen) {
+                    return false;
+                  }
+                  if (view.previewBrowserUnavailable() == null) {
+                    return true;
+                  }
+                  fallback.queue();
+                  return false;
                 }
 
                 @Override

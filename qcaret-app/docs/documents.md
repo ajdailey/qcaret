@@ -375,6 +375,12 @@ when the grammar is another. `MarkdownCommands` runs View > Markdown View and
 Cycle Markdown View (Source, Split, Preview, then Source; nothing on another
 tab) and gives the status bar the renderer's name while a preview shows.
 
+While Browser is saved and `previewBrowserUnavailable` gives a reason, the
+window's `BrowserFallbackNotice` posts `MARKDOWN_BROWSER_FALLBACK` once: shown
+at once by a Markdown View command that leaves Source, before the switch, or
+queued by the first render of a restored or opened tab (`MarkdownPreviews`
+`browser()`). The user guide tab never posts it.
+
 | Trigger | Render |
 |---|---|
 | Source to Split or Preview | At once, on a `qcaret-cpu-` worker under the busy cursor (`BusyWork`) |
