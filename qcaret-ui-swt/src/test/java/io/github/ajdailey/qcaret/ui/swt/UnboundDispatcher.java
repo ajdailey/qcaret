@@ -3,8 +3,8 @@ package io.github.ajdailey.qcaret.ui.swt;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 
 /**
- * A dispatcher that schedules every timer but a {@link GuideWindow.LoadBound}, so a test calls a
- * bound's expiry directly instead of racing it against a real load.
+ * A dispatcher that schedules every timer but a {@link LoadBound}, so a test calls a bound's expiry
+ * directly instead of racing it against a real load.
  */
 final class UnboundDispatcher implements UiDispatcher {
   private final UiDispatcher ui;
@@ -20,7 +20,7 @@ final class UnboundDispatcher implements UiDispatcher {
 
   @Override
   public void timerExec(int delayMillis, Runnable task) {
-    if (!(task instanceof GuideWindow.LoadBound)) {
+    if (!(task instanceof LoadBound)) {
       ui.timerExec(delayMillis, task);
     }
   }

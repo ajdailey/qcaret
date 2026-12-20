@@ -82,7 +82,7 @@ permission skip where the user writes every file.
 | `CommandDispatchTest` | Every `CommandId` with no document, two selections, and every region collapsed in a split: none throws or leaves an activity running |
 | `CommandStatesTest` | Every command's checked and enabled state with no document, a text document and a binary view; the status fields |
 | `ShellCommandsTest` | Every command but open and close on a binary view leaving the file and folder unchanged; encoding, line ending and tab commands; Help commands and their failure notices; the zoom bounds |
-| `UserGuideRouteTest` | User Guide's route in each settings mode and on each platform |
+| `GuideTabTest` | User Guide opens one read-only Basic tab in Preview with Browser chosen, its images read from the jar and nothing written to the settings directory; a second request selects it at a heading; no session tab or dirty buffer holds it; Find and Outline work in it; User Guide in Web Browser launches the written copy |
 | `UserGuidePageTest` | The shipped guide page: every `#` link names a heading anchor, images embedded, no script or other reference, the content security policy first |
 | `LicenseNoticesTest` | The Licenses text naming every bundled component at the versions the parent POM pins |
 | `KeymapTest` | No stroke bound twice on any platform, each platform's key choices, the lookups, saved macro keys and their conflicts, and the `CONTROL` fold off macOS |

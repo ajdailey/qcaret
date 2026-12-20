@@ -21,20 +21,20 @@ import java.util.Set;
  * call. Views read this state here and never from controller getters. Call on the UI thread.
  *
  * <p>A command that acts on the selected document is disabled without one. A binary file's view
- * disables every command that would write or edit it; a read-only document disables the edits and
- * the line-ending conversions, and Save too while its file's bytes do not encode back. Undo and
- * Redo need a step in the document's history, Cut and Copy a selection, which a read-only document
- * keeps for Copy. Print Selection needs a selection too. Reopen Closed Tab and Clear Recently
- * Closed need a closed file, not a document. The fold commands need fold regions in the focused
- * view, the unfold commands a collapsed one. Next, Previous and Clear Bookmarks need a bookmark;
- * the Bookmarks list shows without a document. HyperSearch runs without a document; Next and
- * Previous Result and Replace in Results need a match in a retained set. Go Back and Go Forward
- * need a position that way, Clear Recent Files a file. Compare Documents needs a second document,
- * Compare with File on Disk and Reload from Disk a file. Close to the Left and Close to the Right
- * need a tab on that side of the selected one. Undo Selection and Redo Selection need an entry in
- * the focused view's selection history. A disabled menu item's accelerator does not fire; the keys
- * of Undo, Redo, Cut and Copy are editor bindings, not accelerators, so they stay live in the
- * editor and in text fields whatever the items show.
+ * disables every command that would write or edit it, and the user guide tab Save, Save As and
+ * Read-Only; a read-only document disables the edits and the line-ending conversions, and Save too
+ * while its file's bytes do not encode back. Undo and Redo need a step in the document's history,
+ * Cut and Copy a selection, which a read-only document keeps for Copy. Print Selection needs a
+ * selection too. Reopen Closed Tab and Clear Recently Closed need a closed file, not a document.
+ * The fold commands need fold regions in the focused view, the unfold commands a collapsed one.
+ * Next, Previous and Clear Bookmarks need a bookmark; the Bookmarks list shows without a document.
+ * HyperSearch runs without a document; Next and Previous Result and Replace in Results need a match
+ * in a retained set. Go Back and Go Forward need a position that way, Clear Recent Files a file.
+ * Compare Documents needs a second document, Compare with File on Disk and Reload from Disk a file.
+ * Close to the Left and Close to the Right need a tab on that side of the selected one. Undo
+ * Selection and Redo Selection need an entry in the focused view's selection history. A disabled
+ * menu item's accelerator does not fire; the keys of Undo, Redo, Cut and Copy are editor bindings,
+ * not accelerators, so they stay live in the editor and in text fields whatever the items show.
  *
  * <p>Open All in Recent Files and in Recently Closed needs a listed file. The Markdown View modes
  * and Cycle Markdown View need a tab whose grammar is {@code markdown}; Markdown View's Browser
@@ -330,8 +330,9 @@ public final class CommandStates {
       case COPY -> selected(documents) || application.hex().copyEnabled();
       case PRINT_SELECTION -> selected(documents);
       case PRINT_MARKDOWN -> documents.activeMarkdown();
-      case SAVE -> !binary && !documents.activeRefusesSave();
-      case SAVE_AS, SAVE_COPY_AS, READ_ONLY -> !binary;
+      case SAVE -> !binary && !documents.activeGuide() && !documents.activeRefusesSave();
+      case SAVE_AS, READ_ONLY -> !binary && !documents.activeGuide();
+      case SAVE_COPY_AS -> !binary;
       case SAVE_ALL -> documents.anyDirty();
       case NEXT_TAB, PREVIOUS_TAB, CLOSE_OTHERS, COMPARE_DOCUMENTS -> documents.count() > 1;
       case CLOSE_LEFT -> documents.activeIndex() > 0;

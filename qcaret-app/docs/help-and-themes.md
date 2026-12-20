@@ -17,7 +17,8 @@ appears.
 |---|---|
 | Keyboard Shortcuts | Opens the view's filtered table of the `Keymap` |
 | Command-Line Options | Shows the usage text |
-| User Guide | Copies the guide page to `<settings>/cache/guide.html` on a worker and shows it (below) |
+| User Guide | Opens or selects the window's guide tab (`GuideTab`, [User guide tab](documents.md#user-guide-tab)) |
+| User Guide in Web Browser | Copies the guide page to `<settings>/cache/guide.html` on a worker and opens it (below) |
 | Tip of the Day | Opens one modeless dialog per window, or raises it (below) |
 | Show Log | Shows the `RecentLog` lines and clears the status-bar marker, which a WARN or ERROR line on any thread sets through one posted task at a time |
 | Debug Log File | Attaches or detaches the log file on a worker and saves `log.debugFile`; its check follows `LogFiles.attached` |
@@ -30,13 +31,11 @@ QCaret opens a web address only for Report an Issue, Check for Updates, the
 project link in About and a Markdown preview's web link, which asks first. It
 makes no connection itself.
 
-User Guide calls `MainView.showGuide` with the copied page. When the view has no
-browser, or closes its window after a browser failure (`showGuideElsewhere`),
-the system's HTML application opens the copy, else a notice names the file.
-Where `SettingsLocation.embedsGuide` is false (`FileConfinement.embedsGuide`:
-explicit and portable mode on Linux) it goes straight to `showGuideElsewhere`,
-since WebKitGTK writes `~/.cache/QCaret` and `~/.local/share/QCaret` outside
-the settings directory. Do not move them through `XDG_CACHE_HOME` and
+User Guide in Web Browser passes the copied page to `showGuideElsewhere`: the
+system's HTML application opens it, else a notice names the file. No guide
+path creates a `Browser`. WebKitGTK, which the Markdown Browser renderer
+starts, writes `~/.cache/QCaret` and `~/.local/share/QCaret` outside the
+settings directory. Do not move them through `XDG_CACHE_HOME` and
 `XDG_DATA_HOME`: set before the Display, that hides `~/.local/share/fonts` and
 passes to launched programs; set later, it moves nothing because GLib caches
 both. The shader caches move: `bin/qcaret` sets `MESA_SHADER_CACHE_DIR` and
@@ -113,8 +112,10 @@ debug log file attached at start.
 
 ## User guide build
 
-The build converts `docs/user-guide.md` to `app/guide/guide.html` in this
-module's jar. `src/build/GuideRenderer.java` runs at `generate-resources` with
+The jar holds `docs/user-guide.md` and `docs/images/guide/*.png` under
+`app/guide/` for the guide tab (`UserGuide.text`, `UserGuide.image`), and the
+build converts the guide to `app/guide/guide.html` for User Guide in Web
+Browser. `src/build/GuideRenderer.java` runs at `generate-resources` with
 commonmark and its tables extension, which `maven-dependency-plugin` copies to
 `target/guide-tools`, so they stay off every class path.
 

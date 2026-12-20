@@ -132,7 +132,7 @@ class BrowserPaneTest {
         new BrowserPane(
             shell,
             input,
-            GuideWindow.BROWSER,
+            BrowserFactory.BROWSER,
             new UnboundDispatcher(new SwtUiDispatcher(display)),
             new Runnable() {
               @Override

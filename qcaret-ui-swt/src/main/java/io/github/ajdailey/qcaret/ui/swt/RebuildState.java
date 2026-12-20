@@ -7,7 +7,6 @@ import io.github.ajdailey.qcaret.app.view.ReportInput;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.ui.swt.platform.WindowPlacement;
 import io.github.ajdailey.qcaret.ui.swt.search.ReportWindow;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -18,12 +17,11 @@ import org.eclipse.swt.widgets.Shell;
  * The state of a main window that only its widgets hold, read before a theme rebuild's swap and
  * applied to the window that replaces it: placement, minimized, full screen, the active shell, and
  * the open tool windows, oldest first, with their bounds: Keyboard Shortcuts and its filter, Show
- * Log and the other text windows with their text, the user guide at its location, comparison
- * windows, replace reports and the Hex Viewers, which {@link
- * io.github.ajdailey.qcaret.app.controller.DocumentController#rebindViews} reopens. Bounds go back
- * through {@link WindowPlacement#restore}, to the pixel, and the tool windows' stacking through
- * {@link WindowPlacement#restack}, in the {@link ActivationOrder} read before the swap. The
- * controllers hold everything else. Confined to the UI thread.
+ * Log and the other text windows with their text, comparison windows, replace reports and the Hex
+ * Viewers, which {@link io.github.ajdailey.qcaret.app.controller.DocumentController#rebindViews}
+ * reopens. Bounds go back through {@link WindowPlacement#restore}, to the pixel, and the tool
+ * windows' stacking through {@link WindowPlacement#restack}, in the {@link ActivationOrder} read
+ * before the swap. The controllers hold everything else. Confined to the UI thread.
  */
 final class RebuildState {
   /** An open tool window's shell. */
@@ -51,9 +49,6 @@ final class RebuildState {
   private final Tool log;
   private final String logText;
   private final List<TextTool> texts = new ArrayList<TextTool>();
-  private final Tool guide;
-  private final Path guideFile;
-  private final String guideAt;
   private final List<Kept<Comparison>> comparisons = new ArrayList<Kept<Comparison>>();
   private final List<Kept<ReportInput>> reports = new ArrayList<Kept<ReportInput>>();
   private final List<Kept<HexInput>> hexViewers = new ArrayList<Kept<HexInput>>();
@@ -89,11 +84,6 @@ final class RebuildState {
         texts.add(new TextTool(tool, text.shell().getText(), text.content()));
       }
     }
-    GuideWindow guideWindow = window.guideWindow();
-    guide = guideWindow == null ? null : Tool.of(guideWindow.shell());
-    guideFile = guide == null ? null : guideWindow.file();
-    String at = guide == null ? null : guideWindow.location();
-    guideAt = at != null && at.startsWith("file:") ? at : null;
     for (DiffWindow diff : window.diffWindows()) {
       add(comparisons, diff.comparison(), diff.shell());
     }
@@ -229,9 +219,6 @@ final class RebuildState {
       if (!open.isEmpty()) {
         restore(text.tool(), open.get(open.size() - 1).shell());
       }
-    }
-    if (guide != null && next.showGuideAt(guideFile, guideAt)) {
-      restore(guide, next.guideWindow().shell());
     }
     for (Kept<Comparison> diff : comparisons) {
       next.showComparison(diff.input());

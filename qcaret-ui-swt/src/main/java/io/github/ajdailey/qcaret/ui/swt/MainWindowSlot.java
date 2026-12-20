@@ -473,11 +473,6 @@ public final class MainWindowSlot implements MainView {
   }
 
   @Override
-  public boolean showGuide(Path file) {
-    return view.showGuide(file);
-  }
-
-  @Override
   public StatisticsDisplay showStatistics(StatisticsInput input) {
     return view.showStatistics(input);
   }

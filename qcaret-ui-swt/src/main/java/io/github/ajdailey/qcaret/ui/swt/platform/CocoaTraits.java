@@ -146,11 +146,6 @@ final class CocoaTraits implements PlatformTraits {
   }
 
   @Override
-  public GuideDisplay guideDisplay() {
-    return new BrowserGuideDisplay();
-  }
-
-  @Override
   public CaretPlacement caretPlacement() {
     return new CocoaCaretPlacement();
   }

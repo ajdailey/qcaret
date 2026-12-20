@@ -78,12 +78,11 @@ import org.slf4j.LoggerFactory;
  * InstanceServer} accepts handoffs from the start of {@link #run} and, once the first window is
  * open and the session started, delivers handed launches to {@link WindowSet#receiveHandoff}; quit
  * closes it before the workers, and so does a run that ends before the first window. {@link
- * UiFailures} handles a failure of a UI-thread task and passes a browser failure to the guide
- * windows ({@link GuideFailures}); its quit writes the crash file and the {@link ErrorExitMarker},
- * which the next start reads before the Display ({@link ErrorExitStart}). The loop ends when every
- * main window is disposed or that quit threw. After that quit, unless it threw, the {@link
- * ExitNotice} shows the error and the crash file. Then the Display is disposed and {@link #run}
- * returns.
+ * UiFailures} handles a failure of a UI-thread task; its quit writes the crash file and the {@link
+ * ErrorExitMarker}, which the next start reads before the Display ({@link ErrorExitStart}). The
+ * loop ends when every main window is disposed or that quit threw. After that quit, unless it
+ * threw, the {@link ExitNotice} shows the error and the crash file. Then the Display is disposed
+ * and {@link #run} returns.
  */
 final class Gui {
   private static final Logger LOG = LoggerFactory.getLogger(Gui.class);
@@ -110,7 +109,6 @@ final class Gui {
   private final boolean beside;
   private SessionLock sessionLock;
   private final List<Shell> shells = new ArrayList<Shell>();
-  private final GuideFailures guides = new GuideFailures();
   private ExitNotice exitNotice;
   private String message;
   private LaunchDocuments documentEvents = LaunchDocuments.PLATFORM;
@@ -332,11 +330,7 @@ final class Gui {
     set.setLogging(LogConfigurator.RECENT, logFiles);
     final UiFailures failures =
         new UiFailures(
-            System::nanoTime,
-            set::quit,
-            marker,
-            new CrashLog(config.location().directory()),
-            guides);
+            System::nanoTime, set::quit, marker, new CrashLog(config.location().directory()));
     display.setRuntimeExceptionHandler(failures::runtime);
     display.setErrorHandler(failures::error);
     final WindowViews views =
@@ -504,7 +498,6 @@ final class Gui {
    */
   private MainWindow register(MainWindow window, ApplicationController controller) {
     window.attach(controller);
-    guides.add(window);
     for (Iterator<Shell> i = shells.iterator(); i.hasNext(); ) {
       if (i.next().isDisposed()) {
         i.remove();

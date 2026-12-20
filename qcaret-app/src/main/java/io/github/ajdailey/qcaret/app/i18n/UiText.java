@@ -574,6 +574,8 @@ public enum UiText {
   /** Command label. */
   COMMAND_USER_GUIDE,
   /** Command label. */
+  COMMAND_USER_GUIDE_IN_BROWSER,
+  /** Command label. */
   COMMAND_TIP_OF_THE_DAY,
   /** Tip of the Day dialog title. */
   TIP_TITLE,
@@ -974,9 +976,11 @@ public enum UiText {
   NOTICE_LAUNCH_FAILED,
   /** Notice after Report an Issue. */
   NOTICE_ISSUE_DETAILS,
-  /** User guide window title. */
+  /** User guide tab title. */
   GUIDE_TITLE,
-  /** Notice when the user guide cannot be written. */
+  /** Notice when the user guide cannot be read for its tab. */
+  NOTICE_GUIDE_READ_FAILED,
+  /** Notice when the user guide cannot be written for the system browser. */
   NOTICE_GUIDE_FAILED,
   /** Notice naming the user guide when no application opened it. */
   NOTICE_GUIDE_AT,

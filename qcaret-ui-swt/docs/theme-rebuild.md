@@ -114,7 +114,6 @@ activating it.
 |---|---|
 | Keyboard Shortcuts | Its keymap and filter text |
 | Show Log, other text windows | Title and text |
-| User guide | Its file at the last `file:` location the browser showed, anchor included |
 | Comparison windows | The `Comparison` |
 | Replace reports | The `ReportInput`, which the controller keeps updating |
 | Hex Viewers | Opened by `HexViewers.rebind` at the bounds `WindowHexViews.reopenAt` holds |

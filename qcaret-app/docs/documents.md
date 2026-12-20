@@ -549,6 +549,28 @@ the document.
   whole `name#id` (`HeadingPath.whole`); one that exists opens with no
   heading.
 
+### User guide tab
+
+`GuideTab` holds one window's guide tab. `DocumentController.showGuide`
+selects it when open; otherwise a `qcaret-io-` worker under the busy cursor
+reads `UserGuide.text` into an untitled document, and the UI thread adds it at
+the end of the tab row (`addGuide`), named `GUIDE_TITLE`, read-only, with
+grammar `markdown` and mode Preview applied as a session tab's are. A heading
+id goes through `jumpToHeading` either way.
+
+`OpenDocument.guide` marks the tab and moves with it:
+
+| Behavior | Where |
+|---|---|
+| Basic whatever `markdown.previewRenderer` says; the status bar names Basic | `MarkdownPreviews` (`browser()`), `MarkdownCommands.status` |
+| Images read from the jar through `MarkdownImageFiles.GUIDE`; relative paths resolve against `UserGuide.TAB_FOLDER`, which names no folder on disk | `MarkdownPreviews`, `MarkdownImages` |
+| A link to a file under `TAB_FOLDER` is not followed; anchors and web links act as in any preview | `MarkdownPreviews` (`openFile`) |
+| Save, Save As and Read-Only refuse it; the tab title has no read-only mark | `SaveAndReload`, `CommandStates`, `toggleReadOnly`, `OpenDocument.updateTitle` |
+| Never dirty, so no session tab, dirty buffer or recovery snapshot holds it | `DocumentSessions` |
+
+Print Rendered Markdown and Export as HTML read images from disk, so the guide
+tab prints and exports each image as its alt text.
+
 ### Hex view
 
 `HexController` drives one hex view over a `core.hex` source: a tab's pane

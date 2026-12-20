@@ -67,6 +67,9 @@ final class MarkdownPreview implements MarkdownPreviewInput {
     /** The document's folder, or null for an untitled document. */
     Path folder();
 
+    /** Where the preview reads the document's local images. */
+    MarkdownImageFiles imageFiles();
+
     /** The tab's busy cursor. */
     ActivityIndicator busy();
 
@@ -509,7 +512,7 @@ final class MarkdownPreview implements MarkdownPreviewInput {
   private void decode() {
     cancelDecode();
     if (view != null && shown != null) {
-      decoding = images.show(shown.images(), view);
+      decoding = images.show(shown.images(), view, tab.imageFiles());
     }
   }
 

@@ -154,14 +154,15 @@ final class MarkdownCommands {
   /**
    * Returns the status bar's preview field.
    *
-   * @return the renderer's name while the selected tab shows a preview, else empty
+   * @return the renderer's name while the selected tab shows a preview, else empty; Basic for the
+   *     user guide tab
    */
   String status() {
     if (documents.markdownMode() == MarkdownViewMode.SOURCE) {
       return "";
     }
     UiText name =
-        renderer() == PreviewRenderer.BROWSER
+        renderer() == PreviewRenderer.BROWSER && !documents.activeGuide()
             ? UiText.PREVIEW_RENDERER_BROWSER
             : UiText.PREVIEW_RENDERER_BASIC;
     return UiText.STATUS_PREVIEW.format(name.text());

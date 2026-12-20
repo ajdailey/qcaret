@@ -58,7 +58,7 @@ class CommandDispatchTest {
     return all;
   }
 
-  /** Runs a command and the UI queue until no operation is active. */
+  /** Runs a command and the UI queue until no operation is active; closes a guide tab it opened. */
   private void run(final CommandId command) {
     assertDoesNotThrow(
         new Executable() {
@@ -66,6 +66,11 @@ class CommandDispatchTest {
           public void execute() throws InterruptedException {
             harness.application.execute(command);
             harness.awaitIdle(command.name());
+            // The guide tab stays read-only, so the next command's text setup needs another tab.
+            if (harness.application.documents().activeGuide()) {
+              harness.application.documents().closeActive();
+              harness.awaitIdle("close the guide");
+            }
           }
         },
         command.name());

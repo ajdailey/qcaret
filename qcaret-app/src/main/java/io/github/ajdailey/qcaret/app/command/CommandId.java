@@ -233,8 +233,10 @@ public enum CommandId {
   KEYBOARD_SHORTCUTS(CommandGroup.HELP, UiText.COMMAND_KEYBOARD_SHORTCUTS, false, null),
   /** Show the command-line usage. */
   COMMAND_LINE_OPTIONS(CommandGroup.HELP, UiText.COMMAND_COMMAND_LINE_OPTIONS, false, null),
-  /** Show the offline user guide. */
+  /** Show the offline user guide in a tab. */
   USER_GUIDE(CommandGroup.HELP, UiText.COMMAND_USER_GUIDE, false, null),
+  /** Open a copy of the user guide in the system browser. */
+  USER_GUIDE_IN_BROWSER(CommandGroup.HELP, UiText.COMMAND_USER_GUIDE_IN_BROWSER, false, null),
   /** Show the Tip of the Day dialog, or bring it to the front. */
   TIP_OF_THE_DAY(CommandGroup.HELP, UiText.COMMAND_TIP_OF_THE_DAY, false, null),
   /** Show the recent log lines. */

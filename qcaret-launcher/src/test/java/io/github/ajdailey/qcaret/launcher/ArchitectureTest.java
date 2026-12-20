@@ -765,7 +765,7 @@ class ArchitectureTest {
           new Blocking(RecoveryStore.class, ".*"),
           new Blocking(RecoveryFile.class, ".*"),
           new Blocking(AboutInfo.class, "collect|licenseText"),
-          new Blocking(UserGuide.class, "writeCopy"),
+          new Blocking(UserGuide.class, "writeCopy|text|image"),
           new Blocking(LogFiles.class, "attach|detach"),
           new Blocking(Workers.class, "close"),
           new Blocking(CpuSteps.class, ".*"));

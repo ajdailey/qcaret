@@ -96,6 +96,15 @@
                 </includes>
                 <targetPath>io/github/ajdailey/qcaret/app/about</targetPath>
             </resource>
+            <!-- Help > User Guide shows the guide's Markdown and images from the jar. -->
+            <resource>
+                <directory>${project.basedir}/../docs</directory>
+                <includes>
+                    <include>user-guide.md</include>
+                    <include>images/guide/*.png</include>
+                </includes>
+                <targetPath>io/github/ajdailey/qcaret/app/guide</targetPath>
+            </resource>
         </resources>
         <plugins>
             <!-- docs/user-guide.md converts to one self-contained HTML page under

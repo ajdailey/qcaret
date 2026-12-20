@@ -52,11 +52,11 @@ import org.slf4j.LoggerFactory;
  *       to the last id asked for. The browser's own scroll is not reported: with JavaScript off the
  *       page position cannot be read.
  *   <li>An {@link SWTException} or {@link SWTError} from a browser call, a page whose navigation
- *       has not started within {@link GuideWindow#START_BOUND_MILLIS} of {@code setText}, or a page
- *       not loaded within {@link GuideWindow#LOAD_BOUND_MILLIS} of its navigation starting, runs
- *       the failure action once; no browser exception leaves this class. A failure while this
- *       pane's own browser call is on the stack runs after that call returns: on Cocoa an SWT timer
- *       runs inside a nested run loop a native call spins.
+ *       has not started within {@link LoadBound#START_BOUND_MILLIS} of {@code setText}, or a page
+ *       not loaded within {@link LoadBound#LOAD_BOUND_MILLIS} of its navigation starting, runs the
+ *       failure action once; no browser exception leaves this class. A failure while this pane's
+ *       own browser call is on the stack runs after that call returns: on Cocoa an SWT timer runs
+ *       inside a nested run loop a native call spins.
  * </ul>
  *
  * Call on the UI thread.
@@ -72,8 +72,8 @@ final class BrowserPane {
   private final Browser browser;
   private final MarkdownPreviewInput input;
   private final Runnable failure;
-  private final GuideWindow.LoadBound start;
-  private final GuideWindow.LoadBound bound;
+  private final LoadBound start;
+  private final LoadBound bound;
   private final LinkGestures gestures;
   private MarkdownPreviewContent content;
   private String expected;
@@ -100,13 +100,13 @@ final class BrowserPane {
   BrowserPane(
       Composite parent,
       final MarkdownPreviewInput input,
-      GuideWindow.BrowserFactory factory,
+      BrowserFactory factory,
       UiDispatcher ui,
       Runnable failure) {
     this.input = input;
     this.failure = failure;
-    this.start = timeout(ui, GuideWindow.START_BOUND_MILLIS);
-    this.bound = timeout(ui, GuideWindow.LOAD_BOUND_MILLIS);
+    this.start = timeout(ui, LoadBound.START_BOUND_MILLIS);
+    this.bound = timeout(ui, LoadBound.LOAD_BOUND_MILLIS);
     this.gestures =
         new LinkGestures(
             ui,
@@ -153,8 +153,8 @@ final class BrowserPane {
     }
   }
 
-  private GuideWindow.LoadBound timeout(UiDispatcher dispatcher, final int millis) {
-    return new GuideWindow.LoadBound(
+  private LoadBound timeout(UiDispatcher dispatcher, final int millis) {
+    return new LoadBound(
         dispatcher,
         millis,
         new Runnable() {
@@ -464,7 +464,7 @@ final class BrowserPane {
    *
    * @return the bound from the current {@code setText} to its navigation
    */
-  GuideWindow.LoadBound start() {
+  LoadBound start() {
     return start;
   }
 
@@ -473,7 +473,7 @@ final class BrowserPane {
    *
    * @return the bound from the current page's navigation to its {@code completed} event
    */
-  GuideWindow.LoadBound bound() {
+  LoadBound bound() {
     return bound;
   }
 

@@ -150,9 +150,9 @@ final class SaveAndReload {
     reloads.setAutoReloadClean(on);
   }
 
-  /** Saves a document; an untitled one asks for a file. */
+  /** Saves a document; an untitled one asks for a file. The user guide is never saved. */
   void save(OpenDocument d, SaveEnd end) {
-    if (binaryNotice(d) || noRoundTripNotice(d)) {
+    if (d.guide || binaryNotice(d) || noRoundTripNotice(d)) {
       end.stop();
       return;
     }
@@ -164,9 +164,9 @@ final class SaveAndReload {
     }
   }
 
-  /** Saves a document to a file the user picks. */
+  /** Saves a document to a file the user picks. The user guide is never saved. */
   void saveAs(final OpenDocument d, final SaveEnd end) {
-    if (binaryNotice(d) || savingNotice(d)) {
+    if (d.guide || binaryNotice(d) || savingNotice(d)) {
       end.stop();
       return;
     }

@@ -152,6 +152,7 @@ public final class DocumentController {
   private boolean wrap;
   private final DocumentGrammars grammars;
   private final MarkdownPreviews markdown;
+  private final GuideTab guide;
   private final HexViewers hexViewers;
   private final HexPanes hex;
   private final HeadingJumps headings;
@@ -572,6 +573,7 @@ public final class DocumentController {
               }
             },
             budget);
+    this.guide = new GuideTab(this, workers, ui, view, documents, grammars, markdown);
     this.htmlExport = new MarkdownExport(workers, ui, view, grammars);
     this.encodings = new DocumentEncodings(workers, ui, view);
     this.hexViewers = new HexViewers(workers, ui, view, HexRows.WIDTHS.get(1));
@@ -1022,6 +1024,25 @@ public final class DocumentController {
         .select();
   }
 
+  /**
+   * Shows the user guide in its tab ({@link GuideTab}).
+   *
+   * @param heading the GitLab id of the heading to show, or null
+   */
+  public void showGuide(String heading) {
+    guide.show(heading);
+  }
+
+  /** Adds an untitled tab with a given name at the end of the row, unselected; {@link GuideTab}. */
+  OpenDocument addGuide(Document document, DisplayProjection.Layout layout, String name) {
+    return add(document, null, null, 0, layout, documents.size(), false, name);
+  }
+
+  /** Reports whether the selected tab is the user guide's; for {@link CommandStates}. */
+  boolean activeGuide() {
+    return active != null && active.guide;
+  }
+
   /** Asks for files and opens them. */
   public void open() {
     Path directory =
@@ -1096,6 +1117,26 @@ public final class DocumentController {
       DisplayProjection.Layout layout,
       int index,
       boolean binary) {
+    return add(
+        document,
+        path,
+        baseline,
+        reserved,
+        layout,
+        index,
+        binary,
+        path == null ? UiText.TAB_UNTITLED.format(untitledNumber()) : null);
+  }
+
+  private OpenDocument add(
+      Document document,
+      Path path,
+      FileStamp baseline,
+      long reserved,
+      DisplayProjection.Layout layout,
+      int index,
+      boolean binary,
+      String untitled) {
     document.setTabWidth(defaultTabWidth);
     document.setInsertSpaces(defaultInsertSpaces);
     final OpenDocument d =
@@ -1103,7 +1144,7 @@ public final class DocumentController {
             document,
             new OpenFile(path, baseline),
             reserved,
-            path == null ? UiText.TAB_UNTITLED.format(untitledNumber()) : null,
+            untitled,
             "b" + bufferNumber(),
             view,
             selected);
@@ -1989,9 +2030,12 @@ public final class DocumentController {
     return !closedPaths.isEmpty();
   }
 
-  /** Refuses or allows edits to the selected document; a binary file's view stays read-only. */
+  /**
+   * Refuses or allows edits to the selected document; a binary file's view and the user guide stay
+   * read-only.
+   */
   public void toggleReadOnly() {
-    if (active == null || active.binary) {
+    if (active == null || active.binary || active.guide) {
       return;
     }
     Document document = active.document;

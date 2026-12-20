@@ -9,13 +9,12 @@ import java.nio.file.Path;
  *
  * <table>
  *   <caption>Implementation per system</caption>
- *   <tr><th>System</th><th>Class</th><th>Home</th><th>Browser data</th><th>Guide</th></tr>
+ *   <tr><th>System</th><th>Class</th><th>Home</th><th>Browser data</th></tr>
  *   <tr><td>Linux</td><td>{@link LinuxFileConfinement}</td><td>the settings directory in
- *       explicit and portable mode</td><td>not placed</td><td>outside the process there</td></tr>
+ *       explicit and portable mode</td><td>not placed</td></tr>
  *   <tr><td>Windows</td><td>{@link WindowsFileConfinement}</td><td>kept</td>
- *       <td>{@code <settings>\cache\webview2}</td><td>embedded</td></tr>
- *   <tr><td>macOS</td><td>{@link MacFileConfinement}</td><td>kept</td><td>not placed</td>
- *       <td>embedded</td></tr>
+ *       <td>{@code <settings>\cache\webview2}</td></tr>
+ *   <tr><td>macOS</td><td>{@link MacFileConfinement}</td><td>kept</td><td>not placed</td></tr>
  * </table>
  */
 public interface FileConfinement {
@@ -44,15 +43,6 @@ public interface FileConfinement {
    * @throws IOException when the folder cannot be resolved
    */
   void placeBrowserData(BrowserData data) throws IOException;
-
-  /**
-   * Reports whether the user guide may open in an embedded browser: not on Linux in explicit and
-   * portable mode, where WebKitGTK writes under the XDG cache and data directories.
-   *
-   * @param perUser true in per-user mode
-   * @return false where the guide opens outside the process
-   */
-  boolean embedsGuide(boolean perUser);
 
   /** The embedded browser's data folder. */
   interface BrowserData {

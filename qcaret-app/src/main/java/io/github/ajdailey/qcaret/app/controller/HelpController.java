@@ -14,7 +14,6 @@ import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.text.LogText;
-import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -24,12 +23,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The main window's Help commands: Keyboard Shortcuts, Command-Line Options, the user guide, Show
- * Log and its warning marker, Debug Log File, the log and settings folders, Report an Issue, Check
- * for Updates, About and the license notices. Confined to the UI thread; each file or jar read runs
- * on a {@code qcaret-lifecycle-} worker, and its result is shown only while the window is open.
- * Report an Issue and Check for Updates are the only commands that open a web address, and only
- * when the user runs them.
+ * The main window's Help commands: Keyboard Shortcuts, Command-Line Options, User Guide in Web
+ * Browser (User Guide itself is {@link GuideTab}), Show Log and its warning marker, Debug Log File,
+ * the log and settings folders, Report an Issue, Check for Updates, About and the license notices.
+ * Confined to the UI thread; each file or jar read runs on a {@code qcaret-lifecycle-} worker, and
+ * its result is shown only while the window is open. Report an Issue and Check for Updates are the
+ * only commands that open a web address, and only when the user runs them.
  */
 final class HelpController {
   private static final Logger LOG = LoggerFactory.getLogger(HelpController.class);
@@ -284,14 +283,11 @@ final class HelpController {
   }
 
   /**
-   * Writes the user guide to the settings cache folder on a worker, then shows it in a browser
-   * window, else as {@link #showGuideElsewhere}. When the settings location is {@link
-   * SettingsLocation#embedsGuide embeds no guide} on {@link MainView#system}, it opens the copy as
-   * {@link #showGuideElsewhere} without a browser window.
+   * Writes the user guide's HTML page to the settings cache folder on a worker, then opens it as
+   * {@link #showGuideElsewhere}.
    */
-  void showGuide() {
+  void showGuideInBrowser() {
     final Path settings = location.directory();
-    final OsTraits system = view.system();
     start(
         "User guide not shown",
         new BusyWork(ui, view) {
@@ -314,7 +310,7 @@ final class HelpController {
                   public void run() {
                     if (guide == null) {
                       view.showNotice(notice);
-                    } else if (!location.embedsGuide(system) || !view.showGuide(guide)) {
+                    } else {
                       showGuideElsewhere(guide);
                     }
                   }
@@ -324,8 +320,8 @@ final class HelpController {
   }
 
   /**
-   * Opens the user guide's copy in the application the system opens HTML with, else names the file
-   * in a notice. Does nothing once the window is closing.
+   * Opens the user guide's HTML copy in the application the system opens HTML with, else names the
+   * file in a notice. Does nothing once the window is closing.
    *
    * @param guide the guide's copy
    */

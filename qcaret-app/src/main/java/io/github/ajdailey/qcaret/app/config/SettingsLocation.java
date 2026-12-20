@@ -93,16 +93,4 @@ public record SettingsLocation(SettingsMode mode, Path directory, Path home) {
   public boolean perUser() {
     return mode == SettingsMode.PER_USER;
   }
-
-  /**
-   * Reports whether the user guide may open in an embedded browser ({@link
-   * io.github.ajdailey.qcaret.core.util.os.FileConfinement#embedsGuide}): not in explicit and
-   * portable mode on Linux, where WebKitGTK writes under the XDG cache and data directories.
-   *
-   * @param os the system
-   * @return false in explicit and portable mode on Linux
-   */
-  public boolean embedsGuide(OsTraits os) {
-    return os.fileConfinement().embedsGuide(perUser());
-  }
 }

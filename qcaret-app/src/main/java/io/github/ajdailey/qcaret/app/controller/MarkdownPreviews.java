@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.app.controller;
 
+import io.github.ajdailey.qcaret.app.about.UserGuide;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.view.ActivityIndicator;
@@ -14,20 +15,25 @@ import io.github.ajdailey.qcaret.core.markdown.MarkdownRenderer;
 import io.github.ajdailey.qcaret.core.syntax.GrammarSet;
 import java.nio.file.Path;
 import java.util.function.BiConsumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The {@link MarkdownPreview} of each tab of one {@link DocumentController}, created on first use
  * with its tab's pane attached. A tab is a Markdown tab while its grammar is {@code markdown}. In
  * Split with scroll sync on, the tab's focused editor reports its top line through {@link
- * #sourceScrolled}. A web link asks before it opens ({@link MainView#askOpenUrl}). Confined to the
- * UI thread.
+ * #sourceScrolled}. A web link asks before it opens ({@link MainView#askOpenUrl}). The user guide
+ * tab ({@link GuideTab}) renders Basic whatever {@code markdown.previewRenderer} says, and reads
+ * its images from the jar. Confined to the UI thread.
  */
 final class MarkdownPreviews {
+  private static final Logger LOG = LoggerFactory.getLogger(MarkdownPreviews.class);
+
   /** The grammar id of a Markdown tab. */
   static final String MARKDOWN = "markdown";
 
   private static final String SPLIT = "split";
-  private static final String PREVIEW = "preview";
+  static final String PREVIEW = "preview";
   private static final String SOURCE = "source";
 
   /** The longest document, in chars, rendered on a switch or an edit. */
@@ -85,7 +91,15 @@ final class MarkdownPreviews {
               new MarkdownPreview.Tab() {
                 @Override
                 public Path folder() {
+                  if (d.guide) {
+                    return UserGuide.TAB_FOLDER;
+                  }
                   return d.file.path == null ? null : d.file.path.getParent();
+                }
+
+                @Override
+                public MarkdownImageFiles imageFiles() {
+                  return d.guide ? MarkdownImageFiles.GUIDE : MarkdownImageFiles.DISK;
                 }
 
                 @Override
@@ -125,7 +139,11 @@ final class MarkdownPreviews {
 
                 @Override
                 public void openFile(Path path, String heading) {
-                  openFile.accept(path, heading);
+                  if (d.guide && path.startsWith(UserGuide.TAB_FOLDER)) {
+                    LOG.debug("The user guide links to a file of its own; not opened");
+                  } else {
+                    openFile.accept(path, heading);
+                  }
                 }
 
                 @Override
@@ -142,7 +160,7 @@ final class MarkdownPreviews {
 
                 @Override
                 public boolean browser() {
-                  return browserChosen && view.previewBrowserUnavailable() == null;
+                  return !d.guide && browserChosen && view.previewBrowserUnavailable() == null;
                 }
 
                 @Override

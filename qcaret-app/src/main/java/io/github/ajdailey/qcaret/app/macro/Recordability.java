@@ -251,6 +251,7 @@ public enum Recordability {
           KEYBOARD_SHORTCUTS,
           COMMAND_LINE_OPTIONS,
           USER_GUIDE,
+          USER_GUIDE_IN_BROWSER,
           TIP_OF_THE_DAY,
           SHOW_LOG,
           DEBUG_LOG_FILE,

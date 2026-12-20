@@ -15,7 +15,7 @@ module except the bootstrap, so it holds the architecture rules.
 | `HandoffDocuments` | Files a launch that names none receives as open-document events |
 | `Gui` | Composition and the event loop on the UI thread |
 | `ShutdownHook` | Quit on SIGTERM, logoff or a parent ending the process |
-| `UiFailures`, `GuideFailures`, `CrashLog`, `ExitNotice`, `ErrorExitStart` | The Display's runtime-exception and error handlers, the guide-window fallback on a browser failure, the crash file, the exit message box; what a start does after an error exit |
+| `UiFailures`, `CrashLog`, `ExitNotice`, `ErrorExitStart` | The Display's runtime-exception and error handlers, the crash file, the exit message box; what a start does after an error exit |
 | `LogConfigurator`, `StderrHandler`, `RecentHandler`, `FileRelayHandler`, `LogFileHandler`, `LineFormatter`, `RetainingLogManager` | Logging |
 | `FileLog` | The debug log file (`LogFiles`) and pruning |
 | `UnopenedNames` | Command-line names a launch does not open, and the message |
@@ -219,13 +219,13 @@ its stack, so the recent-log warning marker shows.
 | Failure | Action |
 |---|---|
 | Exception or `SWTError` | The loop continues |
-| Exception or `SWTError` with a stack frame in `org.eclipse.swt.browser.`, in the failure or a cause | `GuideFailures` calls `MainWindow.failGuide` on every open main window: an open guide window closes and the guide opens through its fallback, once ([User guide window](../qcaret-ui-swt/docs/dialogs-and-docks.md#user-guide-window)). The loop continues |
 | More than 10 exceptions or `SWTError`s within 1 s | Quit |
 | Any other `Error` (`VirtualMachineError`, `LinkageError` and the rest) | Quit |
 
-The browser row exists because WebView2 throws its initialization failure
-(`Aborting Edge initialization after 5 retries`) from a callback in the event
-loop, outside every `GuideWindow` call.
+WebView2 throws its initialization failure (`Aborting Edge initialization
+after 5 retries`) from a callback in the event loop, outside every
+`BrowserPane` call, so a Browser preview pane meets it only through its start
+bound.
 
 The quit, on the UI thread and in order:
 

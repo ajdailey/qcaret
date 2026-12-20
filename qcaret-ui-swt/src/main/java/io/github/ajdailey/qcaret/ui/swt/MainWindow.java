@@ -68,7 +68,6 @@ import io.github.ajdailey.qcaret.ui.swt.markdown.MarkdownPane;
 import io.github.ajdailey.qcaret.ui.swt.platform.ChromeColors;
 import io.github.ajdailey.qcaret.ui.swt.platform.ElevatedDrop;
 import io.github.ajdailey.qcaret.ui.swt.platform.FullScreen;
-import io.github.ajdailey.qcaret.ui.swt.platform.GuideDisplay;
 import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import io.github.ajdailey.qcaret.ui.swt.platform.PrintSupport;
@@ -198,7 +197,7 @@ public final class MainWindow implements MainView {
   private final Label language;
   private final Label preview;
   private MarkdownSwitch markdownSwitch;
-  private GuideWindow.BrowserFactory browserFactory = GuideWindow.BROWSER;
+  private BrowserFactory browserFactory = BrowserFactory.BROWSER;
   private UiDispatcher browserDispatcher;
   private final MemoryGauge memoryGauge;
   private final Label readOnly;
@@ -236,7 +235,6 @@ public final class MainWindow implements MainView {
   private Keymap keymap;
   private TabMenu tabMenu;
   private TextWindow logWindow;
-  private GuideWindow guide;
   private final StatusUpdates statusUpdates;
   private final StatusText statusText;
   private NoticeQueue notices;
@@ -908,7 +906,7 @@ public final class MainWindow implements MainView {
    *
    * @param factory the factory
    */
-  void setPreviewBrowserFactory(GuideWindow.BrowserFactory factory) {
+  void setPreviewBrowserFactory(BrowserFactory factory) {
     browserFactory = factory;
   }
 
@@ -1509,84 +1507,6 @@ public final class MainWindow implements MainView {
   @Override
   public boolean launchUrl(String url) {
     return Program.launch(url);
-  }
-
-  /**
-   * Shows the user guide in a {@link GuideWindow}, or on GTK 4 a notice naming the file ({@link
-   * GuideDisplay}).
-   */
-  @Override
-  public boolean showGuide(Path file) {
-    if (shell.isDisposed()) {
-      return true;
-    }
-    return GuideDisplay.PLATFORM.show(
-        file,
-        new GuideDisplay.Shows() {
-          @Override
-          public boolean browser(Path guideFile) {
-            return showGuideWindow(guideFile);
-          }
-
-          @Override
-          public void notice(Path guideFile) {
-            showNotice(UiText.NOTICE_GUIDE_AT.format(guideFile));
-          }
-        });
-  }
-
-  private boolean showGuideWindow(Path file) {
-    if (guide != null && !guide.shell().isDisposed()) {
-      guide.show(file);
-      return true;
-    }
-    return showGuideAt(file, null);
-  }
-
-  /**
-   * Opens the guide window at a location in the guide.
-   *
-   * @param file the guide's file
-   * @param at a {@link GuideWindow#location}, or null for the top
-   * @return false when the window has no browser
-   */
-  boolean showGuideAt(Path file, String at) {
-    GuideWindow created = GuideWindow.create(shell, file, at, this::guideFailed);
-    if (created == null) {
-      return false;
-    }
-    guide = created;
-    created.open();
-    if (!created.shell().isDisposed()) {
-      dialogs.rememberSize(created.shell(), "guide");
-    }
-    return true;
-  }
-
-  private void guideFailed(Path file) {
-    if (controller != null && !shell.isDisposed()) {
-      controller.showGuideElsewhere(file);
-    }
-  }
-
-  /**
-   * Returns the user guide window.
-   *
-   * @return the window, or null before the guide was shown in one
-   */
-  GuideWindow guideWindow() {
-    return guide;
-  }
-
-  /**
-   * Closes the user guide window, when one is open, and shows the guide through its fallback.
-   *
-   * @param reason the browser failure, one line
-   */
-  public void failGuide(String reason) {
-    if (guide != null && !guide.shell().isDisposed()) {
-      guide.fail(reason);
-    }
   }
 
   /**

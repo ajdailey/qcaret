@@ -57,7 +57,7 @@ QCaret records and replays editor commands; it runs no scripts or plugins.
 | Windows and single instance | Several windows with live tab moves; Always on Top per window; Full Screen; a second launch hands its files to the running QCaret over an authenticated loopback connection, or to the next one while it quits, and any other failure opens a window of its own; file associations | [Windows](docs/user-guide.md#windows-and-the-running-instance) |
 | Large files | Loads with progress and Cancel; a file must fit the heap; no file over 2 GiB opens; a status bar memory indicator | [Large files](docs/user-guide.md#large-files) |
 | Preferences and themes | Preferences applied without a restart, key bindings, editor font, light, dark and system themes, bundled editor color schemes, theme files | [Preferences](docs/user-guide.md#preferences) |
-| Help | Keyboard Shortcuts, Command-Line Options, the user guide in its own window, Tip of the Day, Show Log with a warning marker, debug log file, Report an Issue, Check for Updates (opens the releases page), About and Licenses | [Help](docs/user-guide.md#help-menu-and-logs) |
+| Help | Keyboard Shortcuts, Command-Line Options, the user guide in a tab or the web browser, Tip of the Day, Show Log with a warning marker, debug log file, Report an Issue, Check for Updates (opens the releases page), About and Licenses | [Help](docs/user-guide.md#help-menu-and-logs) |
 
 The guide's [Menus](docs/user-guide.md#menus) section lists every menu item,
 and Help > Keyboard Shortcuts every key binding.
@@ -175,8 +175,7 @@ the split gate, coverage, archives and the container build;
 - Linux targets need the system GTK 3 libraries. GTK 4 is an experimental
   opt-in on linux-x86_64: start QCaret with `bin/qcaret --gtk4` or
   `SWT_GTK4=1`; without the GTK 4 libraries it starts on GTK 3 and logs a
-  warning. Under GTK 4 Help > User Guide shows no guide window; a notice names
-  the guide's file instead.
+  warning.
 - On Windows, `qcaret.exe` runs QCaret in its own process, one build per
   architecture, and passes file names as given, also names outside the
   Windows code page for non-Unicode programs. `qcaret.cmd` beside it does the
@@ -244,7 +243,7 @@ the files.
 | `tools/icons.sh` | Renders the application icon from `qcaret-dist/src/icons/*.svg` |
 | `docs/installing.md` | Downloads, Windows setup, silent setup |
 | `docs/building.md`, `docs/ci.md`, `docs/distribution.md` | Building, CI, releases, package repository, Homebrew tap |
-| `docs/user-guide.md`, `docs/images/guide/` | The user guide and its screenshots; the build converts it to the page Help > User Guide shows |
+| `docs/user-guide.md`, `docs/images/guide/` | The user guide and its screenshots; the jar holds both for Help > User Guide, and the build converts them to the page User Guide in Web Browser opens |
 | `docs/command-line.md` | Exit statuses, Windows launchers, JVM options file |
 | `tools/screenshots.sh`, `docs/images/` | Writes the light and dark screenshots and the user guide's images under Xvfb from generated mock files |
 

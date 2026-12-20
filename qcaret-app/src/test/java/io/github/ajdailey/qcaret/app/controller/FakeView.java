@@ -599,8 +599,6 @@ final class FakeView implements MainView {
   final List<String> launched = new ArrayList<String>();
   Boolean toolbarShown;
   Boolean lineNumbersShown;
-  final List<Path> guides = new ArrayList<Path>();
-  boolean guideWindow;
   String log;
   boolean warningMarker;
   int fontSize;
@@ -919,12 +917,6 @@ final class FakeView implements MainView {
   public void showWarningMarker(boolean shown) {
     ui.checkUiThread();
     warningMarker = shown;
-  }
-
-  @Override
-  public boolean showGuide(Path file) {
-    guides.add(file);
-    return guideWindow;
   }
 
   @Override

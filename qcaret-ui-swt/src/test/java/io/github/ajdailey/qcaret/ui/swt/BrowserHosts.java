@@ -22,7 +22,7 @@ final class BrowserHosts {
   static void assumeBrowser(Shell shell) {
     if (BrowserPreview.unavailable(shell.getDisplay()) == null) {
       try {
-        GuideWindow.BROWSER.create(shell).dispose();
+        BrowserFactory.BROWSER.create(shell).dispose();
       } catch (SWTException | SWTError e) {
         BrowserPreview.failed(shell.getDisplay(), e.getMessage());
       }

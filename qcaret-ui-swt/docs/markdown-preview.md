@@ -60,7 +60,7 @@ A failure disables the Browser renderer for the rest of the Display's life.
 Basic" and renders Basic. View > Markdown View > Browser is disabled with the
 reason as its tool tip, or in its label on GTK 4, where SWT drops menu tool
 tips (`MenuBehavior.label`). For tests, `MainWindow.setPreviewBrowserFactory`
-replaces the `GuideWindow.BrowserFactory`, and `setPreviewBrowserDispatcher`
+replaces the `BrowserFactory`, and `setPreviewBrowserDispatcher`
 the dispatcher that runs the panes' timers and bounds.
 
 ## Browser pane
@@ -119,12 +119,12 @@ change, so the pane's UI-thread work is the `setText` call.
 - The browser's own scroll is not reported: with JavaScript off the page
   position cannot be read, so Split follows the editor and not the reverse,
   and only while Sync Scrolling is on.
-- Each `setText` arms a start bound of 60 s (`GuideWindow.START_BOUND_MILLIS`);
+- Each `setText` arms a start bound of 60 s (`LoadBound.START_BOUND_MILLIS`);
   the page's own navigation (`changing` on `about:blank`) replaces it with a
   load bound of 15 s (`LOAD_BOUND_MILLIS`), and `completed` meets either.
   Expiry takes the failure path of a throwing call. The start bound covers the
   WebView2 start of a new browser control on win32, which delays the
-  navigation. A failure raised while the pane's own browser call is on the
+  navigation; it measured 6-16 s on a freshly booted CI runner. A failure raised while the pane's own browser call is on the
   stack runs after that call returns, since on cocoa an SWT timer runs inside
   the nested run loop of a native call.
 

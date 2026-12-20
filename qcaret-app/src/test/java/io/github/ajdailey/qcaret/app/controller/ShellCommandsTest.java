@@ -125,7 +125,8 @@ class ShellCommandsTest {
             CommandId.OPEN,
             CommandId.CLOSE,
             CommandId.CLOSE_ALL,
-            CommandId.CLOSE_OTHERS);
+            CommandId.CLOSE_OTHERS,
+            CommandId.USER_GUIDE);
     for (CommandId command : CommandId.values()) {
       if (skipped.contains(command)) {
         continue;
@@ -508,8 +509,9 @@ class ShellCommandsTest {
   }
 
   @Test
-  void theUserGuideIsCopiedAndOpenedAndReportAnIssueOpensOnlyTheIssuePage() throws Exception {
-    harness.application.execute(CommandId.USER_GUIDE);
+  void theUserGuideInWebBrowserIsCopiedAndOpenedAndReportAnIssueOpensOnlyTheIssuePage()
+      throws Exception {
+    harness.application.execute(CommandId.USER_GUIDE_IN_BROWSER);
     harness.await(
         new BooleanSupplier() {
           @Override

@@ -11,7 +11,6 @@ import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.markdown.MarkdownImage;
 import io.github.ajdailey.qcaret.core.markdown.RenderedMarkdown;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -23,13 +22,13 @@ import java.util.function.BooleanSupplier;
 
 /**
  * The local images of one window's Markdown previews: the size each shows at, read and decoded on a
- * {@code qcaret-io-} worker, one image after another, each drawn as it arrives. A newer render, a
- * switch to Source or a closed tab cancels the running decode, and its remaining results are
- * dropped. An SVG, a file over {@value #MAX_FILE_BYTES} bytes and a file that cannot be read show
- * as placeholders. Decoded images stay cached, keyed by path, size, modification time, requested
- * size and pane width, up to {@value #CACHE_BYTES} bytes, least recently used first out, so a live
- * render after typing decodes nothing again. Confined to the UI thread but for the worker's cache
- * use.
+ * {@code qcaret-io-} worker through the tab's {@link MarkdownImageFiles}, one image after another,
+ * each drawn as it arrives. A newer render, a switch to Source or a closed tab cancels the running
+ * decode, and its remaining results are dropped. An SVG, a file over {@value #MAX_FILE_BYTES} bytes
+ * and a file that cannot be read show as placeholders. Decoded images stay cached, keyed by path,
+ * size, modification time, requested size and pane width, up to {@value #CACHE_BYTES} bytes, least
+ * recently used first out, so a live render after typing decodes nothing again. Confined to the UI
+ * thread but for the worker's cache use.
  */
 final class MarkdownImages {
   /** The largest image file decoded. */
@@ -118,10 +117,13 @@ final class MarkdownImages {
    *
    * @param requests the shown content's images
    * @param view the pane
+   * @param files reads the images
    * @return the running decode's token, to cancel it; null when nothing runs
    */
   CancellationToken show(
-      final List<MarkdownImageRequest> requests, final MarkdownPreviewView view) {
+      final List<MarkdownImageRequest> requests,
+      final MarkdownPreviewView view,
+      final MarkdownImageFiles files) {
     if (requests.isEmpty()) {
       return null;
     }
@@ -133,7 +135,7 @@ final class MarkdownImages {
             new Runnable() {
               @Override
               public void run() {
-                decodeAll(requests, decoder, view, token);
+                decodeAll(requests, decoder, files, view, token);
               }
             });
     return started ? token : null;
@@ -143,6 +145,7 @@ final class MarkdownImages {
   private void decodeAll(
       List<MarkdownImageRequest> requests,
       MarkdownImageDecoder decoder,
+      MarkdownImageFiles files,
       final MarkdownPreviewView view,
       final CancellationToken token) {
     BooleanSupplier canceled =
@@ -156,7 +159,7 @@ final class MarkdownImages {
       if (token.isCanceled()) {
         return;
       }
-      final DecodedImage image = decode(request, decoder, canceled);
+      final DecodedImage image = decode(request, decoder, files, canceled);
       ui.asyncExec(
           new Runnable() {
             @Override
@@ -171,7 +174,10 @@ final class MarkdownImages {
 
   @WorkerThread
   private DecodedImage decode(
-      MarkdownImageRequest request, MarkdownImageDecoder decoder, BooleanSupplier canceled) {
+      MarkdownImageRequest request,
+      MarkdownImageDecoder decoder,
+      MarkdownImageFiles files,
+      BooleanSupplier canceled) {
     Path path = request.path();
     Path file = path.getFileName();
     String name = file == null ? "" : file.toString();
@@ -179,7 +185,7 @@ final class MarkdownImages {
       return null;
     }
     try {
-      long size = Files.size(path);
+      long size = files.size(path);
       if (size > MAX_FILE_BYTES) {
         return null;
       }
@@ -188,7 +194,7 @@ final class MarkdownImages {
               + "\n"
               + size
               + "\n"
-              + Files.getLastModifiedTime(path).toMillis()
+              + files.modified(path)
               + "\n"
               + request.width()
               + "x"
@@ -201,7 +207,7 @@ final class MarkdownImages {
       if (hit != null) {
         return hit;
       }
-      DecodedImage image = decoder.decode(Files.readAllBytes(path), request, canceled);
+      DecodedImage image = decoder.decode(files.read(path), request, canceled);
       if (image != null) {
         keep(key, image);
       }

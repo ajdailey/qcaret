@@ -56,6 +56,12 @@ final class OpenDocument implements DocumentListener {
    */
   boolean markdownPicked;
 
+  /**
+   * True for the user guide tab ({@link GuideTab}): read-only for good, Basic preview, never in a
+   * session or recovery.
+   */
+  boolean guide;
+
   /** The hex pane's state, created on first use by {@link HexPanes}; null before. */
   HexTab hex;
 
@@ -121,6 +127,7 @@ final class OpenDocument implements DocumentListener {
     this.syntax = from.syntax;
     this.grammar = from.grammar;
     this.manualGrammar = from.manualGrammar;
+    this.guide = from.guide;
     this.settings.settings = from.settings.settings;
     this.view = view;
     this.active = active;
@@ -132,14 +139,17 @@ final class OpenDocument implements DocumentListener {
     return name == null ? untitled : name.toString();
   }
 
-  /** Shows the name and the dirty, binary, read-only and missing marks on an open tab. */
+  /**
+   * Shows the name and the dirty, binary, read-only and missing marks on an open tab; the user
+   * guide tab shows its name alone.
+   */
   void updateTitle() {
     if (!closed) {
       String name = name();
       String title = document.isDirty() ? UiText.TAB_DIRTY.format(name) : name;
       if (binary) {
         title = UiText.TAB_BINARY.format(title);
-      } else if (document.isReadOnly()) {
+      } else if (document.isReadOnly() && !guide) {
         title = UiText.TAB_READ_ONLY.format(title);
       }
       if (file.missing) {

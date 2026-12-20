@@ -55,7 +55,6 @@ class PlatformTraitsTest {
     seams.add(traits.windowPlacement().getClass().getSimpleName());
     seams.add(traits.nativeNames().getClass().getSimpleName());
     seams.add(traits.accessibleLabels().getClass().getSimpleName());
-    seams.add(traits.guideDisplay().getClass().getSimpleName());
     seams.add(traits.launchDocuments().getClass().getSimpleName());
     seams.add(traits.elevatedDrop().getClass().getSimpleName());
     return seams;
@@ -94,7 +93,6 @@ class PlatformTraitsTest {
             "Win32WindowPlacement",
             "NoNativeNames",
             "NativeAccessibleLabels",
-            "BrowserGuideDisplay",
             "NativeLaunchDocuments",
             "Win32ElevatedDrop"),
         seams(WIN32));
@@ -110,7 +108,6 @@ class PlatformTraitsTest {
             "NativeWindowPlacement",
             "NoNativeNames",
             "CocoaAccessibleLabels",
-            "BrowserGuideDisplay",
             "CocoaLaunchDocuments",
             "NativeElevatedDrop"),
         seams(COCOA));
@@ -126,7 +123,6 @@ class PlatformTraitsTest {
             "GtkWindowPlacement",
             "Gtk3NativeNames",
             "NativeAccessibleLabels",
-            "BrowserGuideDisplay",
             "NativeLaunchDocuments",
             "NativeElevatedDrop"),
         seams(GTK3));
@@ -142,7 +138,6 @@ class PlatformTraitsTest {
             "Gtk4WindowPlacement",
             "NoNativeNames",
             "NativeAccessibleLabels",
-            "NoticeGuideDisplay",
             "NativeLaunchDocuments",
             "NativeElevatedDrop"),
         seams(GTK4));

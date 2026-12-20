@@ -60,9 +60,4 @@ final class Gtk3Traits extends GtkTraits {
   public WindowPlacement windowPlacement() {
     return new GtkWindowPlacement();
   }
-
-  @Override
-  public GuideDisplay guideDisplay() {
-    return new BrowserGuideDisplay();
-  }
 }

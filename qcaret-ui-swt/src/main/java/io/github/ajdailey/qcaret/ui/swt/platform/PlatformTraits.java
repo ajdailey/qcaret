@@ -233,13 +233,6 @@ public interface PlatformTraits {
   AccessibleLabels accessibleLabels();
 
   /**
-   * Returns how the user guide shows in the application.
-   *
-   * @return {@link NoticeGuideDisplay} on GTK 4, else {@link BrowserGuideDisplay}
-   */
-  GuideDisplay guideDisplay();
-
-  /**
    * Returns the open-document events a launch receives.
    *
    * @return {@link CocoaLaunchDocuments} on cocoa, else {@link NativeLaunchDocuments}

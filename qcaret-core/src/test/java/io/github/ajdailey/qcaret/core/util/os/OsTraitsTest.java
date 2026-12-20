@@ -86,8 +86,8 @@ class OsTraitsTest {
   }
 
   /**
-   * Only Linux opens the guide outside in its own directory; only Windows reads the browser's data
-   * folder. {@code LauncherTest} checks the properties each system sets.
+   * Only Windows reads the browser's data folder. {@code LauncherTest} checks the properties each
+   * system sets.
    */
   @Test
   void eachSystemConfinesItsFiles() throws IOException {
@@ -100,12 +100,6 @@ class OsTraitsTest {
                   throw new AssertionError("asked for the browser data folder");
                 }
               });
-    }
-    for (OsTraits os : List.of(WINDOWS, MAC, LINUX)) {
-      for (boolean perUser : new boolean[] {false, true}) {
-        assertEquals(
-            os != LINUX || perUser, os.fileConfinement().embedsGuide(perUser), os + " " + perUser);
-      }
     }
   }
 

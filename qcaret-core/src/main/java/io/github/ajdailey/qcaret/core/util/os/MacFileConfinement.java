@@ -13,9 +13,4 @@ final class MacFileConfinement implements FileConfinement {
 
   @Override
   public void placeBrowserData(BrowserData data) {}
-
-  @Override
-  public boolean embedsGuide(boolean perUser) {
-    return true;
-  }
 }

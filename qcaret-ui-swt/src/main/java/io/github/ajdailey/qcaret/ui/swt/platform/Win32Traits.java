@@ -156,11 +156,6 @@ final class Win32Traits implements PlatformTraits {
   }
 
   @Override
-  public GuideDisplay guideDisplay() {
-    return new BrowserGuideDisplay();
-  }
-
-  @Override
   public CaretPlacement caretPlacement() {
     return new NativeCaretPlacement();
   }

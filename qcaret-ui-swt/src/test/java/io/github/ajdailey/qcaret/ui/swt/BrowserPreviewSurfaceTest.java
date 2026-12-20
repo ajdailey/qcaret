@@ -242,7 +242,7 @@ class BrowserPreviewSurfaceTest {
     assumeTrue(!RunningPlatform.GTK4, "no Browser under GTK 4");
     BrowserHosts.assumeBrowser(window.shell());
     window.setPreviewBrowserFactory(
-        new GuideWindow.BrowserFactory() {
+        new BrowserFactory() {
           @Override
           public Browser create(Composite parent) {
             throw new SWTError("Mock browser failure");

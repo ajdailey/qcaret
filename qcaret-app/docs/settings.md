@@ -16,11 +16,8 @@ beside the `bin/qcaret` script (portable, `OsTraits.launcherDirectory`), else
 the per-user directory of the OS. A `qcaret.home`, `XDG_CONFIG_HOME` or
 `APPDATA` value that is not an absolute path is ignored (`EnvPaths.absolute`).
 The bootstrap applies the same order to the SWT native cache.
-`SettingsLocation.embedsGuide` is false in explicit and portable mode on Linux
-(`FileConfinement.embedsGuide`); there `PlatformSetup` moves `user.home` to the
-settings directory through `FileConfinement.confineHome`, and User Guide opens
-without the embedded browser
-([Help commands](help-and-themes.md#help-commands)).
+In explicit and portable mode on Linux, `PlatformSetup` moves `user.home` to
+the settings directory through `FileConfinement.confineHome`.
 
 ## Saved paths
 

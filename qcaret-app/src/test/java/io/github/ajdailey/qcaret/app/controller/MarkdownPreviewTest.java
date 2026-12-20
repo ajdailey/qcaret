@@ -116,6 +116,11 @@ class MarkdownPreviewTest {
     }
 
     @Override
+    public MarkdownImageFiles imageFiles() {
+      return MarkdownImageFiles.DISK;
+    }
+
+    @Override
     public ActivityIndicator busy() {
       return busy;
     }

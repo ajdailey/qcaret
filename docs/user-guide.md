@@ -1430,7 +1430,7 @@ parentheses.
 | Tools | MD5, SHA-1, SHA-256, SHA-512 (each: Generate, Generate from Files, Generate from Selection into Clipboard); Verify Checksums; Document Statistics; Preferences |
 | Macros | Record Macro, Play Recorded Macro, Run Multiple Times; Save Recorded Macro, Manage Macros; the saved macros |
 | Window | (macOS: Minimize `Cmd+M`, Zoom;) New Window, Move to New Window; Next Tab, Previous Tab, Switch Document; Focus Next Region, Focus Previous Region; the open windows and documents |
-| Help | User Guide, Keyboard Shortcuts, Command-Line Options, Tip of the Day; Show Log, Debug Log File, Open Log Folder, Open Settings Folder; Report an Issue, Check for Updates; About QCaret |
+| Help | User Guide, User Guide in Web Browser, Keyboard Shortcuts, Command-Line Options, Tip of the Day; Show Log, Debug Log File, Open Log Folder, Open Settings Folder; Report an Issue, Check for Updates; About QCaret |
 
 On macOS, About QCaret, Preferences and Exit (as Quit) are in the QCaret menu.
 The editor's and a tab's context menus are in [The main window](#the-main-window).
@@ -1595,15 +1595,14 @@ inside the signed bundle; portable use there goes through `--settings`.
 | `qcaret_session.lock` | Held by the instance that restores and saves the session |
 | `qcaret_error.flag` | Written by a quit after an internal error, naming its crash file; the next start that restores the session skips its windows ([Sessions and recovery](#sessions-and-recovery)) |
 | `logs/` | Debug log files; `crash-<time>-<pid>.log` crash files ([Sessions and recovery](#sessions-and-recovery)) |
-| `cache/` | This guide's copy; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Linux, the graphics driver's shader cache in `cache/shaders` (explicit and portable mode, started by `bin/qcaret`); on Windows, the guide browser's data in `cache\webview2` |
+| `cache/` | The copy of this guide that User Guide in Web Browser opens; the universal jar's SWT natives in `cache/swt` (explicit and portable mode); on Linux, the graphics driver's shader cache in `cache/shaders` (explicit and portable mode, started by `bin/qcaret`); on Windows, the Markdown Browser renderer's data in `cache\webview2` |
 | `grammars/` | User grammars ([Syntax highlighting](#syntax-highlighting)) |
 | `themes/` | [Theme files](#theme-files) |
 | `macros/` | [Macro files](#macro-files) |
 | `replace-backups/` | Original bytes of the files a replace run rewrote ([Replace](#replace)) |
 
 In explicit and portable mode on Linux, QCaret uses the settings directory as
-its home folder, so GTK's `.swt/trims.prefs` lands there too, and User Guide
-opens the guide in the system's HTML application instead of its own window.
+its home folder, so GTK's `.swt/trims.prefs` lands there too.
 `bin/qcaret` sets `MESA_SHADER_CACHE_DIR` and `__GL_SHADER_DISK_CACHE_PATH` to
 `cache/shaders` in the settings directory, unless either is already set, so the
 graphics driver's shader cache lands there too; programs QCaret starts inherit
@@ -1627,7 +1626,8 @@ first copies the file to `qcaret.conf.invalid` in the same directory.
 
 | Item | Action |
 |---|---|
-| User Guide | This guide, in a window that loads nothing else: a copy of the page in the settings directory, holding its own images, with JavaScript off. When the embedded browser does not work or the guide does not load in time, and on Linux in explicit and portable mode, in the system's HTML application, else a notice names the file. Under GTK 4 a notice names the guide's file instead |
+| User Guide | This guide, in a read-only tab in Preview. Choosing User Guide again selects that tab. The tab is not kept in the session |
+| User Guide in Web Browser | This guide in the application your system opens web pages with. QCaret writes the page, with its images, to `cache/guide.html` in the settings directory; when no application opens it, a notice names the file |
 | Keyboard Shortcuts (`F1`) | Every key, with a filter and Copy, updated when Preferences changes a key; opens wide enough for every column, within the screen; a cell cut off shows its full text as a tool tip |
 | Command-Line Options | The `--help` text |
 | Tip of the Day | A short tip about a feature, with its menu path and key; Next Tip shows the next one, and the next show, in any window, continues the list. Show tips on startup, off by default, opens it at each start after the session restore and the recovery prompt |

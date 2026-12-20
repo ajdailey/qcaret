@@ -57,7 +57,6 @@ default method carries behavior.
 | `ToolItemSizing` | `NativeToolItemSizing` | `NativeToolItemSizing` | `NativeToolItemSizing` | `Gtk4ToolItemSizing`: keeps the icon's size through SWT internals | `ToolIcons` ([Icons](theme-and-icons.md#icons)) |
 | `KeyBehavior` | `Win32KeyBehavior`: window keys for a key in a `Browser` | `CocoaKeyBehavior`: Option and a key types the character | `Gtk3KeyBehavior` | `Gtk4KeyBehavior`: the window filter runs accelerators and macro keys | `EditorPane.route`, `MainWindow.dispatchWindowKeys` ([Menu bar](menus.md#menu-bar)) |
 | `BrowserBehavior` | `Win32BrowserBehavior`: follows a top-frame link with no gesture; Alt mnemonics from the page | `CocoaBrowserBehavior` | `Gtk3BrowserBehavior`: scrolls to anchors; checks for a stray `about:blank` | `Gtk4BrowserBehavior`: as GTK 3; no `Browser` may be created | `BrowserPane`, `LinkGestures`, `BrowserPreview` ([Browser pane](markdown-preview.md#browser-pane)) |
-| `GuideDisplay` | `BrowserGuideDisplay` | `BrowserGuideDisplay` | `BrowserGuideDisplay` | `NoticeGuideDisplay`: a notice names the file | `MainWindow.showGuide` |
 | `PrintSupport` | `Win32PrintSupport`: notice on an empty printer list | `CocoaPrintSupport`: the empty-list notice; names the job | `Gtk3PrintSupport` | `Gtk4PrintSupport`: a PDF file instead of the dialog | `MainWindow.choosePrinter` ([Printing](printing.md)) |
 | `FullScreen` (per window) | `NativeFullScreen` | `CocoaFullScreen` | `NativeFullScreen` | `NativeFullScreen` | `MainWindow` ([Full Screen](main-window.md#full-screen)) |
 | `WindowStacking` | `Win32Stacking` | `CocoaStacking` | `GtkX11Stacking` on X11, else `WindowManagerStacking` | `WindowManagerStacking` | `MainWindow`, `MainMenuBar` ([Always on Top](main-window.md#always-on-top)) |
@@ -99,5 +98,4 @@ Operating-system differences outside the views go through `OsTraits`
 (`core.util.os`), in
 [Operating system](../../qcaret-core/docs/files-and-encodings.md#operating-system).
 `MainWindow.system` returns `OsTraits.current()`, which `WorkspaceController`
-asks whether Open in Default Application would run a file and `HelpController`
-passes to `SettingsLocation.embedsGuide`.
+asks whether Open in Default Application would run a file.

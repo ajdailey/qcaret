@@ -16,9 +16,4 @@ final class WindowsFileConfinement implements FileConfinement {
   public void placeBrowserData(BrowserData data) throws IOException {
     System.setProperty(EDGE_DATA_DIR, data.folder().toString());
   }
-
-  @Override
-  public boolean embedsGuide(boolean perUser) {
-    return true;
-  }
 }

@@ -124,7 +124,7 @@ class MarkdownImagesTest {
         MarkdownImages.requests(
             render("![a](a.png) ![e](empty.png) ![s](b.svg) ![m](missing.png)"));
     Counting pane = new Counting();
-    assertNotNull(images.show(requests, pane));
+    assertNotNull(images.show(requests, pane, MarkdownImageFiles.DISK));
     awaitImages(pane, 4);
     assertEquals(3, pane.decoded.get(0).height());
     assertNull(pane.decoded.get(1));
@@ -134,7 +134,7 @@ class MarkdownImagesTest {
     assertTrue(pane.threads.get(0).startsWith("qcaret-io-"), pane.threads.get(0));
     assertEquals(3, images.cachedBytes());
     Counting again = new Counting();
-    images.show(MarkdownImages.requests(render("![a](a.png)")), again);
+    images.show(MarkdownImages.requests(render("![a](a.png)")), again, MarkdownImageFiles.DISK);
     awaitImages(again, 1);
     assertEquals(0, again.decodes.get());
     assertSame(pane.decoded.get(0), again.decoded.get(0));
@@ -146,7 +146,10 @@ class MarkdownImagesTest {
     MarkdownImages images = new MarkdownImages(workers, ui);
     Counting pane = new Counting();
     CancellationToken token =
-        images.show(MarkdownImages.requests(render("![a](a.png) ![a](a.png)")), pane);
+        images.show(
+            MarkdownImages.requests(render("![a](a.png) ![a](a.png)")),
+            pane,
+            MarkdownImageFiles.DISK);
     token.cancel();
     assertTrue(
         Poll.until(

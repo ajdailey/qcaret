@@ -1048,7 +1048,8 @@ public final class ApplicationController {
       case CLOSE_RIGHT -> documents.closeSide(false);
       case KEYBOARD_SHORTCUTS -> help.showShortcuts();
       case COMMAND_LINE_OPTIONS -> help.showCommandLine();
-      case USER_GUIDE -> help.showGuide();
+      case USER_GUIDE -> documents.showGuide(null);
+      case USER_GUIDE_IN_BROWSER -> help.showGuideInBrowser();
       case TIP_OF_THE_DAY -> tips.open();
       case SHOW_LOG -> help.showLog();
       case DEBUG_LOG_FILE -> setDebugLogFile(!help.debugLogFile());
@@ -1287,15 +1288,6 @@ public final class ApplicationController {
   /** Reads the license notices from the jar on a worker, then shows them; About's Licenses. */
   public void showLicenses() {
     help.showLicenses();
-  }
-
-  /**
-   * Opens the user guide outside the window after its browser failed.
-   *
-   * @param guide the guide's copy
-   */
-  public void showGuideElsewhere(Path guide) {
-    help.showGuideElsewhere(guide);
   }
 
   /**

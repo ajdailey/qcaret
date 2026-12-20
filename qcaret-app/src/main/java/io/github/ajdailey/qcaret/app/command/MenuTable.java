@@ -485,6 +485,7 @@ public final class MenuTable {
         CommandGroup.HELP,
         Arrays.asList(
             CommandId.USER_GUIDE,
+            CommandId.USER_GUIDE_IN_BROWSER,
             CommandId.KEYBOARD_SHORTCUTS,
             CommandId.COMMAND_LINE_OPTIONS,
             CommandId.TIP_OF_THE_DAY,
