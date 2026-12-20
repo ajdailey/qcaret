@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongPredicate;
 import java.util.logging.Level;
@@ -312,5 +313,19 @@ class FileLogTest {
     assertEquals(0, log.prune(Instant.now(), FileLog::running));
     assertFalse(Files.exists(temp.resolve("logs")));
     assertTrue(FileLog.running(ProcessHandle.current().pid()));
+  }
+
+  @Test
+  void onlyAProcessThatCanBeQcaretCountsAsRunning() {
+    assertFalse(FileLog.qcaretCommand(Optional.of("C:\\Windows\\System32\\svchost.exe")));
+    assertFalse(FileLog.qcaretCommand(Optional.of("/usr/sbin/sshd")));
+    assertFalse(FileLog.qcaretCommand(Optional.of("/opt/qcaret-tools/javac")));
+    assertTrue(FileLog.qcaretCommand(Optional.<String>empty()));
+    assertTrue(FileLog.qcaretCommand(Optional.of("/usr/lib/jvm/bin/java")));
+    assertTrue(
+        FileLog.qcaretCommand(Optional.of("C:\\Program Files\\QCaret\\runtime\\bin\\JavaW.EXE")));
+    assertTrue(FileLog.qcaretCommand(Optional.of("C:\\Program Files\\QCaret\\qcaret.exe")));
+    assertTrue(
+        FileLog.qcaretCommand(Optional.of("/Applications/QCaret.app/Contents/MacOS/QCaret")));
   }
 }

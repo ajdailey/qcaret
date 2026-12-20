@@ -81,7 +81,12 @@ zip and setup. `qcaret.rc` adds the icon, the version resource and
   `-v`, `-h` and errors print when it is redirected or piped, and not in an
   interactive console, as with `qcaret.exe`. Once its window opens QCaret
   closes both handles (`CmdStreams`), so a caller reading a pipe reaches its
-  end while QCaret runs. A double-clicked `qcaret.cmd` leaves no console open.
+  end while QCaret runs, provided the batch line that runs `qcaret.cmd` has no
+  redirect. With any redirect on that line, such as `<nul >nul 2>&1`, `start`
+  also hands Java the caller's pipe handles that cmd saved, which QCaret
+  cannot close, so the pipe ends only when QCaret exits. A caller that needs
+  the end while QCaret runs drops the redirect. A double-clicked `qcaret.cmd`
+  leaves no console open.
 
 ## JVM options file
 

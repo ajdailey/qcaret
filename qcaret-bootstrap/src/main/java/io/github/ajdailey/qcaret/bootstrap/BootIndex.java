@@ -67,7 +67,7 @@ final class BootIndex {
   /**
    * Returns the SWT version the jar carries.
    *
-   * @return for example {@code 3.135.0}
+   * @return for example {@code 3.136.0}
    */
   String swtVersion() {
     return swtVersion;

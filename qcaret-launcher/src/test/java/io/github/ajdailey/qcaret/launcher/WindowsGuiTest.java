@@ -97,12 +97,15 @@ class WindowsGuiTest {
                 new Runnable() {
                   @Override
                   public void run() {
-                    int open = 0;
+                    // A pristine untitled tab in the window that takes the file closes, so the
+                    // count depends on the target; the handed file's active tab does not.
+                    boolean shown = false;
                     for (ApplicationController each : set.windows()) {
-                      open += each.documents().count();
+                      Path active = each.documents().activePath();
+                      shown |= active != null && active.getFileName().equals(handed.getFileName());
                     }
-                    if (open == 3 || System.nanoTime() > deadline) {
-                      observed.add("documents " + open);
+                    if (shown || System.nanoTime() > deadline) {
+                      observed.add(shown ? "handed shown" : "handed not shown");
                       controller.quit();
                     } else {
                       display.timerExec(20, this);
@@ -127,7 +130,7 @@ class WindowsGuiTest {
     assertTrue(owned[0].isClosed());
     assertTrue(observed.contains("windows 2"), observed.toString());
     assertTrue(observed.contains("handed"), observed.toString());
-    assertTrue(observed.contains("documents 3"), observed.toString());
+    assertTrue(observed.contains("handed shown"), observed.toString());
     assertFalse(Files.exists(settings.resolve("instance.endpoint")));
   }
 
