@@ -20,7 +20,10 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   fails the test when a shell shows while a visible modal shell does not own
   it. A Display created in the test method itself is not covered, and a test
   marked `@ModalStackingCheck.Stacks` (`WindowIconsTest`, which opens every
-  dialog at once to read its icons) is skipped.
+  dialog at once to read its icons) is skipped. Only `swt`-tagged tests are
+  checked: touching `Display` loads the SWT natives, and under
+  `-Dqcaret.target=<target>` the fragment is another platform's, so SWT exits
+  the test JVM.
 - `EventLoop.runUntil` dispatches events until a condition holds, with no fixed
   sleep.
 - A test's teardown disposes the Display in `finally`: an exception from an
