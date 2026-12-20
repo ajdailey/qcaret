@@ -477,7 +477,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR command_line, 
     options[i].extraInfo = NULL;
   }
   if (!(options[i].optionString = class_path_option())) {
-    return error(L"QCaret cannot read the Windows system directory.");
+    return error(L"QCaret cannot read the Windows system folder.");
   }
   options[i].extraInfo = NULL;
   init.version = JNI_VERSION_21;

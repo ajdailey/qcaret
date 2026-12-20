@@ -43,7 +43,8 @@ import java.util.concurrent.RejectedExecutionException;
  *       or text size since replaced, rebuild the page on a worker through {@link MarkdownRepage}; a
  *       page built for content other than the shown content is dropped.
  *   <li>A shown render's local images decode through {@link MarkdownImages}; the next render, a
- *       switch to Source and a close cancel the decode.
+ *       switch to Source and a close cancel the decode. {@link #paneWidened} decodes them again
+ *       {@value #DELAY_MILLIS} ms after the last report.
  *   <li>In Split, the editor's and the preview's top lines map through the shown render's source
  *       map; the scroll this class causes is not mapped back.
  *   <li>In Preview, a find match scrolls the preview to it ({@link #revealMatch}).
@@ -165,6 +166,16 @@ final class MarkdownPreview implements MarkdownPreviewInput {
         @Override
         public void run() {
           render(false, false);
+        }
+      };
+
+  private final Runnable redecode =
+      new Runnable() {
+        @Override
+        public void run() {
+          if (!disposed && mode != MarkdownViewMode.SOURCE) {
+            decode();
+          }
         }
       };
 
@@ -357,6 +368,14 @@ final class MarkdownPreview implements MarkdownPreviewInput {
   }
 
   @Override
+  public void paneWidened() {
+    if (!disposed && mode != MarkdownViewMode.SOURCE && shown != null) {
+      ui.cancelTimer(redecode);
+      ui.timerExec(DELAY_MILLIS, redecode);
+    }
+  }
+
+  @Override
   public void linkFollowed(String location) {
     if (shown != null && mode != MarkdownViewMode.SOURCE && location != null) {
       MarkdownLinks.followed(location, tab, scroller);
@@ -502,6 +521,7 @@ final class MarkdownPreview implements MarkdownPreviewInput {
   }
 
   private void cancelDecode() {
+    ui.cancelTimer(redecode);
     if (decoding != null) {
       decoding.cancel();
       decoding = null;

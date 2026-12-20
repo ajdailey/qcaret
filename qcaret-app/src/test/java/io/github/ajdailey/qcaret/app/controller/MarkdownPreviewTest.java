@@ -34,6 +34,7 @@ import io.github.ajdailey.qcaret.core.testkit.Poll;
 import io.github.ajdailey.qcaret.core.text.LineEnding;
 import io.github.ajdailey.qcaret.core.text.TextEncoding;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -45,6 +46,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * {@link MarkdownPreview} with a fake view: debounce, stale drop, cancel on edit, the busy cursor,
@@ -322,6 +324,38 @@ class MarkdownPreviewTest {
     assertEquals(2, pane.shown.size());
     assertEquals(1, busy.started.get());
     p.dispose();
+  }
+
+  /**
+   * Regression: a tab rendered before its pane was laid out kept images decoded for no width. A
+   * widened pane decodes the shown images once more after the pause; in Source it decodes nothing.
+   */
+  @Test
+  void aWidenedPaneDecodesTheShownImagesAgain(@TempDir Path temp) throws Exception {
+    Files.write(temp.resolve("a.png"), new byte[] {1, 2});
+    tab.folder = temp;
+    MarkdownPreview p = preview(document("![a](a.png)\n"), 1000);
+    p.setMode(MarkdownViewMode.PREVIEW);
+    awaitShown(1);
+    awaitImages(1);
+    p.paneWidened();
+    p.paneWidened();
+    assertEquals(1, ui.queued());
+    awaitImages(2);
+    p.setMode(MarkdownViewMode.SOURCE);
+    p.paneWidened();
+    assertEquals(0, ui.queued());
+    p.dispose();
+  }
+
+  private void awaitImages(final int count) throws InterruptedException {
+    runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return pane.delegate.images.size() >= count;
+          }
+        });
   }
 
   @Test

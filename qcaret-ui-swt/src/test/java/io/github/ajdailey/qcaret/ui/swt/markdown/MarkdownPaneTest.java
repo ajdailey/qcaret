@@ -135,6 +135,7 @@ class MarkdownPaneTest {
   private MarkdownPane pane;
   private final List<Integer> clicks = new ArrayList<Integer>();
   private final List<Integer> scrolled = new ArrayList<Integer>();
+  private int widened;
 
   @BeforeEach
   void open() {
@@ -174,6 +175,11 @@ class MarkdownPaneTest {
               @Override
               public void browserFailed() {
                 // Basic only.
+              }
+
+              @Override
+              public void paneWidened() {
+                widened++;
               }
             },
             Palette.LIGHT,
@@ -571,6 +577,26 @@ class MarkdownPaneTest {
     PaneImages images = pane.images();
     shell.dispose();
     assertEquals(0, images.live());
+  }
+
+  /**
+   * Regression: a pane rendered before it was laid out decoded its images one pixel wide and kept
+   * them so; a resize wider than the decoder's width reports it, a narrower one does not.
+   */
+  @Test
+  void aResizeWiderThanTheDecoderReportsThePaneWidened() {
+    shell.setSize(10, 500);
+    flush();
+    pane.showRendered(content(FIXTURE));
+    assertEquals(1, pane.imageDecoder().maxWidth());
+    shell.setSize(700, 500);
+    flush();
+    assertTrue(widened > 0);
+    int reported = widened;
+    pane.imageDecoder();
+    shell.setSize(500, 500);
+    flush();
+    assertEquals(reported, widened);
   }
 
   /**

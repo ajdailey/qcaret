@@ -39,4 +39,10 @@ public interface MarkdownPreviewInput {
 
   /** Reports that the Browser preview failed to start; the preview shows Basic. */
   void browserFailed();
+
+  /**
+   * Reports that the Basic pane became wider than the width its images were last decoded for, as
+   * when a tab rendered before its pane was laid out.
+   */
+  void paneWidened();
 }

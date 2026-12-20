@@ -344,7 +344,7 @@ class RecoveryStoreTest {
               }
             });
     holder.open();
-    assertEquals(List.of("Recovery directory is busy"), refused);
+    assertEquals(List.of("Recovery folder is busy"), refused);
     own.open();
     RecoveryStore claimer =
         new RecoveryStore(

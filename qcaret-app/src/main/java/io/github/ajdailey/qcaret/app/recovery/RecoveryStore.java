@@ -175,14 +175,14 @@ public final class RecoveryStore {
   public void open() throws IOException {
     ProcessLock gate = gate(settings, gateWait);
     if (gate == null) {
-      throw new IOException("Recovery directory is busy");
+      throw new IOException("Recovery folder is busy");
     }
     try {
       SafePaths.settingsDirectory(own);
       created.run();
       ProcessLock taken = ProcessLock.tryAcquire(own.resolve(LOCK));
       if (taken == null) {
-        throw new IOException("Recovery directory is locked");
+        throw new IOException("Recovery folder is locked");
       }
       try {
         hold(own);
@@ -545,7 +545,7 @@ public final class RecoveryStore {
     Path recovery = SafePaths.child(settings, DIRECTORY);
     ProcessLock gate = gate(settings, GATE_WAIT_MILLIS);
     if (gate == null) {
-      throw new IOException("Recovery directory is busy");
+      throw new IOException("Recovery folder is busy");
     }
     try {
       Path to = SafePaths.settingsDirectory(SafePaths.child(recovery, directory));

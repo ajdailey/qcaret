@@ -125,6 +125,11 @@ class BrowserPaneTest {
         public void browserFailed() {
           failures++;
         }
+
+        @Override
+        public void paneWidened() {
+          // Images are not decoded again.
+        }
       };
 
   private BrowserPane pane() {

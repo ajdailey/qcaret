@@ -94,7 +94,7 @@ public final class SafeSave {
     }
     Path dir = real.getParent();
     if (dir == null) {
-      throw new IOException("No parent directory");
+      throw new IOException("No parent folder");
     }
     token.check();
     if (current != null && (hardLinked(real) || !Files.isWritable(dir))) {

@@ -164,9 +164,9 @@ notice and its action until the condition behind it ends.
   `EditorInput.viewportChanged`, and shows find matches through
   `EditorView.showMatches`.
 - A tab's `markdownView` is its Markdown preview pane (`MarkdownPreviewView`),
-  which forwards clicks, scrolls, Browser navigations, a Browser failure and
-  the render request as `MarkdownPreviewInput` and decodes images through its
-  `MarkdownImageDecoder`.
+  which forwards clicks, scrolls, Browser navigations, a Browser failure, a
+  widening and the render request as `MarkdownPreviewInput` and decodes images
+  through its `MarkdownImageDecoder`.
 - An editor view shows its overview strip's `OverviewMarks` (`showOverview`,
   `setOverviewShown`), reports the strip's height through
   `EditorInput.overviewResized`, and shows the format error mark

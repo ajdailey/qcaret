@@ -422,7 +422,8 @@ to Source and a close cancel the rest. The size comes from the image
 attributes (`120`, `120px`, `50%` of the pane's width); an SVG, a file over
 16 MiB and an unreadable one post a placeholder. Decoded images stay cached per
 window up to 64 MiB, keyed by path, size, modification time, requested size and
-pane width, so a live render decodes nothing again.
+pane width, so a live render decodes nothing again. `paneWidened` decodes the
+shown images again 300 ms after the last report, at the pane's new width.
 
 In Split, the focused editor's viewport report calls `sourceScrolled`;
 `sourceScrolled` and `previewScrolled` map the top line through the shown

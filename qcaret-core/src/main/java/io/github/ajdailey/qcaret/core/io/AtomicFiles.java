@@ -153,7 +153,7 @@ public final class AtomicFiles {
   private static Path parent(Path file) throws IOException {
     Path dir = file.toAbsolutePath().getParent();
     if (dir == null) {
-      throw new IOException("No parent directory");
+      throw new IOException("No parent folder");
     }
     return dir;
   }

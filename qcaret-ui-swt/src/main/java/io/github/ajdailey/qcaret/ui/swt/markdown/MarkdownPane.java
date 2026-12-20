@@ -59,7 +59,9 @@ import org.eclipse.swt.widgets.MenuItem;
  *       table's rows with display rows whose cells wrap inside their columns, in bounded UI turns,
  *       again on a width change.
  *   <li>Images: a {@link SwtImageDecoder} decodes on the controller's worker; {@link PaneImages}
- *       creates and disposes the {@code Image}s, all of them on new content and on dispose.
+ *       creates and disposes the {@code Image}s, all of them on new content and on dispose. A
+ *       resize wider than the last decoder's width reports {@link
+ *       MarkdownPreviewInput#paneWidened}.
  *   <li>Input: a click goes to {@link MarkdownPreviewInput#clicked} with its offset; a paint that
  *       finds another top line reports it through {@link MarkdownPreviewInput#previewScrolled},
  *       except after {@link #scrollToLine}.
@@ -96,7 +98,7 @@ public final class MarkdownPane {
    * Creates the pane, empty.
    *
    * @param parent the tab's frame
-   * @param input receives clicks, scrolls and the render request
+   * @param input receives clicks, scrolls, the render request and widening
    * @param palette the palette it starts with
    * @param ui runs table measuring in later UI turns
    * @param monospace the code font's family
@@ -213,6 +215,9 @@ public final class MarkdownPane {
             tables.setWidth(textWidth(), renderedTop(), renderedBottom());
             if (images.offsets().length > 0) {
               restyle();
+              if (decoder != null && textWidth() > decoder.maxWidth()) {
+                input.paneWidened();
+              }
             }
           }
         });

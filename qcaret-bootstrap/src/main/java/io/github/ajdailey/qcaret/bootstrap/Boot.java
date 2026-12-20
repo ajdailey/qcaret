@@ -160,7 +160,7 @@ public final class Boot {
       return null;
     }
     if (value.isEmpty() || value.indexOf('\0') >= 0) {
-      throw new IOException("--settings needs a directory");
+      throw new IOException("--settings needs a folder");
     }
     Path dir = Path.of(value).toAbsolutePath().normalize();
     if (!Files.exists(dir)) {
@@ -168,7 +168,7 @@ public final class Boot {
     }
     Path real = dir.toRealPath();
     if (!Files.isDirectory(real)) {
-      throw new IOException(real + " is not a directory");
+      throw new IOException(real + " is not a folder");
     }
     return real;
   }

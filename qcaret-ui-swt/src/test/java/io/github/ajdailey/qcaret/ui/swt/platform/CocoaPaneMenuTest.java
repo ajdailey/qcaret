@@ -369,6 +369,11 @@ class CocoaPaneMenuTest {
       public void browserFailed() {
         // Basic only.
       }
+
+      @Override
+      public void paneWidened() {
+        // Images are not decoded again.
+      }
     };
   }
 }

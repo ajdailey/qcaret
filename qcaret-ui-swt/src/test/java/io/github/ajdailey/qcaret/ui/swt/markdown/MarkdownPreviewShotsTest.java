@@ -239,6 +239,11 @@ class MarkdownPreviewShotsTest {
               public void browserFailed() {
                 // Basic only.
               }
+
+              @Override
+              public void paneWidened() {
+                // Images are not decoded again.
+              }
             },
             Palette.LIGHT,
             new SwtUiDispatcher(display),

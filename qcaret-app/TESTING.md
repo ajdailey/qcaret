@@ -194,7 +194,7 @@ after the change.
 |---|---|
 | `SyntaxHighlighterTest` | The highlighter on real workers: edits shift tokens at once, and outputs for an older revision never overwrite newer text |
 | `SyntaxControllerTest` | Grammar detection, the manual choice across reload and session, the recent list, user grammars, comment commands |
-| `MarkdownPreviewTest` | `MarkdownPreview` on real workers: when it renders, stale results dropped, scroll sync, link clicks allowed and dropped per renderer, the Browser renderer's fallback and palette rebuild |
+| `MarkdownPreviewTest` | `MarkdownPreview` on real workers: when it renders, stale results dropped, scroll sync, link clicks allowed and dropped per renderer, the Browser renderer's fallback and palette rebuild, the shown images decoded again once after `paneWidened` |
 | `MarkdownFindTest` | Find, Replace and HyperSearch on a Markdown tab in Split and Preview |
 | `MarkdownHtmlWriterTest`, `MarkdownPageTest`, `InertMetaTest` | The Browser and export HTML, its content security policy and stylesheets, and `<meta` disarmed in the body |
 | `MarkdownExportTest` | File > Export as HTML: the page, images, refusals |
@@ -219,6 +219,7 @@ after the change.
 | `SearchResultsTest` | Result-set notes and commands refused while a set runs |
 | `SearchStaleCheckTest` | A file group's stale check past the digest's first block |
 | `ReplaceControllerTest` | Replace across files: skipped and changed files, Stop, Restore Replace Run, `replace.backupDays` on a fixed clock |
+| `ReplaceRunReasonTest` | A failed replace or restore row's reason: the message on one line, or the class name for a failure without one (regression: `failed: null`) |
 
 ### Workspace and navigation
 

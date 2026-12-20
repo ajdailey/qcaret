@@ -1,12 +1,12 @@
 package io.github.ajdailey.qcaret.app.controller;
 
 import io.github.ajdailey.qcaret.app.i18n.UiText;
+import io.github.ajdailey.qcaret.app.search.ReplaceRun;
 import io.github.ajdailey.qcaret.app.view.MainView;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.search.ReplaceBackups;
-import io.github.ajdailey.qcaret.core.text.LogText;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -80,7 +80,7 @@ final class ReplaceRestore {
                 UiText.count(r.files(), UiText.COUNT_FILE, UiText.COUNT_FILES)));
       }
     } catch (IOException e) {
-      failure = LogText.oneLine(String.valueOf(e.getMessage()));
+      failure = ReplaceRun.reason(e);
     }
     final List<ReplaceBackups.Run> found = runs;
     final String failed = failure;

@@ -58,9 +58,9 @@ class FileConfinementTest {
 
   /**
    * A folder with inheritance removed and the user at read and execute, as under a protected
-   * installation folder, gets one full-access entry for the user and becomes writable, and the
-   * clear is reported; a second call leaves the ACL unchanged and reports none. CI runners are
-   * elevated, so the folder's owner is not the user.
+   * installation folder, gets one full-access entry for the user and becomes writable, and no clear
+   * is reported; a second call leaves the ACL unchanged. CI runners are elevated, so the folder's
+   * owner is not the user.
    */
   @Test
   @EnabledOnOs(OS.WINDOWS)
@@ -116,11 +116,12 @@ class FileConfinementTest {
           Files.createDirectories(folder.resolve("EBWebView")).resolve("after.txt"), "mock");
       List<AclEntry> granted = view.getAcl();
       assertEquals(1, writeEntries(granted, user), granted.toString());
-      assertEquals(List.of(folder), clears);
+      // An empty folder (a first start) has nothing to clear.
+      assertEquals(List.of(), clears);
 
       assertTrue(windows.placeBrowserData(data), failures.toString());
       assertEquals(granted, view.getAcl());
-      assertEquals(List.of(folder), clears);
+      assertEquals(List.of(), clears);
       assertEquals(List.of(), failures);
     } finally {
       view.setAcl(

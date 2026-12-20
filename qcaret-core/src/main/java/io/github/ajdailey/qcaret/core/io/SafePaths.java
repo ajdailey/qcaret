@@ -102,7 +102,7 @@ public final class SafePaths {
     Path parent = absolute.getParent();
     Path name = absolute.getFileName();
     if (parent == null || name == null || !Files.isDirectory(parent)) {
-      throw new IOException(absolute + " does not exist and has no parent directory");
+      throw new IOException(absolute + " does not exist and has no parent folder");
     }
     return parent.toRealPath().resolve(name);
   }
@@ -142,7 +142,7 @@ public final class SafePaths {
     }
     Path real = absolute.toRealPath();
     if (!Files.isDirectory(real)) {
-      throw new IOException(real + " is not a directory");
+      throw new IOException(real + " is not a folder");
     }
     return real;
   }

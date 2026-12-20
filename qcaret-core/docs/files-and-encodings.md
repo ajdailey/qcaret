@@ -295,7 +295,8 @@ system's answers from `OsTraits.of(name)`.
 `FileConfinement.placeBrowserData` throws nothing: on a failure it calls
 `BrowserData.failed`, where `PlatformSetup` logs one WARN, and returns false.
 A delete of the folder's contents calls `BrowserData.cleared`, where
-`PlatformSetup` logs one INFO line. The Browser preview renderer is then unavailable
+`PlatformSetup` logs one INFO line; an empty folder, as on a first start, is not
+reported. The Browser preview renderer is then unavailable
 ([launcher](../../qcaret-launcher/README.md#before-the-display)). Linux and
 macOS return true without touching `BrowserData`. `WindowsFileConfinement`:
 

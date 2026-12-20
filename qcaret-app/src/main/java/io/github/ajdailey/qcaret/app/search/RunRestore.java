@@ -6,7 +6,6 @@ import io.github.ajdailey.qcaret.app.search.ReplaceRun.Status;
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.search.ReplaceBackups;
-import io.github.ajdailey.qcaret.core.text.LogText;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -36,7 +35,7 @@ final class RunRestore {
                 Status.FAILED,
                 null,
                 0,
-                LogText.oneLine(String.valueOf(e.getMessage()))));
+                ReplaceRun.reason(e)));
         return;
       }
       for (ReplaceBackups.Entry entry : entries) {
@@ -55,13 +54,7 @@ final class RunRestore {
                   new Row(name, file, Status.SKIPPED, Reason.CHANGED_SINCE, 0, null);
               case MISSING -> new Row(name, file, Status.SKIPPED, Reason.MISSING, 0, null);
               case FAILED ->
-                  new Row(
-                      name,
-                      file,
-                      Status.FAILED,
-                      null,
-                      0,
-                      LogText.oneLine(String.valueOf(restored.error().getMessage())));
+                  new Row(name, file, Status.FAILED, null, 0, ReplaceRun.reason(restored.error()));
             };
         run.queue(-1, row);
       }

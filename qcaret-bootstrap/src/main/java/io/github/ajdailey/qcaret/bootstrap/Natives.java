@@ -180,7 +180,7 @@ final class Natives {
       Files.createDirectories(dir);
     }
     if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
-      throw new IOException(dir + " is not a directory");
+      throw new IOException(dir + " is not a folder");
     }
   }
 

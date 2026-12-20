@@ -369,7 +369,7 @@ public final class ReplaceRun {
           try {
             backups = ReplaceBackups.start(backupRoot, clock.instant());
           } catch (IOException e) {
-            queue(index, failed(item, LogText.oneLine(String.valueOf(e.getMessage()))));
+            queue(index, failed(item, reason(e)));
             continue;
           }
         }
@@ -496,12 +496,24 @@ public final class ReplaceRun {
     } else if (outcome.skip() != null) {
       queue(index, skipped(item, Reason.valueOf(outcome.skip().name())));
     } else {
-      queue(index, failed(item, LogText.oneLine(String.valueOf(outcome.error().getMessage()))));
+      queue(index, failed(item, reason(outcome.error())));
     }
   }
 
   private static Row skipped(Item item, Reason reason) {
     return new Row(item.name(), item.path(), Status.SKIPPED, reason, 0, null);
+  }
+
+  /**
+   * Returns the reason a failed row shows: the failure's message on one line, or its simple class
+   * name when it has no message.
+   *
+   * @param error the failure
+   * @return the reason
+   */
+  public static String reason(IOException error) {
+    String message = error.getMessage();
+    return message == null ? error.getClass().getSimpleName() : LogText.oneLine(message);
   }
 
   private static Row failed(Item item, String error) {

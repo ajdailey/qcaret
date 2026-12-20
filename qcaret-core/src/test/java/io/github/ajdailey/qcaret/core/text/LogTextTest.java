@@ -39,7 +39,7 @@ class LogTextTest {
     assertEquals(
         "AccessDeniedException",
         LogText.reason(new AccessDeniedException("/mock/dir/a.tmp", "/mock/dir/a.conf", null)));
-    assertEquals("IOException", LogText.reason(new IOException("/mock/dir is not a directory")));
+    assertEquals("IOException", LogText.reason(new IOException("/mock/dir is not a folder")));
     assertEquals(
         "LimitExceededException: More than 4096 bytes",
         LogText.reason(new LimitExceededException(4096)));

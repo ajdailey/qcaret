@@ -245,6 +245,7 @@ guards; the test methods hold the cases.
 | `ViewDefaultsSurfaceTest` | `ui.workspaceBrowser`, `ui.wordWrap` and `ui.lineNumbers` applied at attach with the View menu checks to match |
 | `FilePollSurfaceTest` | `file.pollSeconds` reloading a clean buffer changed through a hard link, which no Linux directory watch reports |
 | `RecoverySurfaceTest` | The recovery dialog; the skipped files of a restore named in the notice with no modal shell under the recovery dialog; a restored split with its top line and fold. Regression: the skipped-files message opened as a modal dialog under the recovery dialog and blocked every window |
+| `RestoredPreviewImageTest` | A restored Markdown tab behind the active tab, with Browser saved and its data folder unusable, showing its image once selected (regression, seen on Windows: the image drew 1 px wide) |
 | `ModalShellsTest` | `ModalShells.owner`, the waits for a modal shell, a native dialog and a disposed window, a closed prompt that never opens, `ModalStackingCheck.violation`, and a slot's change prompt opening after another window's modal closes. Ownership and visibility only: Xvfb has no window manager to stack windows |
 | `GuideTabWindowTest` | User Guide with Browser chosen shows the guide in the tab's Basic pane, creates no `Browser` in any shell and writes nothing to the settings directory |
 | `PrintOutputTest` | Printing to a PDF read back with PDFBox: pages, header, lines, wrap, range, selection, copies, Cancel, token colors and control chars. Uses only GTK's Print to File or a Windows printer named PDF, and skips when neither exists |
@@ -256,7 +257,7 @@ guards; the test methods hold the cases.
 
 | Class | Covers |
 |---|---|
-| `MarkdownPaneTest` | Element styles, control chars, theme recolor, clicks, sliced table measurement, images decoded off the UI thread, minimal re-render keeping the top line, styling only lines in view |
+| `MarkdownPaneTest` | Element styles, control chars, theme recolor, clicks, sliced table measurement, images decoded off the UI thread, a resize wider than the decoder reporting `paneWidened` (regression: images decoded before layout stayed 1 px wide), minimal re-render keeping the top line, styling only lines in view |
 | `MarkdownPaneBlocksTest` | Block spacing and padding, wrapped code lines, matches across wrapped cells, a far table laid out on demand and after a resize |
 | `MarkdownPaneTableTest` | Cell wrapping at any width, the too-wide notice, padding, copy, navigation below a wrapped table, links in wrapped cells, rows kept through a re-render |
 | `MarkdownPaneZoomTest` | Zoom scaling fonts and padding, disposing replaced fonts, relaying out tables with the top line kept |

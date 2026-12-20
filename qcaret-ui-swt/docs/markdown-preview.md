@@ -388,6 +388,9 @@ each `Image` on the UI thread when it arrives and disposes all of them on new
 content and with the pane; a result for a request of earlier content is
 dropped. Until an image arrives its char reserves the requested size, or 32 by
 32 px without one; a failed decode reserves 160 by 40 for its placeholder.
+A resize to a text area wider than the last decoder's width calls
+`MarkdownPreviewInput.paneWidened`, so images decoded before the pane was laid
+out, at 1 px, decode again at its width.
 
 ## Outline
 
