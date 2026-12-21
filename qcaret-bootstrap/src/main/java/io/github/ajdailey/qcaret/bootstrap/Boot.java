@@ -15,9 +15,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Startup on Java 21 and later: maps the platform to a target, relaunches on macOS when needed,
- * prepares the SWT natives, and runs {@code io.github.ajdailey.qcaret.launcher.Main} through a
- * {@link NestedJarClassLoader} over the target's fragment and the application jars.
+ * Startup on Java 21 and later: maps the platform to a target, checks its {@link
+ * SystemRequirements}, relaunches on macOS when needed, prepares the SWT natives, and runs {@code
+ * io.github.ajdailey.qcaret.launcher.Main} through a {@link NestedJarClassLoader} over the target's
+ * fragment and the application jars.
  *
  * <p>Sets {@code swt.library.path} to the natives directory, so SWT never extracts a library
  * itself, and {@code qcaret.home} to the jar's installation directory: the parent of {@code lib/}
