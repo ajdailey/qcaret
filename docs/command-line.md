@@ -18,6 +18,7 @@ java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
 | `2` | Java older than 21, an unsupported platform, not started from `qcaret.jar`, or the macOS main-thread restart failed |
 | `3` | The display could not start, for example without the GTK libraries, or QCaret's native libraries could not be prepared |
 | `4` | QCaret closed after an internal error. Unsaved text is kept for the recovery list, and the error is written to a crash file in `logs` ([After an internal error](user-guide.md#after-an-internal-error)) |
+| `5` | Linux with glibc older than 2.34. QCaret prints `QCaret needs glibc 2.34 or later (Ubuntu 22.04, Debian 12, RHEL 9 or newer). This system has glibc <version>.` on standard error, and shows it in a dialog from the first of `zenity`, `kdialog` and `xmessage` installed |
 
 ## Windows launchers
 

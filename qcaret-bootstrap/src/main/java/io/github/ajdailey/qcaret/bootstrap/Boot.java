@@ -30,6 +30,9 @@ public final class Boot {
   /** Exit status when the SWT natives cannot be prepared. */
   public static final int EXIT_NATIVES = 3;
 
+  /** Exit status when the system fails a platform requirement, such as glibc 2.34 on Linux. */
+  public static final int EXIT_SYSTEM_REQUIREMENTS = 5;
+
   private static final String LAUNCHER = "io.github.ajdailey.qcaret.launcher.Main";
 
   private Boot() {}
@@ -50,6 +53,12 @@ public final class Boot {
     if (target == null) {
       System.err.println(Target.unsupportedMessage());
       return EXIT_UNSUPPORTED;
+    }
+    SystemRequirements requirements = SystemRequirements.of(target, env, System.err);
+    String failure = requirements.check();
+    if (failure != null) {
+      requirements.report(failure);
+      return EXIT_SYSTEM_REQUIREMENTS;
     }
     Path jar = ownJar();
     if (jar == null) {

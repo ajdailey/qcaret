@@ -48,14 +48,14 @@ class BootstrapArchitectureTest {
   }
 
   @Test
-  void onlyTheMacRelaunchStartsProcesses() {
-    onlyTheMacRelaunchStartsProcessesRule().check(classes);
+  void onlyTheMacRelaunchAndLinuxRequirementsStartProcesses() {
+    onlyTheMacRelaunchAndLinuxRequirementsStartProcessesRule().check(classes);
   }
 
-  private static ArchRule onlyTheMacRelaunchStartsProcessesRule() {
+  private static ArchRule onlyTheMacRelaunchAndLinuxRequirementsStartProcessesRule() {
     return noClasses()
         .that()
-        .doNotHaveFullyQualifiedName(MacRelaunch.class.getName())
+        .doNotBelongToAnyOf(MacRelaunch.class, LinuxSystemRequirements.class)
         .should()
         .dependOnClassesThat()
         .haveFullyQualifiedName(ProcessBuilder.class.getName())
@@ -146,7 +146,7 @@ class BootstrapArchitectureTest {
     String fixtures = "io.github.ajdailey.qcaret.bootstrap.archfixture.BootViolations$";
     assertViolations(dependsOnTheJdkOnlyRule(), fixtures + "UsesJavax", "javax.naming.Context");
     assertViolations(
-        onlyTheMacRelaunchStartsProcessesRule(),
+        onlyTheMacRelaunchAndLinuxRequirementsStartProcessesRule(),
         fixtures + "StartsProcesses",
         "ProcessBuilder",
         "Runtime.exec");
