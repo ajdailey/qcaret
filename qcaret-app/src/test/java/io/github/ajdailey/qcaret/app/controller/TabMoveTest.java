@@ -18,6 +18,7 @@ import io.github.ajdailey.qcaret.app.view.SearchScope;
 import io.github.ajdailey.qcaret.app.view.UnsavedChoice;
 import io.github.ajdailey.qcaret.core.document.Document;
 import io.github.ajdailey.qcaret.core.document.SelectionSet;
+import io.github.ajdailey.qcaret.core.testkit.Poll;
 import io.github.ajdailey.qcaret.core.text.LineEnding;
 import io.github.ajdailey.qcaret.core.text.TextEncoding;
 import java.io.ByteArrayOutputStream;
@@ -904,5 +905,33 @@ class TabMoveTest {
     windows.settle("save");
     assertFalse(document.isDirty());
     assertEquals("xtext\n", Files.readString(temp.resolve("both.txt")));
+  }
+
+  /**
+   * A word lookup that ended before its tab moved posts its words after the move; they are dropped,
+   * so no completion list opens in the target window.
+   */
+  @Test
+  void aCompletionLookupEndingBeforeItsTabMovedOpensNoList() throws Exception {
+    open(first, "other.txt", "mockword mockwork\n");
+    Document document = open(first, "moved.txt", "mockw");
+    EditorController editor = first.documents().activeEditor();
+    editor.selections().set(SelectionSet.caret(5));
+    windows.ui.runPending();
+    editor.execute(CommandId.COMPLETE_WORD);
+    assertTrue(
+        Poll.until(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return windows.ui.queued() > 0;
+              }
+            },
+            Harness.BOUND),
+        "the lookup posted its words");
+    ApplicationController target = set.moveDocument(first, document, null, END);
+    windows.settle("the move");
+    assertTrue(windows.view(target).selected.shown.completions.isEmpty());
+    assertEquals("mockw", document.text().toString());
   }
 }

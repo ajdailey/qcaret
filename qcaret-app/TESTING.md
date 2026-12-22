@@ -37,7 +37,7 @@ permission skip where the user writes every file.
 | `QuitSequenceTest` | Finish listeners, a quit with the workers closed, window closes racing a quit, one INFO line per quit |
 | `WindowCommandsTest` | The Window menu's labels and indexes, Show Window, moving a tab to another window |
 | `WindowSessionTest` | Launches and quits during a restore or the recovery dialog, multi-window capture and restore, Clear History in every window and the session file, the notices of a failed write and of a session another instance owns |
-| `TabMoveTest` | The state a tab move carries, refusals, saves, copies, transforms and replace runs that end after a move, close and quit around a move; the memory budget released once per document |
+| `TabMoveTest` | The state a tab move carries, refusals, saves, copies, transforms, replace runs and word lookups that end after a move, close and quit around a move; the memory budget released once per document |
 | `UnsavedTabsMoveTest` | A window close with `session.snapshot` on after a tab moved out: unsaved tabs moving to the other window without a prompt, and the prompt with the setting off |
 | `ViewRebindTest` | `DocumentController.stageViews` and `rebindViews`: every tab bound again in order with its view state, split, composition, completion and preview, and tabs changed during staging |
 | `DocumentLifecycleTest` | An `OpenDocument` entry moving across windows with its settings, buffer id and grammar, and a rename or close racing the move |

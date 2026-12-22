@@ -35,6 +35,11 @@ final class CompletionInput {
   private List<String> completionShown;
   private int completionSelected;
 
+  /**
+   * Raised by each lookup and by {@link #cancelLookup}; a lookup's words apply at its own value.
+   */
+  private long lookup;
+
   CompletionInput(EditorController editor) {
     this.editor = editor;
     this.document = editor.document();
@@ -55,8 +60,12 @@ final class CompletionInput {
     completionChars = chars;
   }
 
-  /** Cancels a running lookup while the list shows. */
+  /**
+   * Drops the words of this view's lookup, also when they are already posted, and cancels the
+   * window's running lookup while the list shows.
+   */
   void cancelLookup() {
+    lookup++;
     if (completionShown != null && completion != null) {
       completion.cancel();
     }
@@ -123,13 +132,16 @@ final class CompletionInput {
     }
     final long revision = document.revision();
     final int caret = primary.caret();
+    final long started = ++lookup;
     completion.request(
         document,
         prefix,
         new Consumer<List<String>>() {
           @Override
           public void accept(List<String> words) {
-            completed(explicit, prefix, revision, caret, words);
+            if (started == lookup) {
+              completed(explicit, prefix, revision, caret, words);
+            }
           }
         });
   }

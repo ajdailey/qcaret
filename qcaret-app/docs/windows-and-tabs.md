@@ -183,13 +183,14 @@ written revision stand.
 The source's `OpenDocument` ends as closed, so a prompt or a late grammar
 detection holding it drops out, and the target builds its own around the same
 objects: the editors' callbacks, clipboard and overview are connected again,
-and the file watch moves to the target's `ExternalChanges`. The two entries
-share one `OpenFile`, the document's file link: paths, the save baseline, the
-forced charset, the watch, the missing and round-trip state and the running
-save and reload. A late result of the source's entry compares its token and
-`closed` before it writes there, so a canceled save's writer ending after the
-move leaves the target's state alone. `discard` and `moveTo` take the entry out
-through one `detach`.
+and the file watch moves to the target's `ExternalChanges`. An open completion
+list closes, and a word lookup's result arriving after the move is dropped. The
+two entries share one `OpenFile`, the document's file link: paths, the save
+baseline, the forced charset, the watch, the missing and round-trip state and
+the running save and reload. A late result of the source's entry compares its
+token and `closed` before it writes there, so a canceled save's writer ending
+after the move leaves the target's state alone. `discard` and `moveTo` take the
+entry out through one `detach`.
 
 The move is refused with a notice while any `OpenFile.Work` is in flight on the
 tab's file (save, Save a Copy As, reload, change prompt, workspace rename) or

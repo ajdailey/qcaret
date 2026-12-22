@@ -254,6 +254,10 @@ and Page Down by 8 rows, Enter and Tab replace the typed prefix at every caret
 that ends with it, Esc closes it, typing narrows it, and any other command or a
 caret moving off the word closes it.
 
+A tab move closes the list. A tab move or the editor's dispose drops the words
+of its lookup, also once posted: `CompletionInput.cancelLookup` raises the
+lookup generation, and words of an older one do not apply.
+
 ## Insert Date and Time
 
 `DateTimeInsert` runs Edit > Insert Date and Time. The chooser lists
