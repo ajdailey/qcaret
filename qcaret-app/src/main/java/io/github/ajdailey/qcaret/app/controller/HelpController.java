@@ -149,7 +149,7 @@ final class HelpController {
               try {
                 target.attach();
               } catch (IOException e) {
-                failure = LogText.oneLine(e.getMessage());
+                failure = LogText.message(e);
                 LOG.warn("Cannot open the debug log file: {}", failure);
               }
             } else {
@@ -299,7 +299,7 @@ final class HelpController {
             try {
               copy = UserGuide.writeCopy(settings);
             } catch (IOException e) {
-              failure = UiText.NOTICE_GUIDE_FAILED.format(LogText.oneLine(e.getMessage()));
+              failure = UiText.NOTICE_GUIDE_FAILED.format(LogText.message(e));
               LOG.warn("Cannot write the user guide: {}", LogText.oneLine(e.getMessage()));
             }
             final Path guide = copy;
@@ -368,7 +368,7 @@ final class HelpController {
             try {
               text = AboutInfo.licenseText();
             } catch (IOException e) {
-              text = UiText.LICENSES_READ_FAILED.format(LogText.oneLine(e.getMessage()));
+              text = UiText.LICENSES_READ_FAILED.format(LogText.message(e));
             }
             final String shown = text;
             post(

@@ -25,11 +25,12 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   `-Dqcaret.target=<target>` the fragment is another platform's, so SWT exits
   the test JVM.
 - `EventLoop.runUntil` dispatches events until a condition holds, with no fixed
-  sleep. A condition that waits on a worker result must not print a control on
-  every check: win32 `readAndDispatch` runs `asyncExec` runnables only on an
-  empty message queue, and a print per check kept the queue from emptying, so
-  the decoded image never reached `RestoredPreviewImageTest`'s pane within its
-  30 s bound. That test prints at most every 250 ms.
+  sleep. A condition that prints a control spaces its prints at least 250 ms
+  apart with `PrintPacing`: win32 `readAndDispatch` runs `asyncExec` runnables
+  only on an empty message queue, and a print per check kept the queue from
+  emptying, so the decoded image never reached `RestoredPreviewImageTest`'s
+  pane within its 30 s bound. A retry loop that stops at the first good print
+  (`ControlPrint`) needs no pacing.
 - A test's teardown disposes the Display in `finally`: an exception from an
   earlier teardown call otherwise leaves it open, and every later class in the
   JVM fails with `Not implemented [multiple displays]`.

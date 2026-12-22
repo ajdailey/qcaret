@@ -47,7 +47,6 @@ class RestoredPreviewImageTest {
   private static final Duration BOUND = Duration.ofSeconds(30);
   private static final RGB RED = new RGB(255, 0, 0);
   private static final int SIDE = 80;
-  private static final long PRINT_NANOS = 250_000_000L;
 
   @TempDir Path temp;
 
@@ -162,7 +161,7 @@ class RestoredPreviewImageTest {
               BOUND),
           "the background tab's render");
       controller.documents().select(0);
-      final long[] nextPrint = {System.nanoTime()};
+      final PrintPacing pacing = new PrintPacing();
       assertTrue(
           EventLoop.runUntil(
               display,
@@ -173,11 +172,9 @@ class RestoredPreviewImageTest {
                   if (pane == null || !pane.text().getText().contains("Probe")) {
                     return false;
                   }
-                  long now = System.nanoTime();
-                  if (now - nextPrint[0] < 0) {
+                  if (!pacing.due()) {
                     return false;
                   }
-                  nextPrint[0] = now + PRINT_NANOS;
                   ImageData shown = ControlPrint.of(display, pane.control());
                   return shown != null && count(shown, RED) >= SIDE * SIDE / 2;
                 }

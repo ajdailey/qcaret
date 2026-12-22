@@ -255,7 +255,7 @@ public final class MacroStore {
         try {
           macro = MacroFormat.parse(read(file), name);
         } catch (MacroFormat.Refusal | IOException e) {
-          problem = e.getMessage();
+          problem = LogText.message(e);
         }
       }
       if (problem != null && warned.add(fileName)) {

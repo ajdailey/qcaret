@@ -347,8 +347,7 @@ final class FileReload {
         if (checked != null) {
           changes.accept(d.file.watch, checked);
         }
-        view.queueNotice(
-            UiText.RELOAD_FAILED.format(d.name(), LogText.oneLine(error.getMessage())));
+        view.queueNotice(UiText.RELOAD_FAILED.format(d.name(), LogText.message(error)));
       } else if (!token.isCanceled()) {
         if (checked != null) {
           changes.accept(d.file.watch, checked);

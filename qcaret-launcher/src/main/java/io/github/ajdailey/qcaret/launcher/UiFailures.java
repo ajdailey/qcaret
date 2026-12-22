@@ -114,7 +114,7 @@ final class UiFailures {
     LOG.error("UI task failed", failure);
     if (fromBrowser(failure) && !failed) {
       try {
-        browser.fail(LogText.oneLine(failure.getMessage()));
+        browser.fail(LogText.message(failure));
       } catch (Exception e) {
         LOG.error("Failing the Browser previews failed", e);
       }

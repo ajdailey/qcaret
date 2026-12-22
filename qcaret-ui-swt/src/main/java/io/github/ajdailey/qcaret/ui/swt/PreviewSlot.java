@@ -7,6 +7,7 @@ import io.github.ajdailey.qcaret.app.view.MarkdownPreviewContent;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewInput;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewView;
 import io.github.ajdailey.qcaret.app.view.MarkdownViewMode;
+import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.ui.swt.markdown.MarkdownPane;
 import java.util.function.Function;
 import org.eclipse.swt.SWTError;
@@ -189,7 +190,7 @@ final class PreviewSlot implements MarkdownPreviewView {
                 }
               });
     } catch (SWTException | SWTError e) {
-      BrowserPreview.failed(frame.getDisplay(), e.getMessage());
+      BrowserPreview.failed(frame.getDisplay(), LogText.message(e));
       input.browserFailed();
       return;
     }

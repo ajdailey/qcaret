@@ -109,7 +109,7 @@ permission skip where the user writes every file.
 | `DocumentOpenerTest` | Each way a load ends (closed window, budget refusal, failure, cancel) releasing its reservation; `SLOW_PANE_LINES` deferring the pane by a UI turn; at most `OPENED_PER_TURN` opens per UI turn |
 | `LargeOpenNoticeTest` | The `LOAD_PREPARING` notice and busy state while a 500,001-line editor is built |
 | `DocumentControllerTest` | Open, edit, save, Save As, links, the unsaved prompt, `closeAll`, the heap refusal; reopens and saves held in the codec with edits meanwhile; each way an open ends, leaving nothing for the next |
-| `OpenFailureTest`, `PathFormTextTest` | The open failure text for each exception and each `PathFormException` reason, Windows device paths included on any host |
+| `OpenFailureTest`, `PathFormTextTest` | The open failure text for each exception and each `PathFormException` reason, Windows device paths included on any host, a failure without a message |
 | `SaveRefusalTest` | Save refused for a file that does not round-trip (regression: `ED 40` became `FA 5C`), without write permission, or without an encoder |
 | `FileCommandsTest` | Reload from Disk, Recently Closed, encoding detection overrides, tab defaults, the title, drops, Esc on a sort and a comparison |
 | `EditingSettingsTest` | Save All, Reopen Closed Tab, Read-Only, the tab settings, Go to Line |
@@ -121,7 +121,7 @@ permission skip where the user writes every file.
 | `PrintControllerTest` | Print, Print Selection and Print Rendered Markdown on a platform worker: page ranges, selections, cancel, failures, a second job refused |
 | `PrintLayoutTest` | Page breaks, wrapping, tabs, wide and control chars, line numbers, token state across pages |
 | `MarkdownPageLayoutTest` | Rendered Markdown pagination: where paragraphs, code, tables and headings break, repeated table headers |
-| `HexControllerTest` | The hex pane over an in-memory source: rows read on demand, a stale read dropped, caret and status, Copy and its bound, Go to Offset, Find and Esc, a changed file |
+| `HexControllerTest` | The hex pane over an in-memory source: rows read on demand, a stale read dropped, caret and status, Copy and its bound, Go to Offset, Find and Esc, a changed file, a read, copy or find failure without a message |
 | `HexPaneTest` | A tab's hex pane: View > Hex View modes, the mode kept per file and in the session, caret sync over multi-byte chars, rows dimmed until the rebuild, the exclusion with the Markdown preview |
 | `HexViewerTest` | Hex Viewer windows: the binary prompt's answers, the too-large refusal's button, Open in Hex Viewer, Reload after a change, closing |
 | `HexCursorTest`, `HexOffsetTextTest` | The hex caret's moves, clicks and drags; offset parsing, the status line and Copy as Hex text |
@@ -171,7 +171,7 @@ after the change.
 | `MacroRandomTest` | Live equals replay over 36 seeded runs of 40 actions, after a write and parse of the text format |
 | `MacroFormatTest` | The text format's round trip, comments, BOM, malformed lines with their line number |
 | `MacroStoreTest` | The macro folder: write, list, rename and delete, unreadable files listed with a reason |
-| `MacroCommandsTest` | The Macros menu's states, Save Recorded Macro, macro keys, Run Multiple Times, Manage Macros |
+| `MacroCommandsTest` | The Macros menu's states, Save Recorded Macro, macro keys, Run Multiple Times, Manage Macros, a folder write failure without a message |
 | `MacroNamesTest`, `MacroRecorderTest`, `RecordabilityTest` | Macro names; recording merges and notices; each command group's class |
 
 ### Display projection and folding

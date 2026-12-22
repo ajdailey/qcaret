@@ -510,6 +510,22 @@ class BrowserPaneTest {
   }
 
   @Test
+  void aThrowingCallWithoutAMessageNamesTheFailureClass() {
+    BrowserPane pane = pane();
+    pane.call(
+        new Runnable() {
+          @Override
+          public void run() {
+            throw new SWTException((String) null);
+          }
+        });
+    assertEquals(1, failureActions);
+    String reason = BrowserPreview.unavailable(display);
+    assertNotNull(reason);
+    assertTrue(reason.contains(UiText.MARKDOWN_BROWSER_FAILED.format("SWTException")), reason);
+  }
+
+  @Test
   void theLoadBoundExpiringRunsTheFailureAction() {
     BrowserPane pane = pane();
     pane.bound().arm();

@@ -47,4 +47,11 @@ class LogTextTest {
         "FileSystemException: in_use",
         LogText.reason(new FileSystemException("/mock/a.conf", null, "in\nuse")));
   }
+
+  @Test
+  void messageFallsBackToTheClassNameForANullOrBlankMessage() {
+    assertEquals("IOException", LogText.message(new IOException()));
+    assertEquals("IllegalStateException", LogText.message(new IllegalStateException(" ")));
+    assertEquals("disk_full", LogText.message(new IOException("disk\nfull")));
+  }
 }

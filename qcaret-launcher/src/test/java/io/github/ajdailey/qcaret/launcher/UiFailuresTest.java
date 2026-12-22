@@ -158,6 +158,14 @@ class UiFailuresTest {
   }
 
   @Test
+  void aBrowserFailureWithoutAMessageReachesThePreviewsAsItsClassName() {
+    IllegalStateException bare = new IllegalStateException();
+    bare.setStackTrace(browserError().getStackTrace());
+    failures().runtime(bare);
+    assertEquals(List.of("IllegalStateException"), browserFailures);
+  }
+
+  @Test
   void aBrowserFrameIsFoundInTheFailureOrACause() {
     assertTrue(UiFailures.fromBrowser(browserError()));
     assertTrue(UiFailures.fromBrowser(new RuntimeException(new RuntimeException(browserError()))));

@@ -509,6 +509,22 @@ class ShellCommandsTest {
   }
 
   @Test
+  void aDebugLogFileFailureWithoutAMessageNamesTheFailureClass() throws Exception {
+    harness.files.fail = true;
+    harness.files.failMessage = null;
+    harness.application.execute(CommandId.DEBUG_LOG_FILE);
+    harness.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !harness.view.notices.isEmpty();
+          }
+        },
+        "notice");
+    assertEquals(UiText.NOTICE_LOG_FILE_FAILED.format("IOException"), harness.view.notices.get(0));
+  }
+
+  @Test
   void theUserGuideInWebBrowserIsCopiedAndOpenedAndReportAnIssueOpensOnlyTheIssuePage()
       throws Exception {
     harness.application.execute(CommandId.USER_GUIDE_IN_BROWSER);

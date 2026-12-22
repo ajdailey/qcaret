@@ -9,6 +9,7 @@ import io.github.ajdailey.qcaret.app.macro.MacroStore;
 import io.github.ajdailey.qcaret.app.view.MacroManagerDisplay;
 import io.github.ajdailey.qcaret.app.view.RunMacroForm;
 import io.github.ajdailey.qcaret.app.view.SaveMacroForm;
+import io.github.ajdailey.qcaret.core.text.LogText;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -170,7 +171,7 @@ final class MacroController {
                     String text =
                         failure == null
                             ? null
-                            : UiText.MACRO_FILE_FAILED.format(String.valueOf(failure.getMessage()));
+                            : UiText.MACRO_FILE_FAILED.format(LogText.message(failure));
                     if (display != null) {
                       display.rowsChanged();
                       if (text != null) {

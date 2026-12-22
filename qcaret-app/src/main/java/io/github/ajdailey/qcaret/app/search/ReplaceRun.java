@@ -505,15 +505,13 @@ public final class ReplaceRun {
   }
 
   /**
-   * Returns the reason a failed row shows: the failure's message on one line, or its simple class
-   * name when it has no message.
+   * Returns the reason a failed row shows: {@link LogText#message}.
    *
    * @param error the failure
    * @return the reason
    */
   public static String reason(IOException error) {
-    String message = error.getMessage();
-    return message == null ? error.getClass().getSimpleName() : LogText.oneLine(message);
+    return LogText.message(error);
   }
 
   private static Row failed(Item item, String error) {

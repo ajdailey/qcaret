@@ -332,11 +332,15 @@ class EditingSurfaceTest {
     final int y = shortRow + half;
     final int inside3 = metrics.x(3);
     final RGB[] seen = new RGB[1];
+    final PrintPacing pacing = new PrintPacing();
     EventLoop.runUntil(
         display,
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
+            if (!pacing.due()) {
+              return false;
+            }
             ImageData scrolled = print(shown);
             int x = shown.getLocationAtOffset(150).x + inside3;
             // Until the resize settles, column 150 can lie outside the printed image.

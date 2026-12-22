@@ -93,7 +93,7 @@ final class GuideTab {
                       options.limits());
               layout = DisplayProjection.layout(document.text(), 0, new CancellationToken());
             } catch (IOException e) {
-              failure = LogText.oneLine(e.getMessage());
+              failure = LogText.message(e);
               LOG.warn("Cannot read the user guide: {}", LogText.oneLine(e.getMessage()));
             }
           }

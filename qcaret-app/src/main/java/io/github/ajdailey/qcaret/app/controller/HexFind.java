@@ -146,7 +146,7 @@ final class HexFind {
               return;
             }
             if (error != null) {
-              target.message(UiText.HEX_FIND_FAILED.format(LogText.oneLine(error.getMessage())));
+              target.message(UiText.HEX_FIND_FAILED.format(LogText.message(error)));
             } else if (hit < 0) {
               target.message(UiText.HEX_FIND_NOT_FOUND.text());
             } else {

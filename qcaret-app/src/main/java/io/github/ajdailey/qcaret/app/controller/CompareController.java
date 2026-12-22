@@ -154,7 +154,7 @@ public final class CompareController {
                 } catch (NoSuchFileException e) {
                   post(UiText.COMPARE_NO_FILE.format(name));
                 } catch (IOException e) {
-                  post(UiText.COMPARE_FAILED.format(name, LogText.oneLine(e.getMessage())));
+                  post(UiText.COMPARE_FAILED.format(name, LogText.message(e)));
                 } catch (CancellationException e) {
                   // Canceled or disposed.
                 } finally {
@@ -205,9 +205,7 @@ public final class CompareController {
                         token);
                   }
                 } catch (IOException e) {
-                  post(
-                      UiText.COMPARE_FAILED.format(
-                          left.getFileName(), LogText.oneLine(e.getMessage())));
+                  post(UiText.COMPARE_FAILED.format(left.getFileName(), LogText.message(e)));
                 } catch (CancellationException e) {
                   // Disposed.
                 } finally {

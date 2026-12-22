@@ -249,11 +249,13 @@ class BookmarksSurfaceTest {
     assertTrue(gutterHas(light, 4, Palette.LIGHT.bookmarkComment(), bar, column), "flag");
     assertTrue(!gutterHas(light, 4, Palette.LIGHT.caret()), "commented bookmark in caret color");
     controller.execute(CommandId.THEME_DARK);
+    final PrintPacing pacing = new PrintPacing();
     await(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return gutterHas(print(), 4, Palette.DARK.bookmarkComment(), bar, column);
+            return pacing.due()
+                && gutterHas(print(), 4, Palette.DARK.bookmarkComment(), bar, column);
           }
         },
         "dark flag");

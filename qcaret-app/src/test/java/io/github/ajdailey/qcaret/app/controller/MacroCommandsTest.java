@@ -17,6 +17,7 @@ import io.github.ajdailey.qcaret.app.view.MacroManagerInput;
 import io.github.ajdailey.qcaret.app.view.PaletteEntry;
 import io.github.ajdailey.qcaret.app.view.RunMacroForm;
 import io.github.ajdailey.qcaret.app.view.SaveMacroForm;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -297,6 +298,21 @@ class MacroCommandsTest {
                     CommandId.SAVE.title(),
                     UiText.MACRO_ROW.format("Clash"))),
         keymap.conflicts().toString());
+  }
+
+  @Test
+  void aFolderWriteFailureWithoutAMessageNamesTheFailureClass() throws Exception {
+    final int before = t.harness.view.notices.size();
+    new MacroController(t.app, t.macros()).changed(null, null).done(new IOException());
+    t.harness.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return t.harness.view.notices.size() > before;
+          }
+        },
+        "failure notice");
+    assertEquals(UiText.MACRO_FILE_FAILED.format("IOException"), t.lastNotice());
   }
 
   private static String last(List<String> list) {

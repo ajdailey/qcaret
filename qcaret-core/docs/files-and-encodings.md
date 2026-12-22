@@ -254,7 +254,10 @@ exception's simple class name, plus `FileSystemException.getReason()` when
 there is one or the message of a `LimitExceededException` (thrown by
 `Streams.readLimited`, which names only the limit). Use it where a log line must not carry a path; the message of a
 `FileSystemException` and of many plain `IOException`s holds the paths.
-`config/findsecbugs-taint.txt` registers both with find-sec-bugs as removing CR
+`LogText.message` gives a failure's message on one line, or its simple class
+name when the message is null or blank; a failure notice uses it, so a
+failure without a message never shows as `null`.
+`config/findsecbugs-taint.txt` registers all three with find-sec-bugs as removing CR
 and LF.
 
 ## Utilities

@@ -428,7 +428,7 @@ final class BrowserPane {
       task.run();
     } catch (SWTException | SWTError e) {
       if (deferredFailure == null) {
-        deferredFailure = e.getMessage() == null ? "" : e.getMessage();
+        deferredFailure = LogText.message(e);
       }
     } finally {
       calls--;

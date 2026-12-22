@@ -52,12 +52,16 @@ class HexControllerTest {
           });
   private final Host host = new Host();
 
-  /** Bytes {@code i & 0xff}, or a given array; reads can wait on a gate or fail as changed. */
+  /**
+   * Bytes {@code i & 0xff}, or a given array; reads can wait on a gate, fail as changed or fail
+   * with no message.
+   */
   private static final class Source implements HexSource {
     final long size;
     final byte[] bytes;
     volatile CountDownLatch gate;
     volatile boolean changed;
+    volatile boolean broken;
     final List<Long> reads = new CopyOnWriteArrayList<Long>();
 
     Source(long size) {
@@ -93,6 +97,9 @@ class HexControllerTest {
       }
       if (changed) {
         throw new HexSourceChangedException("changed");
+      }
+      if (broken) {
+        throw new IOException();
       }
       for (int i = 0; i < length; i++) {
         dst[i] = bytes == null ? (byte) (position + i) : bytes[(int) (position + i)];
@@ -378,6 +385,54 @@ class HexControllerTest {
     assertEquals(UiText.HEX_PATTERN_TOO_LONG.format(HexPattern.MAX_LENGTH), v[0].message);
     c.find("€", false, true);
     assertTrue(v[0].message.startsWith("ISO-8859-1"), v[0].message);
+  }
+
+  @Test
+  void aReadFailureWithoutAMessageNamesTheFailureClass() throws Exception {
+    final FakeHexView[] v = new FakeHexView[1];
+    Source source = new Source(100);
+    source.broken = true;
+    HexController c = controller(source, v);
+    assertNull(c.row(0));
+    awaitMessage(v[0], UiText.HEX_READ_FAILED.format("IOException"));
+  }
+
+  @Test
+  void aCopyFailureWithoutAMessageNamesTheFailureClass() throws Exception {
+    final FakeHexView[] v = new FakeHexView[1];
+    Source source = new Source(100);
+    source.broken = true;
+    HexController c = controller(source, v);
+    c.select(0, 4);
+    c.copy(HexCopy.HEX);
+    awaitIdle(v[0]);
+    awaitMessage(v[0], UiText.HEX_READ_FAILED.format("IOException"));
+  }
+
+  @Test
+  void aFindFailureWithoutAMessageNamesTheFailureClass() throws Exception {
+    final FakeHexView[] v = new FakeHexView[1];
+    Source source = new Source(100);
+    source.broken = true;
+    HexController c = controller(source, v);
+    c.find("4D 5A", true, true);
+    awaitIdle(v[0]);
+    awaitMessage(v[0], UiText.HEX_FIND_FAILED.format("IOException"));
+  }
+
+  private void awaitMessage(final FakeHexView view, final String expected)
+      throws InterruptedException {
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return view.messages.contains(expected);
+          }
+        },
+        expected + " in " + view.messages);
+    for (String message : view.messages) {
+      assertFalse(message.contains("null"), message);
+    }
   }
 
   @Test

@@ -32,6 +32,20 @@ public final class LogText {
   }
 
   /**
+   * Returns a failure's message on one line ({@link #oneLine}), or its simple class name when the
+   * message is null or blank.
+   *
+   * @param error the failure
+   * @return the text, never {@code "null"} for a missing message
+   */
+  public static String message(Throwable error) {
+    String message = error.getMessage();
+    return message == null || message.isBlank()
+        ? error.getClass().getSimpleName()
+        : oneLine(message);
+  }
+
+  /**
    * Returns a failure's simple class name, followed by {@link FileSystemException#getReason()} when
    * there is one or by the message of a {@link LimitExceededException}, on one line. Any other
    * message is left out: a {@code FileSystemException} message and many plain {@code IOException}

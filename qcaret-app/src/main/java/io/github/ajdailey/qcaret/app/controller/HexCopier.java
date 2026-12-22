@@ -93,7 +93,7 @@ final class HexCopier {
               return;
             }
             if (error != null) {
-              target.message(UiText.HEX_READ_FAILED.format(LogText.oneLine(error.getMessage())));
+              target.message(UiText.HEX_READ_FAILED.format(LogText.message(error)));
             } else if (text != null) {
               target.clipboard().setText(text);
             }

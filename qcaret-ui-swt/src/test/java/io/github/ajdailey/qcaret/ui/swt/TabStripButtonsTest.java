@@ -620,10 +620,14 @@ class TabStripButtonsTest {
 
   private double[] settledInk(final boolean dark) {
     final double[][] seen = new double[1][];
+    final PrintPacing pacing = new PrintPacing();
     runUntil(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
+            if (!pacing.due()) {
+              return false;
+            }
             ImageData data = printed();
             if (data == null) {
               return true;

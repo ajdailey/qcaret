@@ -109,7 +109,7 @@ final class HexController implements HexInput {
 
               @Override
               public void failed(IOException error) {
-                message(UiText.HEX_READ_FAILED.format(LogText.oneLine(error.getMessage())));
+                message(UiText.HEX_READ_FAILED.format(LogText.message(error)));
               }
             });
     this.rows = rows(0, bytesPerRow);

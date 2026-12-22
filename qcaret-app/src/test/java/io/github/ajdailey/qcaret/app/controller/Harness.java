@@ -41,6 +41,7 @@ final class Harness {
     private final Path directory;
     volatile boolean attached;
     volatile boolean fail;
+    volatile String failMessage = "mock failure";
 
     MockLogFiles(Path directory) {
       this.directory = directory;
@@ -59,7 +60,7 @@ final class Harness {
     @Override
     public void attach() throws IOException {
       if (fail) {
-        throw new IOException("mock failure");
+        throw new IOException(failMessage);
       }
       attached = true;
     }
