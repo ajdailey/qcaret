@@ -2,9 +2,7 @@
 
 Under the dark native setting win32 SWT leaves most controls light
 ([win32 in theme-and-icons.md](theme-and-icons.md#win32)). `Win32ChromeColors`
-colors the main window's surfaces, `Win32ComboListSelection` and
-`Win32ListSelection` paint the selected row of a combo's list and of a `List`,
-and `Win32DialogColors` colors the dialogs. The rest of the win32 theme work,
+colors the main window's surfaces and `Win32DialogColors` colors the dialogs. The rest of the win32 theme work,
 the live switch included, is in [theme and icons](theme-and-icons.md).
 
 ## Chrome colors
@@ -27,9 +25,9 @@ control created later under one takes its colors from `SWT.Skin`.
 | Control | Under dark |
 |---|---|
 | `Composite`, `SashForm`, `Label`, `Link`, `ToolBar`, `Canvas` (the memory gauge), check box | `WINDOW` and `TEXT` |
-| `Text`, `Tree`, `Table` | `FIELD` (`#2b2b2b`) and `TEXT`; a header `WINDOW`; a tree with columns also a 1 px `FIELD` background image |
+| `Text`, editable `Combo`, `Tree`, `Table` | `FIELD` (`#2b2b2b`) and `TEXT`; a header `WINDOW`; a tree with columns also a 1 px `FIELD` background image |
 | Read-only `Combo` | `FACE` (`#333333`, the push button face) and `TEXT` |
-| Push and arrow `Button`, editable `Combo`, `List`, `Spinner`, `ProgressBar`, `StyledText`, `Browser` | Unchanged, not descended into |
+| Push and arrow `Button`, `List`, `Spinner`, `ProgressBar`, `StyledText`, `Browser` | Unchanged, not descended into |
 | `CTabFolder`, a control with `ChromeColors.PALETTE_COLORED` | Unchanged, not descended into |
 
 The tree background image is there because win32 SWT fills a sorted column's
@@ -65,58 +63,23 @@ enabled; `ChromeColorsTest` checks the contrast of each. Menu icons take the ink
 of the side the popup menus show (`MenuBehavior.ink`, `Win32MenuBehavior`,
 `Win32MenuThemes.shownDark`).
 
-### Combo list selection
+### List and combo selection
 
-Under the dark native setting Windows 11 draws the selected and hover row of a
-drop-down combo's open list solid `#ffffff` under white text; no window theme or
-`WM_CTLCOLORLISTBOX` answer changes it (`Win32ComboLeverProbe`). Every combo
-comes from `Dialogs.combo`, which calls `ComboListSelection.PLATFORM.draw`; the
-GTK and cocoa classes do nothing. `Win32ComboListSelection` subclasses the list
-window and paints the selected row over the native one. Disposing the control
-restores the window procedure. A `SWT.SIMPLE` combo is left native. If an SWT
-upgrade drops a member, one WARN is logged, the native selection stays and
-`Win32ListSelectionTest` fails on win32.
+SWT 3.136.0 draws the selected row of a `List` and of a drop-down combo's open
+list; QCaret paints neither.
 
-| Class | Lists hooked | Row painted | When painted |
-|---|---|---|---|
-| `Win32ComboListSelection` | Every combo's drop-down list | `Palette.DARK`'s selection with white text in a colored dialog; `COLOR_LIST_SELECTION` and `COLOR_LIST_SELECTION_TEXT` in an uncolored dialog while `DialogColors.nativeDark` holds | After each `WM_PAINT` and `WM_TIMER`, after each selection move, into the `WM_PRINTCLIENT` DC |
+- A `List` created under the dark native setting takes `DarkMode_Explorer` with
+  `AllowDarkModeForWindow` off (`List.maybeEnableDarkSystemTheme`). With it on,
+  Windows 11 draws the selected row solid `#ffffff` under white text.
+- A combo's list takes the same theme at each drop-down under the dark setting,
+  and loses it at the first drop-down after a switch to light
+  (`Combo.updateDropDownTheme`).
+- SWT themes a `List` only at creation, so at a live switch
+  `Win32FieldTheme.follow` gives it the new side's theme ([live switch in
+  theme-and-icons.md](theme-and-icons.md#live-switch)).
 
-The hook reads at each message whether its dialog is colored, so it follows a
-dialog recolored at a live switch ([live switch in
-theme-and-icons.md](theme-and-icons.md#live-switch)). The painted row covers the
-native focus outline.
-
-The combo's opening slide renders the list through `WM_PRINT` and
-`WM_PRINTCLIENT` and shows it before any `WM_PAINT`, so the hook posts the list
-a private message (`WM_APP + 0xf42`) when it shows and invalidates the list
-when that arrives; a combo `SWT.Selection` on the open list (a keyboard move)
-invalidates it too. A combo in a shell `apply` never ran on (a main window;
-QCaret's has none) paints the dark row while `DialogColors.nativeDark` holds.
-`Win32DialogColors.dialog` tells the two cases apart: `apply` marks every shell
-it runs on.
-
-SWT 3.135.0 gives a combo's list `DarkMode_Explorer` at each drop-down under the
-dark native setting (`Combo.updateDropDownTheme`) and never removes it, and the
-themed list draws the white-on-white row under light too: after Light -> Dark ->
-Light, a light-created Preferences combo opened under dark shows no selected
-row. Outside a colored dialog, `ListHook.before` clears the theme
-(`AllowDarkModeForWindow` false, `SetWindowTheme` with no theme) at the list's
-first message under light after one under dark.
-
-### List selection
-
-Windows 11 draws the selected row of a `List` the same way under the dark
-native setting, and the `List` keeps its light selection after a live switch to
-dark. Every `List` comes from `Dialogs.list`
-(`ArchitectureTest.listsOnlyThroughDialogs`), which calls
-`ListSelection.PLATFORM.draw`; the GTK and cocoa classes do nothing.
-`Win32ListSelection` subclasses the list window and paints the selected row over
-the native one. Disposing the control restores the window procedure.
-Like the combo hook, it reads at each message whether its dialog is colored.
-
-| Class | Lists hooked | Row painted | When painted |
-|---|---|---|---|
-| `Win32ListSelection` | Every single-selection `List` in a dialog; `SWT.MULTI` lists stay native | `#626262` with focus, `Win32UnfocusedSelection.BACKGROUND` (`#747474`) without, white text | After each `WM_PAINT`, into the `WM_PRINTCLIENT` DC, after any message that moves the selection or focus |
+The `windows-2025` runner never draws the white row, so only a Windows host
+check shows a regression.
 
 ## Dialog colors
 

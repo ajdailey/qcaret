@@ -13,18 +13,19 @@ import org.eclipse.swt.widgets.Tree;
 import org.slf4j.LoggerFactory;
 
 /**
- * win32: the theme of a {@link Text} or {@code Button} in a window built under the other native
- * setting while it waits for its rebuild. SWT 3.136.0 reads the setting when it creates a control:
- * under the dark one it gives a button and a colored field {@code DarkMode_Explorer} and a bordered
- * field {@code WS_BORDER}, under the light one no theme and {@code WS_EX_CLIENTEDGE}. A colored
- * field also takes {@code DarkMode_Explorer} from SWT when colored later under the dark setting,
- * and SWT never removes it; unfocused and holding text, the themed field draws {@code #212121}
- * under light colors or none (measured in QLogg on Windows 11). {@link Win32ChromeColors} calls
- * {@link #dark} on each such control when the window turns dark under the dark setting, and {@link
- * #clear} when it turns light under the light one. At each live switch, either way, {@link #follow}
- * gives the main windows' editors, sliders, trees and tables and every control of a recolored
- * dialog the theme of the new side. The members come from {@link Win32ListBox#resolve}; one that
- * does not resolve logs one WARN and leaves the theme. Confined to the UI thread.
+ * win32: the theme of a {@link Text}, {@link Combo} or {@code Button} in a window built under the
+ * other native setting while it waits for its rebuild. SWT 3.136 reads the setting when it creates
+ * a control: under the dark one it gives a button and a colored field {@code DarkMode_Explorer}, a
+ * bordered field {@code WS_BORDER} and a combo {@code DarkMode_CFD}, under the light one no theme
+ * and {@code WS_EX_CLIENTEDGE}; a combo's frame is the same under both. A colored field also takes
+ * {@code DarkMode_Explorer} from SWT when colored later under the dark setting, and SWT never
+ * removes it; unfocused and holding text, the themed field draws {@code #212121} under light colors
+ * or none (measured in QLogg on Windows 11). {@link Win32ChromeColors} calls {@link #dark} on each
+ * such control when the window turns dark under the dark setting, and {@link #clear} when it turns
+ * light under the light one. At each live switch, either way, {@link #follow} gives the main
+ * windows' editors, sliders, trees and tables and every control of a recolored dialog the theme of
+ * the new side. The members come from {@link Win32ListBox#resolve}; one that does not resolve logs
+ * one WARN and leaves the theme. Confined to the UI thread.
  */
 final class Win32FieldTheme {
   private static final Win32ListBox.Lazy MEMBERS =
@@ -76,10 +77,10 @@ final class Win32FieldTheme {
   }
 
   /**
-   * Gives the control the dark theme, and a bordered field the {@code WS_BORDER} frame, and redraws
-   * it.
+   * Gives the control the dark theme ({@code CFD} for a combo), and a bordered {@link Text} the
+   * {@code WS_BORDER} frame, and redraws it.
    *
-   * @param control the field or button
+   * @param control the field, combo or button
    * @return true when the theme was set, false when a member did not resolve
    */
   static boolean dark(Control control) {
@@ -87,10 +88,10 @@ final class Win32FieldTheme {
   }
 
   /**
-   * Clears the control's window theme, gives a bordered field the {@code WS_EX_CLIENTEDGE} frame,
-   * and redraws it.
+   * Clears the control's window theme, gives a bordered {@link Text} the {@code WS_EX_CLIENTEDGE}
+   * frame, and redraws it.
    *
-   * @param control the field or button
+   * @param control the field, combo or button
    * @return true when the theme was cleared, false when a member did not resolve
    */
   static boolean clear(Control control) {
@@ -98,14 +99,23 @@ final class Win32FieldTheme {
   }
 
   /**
-   * Gives a control the theme SWT gives it when created on a side, at a live switch, and redraws
-   * its frame, where its scroll bars draw. A {@link Tree} or {@link Table} keeps {@code Explorer}
-   * with {@code AllowDarkModeForWindow} for the side, and also themes its scrolling parent window
-   * (a tree with columns) or its header (a table); a {@link Combo} takes {@code CFD} under dark;
-   * any {@link Text}, {@link List}, {@link Button}, {@link Slider} and a scrolled or bordered
-   * {@link Canvas} take {@code Explorer} under dark and no theme under light. A bordered field,
-   * list, table, tree or canvas takes the side's frame ({@code WS_BORDER} under dark, {@code
-   * WS_EX_CLIENTEDGE} under light). Other controls are left alone.
+   * Gives a control the theme SWT 3.136 gives it when created on a side, at a live switch, since
+   * SWT themes a control only at creation, and redraws its frame, where its scroll bars draw:
+   *
+   * <ul>
+   *   <li>a {@link Tree} or {@link Table} keeps {@code Explorer} with {@code
+   *       AllowDarkModeForWindow} for the side, and also themes its scrolling parent window (a tree
+   *       with columns) or its header (a table);
+   *   <li>a {@link List} takes {@code DarkMode_Explorer} with {@code AllowDarkModeForWindow} false
+   *       under dark; with it true, Windows can draw the selected row and its text white;
+   *   <li>a {@link Combo} takes {@code CFD} under dark;
+   *   <li>a {@link Text}, {@link Button}, {@link Slider} and a scrolled or bordered {@link Canvas}
+   *       take {@code Explorer} under dark;
+   *   <li>all but a tree or table take no theme under light.
+   * </ul>
+   *
+   * <p>A bordered field, list, table, tree or canvas takes the side's frame ({@code WS_BORDER}
+   * under dark, {@code WS_EX_CLIENTEDGE} under light). Other controls are left alone.
    *
    * @param control the control
    * @param dark true for the dark side
@@ -134,6 +144,8 @@ final class Win32FieldTheme {
         }
       } else if (control instanceof Combo && dark) {
         os.comboTheme(hwnd);
+      } else if (control instanceof List && dark) {
+        os.listBoxTheme(hwnd);
       } else {
         theme(os, hwnd, dark);
       }
@@ -192,7 +204,9 @@ final class Win32FieldTheme {
     }
     try {
       long hwnd = os.handle.getLong(control);
-      if (dark) {
+      if (dark && control instanceof Combo) {
+        os.comboTheme(hwnd);
+      } else if (dark) {
         os.darkTheme(hwnd);
       } else {
         os.clearTheme(hwnd);

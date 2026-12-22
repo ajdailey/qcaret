@@ -287,22 +287,6 @@ class PlatformTraitsTest {
     assertInstanceOf(CocoaTraits.class, PlatformTraits.of("cocoa", true));
   }
 
-  @Test
-  void onlyWin32PaintsTheComboListSelection() {
-    assertInstanceOf(Win32ComboListSelection.class, WIN32.comboListSelection());
-    assertInstanceOf(NativeComboListSelection.class, COCOA.comboListSelection());
-    assertInstanceOf(NativeComboListSelection.class, GTK3.comboListSelection());
-    assertInstanceOf(NativeComboListSelection.class, GTK4.comboListSelection());
-  }
-
-  @Test
-  void onlyWin32PaintsTheListSelection() {
-    assertInstanceOf(Win32ListSelection.class, WIN32.listSelection());
-    assertInstanceOf(NativeListSelection.class, COCOA.listSelection());
-    assertInstanceOf(NativeListSelection.class, GTK3.listSelection());
-    assertInstanceOf(NativeListSelection.class, GTK4.listSelection());
-  }
-
   /**
    * Behavior that differs by platform sits behind a seam: every boolean {@code PlatformTraits}
    * method is a value trait. A new boolean that switches behavior fails here and in {@code

@@ -110,9 +110,9 @@ control; unfocused and holding text it then draws near-black with dark text
 under null and explicit light colors alike.
 
 A field with the dark theme holding text keeps the light side's colors while
-the native setting is still dark; an empty one takes the system list colors,
-set explicitly. The dark native field draws an empty, unfocused editable field
-`#212121` under any colors, so `Win32EmptyField` fills it with its background
+the native setting is still dark; an empty `Text` takes the system list
+colors, set explicitly, and an empty editable `Combo` none. The dark native
+field draws an empty, unfocused editable `Text` `#212121` under any colors, so `Win32EmptyField` fills it with its background
 from an `SWT.Paint` listener and draws its hint: under dark in
 `Win32DialogColors.HINT` (`#9a9a9a`, 5.03:1 on `#2b2b2b`; the native hint is
 1.96:1 to 2.74:1), on the light side under the dark native setting in the system
@@ -126,18 +126,18 @@ label system text ([chrome colors](win32-dark.md#chrome-colors)).
 
 A window switched to the other side waits for its rebuild while modal
 Preferences is open ([theme rebuild](theme-rebuild.md)). SWT sets a
-control's theme at creation, so that window's push buttons, check boxes and
-field borders keep the old side; a bordered `Text` created under the dark
-setting has `WS_BORDER`, under the light one `WS_EX_CLIENTEDGE`.
+control's theme at creation, so that window's push buttons, check boxes,
+combos and field borders keep the old side; a bordered `Text` created under the
+dark setting has `WS_BORDER`, under the light one `WS_EX_CLIENTEDGE`.
 `Win32ChromeColors` reads the native setting (`DialogColors.nativeDark`) at its
-first use and keeps it as the theme of the window's fields and buttons until
-`Win32FieldTheme` changes it:
+first use and keeps it as the theme of the window's fields, combos and buttons
+until `Win32FieldTheme` changes it:
 
 - A window built light, now dark under the dark setting:
   `Win32FieldTheme.dark` on each `Text`, push button, check box and radio
   button sets `AllowDarkModeForWindow` true and `SetWindowTheme` `Explorer`,
-  as SWT does at creation, and gives a bordered field `WS_BORDER`
-  (`SWP_FRAMECHANGED`).
+  and on a `Combo` `CFD`, as SWT does at creation, and gives a
+  bordered `Text` `WS_BORDER` (`SWP_FRAMECHANGED`).
 - A window built or themed dark, now light under the light setting:
   `Win32FieldTheme.clear` removes the theme and restores `WS_EX_CLIENTEDGE`.
   Without it a themed field draws `#212121` under light colors.
@@ -165,7 +165,7 @@ At a change of side, `Win32ThemeFollow.showOnWindows` sets the native theme,
 flushes the menu themes, then, before `WindowRebuild.rebuild`, brings the open
 windows to the new side while a main window waits for its rebuild behind
 Preferences. `Win32FieldTheme.follow` gives a control the window theme SWT
-3.135.0 gives it at creation on that side, then redraws its frame
+3.136.0 gives it at creation on that side, then redraws its frame
 (`SWP_FRAMECHANGED`), where its scroll bars draw:
 
 | Control | Dark | Light |
@@ -173,11 +173,13 @@ Preferences. `Win32FieldTheme.follow` gives a control the window theme SWT
 | `Tree`, `Table` | `Explorer`, `AllowDarkModeForWindow` true | `Explorer`, `AllowDarkModeForWindow` false |
 | A table's header (`LVM_GETHEADER`), a tree's scrolling parent window (a tree with columns) | `Explorer`, `AllowDarkModeForWindow` true | No theme |
 | `Combo` | `CFD`, `AllowDarkModeForWindow` true | No theme |
-| `Text`, `List`, `Button`, `Slider`, a `Canvas` with scroll bars or a border (`StyledText`) | `Explorer`, `AllowDarkModeForWindow` true | No theme |
+| `List` | `DarkMode_Explorer`, `AllowDarkModeForWindow` false | No theme |
+| `Text`, `Button`, `Slider`, a `Canvas` with scroll bars or a border (`StyledText`) | `Explorer`, `AllowDarkModeForWindow` true | No theme |
 | A bordered field, list, table, tree or canvas | `WS_BORDER` | `WS_EX_CLIENTEDGE` |
 
-The table follows SWT 3.135.0 source (`createHandle` of `Scrollable`, `Tree`,
-`Table`, `Combo` and `Slider`, `OS.setTheme`); unverified on Windows. Unthemed,
+The table follows SWT 3.136.0 source (`createHandle` of `Scrollable`, `Tree`,
+`Table`, `Combo` and `Slider`, `List.maybeEnableDarkSystemTheme`,
+`OS.setTheme`); unverified on Windows. Unthemed,
 a scroll bar keeps the side of its creation until the rebuild.
 
 - Main windows: every `Slider`, `Tree`, `Table` and scrolled `StyledText`
@@ -203,8 +205,8 @@ a scroll bar keeps the side of its creation until the rebuild.
   (`NativeDialogs`) or a child shell such as Clear History runs over it. Every
   other dialog is recolored in place (`restyle`), keeping its content: each
   control follows and takes `style` or `unstyle` colors, and the grid rules,
-  unfocused selection, empty-field hint and list and combo hooks read whether
-  the dialog is colored at each paint or message. `NativeDialogColors` does
+  unfocused selection and empty-field hint read whether the dialog is colored
+  at each paint. `NativeDialogColors` does
   neither.
 
 Not followed until the window or dialog is rebuilt or reopened: the menu bar

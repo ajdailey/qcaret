@@ -67,8 +67,6 @@ default method carries behavior.
 | `LaunchDocuments` | `NativeLaunchDocuments` | `CocoaLaunchDocuments`: collects open-document events at start and before a handoff | `NativeLaunchDocuments` | `NativeLaunchDocuments` | `Gui`, `HandoffDocuments` ([qcaret-launcher](../../qcaret-launcher/README.md#single-instance-handoff)) |
 | `ElevatedDrop` | `Win32ElevatedDrop`: the classic `WM_DROPFILES` drop when elevated | `NativeElevatedDrop` | `NativeElevatedDrop` | `NativeElevatedDrop` | `MainWindow` ([File drop](main-window.md#file-drop-and-the-load-row)) |
 | `CaretPlacement` | `NativeCaretPlacement` | `CocoaCaretPlacement`: a caret after a multi-char cluster at the cluster's right edge | `NativeCaretPlacement` | `NativeCaretPlacement` | `EditorPane`, `PanePainter` |
-| `ComboListSelection` | `Win32ComboListSelection`: paints an open combo list's selection | `NativeComboListSelection` | `NativeComboListSelection` | `NativeComboListSelection` | `Dialogs.combo` ([Combo list selection](win32-dark.md#combo-list-selection)) |
-| `ListSelection` | `Win32ListSelection`: paints a single-selection list's selected row in a dialog created dark | `NativeListSelection` | `NativeListSelection` | `NativeListSelection` | `Dialogs.list` ([List selection](win32-dark.md#list-selection)) |
 
 `CocoaCaretPlacement` exists because SWT 3.135 cocoa places a caret after a
 cluster such as `e` and U+0301 one char to the right.

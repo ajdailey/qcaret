@@ -110,7 +110,6 @@ class ChromeColorsTest {
         List.of(
             new Button(surface, SWT.PUSH),
             new Button(surface, SWT.ARROW | SWT.DOWN),
-            new Combo(surface, SWT.DROP_DOWN),
             new StyledText(surface, SWT.NONE),
             tabs,
             new Label(tabs, SWT.NONE),
@@ -335,6 +334,82 @@ class ChromeColorsTest {
         List.of(FIELD, TEXT, BACKGROUND, TEXT, FIELD, TEXT, BACKGROUND, TEXT), treeColors());
   }
 
+  /** A text field, a read-only text field and an editable combo, empty. */
+  private List<Control> fields() {
+    return List.of(
+        new Text(surface, SWT.SINGLE),
+        new Text(surface, SWT.SINGLE | SWT.READ_ONLY),
+        new Combo(surface, SWT.DROP_DOWN));
+  }
+
+  private static List<RGB> dark(int count, RGB background, RGB text) {
+    List<RGB> colors = new ArrayList<RGB>();
+    for (int i = 0; i < count; i++) {
+      colors.add(background);
+      colors.add(text);
+    }
+    return colors;
+  }
+
+  private static void setText(Control field, String text) {
+    if (field instanceof Text value) {
+      value.setText(text);
+    } else {
+      ((Combo) field).setText(text);
+    }
+  }
+
+  @Test
+  void fieldsTakeThePaletteBackgroundUnderDarkAndTheSystemColorsUnderLight() {
+    List<Control> fields = fields();
+    List<RGB> system = colors(fields);
+    ChromeColors chrome = chrome(WIN32, false);
+    for (boolean dark : new boolean[] {true, false, true, false}) {
+      chrome.apply(dark);
+      assertEquals(dark ? dark(3, FIELD, TEXT) : system, colors(fields), "dark " + dark);
+    }
+    setText(fields.get(0), "mock");
+    chrome.apply(false);
+    assertEquals(system, colors(fields), "a light start keeps no field dark");
+  }
+
+  /**
+   * After a dark start, while the native setting stays dark, a field holding text keeps the dark
+   * colors on the light side, an empty text field takes the system list colors, set explicitly, and
+   * an empty combo the system colors; a field turns when it empties or takes text. With no colors
+   * an empty text field draws the dark native field.
+   */
+  @Test
+  void afterADarkStartAFieldHoldingTextStaysDarkOnTheLightSide() {
+    List<Control> fields = fields();
+    List<RGB> system = new ArrayList<RGB>();
+    for (int i = 0; i < 2; i++) {
+      system.add(display.getSystemColor(SWT.COLOR_LIST_BACKGROUND).getRGB());
+      system.add(display.getSystemColor(SWT.COLOR_LIST_FOREGROUND).getRGB());
+    }
+    system.addAll(colors(fields).subList(4, 6));
+    ChromeColors chrome = chrome(WIN32, true);
+    setText(fields.get(0), "mock");
+    setText(fields.get(2), "mock");
+    for (boolean dark : new boolean[] {true, false, true, false}) {
+      chrome.apply(dark);
+      assertEquals(FIELD, fields.get(0).getBackground().getRGB(), "holding text, dark " + dark);
+      assertEquals(TEXT, fields.get(0).getForeground().getRGB(), "holding text, dark " + dark);
+      assertEquals(FIELD, fields.get(2).getBackground().getRGB(), "combo, dark " + dark);
+      assertEquals(
+          dark ? FIELD : system.get(2), fields.get(1).getBackground().getRGB(), "empty " + dark);
+    }
+    setText(fields.get(0), "");
+    assertEquals(system.subList(0, 2), colors(fields).subList(0, 2), "emptied");
+    setText(fields.get(2), "");
+    assertEquals(system.subList(4, 6), colors(fields).subList(4, 6), "combo emptied");
+    setText(fields.get(1), "mock");
+    assertEquals(FIELD, fields.get(1).getBackground().getRGB(), "took text");
+    chrome.apply(true);
+    setText(fields.get(1), "");
+    assertEquals(FIELD, fields.get(1).getBackground().getRGB(), "emptied under dark");
+  }
+
   /** A read-only combo, whose list the theme leaves white, takes the button face under dark. */
   @Test
   void aReadOnlyComboTakesTheButtonFaceUnderDark() {
@@ -503,7 +578,7 @@ class ChromeColorsTest {
     chrome(WIN32, false).apply(true);
     final Label added = new Label(surface, SWT.NONE);
     final Text addedField = new Text(surface, SWT.SINGLE);
-    final Label inTabs = new Label((Composite) kept.get(4), SWT.NONE);
+    final Label inTabs = new Label((Composite) kept.get(3), SWT.NONE);
     final RGB tabsLabel = inTabs.getForeground().getRGB();
     assertTrue(
         EventLoop.runUntil(

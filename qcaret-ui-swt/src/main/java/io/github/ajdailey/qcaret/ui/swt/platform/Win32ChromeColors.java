@@ -36,13 +36,14 @@ import org.eclipse.swt.widgets.Tree;
  * and {@link #TEXT}, the neutral grays of {@link Win32DialogColors}, whatever the {@code
  * ui.editorColors} scheme; a {@link Link} takes its link color raised to 4.5 contrast, and each
  * composite passes its background to push button corners ({@code SWT.INHERIT_DEFAULT}). A {@link
- * Text}, a {@link Tree} and a {@link Table} take {@link #FIELD}, a tree's or table's header {@link
- * #BACKGROUND}, and a read-only {@link Combo} {@link #FACE}, since the dark native theme leaves its
- * drop-down list white without colors. A tree with columns also takes a {@link #FIELD} background
- * image under dark: win32 SWT fills a sorted column's cells and the area below its last row in the
- * background plus 8 per channel ({@code #333333} on {@link #FIELD}) unless the tree has a
- * background image. While it resolves to light every such color and image is null and composites
- * take {@code SWT.INHERIT_NONE}. Both directions apply live.
+ * Text}, an editable {@link Combo}, a {@link Tree} and a {@link Table} take {@link #FIELD}, a
+ * tree's or table's header {@link #BACKGROUND}, and a read-only {@code Combo} {@link #FACE}, whose
+ * drop-down list draws in those colors while the dark native theme draws its closed field. A tree
+ * with columns also takes a {@link #FIELD} background image under dark: win32 SWT fills a sorted
+ * column's cells and the area below its last row in the background plus 8 per channel ({@code
+ * #333333} on {@link #FIELD}) unless the tree has a background image. While it resolves to light
+ * every such color and image is null and composites take {@code SWT.INHERIT_NONE}. Both directions
+ * apply live.
  *
  * <p>A check box is created under the native setting, so its box draws dark under the dark one; on
  * the light side under that setting its label takes the system widget text, since the dark native
@@ -51,31 +52,33 @@ import org.eclipse.swt.widgets.Tree;
  * <p>A field with the dark theme holding text keeps the dark colors on the light side while the
  * native setting ({@link DialogColors#nativeDark}) is dark, because the dark native field draws
  * near-black with dark text under any light colors; once the setting is light too, {@link
- * Win32FieldTheme#clear} removes the theme and the field takes the system colors. An empty field
- * takes the system list colors, set explicitly. {@link Win32EmptyField} paints an empty field in
- * its background while unfocused, on either side, with its hint in {@link Win32DialogColors#HINT}
- * under dark, since the dark native field draws {@code #212121} there under any colors. A field is
- * colored again when it becomes empty or takes text ({@code SWT.Modify}). {@link Win32ThemeFollow}
- * gives every tree and table the new native side at a live switch ({@link Win32FieldTheme#follow});
- * one whose native side still differs from the palette's, where that failed, draws its selected row
- * in the palette's selection colors ({@link #selection}) on {@link SWT#EraseItem}. A tree created
- * under the dark setting takes the system widget colors in its header on the light side, since its
- * header window keeps the dark theme.
+ * Win32FieldTheme#clear} removes the theme and the field takes the system colors. An empty text
+ * field takes the system list colors, set explicitly, and an empty editable combo none. {@link
+ * Win32EmptyField} paints an empty {@link Text} in its background while unfocused, on either side,
+ * with its hint in {@link Win32DialogColors#HINT} under dark, since the dark native field draws
+ * {@code #212121} there under any colors. A field is colored again when it becomes empty or takes
+ * text ({@code SWT.Modify}). {@link Win32ThemeFollow} gives every tree and table the new native
+ * side at a live switch ({@link Win32FieldTheme#follow}); one whose native side still differs from
+ * the palette's, where that failed, draws its selected row in the palette's selection colors
+ * ({@link #selection}) on {@link SWT#EraseItem}. A tree created under the dark setting takes the
+ * system widget colors in its header on the light side, since its header window keeps the dark
+ * theme.
  *
  * <p>A window built under the light native setting and colored dark under the dark one waits for
  * its rebuild, behind modal Preferences among other holds. SWT drew its push buttons {@code
- * #fdfdfd} with black text, its check boxes white and its field borders light at creation, so
- * {@link Win32FieldTheme#dark} gives each {@link Text}, push button, check box and radio button the
- * dark theme, and a bordered field the dark setting's frame. When a window built dark, or themed
- * dark that way, is light under the light setting, {@link Win32FieldTheme#clear} removes them,
- * since a themed field draws {@code #212121} under light colors.
+ * #fdfdfd} with black text, its check boxes white, its field borders light and its combos light at
+ * creation, so {@link Win32FieldTheme#dark} gives each {@link Text}, {@link Combo}, push button,
+ * check box and radio button the dark theme, and a bordered {@code Text} the dark setting's frame.
+ * When a window built dark, or themed dark that way, is light under the light setting, {@link
+ * Win32FieldTheme#clear} removes them, since a themed field draws {@code #212121} under light
+ * colors.
  *
  * <p>A disabled push button with the dark theme draws its label gray ({@link Win32DisabledButton}).
  *
- * <p>Push and arrow buttons, editable combos, lists, spinners, progress bars, a {@link StyledText},
- * a {@link Browser}, a {@link CTabFolder} and a control with {@link #PALETTE_COLORED} keep their
- * colors, and the walk does not descend into them. A control created later under a surface takes
- * the colors at its {@link SWT#Skin} event.
+ * <p>Push and arrow buttons, lists, spinners, progress bars, a {@link StyledText}, a {@link
+ * Browser}, a {@link CTabFolder} and a control with {@link #PALETTE_COLORED} keep their colors, and
+ * the walk does not descend into them. A control created later under a surface takes the colors at
+ * its {@link SWT#Skin} event.
  *
  * <p>Each {@link #apply} colors the surfaces first and then re-inks every icon set, since the ink
  * is read from a colored tool bar; under dark a set's disabled items show faded copies. A checked
@@ -90,7 +93,10 @@ final class Win32ChromeColors implements ChromeColors {
   /** Text under dark: {@link Win32DialogColors#TEXT}. */
   static final Color TEXT = Win32DialogColors.TEXT;
 
-  /** Field, tree and table background under dark: {@link Win32DialogColors#FIELD}. */
+  /**
+   * Text field, editable combo, tree and table background under dark: {@link
+   * Win32DialogColors#FIELD}.
+   */
   static final Color FIELD = Win32DialogColors.FIELD;
 
   /** Read-only combo background under dark: {@link Win32DialogColors#FACE}. */
@@ -99,7 +105,7 @@ final class Win32ChromeColors implements ChromeColors {
   /** Control data key: set on a field once it follows {@code SWT.Modify}. */
   private static final String FOLLOWED = Win32ChromeColors.class.getName() + ".followed";
 
-  /** Control data key: the side {@link #followTheme} gave a field or button, else none. */
+  /** Control data key: the side {@link #followTheme} gave a field, combo or button, else none. */
   private static final String THEMED = Win32ChromeColors.class.getName() + ".themed";
 
   /** Control data key: set on a tree once it draws its own selection. */
@@ -229,16 +235,18 @@ final class Win32ChromeColors implements ChromeColors {
       followTheme(control);
       Win32DisabledButton.draw(button, themedDarkNow(button));
     }
-    if (keeps(control)) {
-      return;
-    }
-    if (control instanceof Combo) {
+    // Read-only combo list.
+    if (control instanceof Combo && !field(control)) {
+      followTheme(control);
       control.setBackground(dark ? FACE : null);
       control.setForeground(dark ? TEXT : null);
       return;
     }
-    if (control instanceof Text field) {
-      colorField(field);
+    if (keeps(control)) {
+      return;
+    }
+    if (field(control)) {
+      colorField(control);
       return;
     }
     if (control instanceof Tree || control instanceof Table) {
@@ -341,28 +349,31 @@ final class Win32ChromeColors implements ChromeColors {
     return new RGB[] {background, text};
   }
 
-  private void colorField(final Text field) {
+  private void colorField(final Control field) {
     followTheme(field);
     boolean themedDark = themedDark(field);
-    boolean darkField = dark || (themedDark && field.getCharCount() > 0);
-    // An empty field with no colors draws the dark native field under the dark theme.
-    Color light = themedDark ? display.getSystemColor(SWT.COLOR_LIST_BACKGROUND) : null;
-    Color lightText = themedDark ? display.getSystemColor(SWT.COLOR_LIST_FOREGROUND) : null;
+    boolean darkField = dark || (themedDark && length(field) > 0);
+    // An empty text field with no colors draws the dark native field under the dark theme.
+    boolean listColors = themedDark && field instanceof Text;
+    Color light = listColors ? display.getSystemColor(SWT.COLOR_LIST_BACKGROUND) : null;
+    Color lightText = listColors ? display.getSystemColor(SWT.COLOR_LIST_FOREGROUND) : null;
     field.setBackground(darkField ? FIELD : light);
     field.setForeground(darkField ? TEXT : lightText);
     if (field.getData(FOLLOWED) != null) {
       return;
     }
     field.setData(FOLLOWED, Boolean.TRUE);
-    Win32EmptyField.draw(field, ink);
+    if (field instanceof Text text) {
+      Win32EmptyField.draw(text, ink);
+    }
     field.addListener(
         SWT.Modify,
         new Listener() {
-          private boolean empty = field.getCharCount() == 0;
+          private boolean empty = length(field) == 0;
 
           @Override
           public void handleEvent(Event event) {
-            boolean now = field.getCharCount() == 0;
+            boolean now = length(field) == 0;
             if (now != empty) {
               empty = now;
               colorField(field);
@@ -372,9 +383,9 @@ final class Win32ChromeColors implements ChromeColors {
   }
 
   /**
-   * Gives a field or button the native setting's theme once the window's side matches the setting:
-   * the dark theme while both are dark, none while both are light. A control keeps the theme of the
-   * setting it was created under until then.
+   * Gives a field, combo or button the native setting's theme once the window's side matches the
+   * setting: the dark theme while both are dark, none while both are light. A control keeps the
+   * theme of the setting it was created under until then.
    */
   private void followTheme(Control control) {
     boolean setting = DialogColors.nativeDark(display);
@@ -397,9 +408,13 @@ final class Win32ChromeColors implements ChromeColors {
     };
   }
 
-  /** Reports whether a field or button has the dark theme: its {@link #followTheme} side. */
+  /** Reports whether a field, combo or button has the dark theme: its {@link #followTheme} side. */
   private boolean themedDark(Control control) {
     return control.getData(THEMED) instanceof Boolean side ? side : nativeDark();
+  }
+
+  private static int length(Control field) {
+    return field instanceof Text text ? text.getCharCount() : ((Combo) field).getText().length();
   }
 
   /**
@@ -427,6 +442,12 @@ final class Win32ChromeColors implements ChromeColors {
     return false;
   }
 
+  /** Reports whether a control takes the field colors: a text field or an editable combo. */
+  private static boolean field(Control control) {
+    return control instanceof Text
+        || (control instanceof Combo && (control.getStyle() & SWT.READ_ONLY) == 0);
+  }
+
   /** Reports whether a control keeps its own colors. */
   private static boolean keeps(Control control) {
     if (control.getData(PALETTE_COLORED) != null) {
@@ -435,10 +456,8 @@ final class Win32ChromeColors implements ChromeColors {
     if (control instanceof Button) {
       return (control.getStyle() & (SWT.CHECK | SWT.RADIO)) == 0;
     }
-    if (control instanceof Combo) {
-      return (control.getStyle() & SWT.READ_ONLY) == 0;
-    }
-    return control instanceof org.eclipse.swt.widgets.List
+    return (control instanceof Combo && !field(control))
+        || control instanceof org.eclipse.swt.widgets.List
         || control instanceof Spinner
         || control instanceof ProgressBar
         || control instanceof StyledText
