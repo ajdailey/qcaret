@@ -32,10 +32,10 @@ test-ibus                                     no job needs it
 | `test-gtk4` | `ubuntu-24.04` | `verify` of `qcaret-ui-swt`, `qcaret-launcher`, `qcaret-dist` (the distribution tests) and the modules they need, with `SWT_GTK4=1`; gating |
 | `test-ibus` | `ubuntu-24.04` | `IBusCompositionTest` with `-Dqcaret.ibus.required=true`: a real IBus engine through GTK 3 ([qcaret-ui-swt testing](../qcaret-ui-swt/TESTING.md#ibus-test)); `continue-on-error`, outside `release` |
 | `coverage-badge` | `ubuntu-24.04` | Pushes to `main` only, after every `test` and `test-gtk4` job passes: `publish-badge.sh` commits `coverage.svg` to the `badges` branch |
-| `package` | `ubuntu-24.04` | Builds unsigned with `-Pall-targets,sbom -Drevision=<version>` and uploads the `SHA256SUMS` of its 15 files as `qcaret-unsigned-sha256`; a push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)). Uploads the 15 files and the SBOM as `qcaret-archives` |
+| `package` | `ubuntu-24.04` | Builds unsigned with `-Pall-targets,sbom -Drevision=<version>` and uploads the `SHA256SUMS` of its 15 files as `qcaret-unsigned-sha256`; a push to `main` or a `v*` tag then rebuilds signed ([Signing](#signing)). `sbom-components.sh` adds the generic components to the SBOM and checks it. Uploads the 15 files and the SBOM as `qcaret-archives` |
 | `bundle` | the six `test` runners | Runs the target's bundle, the universal zip, and its setups, disk image or packages; checks the launchers, signatures, notarization and install, upgrade and uninstall ([qcaret-dist testing](../qcaret-dist/TESTING.md#ci-bundle-check)), and the container scripts |
-| `release` | `ubuntu-24.04` | `v*` tags only, after every `test`, `test-gtk4` and `bundle` job passes: checks the tag, runs `check-reproducible.sh`, checks the rebuild against `qcaret-unsigned-sha256`, writes `SHA256SUMS` over the 15 signed files and creates a draft GitHub Release ([Releases](#releases)) |
-| `continuous` | `ubuntu-24.04` | Pushes to `main` only, after every `test`, `test-gtk4` and `bundle` job passes: `publish-continuous.sh` replaces the `continuous` pre-release with the `package` job's files, the SBOM and `SHA256SUMS`, and moves the `continuous` tag to the commit |
+| `release` | `ubuntu-24.04` | `v*` tags only, after every `test`, `test-gtk4` and `bundle` job passes: checks the tag, runs `check-reproducible.sh`, checks the rebuild against `qcaret-unsigned-sha256`, writes `SHA256SUMS` over the 15 signed files, checks the SBOM and creates a draft GitHub Release ([Releases](#releases)) |
+| `continuous` | `ubuntu-24.04` | Pushes to `main` only, after every `test`, `test-gtk4` and `bundle` job passes: checks the SBOM, then `publish-continuous.sh` replaces the `continuous` pre-release with the `package` job's files, the SBOM and `SHA256SUMS`, and moves the `continuous` tag to the commit |
 | `analyze` (`codeql.yml`) | `ubuntu-24.04`, one job per language | CodeQL code scanning of `java-kotlin` and `actions` ([Code scanning](#code-scanning)) |
 
 - `test`: Linux installs `libwebkit2gtk-4.1-0` for the Browser preview
@@ -305,10 +305,11 @@ nothing, and `actions`, which checks the workflows.
   writes the CycloneDX SBOM to `dist/`: the shipped modules and every compile
   and runtime dependency, plus the six SWT fragments `qcaret.jar` carries. It
   leaves out build-only tools and `qcaret-bench`. The `package` job's
-  `sbom-components.sh` adds the Temurin, llvm-mingw and NSIS releases
-  ([qcaret-dist](../qcaret-dist/README.md#release-artifacts)). Name the goal
-  by its plugin coordinates: a `cyclonedx:` prefix makes Maven look the prefix
-  up on Central.
+  `sbom-components.sh` adds the Temurin, llvm-mingw and NSIS releases and
+  checks the result; `release` and `continuous` repeat the check before
+  publishing ([qcaret-dist](../qcaret-dist/README.md#release-artifacts)).
+  Name the goal by its plugin coordinates: a `cyclonedx:` prefix makes Maven
+  look the prefix up on Central.
 - `.mvn/maven.config` sets `--strict-checksums` and a resolver filter that
   admits only the `central` repository, so a repository a third-party POM
   declares is never contacted. A settings mirror replaces `central` with its
