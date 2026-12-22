@@ -354,6 +354,10 @@ renderer cannot run. `EditorSchemeShotsTest` writes `editor-colors.png` to the
 guide folder, and with `-Dqcaret.scheme.shots=<dir>` one PNG per editor color
 scheme.
 
+All but `MacroShotsTest` poll `ShotStates.highlighted` before capturing an
+editor: the grammars are loaded and a visible row carries a token role color. A
+fixed delay captured a Java file as Plain Text on a loaded host.
+
 With `-Dqcaret.rm.out=<dir>`, `EditorAdditionsShotsTest`,
 `EditorAidsShotsTest`, `SelectionCommandsShotsTest`, `TipShotsTest`,
 `ChromeShotsTest`, `MarkdownPreviewShotsTest` and `OutlineShotsTest` write their

@@ -203,6 +203,7 @@ class EditorSchemeShotsTest {
     try {
       for (int tab = 0; tab < tabs; tab++) {
         controller.documents().select(tab);
+        await(ShotStates.highlighted(controller, window));
         settle();
         Image one = new Image(display, size.x, size.y);
         GC gc = new GC(one);

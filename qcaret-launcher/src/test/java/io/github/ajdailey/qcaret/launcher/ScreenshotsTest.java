@@ -12,11 +12,15 @@ import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.controller.ApplicationController;
 import io.github.ajdailey.qcaret.app.log.LogFiles;
+import io.github.ajdailey.qcaret.app.theme.Palette;
+import io.github.ajdailey.qcaret.app.theme.Rgb;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
+import io.github.ajdailey.qcaret.app.theme.TokenRole;
 import io.github.ajdailey.qcaret.app.view.SearchForm;
 import io.github.ajdailey.qcaret.app.view.SearchScope;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.MainWindow;
+import io.github.ajdailey.qcaret.ui.swt.editor.EditorPane;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -24,14 +28,19 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.custom.StyleRange;
+import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
+import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.widgets.Display;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -192,7 +201,8 @@ class ScreenshotsTest {
                         }
                       }
                       default -> {
-                        return ++ticks >= 30;
+                        // At least 1.5 s for the browser and results, then the highlighting.
+                        return ++ticks >= 30 && highlighted(controller, window);
                       }
                     }
                     return false;
@@ -212,6 +222,38 @@ class ScreenshotsTest {
                 LogFiles.NONE)
             .run());
     assertTrue(saved[0], "screenshot not taken");
+  }
+
+  /**
+   * Returns true once the grammars are loaded and a visible row of the active editor carries a
+   * token role's color from the window's palette, so the shot shows Java highlighting, not Plain
+   * Text.
+   */
+  private static boolean highlighted(ApplicationController controller, MainWindow window) {
+    EditorPane pane = window.activeEditor();
+    if (controller.grammars().set() == null || pane == null) {
+      return false;
+    }
+    Palette palette = window.palette();
+    Set<RGB> roles = new HashSet<RGB>();
+    for (TokenRole role : TokenRole.values()) {
+      Rgb color = palette.style(role).foreground();
+      if (!color.equals(palette.text())) {
+        roles.add(new RGB(color.red(), color.green(), color.blue()));
+      }
+    }
+    StyledText text = pane.text();
+    int top = text.getTopIndex();
+    int last =
+        Math.min(text.getLineCount() - 1, top + text.getClientArea().height / text.getLineHeight());
+    for (int row = top; row <= last; row++) {
+      for (StyleRange style : pane.rowStyles(row)) {
+        if (style.foreground != null && roles.contains(style.foreground.getRGB())) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /** Returns a case-sensitive whole-word search for {@code LIMIT} in the workspace's Java files. */

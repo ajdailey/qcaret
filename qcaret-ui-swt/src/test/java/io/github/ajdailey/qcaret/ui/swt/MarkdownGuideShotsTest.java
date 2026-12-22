@@ -148,6 +148,7 @@ class MarkdownGuideShotsTest {
     Rectangle bounds = tools.item().getBounds();
     menu.setLocation(tools.item().getParent().toDisplay(bounds.x, bounds.y + bounds.height));
     menu.setVisible(true);
+    await(ShotStates.highlighted(controller, window));
     settle();
     capture(file);
     menu.setVisible(false);
@@ -185,6 +186,7 @@ class MarkdownGuideShotsTest {
                 && pane.text().getText().contains("mock-reader\t");
           }
         });
+    await(ShotStates.highlighted(controller, window));
     settle();
     capture(basic);
     controller.execute(CommandId.PREVIEW_BROWSER);
@@ -196,6 +198,7 @@ class MarkdownGuideShotsTest {
             return pane != null && pane.content() != null;
           }
         });
+    await(ShotStates.highlighted(controller, window));
     settle();
     assertNull(BrowserPreview.unavailable(display));
     capture(browser);

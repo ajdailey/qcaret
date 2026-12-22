@@ -326,6 +326,7 @@ class GuideScreenshotsTest {
 
   /** Saves the browser with a filter, both columns and the row menu open on a file. */
   private void shootBrowser(Path project) throws IOException {
+    await(ShotStates.highlighted(controller, window));
     controller.execute(CommandId.WORKSPACE_BROWSER);
     window.setSideWeights(new int[] {2, 3});
     final WorkspaceDock dock = window.workspaceDock();
@@ -519,9 +520,13 @@ class GuideScreenshotsTest {
 
   /**
    * Paints a shell into an image through the public print API and writes a PNG, without the blank
-   * rows and columns the shell's estimated trim leaves below and right of its content.
+   * rows and columns the shell's estimated trim leaves below and right of its content. The main
+   * window waits for its editor's highlighting first.
    */
   private void save(Shell shell, String name) {
+    if (shell == window.shell()) {
+      await(ShotStates.highlighted(controller, window));
+    }
     while (display.readAndDispatch()) {
       // Flush pending paints so the image shows the latest rows.
     }

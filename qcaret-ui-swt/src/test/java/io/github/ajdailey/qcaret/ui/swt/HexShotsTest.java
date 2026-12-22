@@ -188,6 +188,7 @@ class HexShotsTest {
   }
 
   private void shoot(Path pane, Path viewer, Shell viewerShell) {
+    await(ShotStates.highlighted(controller, window));
     settle();
     window.shell().forceActive();
     settle();
