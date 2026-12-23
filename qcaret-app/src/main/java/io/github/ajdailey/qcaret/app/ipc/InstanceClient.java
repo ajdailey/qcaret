@@ -2,9 +2,12 @@ package io.github.ajdailey.qcaret.app.ipc;
 
 import io.github.ajdailey.qcaret.app.cli.FileRequest;
 import io.github.ajdailey.qcaret.app.cli.StartupRequest;
+import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -24,6 +27,12 @@ public final class InstanceClient {
    * primary writes it right after binding.
    */
   public static final Duration ENDPOINT_WAIT = Duration.ofSeconds(2);
+
+  /**
+   * Longest wait for a successor after a failed handoff while no endpoint is published: the old
+   * primary deleted its endpoint and the next has not written one.
+   */
+  public static final Duration SUCCESSOR_WAIT = Duration.ofSeconds(10);
 
   /** Longest connect. */
   public static final Duration CONNECT_BOUND = Duration.ofSeconds(1);
@@ -46,8 +55,10 @@ public final class InstanceClient {
    *
    * @param directory the settings directory
    * @param request the command line; absolute paths, at most {@link Protocol#MAX_OPEN} files
-   * @throws IOException when any step fails or the primary answers ERR; the files are then not
-   *     known to have reached it
+   * @throws HandoffConfigurationException when the endpoint check cannot run for this user
+   * @throws HandoffFailedException when any other step fails or the primary answers ERR; the files
+   *     are then not known to have reached it
+   * @throws IOException when there are more than {@link Protocol#MAX_OPEN} files
    */
   public static void handOff(Path directory, StartupRequest request) throws IOException {
     handOff(directory, request, EXCHANGE_BOUND);
@@ -59,14 +70,33 @@ public final class InstanceClient {
    * @param directory the settings directory
    * @param request the command line; absolute paths, at most {@link Protocol#MAX_OPEN} files
    * @param bound the longest exchange
-   * @throws IOException when any step fails or the primary answers ERR; the files are then not
-   *     known to have reached it
+   * @throws HandoffConfigurationException when the endpoint check cannot run for this user
+   * @throws HandoffFailedException when any other step fails or the primary answers ERR; the files
+   *     are then not known to have reached it
+   * @throws IOException when there are more than {@link Protocol#MAX_OPEN} files
    */
   static void handOff(Path directory, StartupRequest request, Duration bound) throws IOException {
     if (request.files().size() > Protocol.MAX_OPEN) {
       throw new IOException("More than " + Protocol.MAX_OPEN + " files");
     }
-    Endpoint endpoint = awaitEndpoint(directory);
+    Endpoint endpoint;
+    try {
+      endpoint = awaitEndpoint(directory);
+    } catch (HandoffConfigurationException e) {
+      throw e;
+    } catch (IOException e) {
+      throw new HandoffFailedException(e, null);
+    }
+    try {
+      exchange(endpoint, request, bound);
+    } catch (IOException e) {
+      throw new HandoffFailedException(e, id(endpoint));
+    }
+  }
+
+  /** Authenticates and sends the launch over one connection. */
+  private static void exchange(Endpoint endpoint, StartupRequest request, Duration bound)
+      throws IOException {
     long deadline = System.nanoTime() + bound.toNanos();
     try (LineChannel line = LineChannel.connect(endpoint.port(), CONNECT_BOUND, deadline)) {
       byte[] nonceC = Protocol.secret();
@@ -113,12 +143,29 @@ public final class InstanceClient {
    */
   public static String endpointId(Path directory) {
     try {
-      Endpoint endpoint = Endpoint.read(directory);
-      return endpoint.port() + " " + Protocol.encode(endpoint.token());
+      return id(Endpoint.read(directory));
     } catch (IOException e) {
       LOG.debug("No endpoint to read: {}", LogText.oneLine(e.getMessage()));
       return null;
     }
+  }
+
+  /**
+   * Tells whether no endpoint file is present, trusted or not.
+   *
+   * @param directory the settings directory
+   * @return true when there is no file at the endpoint's name; false when that is not known
+   */
+  public static boolean endpointMissing(Path directory) {
+    try {
+      return Files.notExists(SafePaths.child(directory, Endpoint.FILE), LinkOption.NOFOLLOW_LINKS);
+    } catch (IOException e) {
+      return false;
+    }
+  }
+
+  private static String id(Endpoint endpoint) {
+    return endpoint.port() + " " + Protocol.encode(endpoint.token());
   }
 
   private static String window(StartupRequest request) {

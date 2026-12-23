@@ -19,6 +19,9 @@ no socket.
 `InstanceServer.claim` takes the lock. The lock decides liveness, never the
 endpoint file: the OS releases it when the process dies, and the holder deletes
 any stale endpoint, binds an ephemeral loopback port and writes a new token.
+The delete goes through `AtomicFiles.deleteIfExists`, which retries on Windows
+while another launch's `EndpointCheck` read holds the file open without delete
+sharing.
 `close` stops accepting, deletes the endpoint, then releases the lock; in any
 other order a new primary can lose its own endpoint. Close it before
 `Workers.close`, which waits for the accept thread.
@@ -70,6 +73,12 @@ S: OK | ERR
 - The client reads only an endpoint file `EndpointCheck` trusts (below).
 - A lost `OK` after the primary acted opens the files twice: the launch cannot
   tell.
+- A failed step throws `HandoffFailedException`, whose `endpointId` names the
+  endpoint the handoff read (null when it read none), or
+  `HandoffConfigurationException`. The launcher then waits for a successor
+  primary, an `InstanceClient.endpointId` other than the failed one.
+  `InstanceClient.endpointMissing` picks the wait's bound: 2 s while an
+  endpoint file is present, `SUCCESSOR_WAIT` (10 s) while none is.
 
 ## Endpoint check
 

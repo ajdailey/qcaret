@@ -30,9 +30,9 @@ import java.util.Set;
  * Replaces a file in one step: the content goes to a temporary file in the target's directory,
  * owner-only where POSIX permissions exist, which then moves over the target with {@code
  * ATOMIC_MOVE}. A reader sees the old file or the new one, never a partial write. Nothing goes to
- * {@code java.io.tmpdir}. Where POSIX permissions do not exist (Windows) the move is tried for up
- * to a quarter of a second: a target open elsewhere without delete sharing, or being replaced by
- * another writer, refuses the move for that moment.
+ * {@code java.io.tmpdir}. Where POSIX permissions do not exist (Windows) the move, and a {@link
+ * #deleteIfExists(Path)}, is tried for up to a quarter of a second: a file open elsewhere without
+ * delete sharing, or being replaced by another writer, refuses the move or delete for that moment.
  *
  * <p>{@link #write} resolves a target that is a symbolic link first, dangling or not, as {@link
  * SafeSave} does: the link stays a link, the temporary file goes in the directory of the file it
@@ -49,22 +49,65 @@ public final class AtomicFiles {
   /** Bytes read from a stream at a time. */
   private static final int COPY_BUFFER = 64 * 1024;
 
-  /** Tries of a move on a file system without POSIX permissions. */
+  /** Tries of a move or delete on a file system without POSIX permissions. */
   private static final int MOVE_ATTEMPTS = 10;
 
+  /** Milliseconds between tries of a refused move or delete. */
   private static final long MOVE_RETRY_MILLIS = 25;
 
   /** The step {@link #tryMove} repeats. */
   interface Move {
     /**
-     * Moves the file.
+     * Moves or deletes the file.
      *
-     * @throws IOException when the move fails
+     * @throws IOException when the step fails
      */
     void run() throws IOException;
   }
 
+  private static final Runnable NO_ACTION =
+      new Runnable() {
+        @Override
+        public void run() {}
+      };
+
   private AtomicFiles() {}
+
+  /**
+   * Deletes a file if it exists. Where the file system has no POSIX permissions (Windows), a delete
+   * that throws a {@code FileSystemException} is tried again, as a move is.
+   *
+   * @param file the file
+   * @return true when this call deleted it
+   * @throws IOException the last refusal, or any other failure at once; an interrupt during the
+   *     wait ends the tries with the refusal and keeps the interrupt status
+   */
+  public static boolean deleteIfExists(Path file) throws IOException {
+    return deleteIfExists(file, NO_ACTION);
+  }
+
+  /**
+   * Deletes a file if it exists, as {@link #deleteIfExists(Path)} does.
+   *
+   * @param file the file
+   * @param refused runs after each refused try that is tried again
+   * @return true when this call deleted it
+   * @throws IOException as {@link #deleteIfExists(Path)}
+   */
+  static boolean deleteIfExists(final Path file, Runnable refused) throws IOException {
+    final boolean[] deleted = new boolean[1];
+    boolean posix = file.getFileSystem().supportedFileAttributeViews().contains("posix");
+    retry(
+        new Move() {
+          @Override
+          public void run() throws IOException {
+            deleted[0] = Files.deleteIfExists(file);
+          }
+        },
+        posix ? 1 : MOVE_ATTEMPTS,
+        refused);
+    return deleted[0];
+  }
 
   /**
    * Writes a file atomically.
@@ -293,6 +336,11 @@ public final class AtomicFiles {
    * @throws IOException the last refusal, or any other failure at once
    */
   static void tryMove(Move move, int attempts) throws IOException {
+    retry(move, attempts, NO_ACTION);
+  }
+
+  /** Runs {@link #tryMove}'s loop, calling {@code refused} before each wait. */
+  private static void retry(Move move, int attempts, Runnable refused) throws IOException {
     int attempt = 1;
     while (true) {
       try {
@@ -303,6 +351,7 @@ public final class AtomicFiles {
           throw e;
         }
         attempt++;
+        refused.run();
         try {
           Thread.sleep(MOVE_RETRY_MILLIS);
         } catch (InterruptedException interrupted) {

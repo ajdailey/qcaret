@@ -94,18 +94,22 @@ and the launch hands off what came, possibly nothing. `NativeLaunchDocuments`
 returns none at once without a Display. The bounds are unmeasured on a Mac.
 Those files also open in a `BESIDE` or new-primary window.
 
-After a failed handoff `Launcher.awaitSuccessor` polls for up to 2 s, so when a
+After a failed handoff `Launcher.awaitSuccessor` polls every 50 ms, so when a
 primary quits or dies one launch becomes the primary and the others hand over to
-it:
+it. It compares against the endpoint the failed handoff used
+(`HandoffFailedException.endpointId`):
 
 | Poll result | Launch |
 |---|---|
 | `InstanceServer.claim` succeeds | Primary: restores and saves as any primary |
+| `claim` throws | Logged at debug, tried again at the next poll: on Windows another launch's read can hold the endpoint file the claim deletes |
 | A different endpoint appears | Hands off again, at most 3 attempts in all |
-| Neither within the 2 s | One WARN, then `Handoff.BESIDE` |
+| Neither, with an endpoint file present, for 2 s (`ENDPOINT_WAIT`) | One WARN, then `Handoff.BESIDE` |
+| Neither, with no endpoint file, for 10 s (`SUCCESSOR_WAIT`) | The same; the longer bound covers a successor that holds the lock but has not written its endpoint |
 
 A `HandoffConfigurationException` (user name, `USERPROFILE` or profile ACL
-check) skips the poll: one WARN, then `Handoff.BESIDE` at once.
+check), or a launch naming more than 256 files, skips the poll: one WARN, then
+`Handoff.BESIDE` at once.
 
 `BESIDE` runs next to the primary: `Gui` reads Recent Files from the session, and
 restores and saves no session and no window placement.

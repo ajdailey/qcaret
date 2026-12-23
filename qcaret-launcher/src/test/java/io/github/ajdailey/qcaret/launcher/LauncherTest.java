@@ -80,7 +80,7 @@ class LauncherTest {
     }
   }
 
-  private static StartupRequest handoff(Path file) {
+  static StartupRequest handoff(Path file) {
     return StartupRequest.handoff(
         List.of(new FileRequest(file)), false, null, null, null, null, null, null);
   }

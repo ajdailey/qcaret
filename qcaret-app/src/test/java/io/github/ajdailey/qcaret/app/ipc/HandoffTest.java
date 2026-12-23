@@ -312,14 +312,16 @@ class HandoffTest {
     }
     new Endpoint(deadPort, Protocol.secret()).write(temp);
     assertNull(InstanceServer.claim(temp));
-    assertThrows(
-        IOException.class,
-        new Executable() {
-          @Override
-          public void execute() throws Throwable {
-            InstanceClient.handOff(temp, files("a.log"));
-          }
-        });
+    HandoffFailedException failed =
+        assertThrows(
+            HandoffFailedException.class,
+            new Executable() {
+              @Override
+              public void execute() throws Throwable {
+                InstanceClient.handOff(temp, files("a.log"));
+              }
+            });
+    assertEquals(InstanceClient.endpointId(temp), failed.endpointId());
     assertTrue(received.isEmpty());
   }
 
@@ -328,15 +330,17 @@ class HandoffTest {
     startPrimary();
     Endpoint.delete(temp);
     long start = System.nanoTime();
-    assertThrows(
-        IOException.class,
-        new Executable() {
-          @Override
-          public void execute() throws Throwable {
-            InstanceClient.handOff(temp, files("a.log"));
-          }
-        });
+    HandoffFailedException failed =
+        assertThrows(
+            HandoffFailedException.class,
+            new Executable() {
+              @Override
+              public void execute() throws Throwable {
+                InstanceClient.handOff(temp, files("a.log"));
+              }
+            });
     long waited = System.nanoTime() - start;
+    assertNull(failed.endpointId());
     assertTrue(waited >= InstanceClient.ENDPOINT_WAIT.toNanos(), Long.toString(waited));
     assertTrue(waited < BOUND.toNanos(), Long.toString(waited));
   }

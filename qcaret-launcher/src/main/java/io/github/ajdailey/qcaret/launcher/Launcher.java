@@ -11,6 +11,7 @@ import io.github.ajdailey.qcaret.app.config.ConfigStore;
 import io.github.ajdailey.qcaret.app.config.Preferences;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.ipc.HandoffConfigurationException;
+import io.github.ajdailey.qcaret.app.ipc.HandoffFailedException;
 import io.github.ajdailey.qcaret.app.ipc.InstanceClient;
 import io.github.ajdailey.qcaret.app.ipc.InstanceServer;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
@@ -21,6 +22,7 @@ import io.github.ajdailey.qcaret.ui.swt.platform.SystemPrograms;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,12 +38,12 @@ import org.slf4j.LoggerFactory;
  * its files to the running primary and exits 0; on macOS a launch that names nothing first takes
  * the files the system sends as open-document events ({@link HandoffDocuments}). After a failed
  * handoff it claims the lock a primary that quit or died released, or hands over to the launch that
- * claimed it first; a {@link HandoffConfigurationException} skips that wait. When neither follows,
- * it logs one WARN and opens its own window beside the primary ({@code Handoff.BESIDE}), which
- * restores and saves no session and no window placement. A failed claim, or a settings directory
- * another user owns or can write, logs one WARN and the launch opens its own window without the
- * handoff ({@code Handoff.ALONE}); it restores the session only if it takes the session lock. The
- * primary writes {@code qcaret.log}, any other process {@code qcaret-<pid>.log}.
+ * claimed it first ({@link #awaitSuccessor}); a {@link HandoffConfigurationException} skips that
+ * wait. When neither follows, it logs one WARN and opens its own window beside the primary ({@code
+ * Handoff.BESIDE}), which restores and saves no session and no window placement. A failed claim, or
+ * a settings directory another user owns or can write, logs one WARN and the launch opens its own
+ * window without the handoff ({@code Handoff.ALONE}); it restores the session only if it takes the
+ * session lock. The primary writes {@code qcaret.log}, any other process {@code qcaret-<pid>.log}.
  *
  * <p>Records logged after the command line parses and before the file opens are kept ({@link
  * LogConfigurator#holdForFile}) and written into the file first; a launch that hands off or opens
@@ -221,6 +223,10 @@ public final class Launcher {
 
   private LaunchDocuments documentEvents = HandoffDocuments.PLATFORM;
 
+  private Duration publishedWait = InstanceClient.ENDPOINT_WAIT;
+
+  private Duration successorWait = InstanceClient.SUCCESSOR_WAIT;
+
   /** Returns the listener after {@link #handOff} answered {@link Handoff#PRIMARY}. */
   InstanceServer primary() {
     return primary;
@@ -234,6 +240,20 @@ public final class Launcher {
    */
   Launcher withDocumentEvents(LaunchDocuments events) {
     documentEvents = events;
+    return this;
+  }
+
+  /**
+   * Sets the bounds of {@link #awaitSuccessor}.
+   *
+   * @param published how long the failed primary's endpoint may stay published; {@link
+   *     InstanceClient#ENDPOINT_WAIT} by default
+   * @param successor the longest wait; {@link InstanceClient#SUCCESSOR_WAIT} by default
+   * @return this launcher
+   */
+  Launcher withSuccessorWait(Duration published, Duration successor) {
+    publishedWait = published;
+    successorWait = successor;
     return this;
   }
 
@@ -270,7 +290,6 @@ public final class Launcher {
           "The running instance may not come to the front: {}", LogText.oneLine(e.getMessage()));
     }
     for (int attempt = 1; ; attempt++) {
-      String tried = InstanceClient.endpointId(directory);
       try {
         InstanceClient.handOff(directory, sent);
         if (LOG.isInfoEnabled()) {
@@ -279,9 +298,9 @@ public final class Launcher {
         return Handoff.HANDED;
       } catch (IOException e) {
         boolean next =
-            !(e instanceof HandoffConfigurationException)
+            e instanceof HandoffFailedException failed
                 && attempt < HANDOFF_ATTEMPTS
-                && awaitSuccessor(directory, tried);
+                && awaitSuccessor(directory, failed.endpointId());
         if (primary != null) {
           return Handoff.PRIMARY;
         }
@@ -298,31 +317,44 @@ public final class Launcher {
   /**
    * Polls for what follows a failed handoff: this launch claims the lock, leaving {@link #primary}
    * set, or another launch claims it and writes a new endpoint. Launches fail together when a
-   * primary ends, some before it releases the lock, so one claim attempt is not enough.
+   * primary ends, some before it releases the lock, so one claim attempt is not enough. A claim
+   * that throws is logged at debug and tried again at the next poll: on Windows another launch's
+   * read can hold the endpoint file the claim deletes.
    *
-   * @return false when neither happened within {@link InstanceClient#ENDPOINT_WAIT}, so the primary
-   *     that failed the handoff still holds the lock
+   * <p>The wait ends after {@code publishedWait} while an endpoint file is present, the failed one
+   * or one {@code EndpointCheck} refuses, and after {@code successorWait} while none is: a
+   * successor that has taken the lock but not yet written its endpoint gets the longer bound. A
+   * primary that dies releases the lock to the next poll's claim, so neither bound delays that
+   * takeover.
+   *
+   * @param tried the endpoint the failed handoff read, or null
+   * @return false when neither happened within the bounds
    */
   private boolean awaitSuccessor(Path directory, String tried) {
-    long deadline = System.nanoTime() + InstanceClient.ENDPOINT_WAIT.toNanos();
+    long start = System.nanoTime();
     try {
       while (true) {
-        primary = InstanceServer.claim(directory);
-        if (primary != null) {
-          return true;
+        try {
+          primary = InstanceServer.claim(directory);
+          if (primary != null) {
+            return true;
+          }
+        } catch (IOException e) {
+          if (LOG.isDebugEnabled()) {
+            LOG.debug("No claim after the failed handoff: {}", LogText.oneLine(e.getMessage()));
+          }
         }
         String now = InstanceClient.endpointId(directory);
         if (now != null && !now.equals(tried)) {
           return true;
         }
-        if (System.nanoTime() >= deadline) {
+        long waited = System.nanoTime() - start;
+        Duration bound = InstanceClient.endpointMissing(directory) ? successorWait : publishedWait;
+        if (waited >= bound.toNanos()) {
           return false;
         }
         Thread.sleep(SUCCESSOR_POLL_MILLIS);
       }
-    } catch (IOException e) {
-      LOG.debug("No claim after the failed handoff: {}", LogText.oneLine(e.getMessage()));
-      return false;
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       return false;

@@ -70,7 +70,8 @@ deleted. Nothing goes to `java.io.tmpdir`.
 - `writeOwnerOnly(Path, ContentWriter)` takes content too large for one array
   and forces it to disk before the move.
 - On Windows a refused move is tried for up to 250 ms: a target open elsewhere
-  without delete sharing refuses it for that moment.
+  without delete sharing refuses it for that moment. `AtomicFiles.deleteIfExists`
+  retries a refused delete the same way.
 
 ## Safe save
 
