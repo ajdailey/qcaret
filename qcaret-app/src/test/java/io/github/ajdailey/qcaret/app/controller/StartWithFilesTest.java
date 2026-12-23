@@ -9,6 +9,7 @@ import io.github.ajdailey.qcaret.app.cli.StartupRequest;
 import io.github.ajdailey.qcaret.app.config.ConfigStore;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
+import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.session.SessionStore;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -66,6 +67,7 @@ class StartWithFilesTest {
     final Windows windows = new Windows(temp, true, config.load());
     open.add(windows);
     SessionStore store = new SessionStore(config.location());
+    windows.view(windows.first()).titleStates = new CommandStates(windows.first());
     windows.first().startSession(store, store.load(), request.ownsSession(false), request);
     windows.await(
         new BooleanSupplier() {
@@ -149,5 +151,120 @@ class StartWithFilesTest {
     documents.select(1);
     assertEquals("untitled", documents.activeDocument().text().toString());
     assertTrue(documents.activeDocument().isDirty());
+  }
+
+  /** Saves a session of svc-a.txt to svc-c.txt with svc-b.txt selected, replacing any other. */
+  private void saveThreeTabSession() throws Exception {
+    Files.deleteIfExists(settings.resolve(SessionStore.FILE));
+    Path b = file("svc-b.txt");
+    Windows windows = start(named(file("svc-a.txt"), b, file("svc-c.txt")), 3);
+    DocumentController documents = windows.first().documents();
+    documents.select(documents.labels().indexOf(b.toString()));
+    windows.close();
+  }
+
+  private String title(String name) throws IOException {
+    Path path = temp.resolve(name).toRealPath();
+    return UiText.WINDOW_TITLE_FILE.format(name, path);
+  }
+
+  /** A named path that does not open: a folder. */
+  private Path folder(String name) throws IOException {
+    return Files.createDirectories(temp.resolve(name));
+  }
+
+  /** Restores the three-tab session with files named at the launch; returns each title shown. */
+  private List<String> titlesAtRestore(int tabs, Path... named) throws Exception {
+    saveThreeTabSession();
+    Windows windows = start(named(named), tabs);
+    List<String> titles = List.copyOf(windows.view(windows.first()).titles);
+    windows.close();
+    return titles;
+  }
+
+  @Test
+  void theTitleNamesNoRestoredTabWhileAFileNamedAtTheLaunchWaits() throws Exception {
+    Path added = file("svc-d.txt");
+    assertEquals(List.of(title("svc-d.txt")), titlesAtRestore(4, added));
+    assertEquals(List.of(title("svc-a.txt")), titlesAtRestore(3, temp.resolve("svc-a.txt")));
+    // The named file is the restored front tab, so showing it again changes no tab.
+    String front = title("svc-b.txt");
+    assertEquals(List.of(front), titlesAtRestore(3, temp.resolve("svc-b.txt")));
+    assertEquals(List.of(front), titlesAtRestore(3, folder("absent")));
+  }
+
+  // Regression: an earlier launch file that did not open wrote the restored front tab's title.
+  @Test
+  void theTitleNamesOnlyTheFinalTabOfALaunchNamingTwoFiles() throws Exception {
+    Path absent = folder("absent");
+    Path present = file("svc-d.txt");
+    List<List<String>> titles = new ArrayList<List<String>>();
+    titles.add(titlesAtRestore(4, absent, present));
+    titles.add(titlesAtRestore(4, present, absent));
+    titles.add(titlesAtRestore(3, absent, folder("absent-2")));
+    String added = title("svc-d.txt");
+    assertEquals(List.of(List.of(added), List.of(added), List.of(title("svc-b.txt"))), titles);
+  }
+
+  // Regression: a File > Open or a handoff that ended before the launch open ended the title hold,
+  // so the title named its tab until the launch's file opened.
+  @Test
+  void anOpenThatEndsBeforeTheLaunchOpenLeavesTheTitleHeld() throws Exception {
+    Path other = file("other.txt");
+    List<List<String>> titles = new ArrayList<List<String>>();
+    titles.add(titlesWithOpenBeforeLaunchEnds(5, other, false));
+    titles.add(titlesWithOpenBeforeLaunchEnds(4, temp.resolve("svc-a.txt").toRealPath(), true));
+    String added = title("svc-d.txt");
+    assertEquals(List.of(List.of(added), List.of(added)), titles);
+  }
+
+  /**
+   * Restores the three-tab session with svc-d.txt named at the launch and opens {@code other}
+   * during the restore: from File > Open, which ends while the restore runs, or from a handoff,
+   * which waits for the restore and then ends on its open tab before the launch's file loads.
+   * Returns each title shown.
+   */
+  private List<String> titlesWithOpenBeforeLaunchEnds(int tabs, Path other, boolean handed)
+      throws Exception {
+    saveThreeTabSession();
+    final Path named = file("svc-d.txt");
+    ConfigStore config = new ConfigStore(new SettingsLocation(SettingsMode.EXPLICIT, settings));
+    final Windows windows = new Windows(temp, true, config.load());
+    open.add(windows);
+    SessionStore store = new SessionStore(config.location());
+    final ApplicationController first = windows.first();
+    windows.view(first).titleStates = new CommandStates(first);
+    first.startSession(store, store.load(), true, named(named));
+    assertTrue(windows.set.session().restoring(), "the restore runs");
+    if (handed) {
+      windows.set.openHandoff(named(other));
+    } else {
+      first.documents().open(List.of(other));
+      final Path opened = other;
+      windows.await(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return first.documents().documentAt(opened) != null;
+            }
+          },
+          "the other file");
+      assertTrue(windows.set.session().restoring(), "the other file opened after the restore");
+    }
+    final int count = tabs;
+    windows.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !windows.set.session().restoring()
+                && first.documents().count() == count
+                && first.documents().documentAt(named) != null;
+          }
+        },
+        tabs + " tabs");
+    windows.settle("start");
+    List<String> titles = List.copyOf(windows.view(first).titles);
+    windows.close();
+    return titles;
   }
 }

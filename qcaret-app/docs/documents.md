@@ -71,6 +71,21 @@ that has one, else before the tab of the nearest later file, else at the end. A
 single open and a restore append, so tab order across requests follows load
 completion.
 
+A request ends once every file has landed, failed or shown in another window;
+`Opening.takeEnd` reports it once, and `DocumentController` passes the
+latest-landed file (null when none landed) and the request's `Opening.Source`
+to `Opening.Ended.openEnded`. A restore never ends this way. `WindowCommands`
+ends the session restore's title hold (`WindowTitle`) only at the end of the
+`LAUNCH` request, one per window:
+
+- While held, `CommandStates.windowTitle` returns plain `QCaret`, so the title
+  names no restored tab before the launch's final one.
+- A `COMMAND` or `HANDOFF` request (File > Open, a drop, a handoff) that ends
+  first leaves the hold on.
+- When the hold ends, `WindowTitle.catchUp` calls
+  `DocumentsView.documentStateChanged` if a title was kept plain, and the view
+  reads the title again.
+
 A tab an open request adds closes a pristine Untitled (untitled, empty, not
 dirty) that was the window's only tab (`PristineUntitled`), without a prompt
 and without a Reopen Closed Tab entry. A restore, a tab move and New keep it.

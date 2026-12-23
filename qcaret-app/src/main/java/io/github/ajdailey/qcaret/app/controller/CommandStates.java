@@ -2,7 +2,6 @@ package io.github.ajdailey.qcaret.app.controller;
 
 import io.github.ajdailey.qcaret.app.command.CommandGroup;
 import io.github.ajdailey.qcaret.app.command.CommandId;
-import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.StatusFields;
 import io.github.ajdailey.qcaret.app.view.TabInput;
@@ -475,22 +474,11 @@ public final class CommandStates {
   /**
    * Returns the window's title: the selected document's name with its dirty mark and its path.
    *
-   * @return the title, the application's name alone without a document
+   * @return the title, the application's name alone without a document or while a session restore
+   *     holds files named at the launch
    */
   public String windowTitle() {
-    DocumentController documents = application.documents();
-    Document document = documents.activeDocument();
-    if (document == null) {
-      return UiText.WINDOW_TITLE.text();
-    }
-    String name =
-        document.isDirty()
-            ? UiText.TAB_DIRTY.format(documents.activeName())
-            : documents.activeName();
-    Path path = documents.activePath();
-    return path == null
-        ? UiText.WINDOW_TITLE_DOCUMENT.format(name)
-        : UiText.WINDOW_TITLE_FILE.format(name, path);
+    return application.windowTitle().show(application.documents());
   }
 
   /**

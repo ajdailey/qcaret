@@ -1,7 +1,9 @@
 package io.github.ajdailey.qcaret.app.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +12,7 @@ import org.junit.jupiter.api.Test;
 /** Which landed tab of a request {@link Opening} shows. */
 class OpeningTest {
   private static Opening<String> request(int count) {
-    Opening<String> opening = new Opening<String>(count);
+    Opening<String> opening = new Opening<String>(count, Opening.Source.COMMAND);
     for (int i = 0; i < count; i++) {
       assertEquals(i, opening.add());
     }
@@ -101,7 +103,7 @@ class OpeningTest {
 
   @Test
   void aRestoreShowsOnlyInAnEmptyWindowAndNamesTheLastRestored() {
-    Opening<String> opening = new Opening<String>(0);
+    Opening<String> opening = new Opening<String>(0, Opening.Source.SESSION);
     assertEquals("a", opening.landed(opening.add(), "a", true));
     assertNull(opening.landed(opening.add(), "b", false));
     assertNull(opening.unopened(opening.add()));
@@ -150,7 +152,29 @@ class OpeningTest {
   void aSingleOpenAndARestoreAppend() {
     List<String> tabs = new ArrayList<String>(List.of("x"));
     assertEquals(1, request(1).index(0, tabs));
-    Opening<String> restore = new Opening<String>(0);
+    Opening<String> restore = new Opening<String>(0, Opening.Source.SESSION);
     assertEquals(1, restore.index(restore.add(), tabs));
+  }
+
+  @Test
+  void aRequestEndsOnceEveryFileEndedAndReportsItsSource() {
+    Opening<String> opening = new Opening<String>(3, Opening.Source.LAUNCH);
+    for (int i = 0; i < 3; i++) {
+      opening.add();
+    }
+    assertEquals(Opening.Source.LAUNCH, opening.source());
+    opening.landed(2, "c", false);
+    assertFalse(opening.takeEnd());
+    opening.unopened(0);
+    opening.shownElsewhere(1);
+    assertTrue(opening.takeEnd());
+    assertFalse(opening.takeEnd());
+  }
+
+  @Test
+  void aRestoreNeverEnds() {
+    Opening<String> restore = new Opening<String>(0, Opening.Source.SESSION);
+    restore.landed(restore.add(), "a", true);
+    assertFalse(restore.takeEnd());
   }
 }

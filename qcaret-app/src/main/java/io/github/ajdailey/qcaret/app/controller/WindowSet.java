@@ -571,6 +571,7 @@ public final class WindowSet {
    * @param store the store the session was read from
    * @param loaded the session
    * @param restore true to restore and own the session
+   * @param launchFiles true when the launch names files, which {@code then} opens
    * @param then runs on the UI thread after the restore
    */
   void startSession(
@@ -578,11 +579,12 @@ public final class WindowSet {
       SessionStore store,
       Session loaded,
       boolean restore,
+      boolean launchFiles,
       Runnable then) {
     if (!restore || loaded.windows().isEmpty()) {
       workspaceDefault.apply(first.workspace());
     }
-    session.start(first, store, loaded, restore, then);
+    session.start(first, store, loaded, restore, launchFiles, then);
   }
 
   /** Returns every window's buffers with unsaved changes, each with a snapshot taken now. */

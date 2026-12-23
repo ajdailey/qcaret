@@ -199,7 +199,7 @@ class HandoffGroupingTest {
     for (Path file : request) {
       files.add(new FileRequest(file));
     }
-    first.documents().openFiles(files);
+    first.documents().openFiles(files, Opening.Source.LAUNCH);
     awaitTabs(first, 8);
     assertEquals(labels(request), first.documents().labels());
     assertTrue(windows.view(first).selectionChanges <= 2);

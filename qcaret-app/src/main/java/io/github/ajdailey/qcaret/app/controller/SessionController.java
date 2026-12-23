@@ -161,6 +161,8 @@ final class SessionController implements DocumentController.FileMemory {
    * @param sessions the store the session was loaded from
    * @param loaded the session
    * @param restore true to open its windows and tabs and own the file from then on
+   * @param launchFiles true when {@code then} opens files named at the launch; a restore then keeps
+   *     the window title plain until that open ends ({@link WindowTitle})
    * @param then runs on the UI thread at the end; it gives the window open now its first document
    */
   void start(
@@ -168,6 +170,7 @@ final class SessionController implements DocumentController.FileMemory {
       SessionStore sessions,
       Session loaded,
       boolean restore,
+      boolean launchFiles,
       Runnable then) {
     first = window;
     after = then;
@@ -186,6 +189,9 @@ final class SessionController implements DocumentController.FileMemory {
     }
     owner = true;
     restoring = true;
+    if (launchFiles) {
+      window.windowTitle().hold();
+    }
     for (Session.Window saved : loaded.windows()) {
       placements.add(saved.bounds());
     }

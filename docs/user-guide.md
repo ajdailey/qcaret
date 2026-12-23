@@ -1702,7 +1702,7 @@ status bar notice and in **Help > Show Log**.
   opens again.
 - Files named at the start, by the command line, a double-click in the file
   manager, **Open With** or a drop on the Dock icon, open after the restore in
-  the first window.
+  the first window. Until they open, the title bar shows only QCaret.
 - A start with `--diff`, `-m` or `--no-session`, or while another QCaret owns
   the session, restores none.
 - The session holds at most 32 windows and 256 tabs. Past a limit, the first

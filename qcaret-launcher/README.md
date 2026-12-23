@@ -181,8 +181,9 @@ caller's batch line keeps the pipe open until QCaret exits
    <w>x<h>, work area <x>,<y> <w>x<h>, zoom <percent>` at INFO.
 7. `ApplicationController.startSession` restores every saved window, then file
    arguments and `--diff` open in the first window through
-   `ApplicationController.open`, and a file a restored tab shows has that tab
-   selected; without a file, a window left empty opens an untitled document.
+   `WindowCommands.open` as the `LAUNCH` request, and a file a restored tab
+   shows has that tab selected; without a file, a window left empty opens an
+   untitled document.
    After an error exit the restore skips the saved windows
    ([Error exit](../qcaret-app/docs/sessions-and-recovery.md#error-exit)).
 8. Runs the event loop until every main window is disposed, or until a quit

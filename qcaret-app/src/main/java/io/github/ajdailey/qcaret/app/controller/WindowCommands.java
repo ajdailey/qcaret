@@ -7,6 +7,7 @@ import io.github.ajdailey.qcaret.app.view.MainView;
 import io.github.ajdailey.qcaret.app.view.TabInput;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.document.Document;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,14 +15,20 @@ import java.util.List;
  * One window's part in the multiple windows: the command line's files, tab moves out of it, the
  * Window menu's list and its placement record. The contracts are on the {@link
  * ApplicationController} methods that delegate here. Confined to the UI thread.
+ *
+ * <p>Owns the window's {@link WindowTitle}. A session restore holds it when the launch names files
+ * ({@link SessionController#start}); only the end of the {@link Opening.Source#LAUNCH} request, one
+ * per window, ends the hold, so an open from File > Open, a drop or a handoff that ends first
+ * leaves the title plain.
  */
-final class WindowCommands {
+final class WindowCommands implements Opening.Ended {
   private final ApplicationController window;
   private final WindowSet set;
   private final MainView view;
   private final Settings settings;
   private final DocumentController documents;
   private final CompareController compare;
+  private final WindowTitle title;
 
   /**
    * Creates the commands of one window.
@@ -46,16 +53,44 @@ final class WindowCommands {
     this.settings = settings;
     this.documents = documents;
     this.compare = compare;
+    this.title = new WindowTitle(view);
   }
 
-  /** See {@link ApplicationController#open}. */
-  void open(StartupRequest request, boolean untitled) {
-    documents.openFiles(request.files());
+  /** Returns the window's title. */
+  WindowTitle title() {
+    return title;
+  }
+
+  /**
+   * See {@link ApplicationController#open}.
+   *
+   * @param source {@link Opening.Source#LAUNCH} or {@link Opening.Source#HANDOFF}
+   */
+  void open(StartupRequest request, boolean untitled, Opening.Source source) {
+    documents.openFiles(request.files(), source);
     if (untitled && request.files().isEmpty() && documents.count() == 0) {
       documents.newDocument();
     }
     if (request.diffLeft() != null) {
       compare.compareFiles(request.diffLeft(), request.diffRight());
+    }
+  }
+
+  @Override
+  public void openEnded(Path path, Opening.Source source) {
+    if (source == Opening.Source.LAUNCH) {
+      endLaunchHold();
+    }
+  }
+
+  /**
+   * Ends the title hold of the launch open a session restore held and has the view read the title
+   * it kept plain; does nothing during the restore or a quit.
+   */
+  private void endLaunchHold() {
+    if (!set.session().restoring() && !window.isQuitting()) {
+      title.release();
+      title.catchUp();
     }
   }
 

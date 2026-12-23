@@ -64,7 +64,9 @@ taken, whether or not the start names files.
   one request, each in its own tab in request order
   ([Tab selection on open](documents.md#tab-selection-on-open)); a file a
   restored tab shows counts as opened. A tab that does not restore stops none
-  of them.
+  of them. From the restore's start until that request ends, the first
+  window's `WindowTitle` is held and the title reads plain `QCaret`
+  ([Tab selection on open](documents.md#tab-selection-on-open)).
 - After a `--window-*` start each saved window keeps the bounds it loaded.
 
 | What | Restored |

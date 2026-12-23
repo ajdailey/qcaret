@@ -173,7 +173,7 @@ class TabSelectionTest {
     for (Path file : arguments) {
       requests.add(new FileRequest(file));
     }
-    harness.application.documents().openFiles(requests);
+    harness.application.documents().openFiles(requests, Opening.Source.LAUNCH);
     awaitTabs(harness, 4);
     assertShows(harness, arguments.get(2));
     assertEquals(before + 1, harness.view.selectionChanges);

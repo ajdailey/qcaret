@@ -233,6 +233,7 @@ public final class ApplicationController {
     this.alwaysOnTop = new AlwaysOnTop(view, documents);
     this.compare = new CompareController(documents, workers, ui, view, budget);
     this.windowCommands = new WindowCommands(this, set, view, settings, documents, compare);
+    documents.setOpenEnded(windowCommands);
     this.macroCommands = new MacroController(this, set.macros());
     this.print = new PrintController(documents, workers, ui, view);
     documents.setCompare(compare);
@@ -748,6 +749,11 @@ public final class ApplicationController {
     return documents;
   }
 
+  /** Returns the window's title, which a session restore holds while launch files wait. */
+  WindowTitle windowTitle() {
+    return windowCommands.title();
+  }
+
   /**
    * Returns the theme, which pushes palette changes to the views.
    *
@@ -1208,6 +1214,7 @@ public final class ApplicationController {
         store,
         loaded,
         restore,
+        false,
         new Runnable() {
           @Override
           public void run() {
@@ -1234,10 +1241,13 @@ public final class ApplicationController {
         store,
         loaded,
         restore,
+        !request.files().isEmpty(),
         new Runnable() {
           @Override
           public void run() {
-            open(request, true);
+            if (!quitting) {
+              windowCommands.open(request, true, Opening.Source.LAUNCH);
+            }
             tips.startup();
           }
         });
@@ -1322,7 +1332,7 @@ public final class ApplicationController {
    */
   public void open(StartupRequest request, boolean untitled) {
     if (!quitting) {
-      windowCommands.open(request, untitled);
+      windowCommands.open(request, untitled, Opening.Source.HANDOFF);
     }
   }
 

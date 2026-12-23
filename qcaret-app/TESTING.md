@@ -53,7 +53,7 @@ permission skip where the user writes every file.
 |---|---|
 | `SessionStoreTest` | Session file round trip, limits, malformed, oversized and unknown-version files, one WARN per run of failed writes |
 | `SessionOverflowTest` | Each save limit reached by one entry past it: the count left out and the file holding exactly the limit |
-| `StartWithFilesTest` | A start with files and `session.snapshot` on: the named files opening after the restore, and their unsaved buffers restored by the next start |
+| `StartWithFilesTest` | A start with files and `session.snapshot` on: the named files opening after the restore, and their unsaved buffers restored by the next start. The window title naming no restored tab before the named file (also when it is the restored front tab or does not open) and, for two named files with either or both failing, naming only the final tab. Regressions: the title named each restored tab selected before the named file; a File > Open or handoff ending before the launch open ended the hold and wrote its own title |
 | `SessionLockTest` | The session lock held by a child JVM and by this one, and refused as a user file |
 | `SessionControllerTest` | Restore through real files with marks, splits and the closed-file list; a missing file skipped and named in a notice and a WARN line, not a dialog; a restored file opened read-only named in a notice and an INFO line; debounced and shutdown saves on racing workers; the notices past a limit; the four startup notices shown in turn for 8 s each. Regression: they shared one slot and each replaced the one before |
 | `SessionSaveRetryTest` | The retry of a failing timed save, its end once the save succeeds, and no retry armed after `close` or during a quit |
@@ -108,7 +108,7 @@ permission skip where the user writes every file.
 |---|---|
 | `DocumentOpenerTest` | Each way a load ends (closed window, budget refusal, failure, cancel) releasing its reservation; `SLOW_PANE_LINES` deferring the pane by a UI turn; at most `OPENED_PER_TURN` opens per UI turn |
 | `LargeOpenNoticeTest` | The `LOAD_PREPARING` notice and busy state while a 500,001-line editor is built |
-| `DocumentControllerTest` | Open, edit, save, Save As, links, the unsaved prompt, `closeAll`, the heap refusal; reopens and saves held in the codec with edits meanwhile; each way an open ends, leaving nothing for the next |
+| `DocumentControllerTest` | Open, edit, save, Save As, links, the unsaved prompt, `closeAll`, the heap refusal; reopens and saves held in the codec with edits meanwhile; each way an open ends, leaving nothing for the next; a request's end with its `Opening.Source` and the latest-landed file, null when none opened |
 | `OpenFailureTest`, `PathFormTextTest` | The open failure text for each exception and each `PathFormException` reason, Windows device paths included on any host, a failure without a message |
 | `SaveRefusalTest` | Save refused for a file that does not round-trip (regression: `ED 40` became `FA 5C`), without write permission, or without an encoder |
 | `FileCommandsTest` | Reload from Disk, Recently Closed, encoding detection overrides, tab defaults, the title, drops, Esc on a sort and a comparison |

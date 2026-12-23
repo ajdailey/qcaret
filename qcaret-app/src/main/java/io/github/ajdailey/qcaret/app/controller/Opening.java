@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.app.controller;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -18,24 +19,76 @@ import java.util.List;
  * selection. A restored tab is never last, so it shows only in an empty window; {@link #lastLanded}
  * names the last one restored.
  *
+ * <p>A request ends once every file has landed, failed or shown elsewhere; {@link #takeEnd} reports
+ * that once. A restore never ends this way.
+ *
  * @param <T> the tab's document
  */
 final class Opening<T> {
+  /** What started a request. */
+  enum Source {
+    /** A command in the window: File > Open, a recent file, a drop, a path at the caret. */
+    COMMAND,
+    /** The command line of the launch that created the window; one request per window. */
+    LAUNCH,
+    /** Another launch, or a file the system opens with QCaret. */
+    HANDOFF,
+    /** A session restore. */
+    SESSION
+  }
+
+  /** Receives the end of a request on the UI thread. */
+  interface Ended {
+    /**
+     * Every file of a request ended.
+     *
+     * @param path the file of the landed tab latest in request order, or null when none landed
+     * @param source what started the request
+     */
+    void openEnded(Path path, Source source);
+  }
+
   private final int count;
+  private final Source source;
   private final List<T> placed = new ArrayList<T>();
   private int parts;
   private int ended;
   private boolean lastFailed;
   private int best = -1;
   private T bestTab;
+  private boolean endTaken;
 
   /**
    * Creates the selection of a request.
    *
    * @param count the request's file count; 0 for a session restore, which has no last file
+   * @param source what started the request
    */
-  Opening(int count) {
+  Opening(int count, Source source) {
     this.count = count;
+    this.source = source;
+  }
+
+  /**
+   * Returns what started the request.
+   *
+   * @return the source
+   */
+  Source source() {
+    return source;
+  }
+
+  /**
+   * Reports the request's end, once.
+   *
+   * @return true on the first call after every file ended; false before, after, and for a restore
+   */
+  boolean takeEnd() {
+    if (endTaken || count == 0 || ended < count) {
+      return false;
+    }
+    endTaken = true;
+    return true;
   }
 
   /**

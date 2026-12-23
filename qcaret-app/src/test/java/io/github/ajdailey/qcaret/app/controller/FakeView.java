@@ -7,6 +7,7 @@ import io.github.ajdailey.qcaret.app.editor.DisplayProjection;
 import io.github.ajdailey.qcaret.app.editor.LineChanges;
 import io.github.ajdailey.qcaret.app.editor.OverviewMarks;
 import io.github.ajdailey.qcaret.app.editor.TokenSource;
+import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.BinaryChoice;
 import io.github.ajdailey.qcaret.app.view.BookmarksInput;
@@ -563,6 +564,17 @@ final class FakeView implements MainView {
   AboutInfo about;
   String clipboard;
   int stateChanges;
+
+  /**
+   * What {@link #documentStateChanged} reads the window title from, as the SWT window does; null
+   * reads none.
+   */
+  CommandStates titleStates;
+
+  /** Each window title {@link #documentStateChanged} read that differs from the one shown. */
+  final List<String> titles = new ArrayList<String>();
+
+  private String windowTitle = UiText.WINDOW_TITLE.text();
   String binaryName;
   Runnable openBinary;
   final AtomicInteger active = new AtomicInteger();
@@ -860,6 +872,10 @@ final class FakeView implements MainView {
   public void documentStateChanged() {
     ui.checkUiThread();
     stateChanges++;
+    if (titleStates != null && !titleStates.windowTitle().equals(windowTitle)) {
+      windowTitle = titleStates.windowTitle();
+      titles.add(windowTitle);
+    }
   }
 
   @Override

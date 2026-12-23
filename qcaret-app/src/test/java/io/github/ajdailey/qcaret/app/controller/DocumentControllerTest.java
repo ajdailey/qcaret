@@ -1340,4 +1340,56 @@ class DocumentControllerTest {
     assertEquals(1, end.done);
     assertTrue(end.failed.isEmpty());
   }
+
+  /** Records each request end as "ended [name] SOURCE". */
+  private List<String> recordEnds() {
+    final List<String> ends = new ArrayList<String>();
+    documents.setOpenEnded(
+        new Opening.Ended() {
+          @Override
+          public void openEnded(Path path, Opening.Source source) {
+            ends.add((path == null ? "ended" : "ended " + path.getFileName()) + " " + source);
+          }
+        });
+    return ends;
+  }
+
+  private BooleanSupplier ended(final List<String> ends) {
+    return new BooleanSupplier() {
+      @Override
+      public boolean getAsBoolean() {
+        return !ends.isEmpty();
+      }
+    };
+  }
+
+  @Test
+  void aRequestWhoseFinalFileFailsEndsOnTheLastFileOpenedWithItsSource() throws Exception {
+    List<String> ends = recordEnds();
+    documents.openFiles(
+        List.of(
+            new FileRequest(file("a.txt", "a\n")),
+            new FileRequest(Files.createDirectory(temp.resolve("folder")))),
+        Opening.Source.LAUNCH);
+    await(ended(ends));
+    settle();
+    assertEquals(List.of("ended a.txt LAUNCH"), ends);
+  }
+
+  @Test
+  void aRequestWhereNoFileOpensEndsWithNoPath() throws Exception {
+    List<String> ends = recordEnds();
+    documents.openFiles(
+        List.of(
+            new FileRequest(Files.createDirectory(temp.resolve("one"))),
+            new FileRequest(Files.createDirectory(temp.resolve("two")))),
+        Opening.Source.HANDOFF);
+    await(ended(ends));
+    settle();
+    assertEquals(List.of("ended HANDOFF"), ends);
+    documents.open(List.of(file("b.txt", "b\n")));
+    await(tabs(1));
+    settle();
+    assertEquals(List.of("ended HANDOFF", "ended b.txt COMMAND"), ends);
+  }
 }

@@ -232,7 +232,7 @@ public final class DocumentController {
 
     /** Creates a single open, which shows its tab. */
     Open() {
-      this(new Opening<OpenDocument>(1));
+      this(new Opening<OpenDocument>(1, Opening.Source.COMMAND));
     }
 
     /**
@@ -494,6 +494,7 @@ public final class DocumentController {
     private void land(OpenDocument d) {
       tab = d;
       showLanded(opening.landed(part, d, active == null));
+      reportEnd();
     }
 
     /** Records the new tab's place and closes the pristine Untitled it replaces, if any. */
@@ -509,13 +510,23 @@ public final class DocumentController {
     private void ended() {
       if (shownElsewhere) {
         showLanded(opening.shownElsewhere(part));
+        reportEnd();
       } else if (tab == null) {
         showLanded(opening.unopened(part));
+        reportEnd();
       }
       Restoring restored = restoring;
       restoring = null;
       if (restored != null) {
         restored.done().run();
+      }
+    }
+
+    /** Tells {@link #setOpenEnded}'s listener when this file ended its request. */
+    private void reportEnd() {
+      if (opening.takeEnd()) {
+        OpenDocument shown = opening.lastLanded();
+        openEnded.openEnded(shown == null ? null : shown.file.path, opening.source());
       }
     }
 
@@ -1078,7 +1089,7 @@ public final class DocumentController {
    * @param opened receives each file once its tab lands, or null
    */
   void open(List<Path> paths, final Consumer<Path> opened) {
-    Opening<OpenDocument> opening = new Opening<OpenDocument>(paths.size());
+    Opening<OpenDocument> opening = new Opening<OpenDocument>(paths.size(), Opening.Source.COMMAND);
     for (final Path path : paths) {
       Open open = new Open(opening);
       if (opened != null) {
@@ -2565,7 +2576,7 @@ public final class DocumentController {
    * @param file the file and its options
    */
   public void open(FileRequest file) {
-    open(file, new Opening<OpenDocument>(1));
+    open(file, new Opening<OpenDocument>(1, Opening.Source.COMMAND));
   }
 
   /**
@@ -2573,9 +2584,10 @@ public final class DocumentController {
    * #open(FileRequest)} does.
    *
    * @param files the files, in request order
+   * @param source {@link Opening.Source#LAUNCH} or {@link Opening.Source#HANDOFF}
    */
-  public void openFiles(List<FileRequest> files) {
-    Opening<OpenDocument> opening = new Opening<OpenDocument>(files.size());
+  void openFiles(List<FileRequest> files, Opening.Source source) {
+    Opening<OpenDocument> opening = new Opening<OpenDocument>(files.size(), source);
     for (FileRequest file : files) {
       open(file, opening);
     }
@@ -3049,6 +3061,14 @@ public final class DocumentController {
   private int nextBuffer = 1;
   private Consumer<String> bufferCleaned;
   private Runnable sessionListener;
+
+  private Opening.Ended openEnded =
+      new Opening.Ended() {
+        @Override
+        public void openEnded(Path path, Opening.Source source) {
+          // A controller outside a window has no title to release.
+        }
+      };
   private final SelectionListener sessionSelections =
       new SelectionListener() {
         @Override
@@ -3065,6 +3085,11 @@ public final class DocumentController {
   /** Sets what receives a buffer's id when it has no unsaved changes left or it closes. */
   void setBufferCleaned(Consumer<String> listener) {
     bufferCleaned = listener;
+  }
+
+  /** Sets what receives the end of each open request. */
+  void setOpenEnded(Opening.Ended listener) {
+    openEnded = listener;
   }
 
   /** Sets what runs when something the session holds changed. */
@@ -3086,7 +3111,7 @@ public final class DocumentController {
 
   private Opening<OpenDocument> restoreTabs() {
     if (restoreTabs == null) {
-      restoreTabs = new Opening<OpenDocument>(0);
+      restoreTabs = new Opening<OpenDocument>(0, Opening.Source.SESSION);
     }
     return restoreTabs;
   }
