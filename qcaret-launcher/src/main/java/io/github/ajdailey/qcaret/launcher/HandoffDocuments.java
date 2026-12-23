@@ -57,22 +57,30 @@ final class HandoffDocuments {
   }
 
   /**
-   * Returns the request to hand to the running primary: on macOS a launch that names nothing waits
-   * for open-document events ({@link LaunchDocuments#await}) and carries their files.
-   *
-   * @param request the command line
-   * @return the request with the system's files, or the command line itself
+   * The running platform's open-document events, resolved at the first wait, so a launch that does
+   * not wait loads no toolkit.
    */
-  static StartupRequest beforeHandoff(StartupRequest request) {
-    return beforeHandoff(request, LaunchDocuments.PLATFORM);
-  }
+  static final LaunchDocuments PLATFORM =
+      new LaunchDocuments() {
+        @Override
+        public List<Path> collect(Display display) {
+          return LaunchDocuments.PLATFORM.collect(display);
+        }
+
+        @Override
+        public List<String> await(Wait wait) {
+          return LaunchDocuments.PLATFORM.await(wait);
+        }
+      };
 
   /**
-   * Returns the request to hand off; see {@link #beforeHandoff(StartupRequest)}.
+   * Returns the request to hand to the running primary: a launch that names nothing waits for
+   * open-document events ({@link LaunchDocuments#await}) and carries their files, which on macOS
+   * the system sends.
    *
    * @param request the command line
-   * @param events the platform's open-document events
-   * @return the request
+   * @param events the open-document events, {@link #PLATFORM} outside tests
+   * @return the request with the events' files, or the command line itself
    */
   static StartupRequest beforeHandoff(StartupRequest request, LaunchDocuments events) {
     if (!namesNothing(request)) {

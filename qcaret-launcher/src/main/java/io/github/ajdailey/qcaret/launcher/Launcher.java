@@ -16,6 +16,7 @@ import io.github.ajdailey.qcaret.app.ipc.InstanceServer;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
+import io.github.ajdailey.qcaret.ui.swt.platform.LaunchDocuments;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -208,9 +209,22 @@ public final class Launcher {
   /** The request {@link #handOff} sent or would send: the command line, with macOS's files. */
   private StartupRequest sent;
 
+  private LaunchDocuments documentEvents = HandoffDocuments.PLATFORM;
+
   /** Returns the listener after {@link #handOff} answered {@link Handoff#PRIMARY}. */
   InstanceServer primary() {
     return primary;
+  }
+
+  /**
+   * Sets where a handing launch that names nothing takes the platform's open-document events from.
+   *
+   * @param events the events; {@link HandoffDocuments#PLATFORM} by default
+   * @return this launcher
+   */
+  Launcher withDocumentEvents(LaunchDocuments events) {
+    documentEvents = events;
+    return this;
   }
 
   /**
@@ -238,7 +252,7 @@ public final class Launcher {
       LOG.info("An instance is running; this launch opens its own window for its message");
       return Handoff.BESIDE;
     }
-    sent = HandoffDocuments.beforeHandoff(request);
+    sent = HandoffDocuments.beforeHandoff(request, documentEvents);
     try {
       OsTraits.current().foregroundRights().grantAny();
     } catch (IOException e) {

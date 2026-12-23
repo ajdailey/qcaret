@@ -84,7 +84,8 @@ primary's raise only flashes its taskbar button (measured on Windows 11).
 is logged at debug and the handoff goes ahead.
 
 A handing launch that names no file, diff or session mode first calls
-`LaunchDocuments.await` through `HandoffDocuments.beforeHandoff`. On cocoa
+`LaunchDocuments.await` through `HandoffDocuments.beforeHandoff`
+(`Launcher.withDocumentEvents` replaces the events in tests). On cocoa
 (`CocoaLaunchDocuments`) Finder Open With can start a second copy of the bundle
 with no arguments and send the files as `SWT.OpenDocument` once a Display
 exists, so the wait creates a Display without a window, dispatches events until

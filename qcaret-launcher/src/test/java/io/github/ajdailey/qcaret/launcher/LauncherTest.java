@@ -91,23 +91,22 @@ class LauncherTest {
         new PrintStream(err, true, StandardCharsets.UTF_8));
   }
 
+  /**
+   * The primary closes while it delivers the launch's request, so the launch has failed its claim
+   * and gets {@code ERR} after the lock is free.
+   */
   @Test
   void aLaunchClaimsTheLockAPrimaryReleasedDuringItsHandoff() throws Exception {
     try (Workers workers = new Workers(1, new Launcher.FailureLogger())) {
       final InstanceServer ending = InstanceServer.claim(temp);
       assertNotNull(ending);
       assertTrue(ending.start(workers));
-      workers.start(
-          Workers.Kind.IPC,
-          new Runnable() {
+      ending.deliverTo(
+          new InstanceServer.Receiver() {
             @Override
-            public void run() {
-              try {
-                Thread.sleep(200);
-              } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-              }
+            public boolean deliver(StartupRequest request) {
               ending.close();
+              return false;
             }
           });
       Launcher launcher = launcher();

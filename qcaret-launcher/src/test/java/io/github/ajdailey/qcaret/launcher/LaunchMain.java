@@ -1,6 +1,5 @@
 package io.github.ajdailey.qcaret.launcher;
 
-import io.github.ajdailey.qcaret.app.cli.FileRequest;
 import io.github.ajdailey.qcaret.app.cli.StartupRequest;
 import io.github.ajdailey.qcaret.app.ipc.InstanceServer;
 import io.github.ajdailey.qcaret.app.recovery.RecoveryFile;
@@ -12,6 +11,7 @@ import io.github.ajdailey.qcaret.core.document.LoadOptions;
 import io.github.ajdailey.qcaret.core.io.ContentWriter;
 import io.github.ajdailey.qcaret.core.io.FileStamp;
 import io.github.ajdailey.qcaret.core.io.SafeSave;
+import io.github.ajdailey.qcaret.ui.swt.platform.LaunchDocuments;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -21,7 +21,9 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.eclipse.swt.widgets.Display;
 
 /**
  * A child process for {@code LauncherProcessTest}: one launch through {@link Launcher#handOff}.
@@ -36,8 +38,12 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>With a second argument {@link #CLAIM} it opens a recovery store of its own, as a {@code -m}
  * start does, and prints {@link #CLAIM} and the buffers of the instances it finds dead.
  *
+ * <p>A launch that fails its claim prints {@link #HANDING} before its handoff: its file comes as an
+ * open-document event, read only after a failed claim.
+ *
  * <p>With a second argument {@link #HOLD} it claims the lock, starts the listener, prints {@link
- * #HOLDING} and never delivers, so every handoff stays open until the test kills it.
+ * #HOLDING}, prints {@link #HELD} at the first request and answers none, so every handoff stays
+ * open until the test kills it.
  */
 public final class LaunchMain {
   static final String READY = "ready";
@@ -51,6 +57,8 @@ public final class LaunchMain {
   static final String SAVED = "saved";
   static final String HOLD = "hold";
   static final String HOLDING = "holding";
+  static final String HELD = "held";
+  static final String HANDING = "handing";
 
   private LaunchMain() {}
 
@@ -76,17 +84,24 @@ public final class LaunchMain {
     if (in.readLine() == null) {
       return;
     }
+    final String file = directory.resolve("mock.txt").toString();
     StartupRequest request =
-        StartupRequest.handoff(
-            List.of(new FileRequest(directory.resolve("mock.txt"))),
-            false,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null);
-    Launcher launcher = new Launcher(System.out, System.err);
+        StartupRequest.handoff(List.of(), false, null, null, null, null, null, null);
+    Launcher launcher =
+        new Launcher(System.out, System.err)
+            .withDocumentEvents(
+                new LaunchDocuments() {
+                  @Override
+                  public List<Path> collect(Display display) {
+                    return List.of();
+                  }
+
+                  @Override
+                  public List<String> await(LaunchDocuments.Wait wait) {
+                    say(HANDING);
+                    return List.of(file);
+                  }
+                });
     Launcher.Handoff outcome = launcher.handOff(directory, request);
     say(OUTCOME + outcome);
     if (outcome != Launcher.Handoff.PRIMARY) {
@@ -159,7 +174,21 @@ public final class LaunchMain {
   private static void hold(Path directory) throws IOException {
     try (Workers workers = new Workers(1, new Launcher.FailureLogger());
         InstanceServer server = InstanceServer.claim(directory)) {
+      final CountDownLatch never = new CountDownLatch(1);
       server.start(workers);
+      server.deliverTo(
+          new InstanceServer.Receiver() {
+            @Override
+            public boolean deliver(StartupRequest request) {
+              say(HELD);
+              try {
+                never.await();
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+              return false;
+            }
+          });
       say(HOLDING);
       System.in.read();
     }

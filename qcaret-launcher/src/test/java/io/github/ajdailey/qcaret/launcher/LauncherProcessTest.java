@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.ajdailey.qcaret.app.cli.StartupRequest;
 import io.github.ajdailey.qcaret.app.ipc.InstanceServer;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
@@ -185,10 +186,16 @@ class LauncherProcessTest {
     }
   }
 
+  /**
+   * The primary closes once every launch has failed its claim and one request is in delivery, so
+   * the launches fail their handoffs together.
+   */
   @Test
   void sixteenLaunchesOfAnEndingPrimaryLeaveOnePrimaryAndTheRestHanded() throws Exception {
     int launches = 16;
     List<Child> children = new ArrayList<Child>();
+    final CountDownLatch delivering = new CountDownLatch(1);
+    final CountDownLatch closed = new CountDownLatch(1);
     try (Workers workers = new Workers(1, new Launcher.FailureLogger())) {
       try {
         for (int i = 0; i < launches; i++) {
@@ -200,10 +207,27 @@ class LauncherProcessTest {
         try (InstanceServer ending = InstanceServer.claim(temp)) {
           assertNotNull(ending);
           assertTrue(ending.start(workers));
+          ending.deliverTo(
+              new InstanceServer.Receiver() {
+                @Override
+                public boolean deliver(StartupRequest request) {
+                  delivering.countDown();
+                  try {
+                    closed.await(BOUND_SECONDS, TimeUnit.SECONDS);
+                  } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                  }
+                  return false;
+                }
+              });
           for (Child child : children) {
             child.send();
           }
-          Thread.sleep(200);
+          awaitHanding(children);
+          assertTrue(delivering.await(BOUND_SECONDS, TimeUnit.SECONDS));
+          ending.close();
+        } finally {
+          closed.countDown();
         }
         assertOnePrimaryAndTheRestHanded(children);
       } finally {
@@ -214,7 +238,10 @@ class LauncherProcessTest {
     }
   }
 
-  /** Connections held by a killed primary fail together; one launch claims, the rest hand over. */
+  /**
+   * Connections held by a killed primary fail together; one launch claims, the rest hand over. The
+   * kill follows every launch's failed claim and the first request at the primary.
+   */
   @Test
   void sixteenLaunchesOfAKilledPrimaryLeaveOnePrimaryAndTheRestHanded() throws Exception {
     int launches = 16;
@@ -232,7 +259,8 @@ class LauncherProcessTest {
         for (Child child : children) {
           child.send();
         }
-        Thread.sleep(200);
+        awaitHanding(children);
+        assertEquals("", holder.await(LaunchMain.HELD));
         holder.end();
         assertOnePrimaryAndTheRestHanded(children);
       } finally {
@@ -241,6 +269,13 @@ class LauncherProcessTest {
           child.end();
         }
       }
+    }
+  }
+
+  /** Waits for each launch to fail its claim and start its handoff. */
+  private static void awaitHanding(List<Child> children) throws InterruptedException {
+    for (Child child : children) {
+      assertEquals("", child.await(LaunchMain.HANDING));
     }
   }
 

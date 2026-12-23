@@ -64,7 +64,7 @@ class HandoffDocumentsTest {
     assertSame(
         empty,
         HandoffDocuments.beforeHandoff(empty, PlatformTraits.of("win32", false).launchDocuments()));
-    assertSame(empty, HandoffDocuments.beforeHandoff(empty));
+    assertSame(empty, HandoffDocuments.beforeHandoff(empty, HandoffDocuments.PLATFORM));
   }
 
   /** A launch whose handoff then fails opens a window on a second Display. */
