@@ -45,8 +45,14 @@ class PristineUntitledTest {
     return Files.writeString(temp.resolve(name), text).toRealPath();
   }
 
-  private SessionStore store() {
-    return new SessionStore(new SettingsLocation(SettingsMode.EXPLICIT, temp.resolve("settings")));
+  /**
+   * Returns a store over the settings directory, created first as a validated {@code --settings}
+   * directory exists. Left to the recovery worker, the directory can appear after the quit's
+   * session save, which then fails and leaves the next restore empty.
+   */
+  private SessionStore store() throws Exception {
+    Path settings = Files.createDirectories(temp.resolve("settings"));
+    return new SessionStore(new SettingsLocation(SettingsMode.EXPLICIT, settings));
   }
 
   private static void awaitTabs(final Windows windows, final int tabs) throws InterruptedException {
