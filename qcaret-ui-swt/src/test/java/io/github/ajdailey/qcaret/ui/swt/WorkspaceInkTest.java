@@ -69,7 +69,7 @@ class WorkspaceInkTest {
               }
             });
     SwtThemeService system = SwtThemeService.open(display, ThemeMode.DARK);
-    window = new MainWindow(display, Palette.DARK);
+    window = new MainWindow(display, Palette.DARK, new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,

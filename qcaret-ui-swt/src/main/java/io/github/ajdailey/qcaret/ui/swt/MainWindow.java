@@ -71,6 +71,7 @@ import io.github.ajdailey.qcaret.ui.swt.platform.FullScreen;
 import io.github.ajdailey.qcaret.ui.swt.platform.KeyBehavior;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import io.github.ajdailey.qcaret.ui.swt.platform.PrintSupport;
+import io.github.ajdailey.qcaret.ui.swt.platform.SystemPrograms;
 import io.github.ajdailey.qcaret.ui.swt.platform.WindowPlacement;
 import io.github.ajdailey.qcaret.ui.swt.platform.WindowRaise;
 import io.github.ajdailey.qcaret.ui.swt.platform.WindowStacking;
@@ -110,7 +111,6 @@ import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.printing.Printer;
 import org.eclipse.swt.printing.PrinterData;
-import org.eclipse.swt.program.Program;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.DirectoryDialog;
@@ -183,6 +183,7 @@ public final class MainWindow implements MainView {
   private final MenuIcons menuIcons;
   private final ChromeColors chrome;
   private final SwtUiDispatcher dispatcher;
+  private final SystemPrograms programs;
   private final WindowHexViews hexViews;
   private final WindowMacroDialogs macroDialogs;
 
@@ -269,9 +270,11 @@ public final class MainWindow implements MainView {
    *
    * @param display the Display
    * @param palette the palette the text view starts with
+   * @param programs starts the window's desktop programs
    */
-  public MainWindow(Display display, Palette palette) {
+  public MainWindow(Display display, Palette palette, SystemPrograms programs) {
     this.palette = palette;
+    this.programs = programs;
     this.dispatcher = new SwtUiDispatcher(display);
     this.browserDispatcher = dispatcher;
     this.statusUpdates = new StatusUpdates(dispatcher, this::showStatus);
@@ -1514,12 +1517,12 @@ public final class MainWindow implements MainView {
 
   @Override
   public boolean launch(Path target) {
-    return Program.launch(target.toString());
+    return programs.launch(target.toString());
   }
 
   @Override
   public boolean launchUrl(String url) {
-    return Program.launch(url);
+    return programs.launch(url);
   }
 
   /**
@@ -1931,7 +1934,8 @@ public final class MainWindow implements MainView {
             controller.showLicenses();
           }
         };
-    new AboutDialog(shell, info, logoVariant(Dialogs.background(shell)), licenses, this).open();
+    new AboutDialog(shell, info, logoVariant(Dialogs.background(shell)), licenses, this, programs)
+        .open();
   }
 
   /**

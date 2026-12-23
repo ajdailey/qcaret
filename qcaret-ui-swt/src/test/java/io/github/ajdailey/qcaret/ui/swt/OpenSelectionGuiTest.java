@@ -75,7 +75,7 @@ class OpenSelectionGuiTest {
             new MemoryBudget(Runtime.getRuntime().maxMemory(), 60),
             Keymap.defaults(PlatformTraits.PLATFORM.macKeys()),
             false);
-    window = new MainWindow(display, Palette.LIGHT);
+    window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     controller = new ApplicationController(set, window);
     window.attach(controller);
     window.place(new WindowGeometry.Request(0, 0, 620, 420), null);

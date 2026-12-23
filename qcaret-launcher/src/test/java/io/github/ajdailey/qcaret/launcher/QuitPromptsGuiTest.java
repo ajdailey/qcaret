@@ -147,7 +147,8 @@ class QuitPromptsGuiTest {
                 Preferences.DEFAULTS,
                 err,
                 observer,
-                LogFiles.NONE)
+                LogFiles.NONE,
+                new RecordingPrograms())
             .run());
     assertEquals(3, asked.size(), asked.toString());
     assertTrue(asked.get(0).startsWith("cancel "), asked.toString());

@@ -78,7 +78,7 @@ class WheelZoomTest {
             new MemoryBudget(Runtime.getRuntime().maxMemory(), 60),
             Keymap.defaults(PlatformTraits.PLATFORM.macKeys()),
             false);
-    window = new MainWindow(display, Palette.LIGHT);
+    window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     controller = new ApplicationController(set, window);
     window.attach(controller);
     window.place(new WindowGeometry.Request(0, 0, 700, 500), null);

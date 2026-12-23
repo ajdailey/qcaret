@@ -93,7 +93,7 @@ class ControlBoxSurfaceTest {
                 failure.set(error);
               }
             });
-    window = new MainWindow(display, Palette.LIGHT);
+    window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,

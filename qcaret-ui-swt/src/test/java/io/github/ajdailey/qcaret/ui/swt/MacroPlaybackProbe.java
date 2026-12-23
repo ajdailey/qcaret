@@ -79,7 +79,7 @@ class MacroPlaybackProbe {
               }
             });
     PlaybackTimer timer = new PlaybackTimer(new SwtUiDispatcher(display));
-    MainWindow window = new MainWindow(display, Palette.LIGHT);
+    MainWindow window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     Path dir = Files.createTempDirectory(temp, "run");
     final ApplicationController controller =
         new ApplicationController(

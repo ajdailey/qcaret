@@ -35,7 +35,7 @@ class MainWindowTest {
 
   @Test
   void opensAtTheRequestedClientSizeAndLocation() {
-    MainWindow window = new MainWindow(display, Palette.LIGHT);
+    MainWindow window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     window.place(new WindowGeometry.Request(50, 40, 900, 600), null);
     window.open();
     final Shell shell = window.shell();
@@ -68,7 +68,7 @@ class MainWindowTest {
 
   @Test
   void hugeRequestClampsToTheWorkArea() {
-    MainWindow window = new MainWindow(display, Palette.LIGHT);
+    MainWindow window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     window.place(new WindowGeometry.Request(null, null, 100000, 100000), null);
     window.open();
     Rectangle work = display.getPrimaryMonitor().getClientArea();
@@ -79,7 +79,7 @@ class MainWindowTest {
 
   @Test
   void closeRequestGoesToTheHandler() {
-    MainWindow window = new MainWindow(display, Palette.LIGHT);
+    MainWindow window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     final int[] requests = new int[1];
     window.onCloseRequest(
         new Runnable() {

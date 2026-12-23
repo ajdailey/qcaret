@@ -93,7 +93,16 @@ class StoreFaultsTest {
           }
         };
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
-    observed.exit = new Gui(request, config, config.load(), err, observer, LogFiles.NONE).run();
+    observed.exit =
+        new Gui(
+                request,
+                config,
+                config.load(),
+                err,
+                observer,
+                LogFiles.NONE,
+                new RecordingPrograms())
+            .run();
     return observed;
   }
 

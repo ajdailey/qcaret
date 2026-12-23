@@ -94,7 +94,7 @@ class LightOnlyThemeTest {
                 failures.add(error);
               }
             });
-    window = new MainWindow(display, Palette.DARK);
+    window = new MainWindow(display, Palette.DARK, new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,

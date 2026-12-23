@@ -204,7 +204,7 @@ class ModalShellsTest {
 
   @Test
   void aSlotsChangePromptWaitsForAModalInAnotherWindow() {
-    MainWindow main = new MainWindow(display, Palette.LIGHT);
+    MainWindow main = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     main.place(
         new WindowGeometry.Request(0, 0, 800, 500),
         new WindowGeometry.Request(null, null, null, null));

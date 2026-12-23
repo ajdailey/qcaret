@@ -112,7 +112,7 @@ class TabStripGuiTest {
   }
 
   private ApplicationController window(WindowSet owner) {
-    MainWindow created = new MainWindow(display, Palette.LIGHT);
+    MainWindow created = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     windows.add(created);
     ApplicationController controller = new ApplicationController(owner, created);
     created.attach(controller);

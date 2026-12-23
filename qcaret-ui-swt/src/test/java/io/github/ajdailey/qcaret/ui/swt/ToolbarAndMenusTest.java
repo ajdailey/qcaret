@@ -102,7 +102,7 @@ class ToolbarAndMenusTest {
                 failure.set(error);
               }
             });
-    window = new MainWindow(display, Palette.LIGHT);
+    window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     config = new ConfigStore(new SettingsLocation(SettingsMode.EXPLICIT, temp.resolve("conf")));
     controller =
         new ApplicationController(

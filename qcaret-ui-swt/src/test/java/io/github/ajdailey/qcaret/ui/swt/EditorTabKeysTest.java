@@ -73,7 +73,7 @@ class EditorTabKeysTest {
                 failure.set(error);
               }
             });
-    window = new MainWindow(display, Palette.LIGHT);
+    window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     ConfigStore config =
         new ConfigStore(new SettingsLocation(SettingsMode.EXPLICIT, temp.resolve("conf")));
     controller =

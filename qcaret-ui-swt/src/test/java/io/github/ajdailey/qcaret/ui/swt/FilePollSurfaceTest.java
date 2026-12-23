@@ -112,7 +112,7 @@ class FilePollSurfaceTest {
                 failure.set(error);
               }
             });
-    MainWindow window = new MainWindow(display, Palette.LIGHT);
+    MainWindow window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,

@@ -31,6 +31,11 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   emptying, so the decoded image never reached `RestoredPreviewImageTest`'s
   pane within its 30 s bound. A retry loop that stops at the first good print
   (`ControlPrint`) needs no pacing.
+- Every test builds its windows over `RecordingPrograms`, which records each
+  launch, starts no program and returns false, so the failure notices run. A
+  test that reached `SystemPrograms.DESKTOP` would start the desktop's default
+  browser, which keeps the test JVM's output open and holds the build after
+  the tests end.
 - A test's teardown disposes the Display in `finally`: an exception from an
   earlier teardown call otherwise leaves it open, and every later class in the
   JVM fails with `Not implemented [multiple displays]`.
@@ -252,7 +257,7 @@ guards; the test methods hold the cases.
 | `RecoverySurfaceTest` | The recovery dialog; the skipped files of a restore named in the notice with no modal shell under the recovery dialog; a restored split with its top line and fold. Regression: the skipped-files message opened as a modal dialog under the recovery dialog and blocked every window |
 | `RestoredPreviewImageTest` | A restored Markdown tab behind the active tab, with Browser saved and its data folder unusable, showing its image once selected |
 | `ModalShellsTest` | `ModalShells.owner`, the waits for a modal shell, a native dialog and a disposed window, a closed prompt that never opens, `ModalStackingCheck.violation`, and a slot's change prompt opening after another window's modal closes. Ownership and visibility only: Xvfb has no window manager to stack windows |
-| `GuideTabWindowTest` | User Guide with Browser chosen shows the guide in the tab's Basic pane, creates no `Browser` in any shell and writes nothing to the settings directory |
+| `GuideTabWindowTest` | User Guide with Browser chosen shows the guide in the tab's Basic pane, creates no `Browser` in any shell and writes nothing to the settings directory; User Guide in Browser launches the guide copy through the window's `RecordingPrograms` and names it in a notice |
 | `PrintOutputTest` | Printing to a PDF read back with PDFBox: pages, header, lines, wrap, range, selection, copies, Cancel, token colors and control chars. Uses only GTK's Print to File or a Windows printer named PDF, and skips when neither exists |
 | `PrintBoxTest` | A boxed control char printed to a PDF as a thin rule around a label on white with 3:1 contrast. Skips where no printer writes a file; on failure writes to `target/diagnostics/print-box/` |
 | `MarkdownPrintOutputTest` | Print Rendered Markdown to a PDF: block order, header and Page N of M, a table header repeated on each page, Cancel, plain tabs disabled. Printers and skip as in `PrintOutputTest` |

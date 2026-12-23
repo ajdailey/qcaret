@@ -219,7 +219,8 @@ class ScreenshotsTest {
                 Preferences.DEFAULTS.withTheme(theme),
                 err,
                 observer,
-                LogFiles.NONE)
+                LogFiles.NONE,
+                new RecordingPrograms())
             .run());
     assertTrue(saved[0], "screenshot not taken");
   }

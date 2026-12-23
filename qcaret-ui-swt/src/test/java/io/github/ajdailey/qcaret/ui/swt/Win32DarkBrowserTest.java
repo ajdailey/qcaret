@@ -164,7 +164,7 @@ class Win32DarkBrowserTest {
                 failure.set(error);
               }
             });
-    MainWindow window = new MainWindow(display, Palette.DARK);
+    MainWindow window = new MainWindow(display, Palette.DARK, new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,

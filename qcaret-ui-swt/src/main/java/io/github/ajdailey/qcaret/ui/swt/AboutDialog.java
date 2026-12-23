@@ -5,6 +5,7 @@ import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.ClipboardService;
+import io.github.ajdailey.qcaret.ui.swt.platform.SystemPrograms;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.FontData;
@@ -13,7 +14,6 @@ import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
-import org.eclipse.swt.program.Program;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
@@ -27,8 +27,8 @@ import org.eclipse.swt.widgets.Shell;
  * Help > About: the logo at the top left, a bold name and version beside it, then one column with
  * the description, project link, copyright and license, and the runtime facts in a smaller font;
  * Licenses and Copy Details at the bottom left, OK at the bottom right. Modal to the main window,
- * opened without a nested event loop. The link opens the fixed project URL in the OS browser, only
- * when the user activates it.
+ * opened without a nested event loop. The link opens the fixed project URL through the owner
+ * window's {@link SystemPrograms}, only when the user activates it.
  */
 final class AboutDialog {
   /** Logical size of the logo. */
@@ -49,7 +49,8 @@ final class AboutDialog {
       final AboutInfo info,
       Icons.Variant variant,
       final Runnable showLicenses,
-      final ClipboardService clipboard) {
+      final ClipboardService clipboard,
+      final SystemPrograms programs) {
     shell = Dialogs.shell(parent, CommandId.ABOUT.title(), true);
     GridLayout layout = (GridLayout) shell.getLayout();
     layout.numColumns = 2;
@@ -79,7 +80,7 @@ final class AboutDialog {
         new Listener() {
           @Override
           public void handleEvent(Event event) {
-            Program.launch(AboutInfo.PROJECT_URL);
+            programs.launch(AboutInfo.PROJECT_URL);
           }
         });
     line(text, UiText.ABOUT_COPYRIGHT.text());

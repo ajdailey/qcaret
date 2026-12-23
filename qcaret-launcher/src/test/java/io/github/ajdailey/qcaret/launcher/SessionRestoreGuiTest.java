@@ -107,7 +107,9 @@ class SessionRestoreGuiTest {
   private int run(StartupRequest request, Gui.Observer observer) {
     ConfigStore config = new ConfigStore(new SettingsLocation(SettingsMode.EXPLICIT, settings));
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
-    return new Gui(request, config, config.load(), err, observer, LogFiles.NONE).run();
+    return new Gui(
+            request, config, config.load(), err, observer, LogFiles.NONE, new RecordingPrograms())
+        .run();
   }
 
   private Session session() {

@@ -91,7 +91,11 @@ class TabColorsGuiTest {
                 failures.add(error);
               }
             });
-    window = new MainWindow(display, mode == ThemeMode.DARK ? Palette.DARK : Palette.LIGHT);
+    window =
+        new MainWindow(
+            display,
+            mode == ThemeMode.DARK ? Palette.DARK : Palette.LIGHT,
+            new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,

@@ -90,7 +90,7 @@ class WindowDialogsGuiTest {
             new MemoryBudget(Runtime.getRuntime().maxMemory(), 60),
             Keymap.defaults(PlatformTraits.PLATFORM.macKeys()),
             false);
-    window = new MainWindow(display, Palette.LIGHT);
+    window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     controller = new ApplicationController(set, window);
     window.attach(controller);
     window.place(new WindowGeometry.Request(0, 0, 620, 420), null);
@@ -239,7 +239,7 @@ class WindowDialogsGuiTest {
 
   @Test
   void promptsAfterTheShellIsDisposedAnswerWithoutShowing() {
-    MainWindow closed = new MainWindow(display, Palette.LIGHT);
+    MainWindow closed = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     closed.dispose();
     final List<Object> answers = new ArrayList<Object>();
     closed.askReload(

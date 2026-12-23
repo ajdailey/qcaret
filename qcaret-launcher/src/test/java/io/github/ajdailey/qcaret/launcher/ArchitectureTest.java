@@ -1627,6 +1627,25 @@ class ArchitectureTest {
     platformQueriesOnlyInThePlatformPackageRule().check(classes);
   }
 
+  /**
+   * Only {@code SwtSystemPrograms} uses SWT's {@code Program}, so a view built over a stub {@code
+   * SystemPrograms} starts no desktop program.
+   */
+  @Test
+  void programOnlyInSystemPrograms() {
+    programOnlyInSystemProgramsRule().check(classes);
+  }
+
+  private static ArchRule programOnlyInSystemProgramsRule() {
+    return noClasses()
+        .that()
+        .doNotHaveFullyQualifiedName(ROOT + ".ui.swt.platform.SwtSystemPrograms")
+        .should()
+        .dependOnClassesThat()
+        .haveFullyQualifiedName("org.eclipse.swt.program.Program")
+        .because("every desktop launch goes through the SystemPrograms a window is built with");
+  }
+
   /** A value trait is called only by its {@link #VALUE_TRAIT_CALLERS}. */
   @Test
   void valueTraitsOnlyInReviewedCallers() {
@@ -1643,6 +1662,8 @@ class ArchitectureTest {
         "getSystemTaskBar",
         "isSystemDarkTheme",
         "findProgram");
+    assertViolations(
+        programOnlyInSystemProgramsRule(), VIEW_FIXTURES + "LaunchesAProgram", "Program.launch");
     assertViolations(
         valueTraitsOnlyInReviewedCallersRule(),
         VIEW_FIXTURES + "BranchesOnAValue",

@@ -109,7 +109,7 @@ class PseudoLocaleSurfaceTest {
               }
             });
     keymap = Keymap.defaults(PlatformTraits.PLATFORM.macKeys());
-    window = new MainWindow(display, Palette.LIGHT);
+    window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,

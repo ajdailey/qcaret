@@ -53,7 +53,7 @@ class MaximizeRoundTripTest {
     assumeTrue(filled(probe, 300, 200), "the platform did not maximize a shell");
     probe.dispose();
 
-    final MainWindow window = new MainWindow(display, Palette.LIGHT);
+    final MainWindow window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     window.place(new WindowGeometry.Request(null, null, WIDTH, HEIGHT), null);
     final Shell shell = window.shell();
     shell.setMaximized(true);

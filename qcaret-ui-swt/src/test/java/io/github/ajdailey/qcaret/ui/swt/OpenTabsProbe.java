@@ -55,7 +55,7 @@ class OpenTabsProbe {
                 error.printStackTrace();
               }
             });
-    MainWindow window = new MainWindow(display, Palette.LIGHT);
+    MainWindow window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     final ApplicationController controller =
         new ApplicationController(
             workers,

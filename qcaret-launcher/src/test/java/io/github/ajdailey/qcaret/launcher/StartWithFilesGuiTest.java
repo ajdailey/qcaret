@@ -145,7 +145,8 @@ class StartWithFilesGuiTest {
   private Gui gui(StartupRequest request, Gui.Observer observer) {
     ConfigStore config = new ConfigStore(location());
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
-    return new Gui(request, config, config.load(), err, observer, LogFiles.NONE);
+    return new Gui(
+        request, config, config.load(), err, observer, LogFiles.NONE, new RecordingPrograms());
   }
 
   private SettingsLocation location() {

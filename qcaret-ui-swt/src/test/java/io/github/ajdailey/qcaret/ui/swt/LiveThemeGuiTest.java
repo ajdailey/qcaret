@@ -125,7 +125,8 @@ class LiveThemeGuiTest {
             new WindowViews.Factory() {
               @Override
               public MainWindow create(ApplicationController controller) {
-                MainWindow window = new MainWindow(display, controller.theme().palette());
+                MainWindow window =
+                    new MainWindow(display, controller.theme().palette(), new RecordingPrograms());
                 window.attach(controller);
                 return window;
               }
@@ -151,7 +152,7 @@ class LiveThemeGuiTest {
   }
 
   private ApplicationController window(WindowSet owner, WindowGeometry.Request at) {
-    MainWindow window = new MainWindow(display, Palette.LIGHT);
+    MainWindow window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     MainWindowSlot slot = new MainWindowSlot(window);
     slots.add(slot);
     ApplicationController created = new ApplicationController(owner, slot);

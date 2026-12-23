@@ -142,7 +142,8 @@ class AbnormalShutdownTest {
           }
         };
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
-    new Gui(request, config, config.load(), err, observer, LogFiles.NONE).run();
+    new Gui(request, config, config.load(), err, observer, LogFiles.NONE, new RecordingPrograms())
+        .run();
     return observed;
   }
 

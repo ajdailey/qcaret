@@ -84,7 +84,7 @@ class PlatformBehaviorTest {
 
   @Test
   void mainWindowAnswers() {
-    MainWindow window = new MainWindow(display, Palette.LIGHT);
+    MainWindow window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     try {
       assertTrue(
           window.toolkitDescription().startsWith("SWT " + SWT.getVersion() + " " + PLATFORM),

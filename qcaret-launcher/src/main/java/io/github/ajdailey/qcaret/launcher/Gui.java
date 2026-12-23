@@ -34,6 +34,7 @@ import io.github.ajdailey.qcaret.ui.swt.SwtUiDispatcher;
 import io.github.ajdailey.qcaret.ui.swt.WindowViews;
 import io.github.ajdailey.qcaret.ui.swt.platform.LaunchDocuments;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
+import io.github.ajdailey.qcaret.ui.swt.platform.SystemPrograms;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -109,6 +110,7 @@ final class Gui {
   private final LogFiles logFiles;
   private final InstanceServer server;
   private final boolean beside;
+  private final SystemPrograms programs;
   private SessionLock sessionLock;
   private final List<Shell> shells = new ArrayList<Shell>();
   private final PreviewFailures previews = new PreviewFailures();
@@ -126,6 +128,7 @@ final class Gui {
    * @param err receives the SWT start failure
    * @param observer notified once the window is open, or null
    * @param logFiles the debug log file
+   * @param programs starts every window's desktop programs
    */
   Gui(
       StartupRequest request,
@@ -133,8 +136,9 @@ final class Gui {
       Preferences preferences,
       PrintStream err,
       Observer observer,
-      LogFiles logFiles) {
-    this(request, config, preferences, err, observer, null, logFiles, false);
+      LogFiles logFiles,
+      SystemPrograms programs) {
+    this(request, config, preferences, err, observer, null, logFiles, false, programs);
   }
 
   /**
@@ -149,6 +153,7 @@ final class Gui {
    *     closes it
    * @param logFiles the debug log file
    * @param beside true when a primary runs and this launch could not hand over to it
+   * @param programs starts every window's desktop programs
    */
   Gui(
       StartupRequest request,
@@ -158,7 +163,8 @@ final class Gui {
       Observer observer,
       InstanceServer server,
       LogFiles logFiles,
-      boolean beside) {
+      boolean beside,
+      SystemPrograms programs) {
     this.request = request;
     this.config = config;
     this.preferences = preferences;
@@ -167,6 +173,7 @@ final class Gui {
     this.logFiles = logFiles;
     this.server = server;
     this.beside = beside;
+    this.programs = programs;
   }
 
   /**
@@ -361,7 +368,8 @@ final class Gui {
             new WindowViews.Factory() {
               @Override
               public MainWindow create(ApplicationController controller) {
-                return register(new MainWindow(display, controller.theme().palette()), controller);
+                return register(
+                    new MainWindow(display, controller.theme().palette(), programs), controller);
               }
             });
     system.setWindowRebuild(views);
@@ -371,7 +379,7 @@ final class Gui {
           public ApplicationController create(
               WindowSet owner, WindowGeometry.Request at, boolean maximized) {
             WindowState remembered = owner.settings().current().window();
-            MainWindow window = new MainWindow(display, palette);
+            MainWindow window = new MainWindow(display, palette, programs);
             MainWindowSlot slot = new MainWindowSlot(window);
             ApplicationController controller = new ApplicationController(owner, slot);
             register(window, controller);
@@ -396,7 +404,7 @@ final class Gui {
             ModalShells.whenClear(ui, display, task);
           }
         });
-    final MainWindow window = new MainWindow(display, palette);
+    final MainWindow window = new MainWindow(display, palette, programs);
     MainWindowSlot slot = new MainWindowSlot(window);
     ApplicationController controller = new ApplicationController(set, slot);
     register(window, controller);

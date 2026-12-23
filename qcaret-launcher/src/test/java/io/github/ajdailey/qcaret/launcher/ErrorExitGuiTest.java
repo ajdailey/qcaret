@@ -149,7 +149,8 @@ class ErrorExitGuiTest {
   private int run(StartupRequest request, Gui.Observer observer) {
     ConfigStore config = config();
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
-    return new Gui(request, config, config.load(), err, observer, LogFiles.NONE)
+    return new Gui(
+            request, config, config.load(), err, observer, LogFiles.NONE, new RecordingPrograms())
         .withExitNotice(
             new ExitNotice() {
               @Override

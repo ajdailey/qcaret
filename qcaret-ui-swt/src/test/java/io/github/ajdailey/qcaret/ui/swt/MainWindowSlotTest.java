@@ -33,7 +33,7 @@ class MainWindowSlotTest {
   @BeforeEach
   void open() {
     display = new Display();
-    window = new MainWindow(display, Palette.LIGHT);
+    window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
   }
 
   @AfterEach
@@ -110,7 +110,7 @@ class MainWindowSlotTest {
     slot.queueNotice("one");
     slot.queueNotice("two");
     slot.queueNotice("three");
-    MainWindow next = new MainWindow(display, Palette.LIGHT);
+    MainWindow next = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     try {
       slot.replace(next);
       assertEquals("one", next.noticeText());

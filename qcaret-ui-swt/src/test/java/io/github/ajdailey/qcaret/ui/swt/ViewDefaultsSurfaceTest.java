@@ -60,7 +60,7 @@ class ViewDefaultsSurfaceTest {
                 failure.set(error);
               }
             });
-    MainWindow window = new MainWindow(display, Palette.LIGHT);
+    MainWindow window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     ApplicationController controller =
         new ApplicationController(
             workers,

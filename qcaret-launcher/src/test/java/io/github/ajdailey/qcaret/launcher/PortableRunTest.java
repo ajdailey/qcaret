@@ -121,7 +121,10 @@ class PortableRunTest {
           }
         };
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
-    assertEquals(0, new Gui(request, config, loaded, err, observer, LogFiles.NONE).run());
+    assertEquals(
+        0,
+        new Gui(request, config, loaded, err, observer, LogFiles.NONE, new RecordingPrograms())
+            .run());
     assertTrue(done[0], "window not shown");
     return loaded.theme();
   }

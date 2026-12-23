@@ -125,7 +125,8 @@ class WindowsGuiTest {
                 observer,
                 server,
                 LogFiles.NONE,
-                false)
+                false,
+                new RecordingPrograms())
             .run());
     assertTrue(owned[0].isClosed());
     assertTrue(observed.contains("windows 2"), observed.toString());
@@ -195,7 +196,8 @@ class WindowsGuiTest {
                   observer,
                   server,
                   LogFiles.NONE,
-                  false)
+                  false,
+                  new RecordingPrograms())
               .run());
     }
     assertTrue(observed.contains("tabs 2"), observed.toString());
@@ -277,7 +279,8 @@ class WindowsGuiTest {
                 Preferences.DEFAULTS,
                 err,
                 observer,
-                LogFiles.NONE)
+                LogFiles.NONE,
+                new RecordingPrograms())
             .run());
     return reached[0];
   }

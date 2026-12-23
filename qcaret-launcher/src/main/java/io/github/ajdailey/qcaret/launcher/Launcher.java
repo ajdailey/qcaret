@@ -17,6 +17,7 @@ import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import io.github.ajdailey.qcaret.ui.swt.platform.LaunchDocuments;
+import io.github.ajdailey.qcaret.ui.swt.platform.SystemPrograms;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
@@ -175,7 +176,16 @@ public final class Launcher {
         }
       }
       LogConfigurator.endHold();
-      return new Gui(request, config, preferences, err, null, server, logFile, beside)
+      return new Gui(
+              request,
+              config,
+              preferences,
+              err,
+              null,
+              server,
+              logFile,
+              beside,
+              SystemPrograms.DESKTOP)
           .withMessage(message)
           .withBrowserData(browserData)
           .run();

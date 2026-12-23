@@ -167,7 +167,8 @@ class Win32FindRowTest {
             new WindowViews.Factory() {
               @Override
               public MainWindow create(ApplicationController controller) {
-                MainWindow rebuilt = new MainWindow(display, controller.theme().palette());
+                MainWindow rebuilt =
+                    new MainWindow(display, controller.theme().palette(), new RecordingPrograms());
                 rebuilt.attach(controller);
                 return rebuilt;
               }
@@ -181,7 +182,7 @@ class Win32FindRowTest {
                   }
                 }));
     theme.setWindowRebuild(views);
-    window = new MainWindow(display, dark ? Palette.DARK : Palette.LIGHT);
+    window = new MainWindow(display, dark ? Palette.DARK : Palette.LIGHT, new RecordingPrograms());
     slot = new MainWindowSlot(window);
     controller = new ApplicationController(set, slot);
     window.attach(controller);

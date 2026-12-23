@@ -166,7 +166,9 @@ class GuiTest {
 
   private int run(StartupRequest request, Preferences preferences, Gui.Observer recorder) {
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
-    return new Gui(request, config(), preferences, err, recorder, LogFiles.NONE).run();
+    return new Gui(
+            request, config(), preferences, err, recorder, LogFiles.NONE, new RecordingPrograms())
+        .run();
   }
 
   @Test
@@ -183,7 +185,16 @@ class GuiTest {
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
     StartupRequest request = request(List.of(), 600, 400, 0, 0, true);
     assertEquals(
-        0, new Gui(request, config(), Preferences.DEFAULTS, err, observer, LogFiles.NONE).run());
+        0,
+        new Gui(
+                request,
+                config(),
+                Preferences.DEFAULTS,
+                err,
+                observer,
+                LogFiles.NONE,
+                new RecordingPrograms())
+            .run());
     assertEquals(UNTITLED, title[0]);
   }
 
@@ -219,7 +230,14 @@ class GuiTest {
     StartupRequest request = request(List.of(), 600, 400, 0, 0, true);
     assertEquals(
         0,
-        new Gui(request, config(), Preferences.DEFAULTS, err, observer, LogFiles.NONE)
+        new Gui(
+                request,
+                config(),
+                Preferences.DEFAULTS,
+                err,
+                observer,
+                LogFiles.NONE,
+                new RecordingPrograms())
             .withBrowserData(placed)
             .run());
     String platform = BrowserBehavior.PLATFORM.unavailable();
@@ -266,7 +284,16 @@ class GuiTest {
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
     StartupRequest request = request(List.of(), 600, 400, 0, 0, true);
     assertEquals(
-        0, new Gui(request, config(), Preferences.DEFAULTS, err, observer, LogFiles.NONE).run());
+        0,
+        new Gui(
+                request,
+                config(),
+                Preferences.DEFAULTS,
+                err,
+                observer,
+                LogFiles.NONE,
+                new RecordingPrograms())
+            .run());
     assertEquals(List.of("listener", "next"), ran);
   }
 
@@ -358,7 +385,16 @@ class GuiTest {
     StartupRequest request = request(List.of(new FileRequest(file)), 600, 400, 0, 0, true);
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
     assertEquals(
-        0, new Gui(request, config(), Preferences.DEFAULTS, err, observer, LogFiles.NONE).run());
+        0,
+        new Gui(
+                request,
+                config(),
+                Preferences.DEFAULTS,
+                err,
+                observer,
+                LogFiles.NONE,
+                new RecordingPrograms())
+            .run());
     assertTrue(observer.quitHeldALoad, "the quit ran with no load held");
     assertTrue(
         Poll.until(
@@ -425,7 +461,17 @@ class GuiTest {
             .withAppearance(new Appearance("mock", "", EditorSchemes.FOLLOW));
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
     StartupRequest request = request(List.of(), null, null, null, null, true);
-    assertEquals(0, new Gui(request, config(), preferences, err, observer, LogFiles.NONE).run());
+    assertEquals(
+        0,
+        new Gui(
+                request,
+                config(),
+                preferences,
+                err,
+                observer,
+                LogFiles.NONE,
+                new RecordingPrograms())
+            .run());
     assertEquals(new Rgb(0x65, 0x43, 0x21), palettes.get(0).background());
   }
 
@@ -540,7 +586,16 @@ class GuiTest {
         };
     StartupRequest request = request(List.of(), null, null, null, null, false);
     PrintStream err = new PrintStream(System.err, true, StandardCharsets.UTF_8);
-    new Gui(request, config(), Preferences.DEFAULTS, err, observer, null, LogFiles.NONE, true)
+    new Gui(
+            request,
+            config(),
+            Preferences.DEFAULTS,
+            err,
+            observer,
+            null,
+            LogFiles.NONE,
+            true,
+            new RecordingPrograms())
         .run();
     assertEquals(List.of(1, 1), tabs);
     assertArrayEquals(before, Files.readAllBytes(session));

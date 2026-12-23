@@ -93,7 +93,7 @@ class Win32DarkInkTest {
             });
     SwtThemeService system = SwtThemeService.open(display, mode);
     boolean dark = mode == ThemeMode.DARK;
-    window = new MainWindow(display, dark ? Palette.DARK : Palette.LIGHT);
+    window = new MainWindow(display, dark ? Palette.DARK : Palette.LIGHT, new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,

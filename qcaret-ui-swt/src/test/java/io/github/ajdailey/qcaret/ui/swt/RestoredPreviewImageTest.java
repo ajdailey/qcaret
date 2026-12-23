@@ -123,7 +123,7 @@ class RestoredPreviewImageTest {
                 failure.set(error);
               }
             });
-    final MainWindow window = new MainWindow(display, Palette.LIGHT);
+    final MainWindow window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     ApplicationController controller = null;
     try {
       BrowserPreview.withoutData(display);

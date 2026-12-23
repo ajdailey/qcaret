@@ -68,6 +68,13 @@ default method carries behavior.
 | `ElevatedDrop` | `Win32ElevatedDrop`: the classic `WM_DROPFILES` drop when elevated | `NativeElevatedDrop` | `NativeElevatedDrop` | `NativeElevatedDrop` | `MainWindow` ([File drop](main-window.md#file-drop-and-the-load-row)) |
 | `CaretPlacement` | `NativeCaretPlacement` | `CocoaCaretPlacement`: a caret after a multi-char cluster at the cluster's right edge | `NativeCaretPlacement` | `NativeCaretPlacement` | `EditorPane`, `PanePainter` |
 
+`SystemPrograms` starts desktop programs and is not chosen by `PlatformTraits`.
+`MainWindow` takes it as a constructor argument, and its `launch`, `launchUrl`
+and About's project link go through it. The launcher's `Gui` builds every
+window, the theme rebuild's included, over `SystemPrograms.DESKTOP`
+(`SwtSystemPrograms`, over SWT's `Program.launch`); tests pass
+`RecordingPrograms`, which starts nothing.
+
 `CocoaCaretPlacement` exists because SWT 3.135 cocoa places a caret after a
 cluster such as `e` and U+0301 one char to the right.
 
@@ -84,6 +91,7 @@ checks every value and seam class of all four on Linux, and fails on a boolean
 | `swtInternalNamesOnlyInPlatformClasses` | A string starting `org.eclipse.swt.internal.`, such as a GTK property name, in a class outside that package and the reflection classes |
 | `behaviorOnlyThroughSeams` | A call outside `ui.swt.platform` and `core.util.os` of a boolean `PlatformTraits` or `OsTraits` method other than the value traits `macKeys`, `linuxKeys`, `fileNamesIgnoreCase`, `hidden` and `runsInsteadOfOpening` |
 | `platformQueriesOnlyInThePlatformPackage` | A call outside `ui.swt.platform` of `Display.getSystemMenu`, `getSystemTray`, `getSystemTaskBar`, `isSystemDarkTheme` or `Program.findProgram`; `SwtThemeService` reads the system setting through `NativeTheme.systemDark` |
+| `programOnlyInSystemPrograms` | A use of `Program` outside `SwtSystemPrograms` |
 | `valueTraitsOnlyInReviewedCallers` | A caller of a boolean or enum value trait not listed in `VALUE_TRAIT_CALLERS` |
 | `osNameOnlyInTheOsSeam` | An `os.name` read outside `core.util.os`; `Target` (bootstrap) reads it before the launcher loads |
 

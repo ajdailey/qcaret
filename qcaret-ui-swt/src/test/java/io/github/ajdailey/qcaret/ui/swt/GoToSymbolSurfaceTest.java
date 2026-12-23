@@ -89,7 +89,7 @@ class GoToSymbolSurfaceTest {
                 failure.set(error);
               }
             });
-    window = new MainWindow(display, dark ? Palette.DARK : Palette.LIGHT);
+    window = new MainWindow(display, dark ? Palette.DARK : Palette.LIGHT, new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,

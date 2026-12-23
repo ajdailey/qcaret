@@ -62,7 +62,7 @@ class AboutFitTest {
               }
             });
     SwtThemeService system = SwtThemeService.open(display, start);
-    window = new MainWindow(display, Palette.LIGHT);
+    window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,
@@ -125,7 +125,8 @@ class AboutFitTest {
               @Override
               public void run() {}
             },
-            window);
+            window,
+            new RecordingPrograms());
     about.open();
     settle();
     Point full = about.shell().getSize();

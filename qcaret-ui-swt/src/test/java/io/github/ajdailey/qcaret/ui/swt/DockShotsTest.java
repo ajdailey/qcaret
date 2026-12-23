@@ -112,7 +112,7 @@ class DockShotsTest {
               }
             });
     SwtThemeService theme = SwtThemeService.open(display, start);
-    window = new MainWindow(display, dark ? Palette.DARK : Palette.LIGHT);
+    window = new MainWindow(display, dark ? Palette.DARK : Palette.LIGHT, new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,

@@ -79,7 +79,7 @@ class KeyCaptureSurfaceTest {
                 failure.set(error);
               }
             });
-    window = new MainWindow(display, Palette.LIGHT);
+    window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     keymap =
         Keymap.defaults(PlatformTraits.PLATFORM.macKeys(), PlatformTraits.PLATFORM.linuxKeys());
     controller =

@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -13,6 +14,7 @@ import io.github.ajdailey.qcaret.app.config.PreviewRenderer;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.controller.ApplicationController;
+import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
@@ -38,7 +40,8 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Help > User Guide in a window, explicit mode with Browser chosen: the guide shows in the tab's
  * Basic pane, the Display holds no {@link Browser}, and nothing is written to the settings
- * directory. No {@code Browser} means WebView2 and WebKitGTK never start, on GTK 4 too.
+ * directory. No {@code Browser} means WebView2 and WebKitGTK never start, on GTK 4 too. Help > User
+ * Guide in Browser launches through the window's {@link RecordingPrograms}.
  */
 @Tag("swt")
 class GuideTabWindowTest {
@@ -51,6 +54,7 @@ class GuideTabWindowTest {
   private MainWindow window;
   private ApplicationController controller;
   private final AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+  private final RecordingPrograms programs = new RecordingPrograms();
 
   @BeforeEach
   void open() {
@@ -64,7 +68,7 @@ class GuideTabWindowTest {
                 failure.set(error);
               }
             });
-    window = new MainWindow(display, Palette.LIGHT);
+    window = new MainWindow(display, Palette.LIGHT, programs);
     Preferences browser =
         Preferences.DEFAULTS.withOptions(
             Preferences.DEFAULTS.options().withPreviewRenderer(PreviewRenderer.BROWSER));
@@ -154,5 +158,30 @@ class GuideTabWindowTest {
       assertFalse(holdsBrowser(shell), shell.getText());
     }
     assertFalse(Files.exists(temp.resolve("conf").resolve(UserGuide.FOLDER)));
+  }
+
+  /**
+   * Regression: a GUI test that reached the desktop launch started the default browser, which held
+   * the test process's output open after the tests ended. The guide copy goes to the window's
+   * {@link RecordingPrograms}, which starts nothing, and the notice names the file.
+   */
+  @Test
+  void theGuideFallbackLaunchesThroughTheWindowsPrograms() {
+    controller.execute(CommandId.USER_GUIDE_IN_BROWSER);
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !programs.launched.isEmpty()
+                && UiText.NOTICE_GUIDE_AT
+                    .format(Path.of(programs.launched.get(0)))
+                    .equals(window.noticeText());
+          }
+        },
+        "the guide notice");
+    assertEquals(1, programs.launched.size());
+    Path copy = Path.of(programs.launched.get(0));
+    assertEquals(UserGuide.FILE, copy.getFileName().toString());
+    assertTrue(Files.isRegularFile(copy));
   }
 }

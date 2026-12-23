@@ -167,7 +167,8 @@ class Win32FindFieldTest {
             new WindowViews.Factory() {
               @Override
               public MainWindow create(ApplicationController controller) {
-                MainWindow rebuilt = new MainWindow(display, controller.theme().palette());
+                MainWindow rebuilt =
+                    new MainWindow(display, controller.theme().palette(), new RecordingPrograms());
                 rebuilt.attach(controller);
                 return rebuilt;
               }
@@ -181,7 +182,7 @@ class Win32FindFieldTest {
                   }
                 }));
     theme.setWindowRebuild(views);
-    window = new MainWindow(display, Palette.LIGHT);
+    window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     slot = new MainWindowSlot(window);
     controller = new ApplicationController(set, slot);
     window.attach(controller);

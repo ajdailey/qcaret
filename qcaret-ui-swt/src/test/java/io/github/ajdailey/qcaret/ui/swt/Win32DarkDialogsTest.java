@@ -315,7 +315,7 @@ class Win32DarkDialogsTest {
     SwtThemeService system =
         mode == ThemeMode.SYSTEM ? darkSystemStart() : SwtThemeService.open(display, mode);
     assertEquals(dark, SwtThemeService.nativeDark(display));
-    window = new MainWindow(display, dark ? Palette.DARK : Palette.LIGHT);
+    window = new MainWindow(display, dark ? Palette.DARK : Palette.LIGHT, new RecordingPrograms());
     // Preferences rereads the file at opening; a file holding another theme switches it live.
     ConfigStore config = new ConfigStore(new SettingsLocation(SettingsMode.EXPLICIT, temp));
     config.save(Preferences.DEFAULTS, Preferences.DEFAULTS.withTheme(mode));

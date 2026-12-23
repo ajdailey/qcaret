@@ -25,6 +25,7 @@ import io.github.ajdailey.qcaret.core.markdown.MarkdownRenderer;
 import io.github.ajdailey.qcaret.core.markdown.RenderedMarkdown;
 import io.github.ajdailey.qcaret.ui.swt.EventLoop;
 import io.github.ajdailey.qcaret.ui.swt.MainWindow;
+import io.github.ajdailey.qcaret.ui.swt.RecordingPrograms;
 import io.github.ajdailey.qcaret.ui.swt.SwtThemeService;
 import io.github.ajdailey.qcaret.ui.swt.SwtUiDispatcher;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
@@ -88,7 +89,7 @@ class MarkdownPreviewShotsTest {
                 failure.set(error);
               }
             });
-    window = new MainWindow(display, Palette.LIGHT);
+    window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
     controller =
         new ApplicationController(
             workers,
