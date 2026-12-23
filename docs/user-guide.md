@@ -1692,12 +1692,15 @@ makes every change ask.
 
 ### Session restore
 
-QCaret restores the last session at start: every window at its position, with
-its tabs, carets, scroll, splits, folds, bookmarks, read-only state, view
-options, workspace folder and docks. Search results return as requests; click
-**Rerun** to fill them. A file that does not open is skipped and named in a
-status bar notice and in **Help > Show Log**.
+QCaret restores the last session at start: every window open when QCaret
+ended, at its position, with its tabs, carets, scroll, splits, folds,
+bookmarks, read-only state, view options, workspace folder and docks. Search
+results return as requests; click **Rerun** to fill them. A file that does not
+open is skipped and named in a status bar notice and in **Help > Show Log**.
 
+- A window you close before the last one is not restored. To bring every
+  window back, quit with **File > Exit** (macOS: **Quit** in the QCaret menu)
+  while they are open.
 - A closed file keeps its caret, tab settings, encoding and language for when it
   opens again.
 - Files named at the start, by the command line, a double-click in the file
