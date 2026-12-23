@@ -9,10 +9,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.core.testkit.TempTrees;
 import io.github.ajdailey.qcaret.core.text.TextEncoding;
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -24,15 +22,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -47,7 +40,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class SmokeTest {
-  private static final long BOUND_SECONDS = 60;
+  private static final long BOUND_SECONDS = ChildRun.BOUND_SECONDS;
   private static final boolean POSITIONED = !"1".equals(System.getenv("SWT_GTK4"));
   private static final Pattern OPENED =
       Pattern.compile(
@@ -62,89 +55,6 @@ class SmokeTest {
 
   private static String java() {
     return Path.of(System.getProperty("java.home"), "bin", "java").toString();
-  }
-
-  /** A started process whose merged output is read into a queue on a reader thread. */
-  private static final class Run implements AutoCloseable {
-    final Process process;
-    final BlockingQueue<String> lines = new LinkedBlockingQueue<String>();
-    final List<String> seen = new ArrayList<String>();
-
-    Run(List<String> command, Map<String, String> env, boolean clearEnv) throws IOException {
-      ProcessBuilder builder = new ProcessBuilder(command).redirectErrorStream(true);
-      if (clearEnv) {
-        builder.environment().clear();
-      }
-      builder.environment().putAll(env);
-      process = builder.start();
-      final InputStream in = process.getInputStream();
-      Thread reader =
-          new Thread(
-              new Runnable() {
-                @Override
-                public void run() {
-                  try (BufferedReader r =
-                      new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-                    String line = r.readLine();
-                    while (line != null) {
-                      lines.add(line);
-                      line = r.readLine();
-                    }
-                  } catch (IOException e) {
-                    lines.add("read failed: " + e);
-                  }
-                }
-              },
-              "smoke-reader");
-      reader.setDaemon(true);
-      reader.start();
-    }
-
-    /** Returns the first line matching the pattern, or null after the bound. */
-    Matcher await(Pattern pattern) throws InterruptedException {
-      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(BOUND_SECONDS);
-      while (System.nanoTime() < deadline) {
-        String line = lines.poll(100, TimeUnit.MILLISECONDS);
-        if (line != null) {
-          seen.add(line);
-          Matcher m = pattern.matcher(line);
-          if (m.find()) {
-            return m;
-          }
-        } else if (!process.isAlive() && lines.isEmpty()) {
-          return null;
-        }
-      }
-      return null;
-    }
-
-    /**
-     * Destroys the process's descendants, then the process. On macOS the bootstrap relaunches a
-     * child JVM, which outlives a parent destroyed alone.
-     */
-    @Override
-    public void close() throws InterruptedException {
-      List<ProcessHandle> descendants = new ArrayList<ProcessHandle>();
-      Iterator<ProcessHandle> found = process.descendants().iterator();
-      while (found.hasNext()) {
-        descendants.add(found.next());
-      }
-      for (ProcessHandle descendant : descendants) {
-        descendant.destroy();
-      }
-      process.destroy();
-      if (!process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS)) {
-        process.destroyForcibly();
-        process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS);
-      }
-      for (ProcessHandle descendant : descendants) {
-        try {
-          descendant.onExit().get(BOUND_SECONDS, TimeUnit.SECONDS);
-        } catch (ExecutionException | TimeoutException e) {
-          descendant.destroyForcibly();
-        }
-      }
-    }
   }
 
   private static List<String> windowArgs(String level, Path settings, Path log) {
@@ -172,19 +82,19 @@ class SmokeTest {
    * into the work area, as placement moves a window the screen is too short for, except on SWT GTK
    * 4, which cannot move a window.
    */
-  private static void assertOpened(Run run) throws InterruptedException {
+  private static void assertOpened(ChildRun run) throws InterruptedException {
     Matcher m = run.await(OPENED);
-    assertNotNull(m, "no window line in " + run.seen);
+    assertNotNull(m, "no window line: " + run.describe());
     int slack = Integer.parseInt(m.group(11)) % 100 == 0 ? 0 : 1;
     int workX = Integer.parseInt(m.group(7));
     int workY = Integer.parseInt(m.group(8));
     int x = Math.max(workX, Math.min(50, workX + Integer.parseInt(m.group(9)) - number(m, 5)));
     int y = Math.max(workY, Math.min(40, workY + Integer.parseInt(m.group(10)) - number(m, 6)));
-    assertNear(900, number(m, 1), slack, m.group());
-    assertNear(600, number(m, 2), slack, m.group());
+    assertNear(900, number(m, 1), slack, run.describe());
+    assertNear(600, number(m, 2), slack, run.describe());
     if (POSITIONED) {
-      assertNear(x, number(m, 3), slack, m.group());
-      assertNear(y, number(m, 4), slack, m.group());
+      assertNear(x, number(m, 3), slack, run.describe());
+      assertNear(y, number(m, 4), slack, run.describe());
     }
   }
 
@@ -192,19 +102,20 @@ class SmokeTest {
     return Integer.parseInt(m.group(group));
   }
 
-  private static void assertNear(int expected, int actual, int slack, String line) {
-    assertTrue(Math.abs(expected - actual) <= slack, expected + " +-" + slack + ": " + line);
+  private static void assertNear(int expected, int actual, int slack, String context) {
+    assertTrue(Math.abs(expected - actual) <= slack, expected + " +-" + slack + ": " + context);
   }
 
   @Test
   void versionComesFromTheManifest() throws Exception {
     List<String> command = List.of(java(), "-jar", jar().toString(), "-v");
-    try (Run run = new Run(command, Map.of(), false)) {
-      assertNotNull(run.await(Pattern.compile("^qcaret ")), run.seen.toString());
+    try (ChildRun run = new ChildRun(command, Map.of(), false)) {
+      assertNotNull(run.await(Pattern.compile("^qcaret ")), run.describe());
       // First line: LogManager prints an error first when it cannot load RetainingLogManager.
-      assertEquals("qcaret " + System.getProperty("qcaret.version"), run.seen.get(0));
-      assertTrue(run.process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS));
-      assertEquals(0, run.process.exitValue());
+      assertEquals(
+          "qcaret " + System.getProperty("qcaret.version"), run.seen.get(0), run.describe());
+      assertTrue(run.process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS), run.describe());
+      assertEquals(0, run.process.exitValue(), run.describe());
     }
   }
 
@@ -224,11 +135,12 @@ class SmokeTest {
         Path.of(ExeLoaderProbe.class.getProtectionDomain().getCodeSource().getLocation().toURI());
     List<String> command =
         List.of(java(), "-cp", classes.toString(), ExeLoaderProbe.class.getName(), "-v");
-    try (Run run = new Run(command, Map.of("QCARET_PROBE_JAR", copy.toString()), false)) {
-      assertNotNull(run.await(Pattern.compile("^qcaret ")), run.seen.toString());
-      assertEquals("qcaret " + System.getProperty("qcaret.version"), run.seen.get(0));
-      assertTrue(run.process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS));
-      assertEquals(0, run.process.exitValue());
+    try (ChildRun run = new ChildRun(command, Map.of("QCARET_PROBE_JAR", copy.toString()), false)) {
+      assertNotNull(run.await(Pattern.compile("^qcaret ")), run.describe());
+      assertEquals(
+          "qcaret " + System.getProperty("qcaret.version"), run.seen.get(0), run.describe());
+      assertTrue(run.process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS), run.describe());
+      assertEquals(0, run.process.exitValue(), run.describe());
     }
   }
 
@@ -291,7 +203,7 @@ class SmokeTest {
     command.add("-jar");
     command.add(jar().toString());
     command.addAll(windowArgs("1", temp.resolve("settings"), log));
-    try (Run run = new Run(command, Map.of(), false)) {
+    try (ChildRun run = new ChildRun(command, Map.of(), false)) {
       assertOpened(run);
     }
     Path settings = temp.resolve("settings");
@@ -382,13 +294,13 @@ class SmokeTest {
         env.put(name, value);
       }
     }
-    try (Run run = new Run(command, env, true)) {
+    try (ChildRun run = new ChildRun(command, env, true)) {
       Matcher java = run.await(Pattern.compile("on Java (\\S+) from (\\S+)"));
-      assertNotNull(java, run.seen.toString());
-      assertEquals(home.resolve("runtime").toRealPath().toString(), java.group(2));
+      assertNotNull(java, run.describe());
+      assertEquals(home.resolve("runtime").toRealPath().toString(), java.group(2), run.describe());
       assertOpened(run);
       // The line the benchmark harness times startup by.
-      assertNotNull(run.await(Pattern.compile("First paint of file text")), run.seen.toString());
+      assertNotNull(run.await(Pattern.compile("First paint of file text")), run.describe());
     }
     assertOnlyTheLogFile(temp.resolve("bundle-settings").resolve("logs"));
 
@@ -405,8 +317,8 @@ class SmokeTest {
             .toString());
     probe.add(CharsetProbe.class.getName());
     probe.addAll(ENCODINGS);
-    try (Run run = new Run(probe, Map.of(), false)) {
-      assertNotNull(run.await(Pattern.compile("^charsets missing: 0$")), run.seen.toString());
+    try (ChildRun run = new ChildRun(probe, Map.of(), false)) {
+      assertNotNull(run.await(Pattern.compile("^charsets missing: 0$")), run.describe());
     }
   }
 
@@ -429,33 +341,22 @@ class SmokeTest {
             "#!/bin/sh\necho \"SWT_GTK4=${SWT_GTK4:-}\"\nfor a do echo \"arg $a\"; done\n");
     Files.setPosixFilePermissions(java, PosixFilePermissions.fromString("rwx------"));
     Files.setPosixFilePermissions(launcher, PosixFilePermissions.fromString("rwx------"));
-    ProcessBuilder builder =
-        new ProcessBuilder(launcher.toString(), "-m", "--gtk4", "--", "--gtk4")
-            .redirectErrorStream(true);
-    builder.environment().clear();
-    builder.environment().put("PATH", "/usr/bin:/bin");
-    Process process = builder.start();
-    List<String> lines = new ArrayList<String>();
-    try (BufferedReader r =
-        new BufferedReader(
-            new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-      String line = r.readLine();
-      while (line != null) {
-        lines.add(line);
-        line = r.readLine();
-      }
+    List<String> command = List.of(launcher.toString(), "-m", "--gtk4", "--", "--gtk4");
+    try (ChildRun run = new ChildRun(command, Map.of("PATH", "/usr/bin:/bin"), true)) {
+      assertTrue(run.awaitEnd(), run.describe());
+      assertTrue(run.process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS), run.describe());
+      assertEquals(
+          List.of(
+              "SWT_GTK4=1",
+              "arg --enable-native-access=ALL-UNNAMED",
+              "arg -XX:MaxRAMPercentage=50",
+              "arg -jar",
+              "arg " + home.toRealPath().resolve("lib").resolve("qcaret.jar"),
+              "arg -m",
+              "arg --",
+              "arg --gtk4"),
+          run.seen,
+          run.describe());
     }
-    assertTrue(process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS));
-    assertEquals(
-        List.of(
-            "SWT_GTK4=1",
-            "arg --enable-native-access=ALL-UNNAMED",
-            "arg -XX:MaxRAMPercentage=50",
-            "arg -jar",
-            "arg " + home.toRealPath().resolve("lib").resolve("qcaret.jar"),
-            "arg -m",
-            "arg --",
-            "arg --gtk4"),
-        lines);
   }
 }
