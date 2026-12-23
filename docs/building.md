@@ -160,6 +160,9 @@ scripts/container.sh env SWT_GTK4=1 xvfb-run -a ./mvnw -B verify -pl qcaret-ui-s
 - `check` passes its arguments to `mvnw`. The container builds the coverage
   report but publishes no badge; the `coverage-badge` job does
   ([ci.md](ci.md)).
+- `check` stops after 90 minutes with exit status 124. A browser that a GUI
+  test starts and that keeps the build's output open otherwise holds Maven
+  after the tests end.
 - On Linux the container runs as the calling user, so files in `dist/` and
   `target/` belong to that user. `container.sh` first runs
   `chmod -R a+rwX` as root on both volumes, so a volume that a root run or an
