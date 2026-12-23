@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -29,6 +30,15 @@ class TabSelectionTest {
   @TempDir Path temp;
 
   private final List<Harness> harnesses = new ArrayList<Harness>();
+
+  /**
+   * Creates the settings directory, as a validated {@code --settings} directory exists. Left to the
+   * recovery worker, it can appear after the quit's session save, which then fails.
+   */
+  @BeforeEach
+  void createSettings() throws Exception {
+    Files.createDirectories(temp.resolve("settings"));
+  }
 
   @AfterEach
   void close() throws InterruptedException {

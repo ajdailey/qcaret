@@ -38,6 +38,9 @@ class QuitPromptsTest {
 
   @BeforeEach
   void setUp() throws Exception {
+    // A validated --settings directory exists. Left to the recovery worker, this one can appear
+    // after the quit's session save, which then fails.
+    Files.createDirectories(temp.resolve("settings"));
     windows = new Windows(temp, false);
     first = windows.first();
     SessionStore store = store();
