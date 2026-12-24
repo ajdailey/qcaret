@@ -34,6 +34,8 @@ import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.SWTError;
 import org.eclipse.swt.browser.Browser;
+import org.eclipse.swt.browser.StatusTextEvent;
+import org.eclipse.swt.browser.StatusTextListener;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageLoader;
@@ -393,17 +395,31 @@ class BrowserPreviewSurfaceTest {
     final int x = browser.getSize().x / 2;
     final int y = browser.getSize().y / 3;
     final Point at = browser.toDisplay(x, y);
-    // Kept fixed: with JavaScript off, nothing reports when WebKit can take a click on the link.
-    final long until = System.nanoTime() + 2_000_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
+    // WebKit drops a click that comes before its page takes input. The link's status text, which
+    // WebKit reports when its hit test finds the link under the pointer, marks the page ready.
+    final String[] status = new String[1];
+    StatusTextListener hover =
+        new StatusTextListener() {
           @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
+          public void changed(StatusTextEvent event) {
+            status[0] = event.text;
           }
-        },
-        BOUND);
+        };
+    browser.addStatusTextListener(hover);
+    try {
+      PostedInput.move(display, window.tabs().toDisplay(1, 1));
+      PostedInput.move(display, at);
+      await(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return status[0] != null && !status[0].isEmpty();
+            }
+          },
+          "the link under the pointer");
+    } finally {
+      browser.removeStatusTextListener(hover);
+    }
     PostedInput.click(display, at);
     await(
         new BooleanSupplier() {

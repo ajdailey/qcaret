@@ -166,9 +166,12 @@ final class PostedInput {
   /**
    * Posts a pointer motion and waits for SWT to dispatch a MouseMove or MouseEnter for it: a GTK 3
    * press that arrives before GTK has handled the motion goes to the widget under the old pointer
-   * position.
+   * position. Returns at once when the pointer is already there.
+   *
+   * @param display the Display
+   * @param at the point in display coordinates
    */
-  private static void move(Display display, Point at) {
+  static void move(Display display, Point at) {
     drain(display);
     if (at.equals(display.getCursorLocation())) {
       return;

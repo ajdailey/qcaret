@@ -41,14 +41,13 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   canceled recheck, `CocoaChromeTest`'s canceled sweep, the cocoa "SWT alone"
   menu calls, `DialogTabsTest`'s key bound, `EditingSurfaceTest`'s ended
   autoscroll, `BrowserPaneTest`'s no-request and no-refresh checks, and the
-  `IBusDriver` checks that no commit arrives. Two waits have no effect to wait
-  on yet and stay fixed: `BrowserPreviewSurfaceTest`'s 2 s before a link
-  click (JavaScript is off, so nothing reports when WebKit takes clicks) and
-  `WorkspaceRelistSurfaceTest`'s 300 ms hold on the top row.
+  `IBusDriver` checks that no commit arrives.
 - `IBusDriver` sends a probe key after focusing an editor until the engine
   composes it, then cancels it: the input context's focus reaches the IBus
   daemon over D-Bus with no completion signal, and an earlier key is inserted
   as typed.
+- `BrowserPreviewSurfaceTest` clicks a link once WebKit reports the link under
+  the pointer as the Browser's status text.
 - A `runUntil` condition that prints a control spaces its prints at least 250
   ms apart with `PrintPacing`: win32 `readAndDispatch` runs `asyncExec` runnables
   only on an empty message queue, and a print per check kept the queue from
