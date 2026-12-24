@@ -113,9 +113,8 @@ class WorkspaceRelistSurfaceTest {
         },
         "root rows");
     idle();
-    // GTK animates setTopItem's scroll over several frames. It ends with row 30 where row 0 sits
-    // unscrolled; a listing before then reads a row still moving.
-    final int rest = tree.getItem(0).getBounds().y;
+    // GTK animates setTopItem's scroll over several frames, and a listing before its end reads a
+    // row still moving. The scroll has ended when row 30 keeps its y across a repaint.
     tree.setSelection(row(name(40)));
     tree.setTopItem(row(name(30)));
     await(
@@ -127,7 +126,9 @@ class WorkspaceRelistSurfaceTest {
               tree.setTopItem(row(name(30)));
               return false;
             }
-            return row(name(30)).getBounds().y == rest;
+            int before = row(name(30)).getBounds().y;
+            return EventLoop.awaitPaint(display, tree, EventLoop.BOUND)
+                && row(name(30)).getBounds().y == before;
           }
         },
         "scrolled to " + name(30));
