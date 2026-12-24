@@ -47,6 +47,7 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.ToolBar;
 import org.eclipse.swt.widgets.Tree;
 import org.eclipse.swt.widgets.TreeColumn;
@@ -59,7 +60,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The workspace browser at the default window size and side weights: two directories expanded by
- * posted clicks on their expanders, controls and columns that fit the dock, the rows' tool tip, and
+ * XTest clicks on their expanders, controls and columns that fit the dock, the rows' tool tip, and
  * the tree's file drag, by its data and by posted drags onto the editor and the tab strip.
  */
 @Tag("swt")
@@ -189,24 +190,47 @@ class WorkspaceDockLayoutTest {
   }
 
   /**
-   * Clicks a top-level row's expander with posted mouse events. GTK 4 SWT does not implement {@link
-   * Display#post}, so there the events go through the X server's XTest extension from {@code
-   * python3}; its item bounds start below the header, GTK 3's at the header. The row is scrolled
-   * into view first and read after a pause: GTK gives rows added above it their height only when it
-   * lays the rows out, and until then the row's bounds are those before the rows came.
+   * Clicks a top-level row's expander through the X server's XTest extension from {@code python3};
+   * GTK 4's item bounds start below the header, GTK 3's at the header. XTest sends the motion and
+   * the buttons through the X server in order. {@code Display.post} on GTK 3 moves the pointer
+   * through the X server but queues the buttons in process, so a press can arrive before the motion
+   * event, and GTK then ignores the press on the expander. The row is scrolled into view and read
+   * after the tree paints: GTK gives rows added above it their height only when it lays the rows
+   * out for a paint, and until then the row's bounds are those before the rows came.
    */
   private void clickExpander(WorkspaceDock dock, String text) {
     TreeItem item = row(dock, text);
     assertNotNull(item, text);
-    pause(300);
-    dock.tree().showItem(item);
-    pause(300);
+    Tree tree = dock.tree();
+    final int[] paints = new int[1];
+    Listener painted =
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            paints[0]++;
+          }
+        };
+    tree.addListener(SWT.Paint, painted);
+    try {
+      tree.showItem(item);
+      tree.redraw();
+      await(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return paints[0] > 0;
+            }
+          },
+          text + " painted");
+    } finally {
+      tree.removeListener(SWT.Paint, painted);
+    }
     Rectangle bounds = item.getBounds();
     int header = gtk4() ? dock.tree().getHeaderHeight() : 0;
     Point at = dock.tree().toDisplay(bounds.x / 2, header + bounds.y + bounds.height / 2);
-    post(SWT.MouseMove, at, 0);
-    post(SWT.MouseDown, at, 1);
-    post(SWT.MouseUp, at, 1);
+    xtest(SWT.MouseMove, at, 0);
+    xtest(SWT.MouseDown, at, 1);
+    xtest(SWT.MouseUp, at, 1);
   }
 
   /**
@@ -238,40 +262,32 @@ class WorkspaceDockLayoutTest {
       x11.XCloseDisplay(d)
       """;
 
-  private void post(int type, Point at, int button) {
-    Event event = new Event();
-    event.type = type;
-    event.x = at.x;
-    event.y = at.y;
-    event.button = button;
-    if (!display.post(event)) {
-      assertTrue(gtk4(), "Display.post failed");
-      String kind = type == SWT.MouseMove ? "move" : type == SWT.MouseDown ? "down" : "up";
-      int exit;
-      try {
-        Process python =
-            new ProcessBuilder(
-                    "python3",
-                    "-I",
-                    "-c",
-                    XTEST,
-                    kind,
-                    String.valueOf(at.x),
-                    String.valueOf(at.y),
-                    String.valueOf(button))
-                .redirectErrorStream(true)
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .start();
-        exit = python.waitFor();
-      } catch (IOException e) {
-        exit = -1;
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new AssertionError(e);
-      }
-      assumeTrue(exit == 0, "no python3 with libXtst for posted clicks under GTK 4");
+  /** Sends a pointer move, press or release through XTest; the X server has it on return. */
+  private void xtest(int type, Point at, int button) {
+    String kind = type == SWT.MouseMove ? "move" : type == SWT.MouseDown ? "down" : "up";
+    int exit;
+    try {
+      Process python =
+          new ProcessBuilder(
+                  "python3",
+                  "-I",
+                  "-c",
+                  XTEST,
+                  kind,
+                  String.valueOf(at.x),
+                  String.valueOf(at.y),
+                  String.valueOf(button))
+              .redirectErrorStream(true)
+              .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+              .start();
+      exit = python.waitFor();
+    } catch (IOException e) {
+      exit = -1;
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new AssertionError(e);
     }
-    pause(20);
+    assumeTrue(exit == 0, "no python3 with libXtst for XTest clicks");
   }
 
   private WorkspaceNode directory(String name) {

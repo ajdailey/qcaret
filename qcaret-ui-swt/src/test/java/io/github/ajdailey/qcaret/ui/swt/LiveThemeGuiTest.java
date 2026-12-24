@@ -46,18 +46,23 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Cursor;
 import org.eclipse.swt.graphics.DeviceData;
 import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
@@ -1148,10 +1153,16 @@ class LiveThemeGuiTest {
       }
     }
     map.put("shells", shells);
+    Set<Object> lineLayouts = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+    for (Shell shell : display.getShells()) {
+      lineLayouts(shell, lineLayouts);
+    }
     for (Object resource : display.getDeviceData().objects) {
       // GTK SWT moves its cached system cursors to Display.resources at each GTK theme change
       // (saveResources) and disposes them with the Display.
-      if (resource != null && !(GTK && resource instanceof Cursor)) {
+      if (resource != null
+          && !(GTK && resource instanceof Cursor)
+          && !lineLayouts.contains(resource)) {
         String key = "resource " + resource.getClass().getSimpleName();
         map.put(key, map.getOrDefault(key, 0) + 1);
       }
@@ -1166,6 +1177,35 @@ class LiveThemeGuiTest {
       map.put("document " + i + " selection models", size(document, "models"));
     }
     return map;
+  }
+
+  /**
+   * Collects the line layouts each {@code StyledText} under a control caches. A {@code StyledText}
+   * keeps a {@code TextLayout} for each line it measured or painted, up to 300 lines from its top
+   * row, and disposes them with itself; how many a window's editors hold depends on the paints and
+   * measures that ran before the count, which a loaded host leaves unfinished.
+   */
+  private static void lineLayouts(Control control, Set<Object> layouts) throws Exception {
+    if (control instanceof StyledText text) {
+      Field rendererField = StyledText.class.getDeclaredField("renderer");
+      rendererField.setAccessible(true);
+      Object renderer = rendererField.get(text);
+      Field layoutsField = renderer.getClass().getDeclaredField("layouts");
+      layoutsField.setAccessible(true);
+      Object[] cached = (Object[]) layoutsField.get(renderer);
+      if (cached != null) {
+        for (Object layout : cached) {
+          if (layout != null) {
+            layouts.add(layout);
+          }
+        }
+      }
+    }
+    if (control instanceof Composite composite) {
+      for (Control child : composite.getChildren()) {
+        lineLayouts(child, layouts);
+      }
+    }
   }
 
   private static int size(Object owner, String name) throws Exception {

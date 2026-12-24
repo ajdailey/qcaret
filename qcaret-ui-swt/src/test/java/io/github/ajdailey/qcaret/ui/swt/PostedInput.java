@@ -19,10 +19,14 @@ import org.eclipse.swt.widgets.Event;
  * Display.post} fails. {@link #xtestClick} clicks through XTest on GTK 3 too, since a posted mouse
  * event does not reach a {@code CTabFolder} under Xvfb. Skips the test where neither reaches the
  * display. Posted pointer events end the test JVM on cocoa and miss native geometry on win32, so
- * callers run on GTK only.
+ * callers run on GTK only. A key chord first dispatches every pending event: GTK 3 rebuilds a
+ * window's accelerator table in an idle callback after a menu item's accelerator is added, as when
+ * the item enables, and a key that arrives first misses the accelerator and reaches the focused
+ * control.
  */
 final class PostedInput {
   private static final Duration SETTLE = Duration.ofMillis(20);
+  private static final Duration DRAIN_BOUND = Duration.ofSeconds(30);
 
   private static final String XTEST =
       """
@@ -87,6 +91,7 @@ final class PostedInput {
    * @param shift true for Shift+F6
    */
   static void f6(Display display, boolean shift) {
+    drain(display);
     if (gtk4()) {
       if (shift) {
         xtest(display, "keys", "ffe1", "ffc3");
@@ -112,6 +117,7 @@ final class PostedInput {
    * @param letter the letter, {@code a} to {@code z}
    */
   static void ctrlShift(Display display, char letter) {
+    drain(display);
     if (!gtk4()) {
       post(display, key(SWT.KeyDown, SWT.CTRL, 0));
       post(display, key(SWT.KeyDown, SWT.SHIFT, 0));
@@ -131,6 +137,7 @@ final class PostedInput {
    * @param letter the letter, {@code a} to {@code z}
    */
   static void ctrl(Display display, char letter) {
+    drain(display);
     if (!gtk4()) {
       post(display, key(SWT.KeyDown, SWT.CTRL, 0));
       post(display, key(SWT.KeyDown, 0, letter));
@@ -147,6 +154,7 @@ final class PostedInput {
    * @param display the Display
    */
   static void shiftF10(Display display) {
+    drain(display);
     if (!gtk4()) {
       post(display, key(SWT.KeyDown, SWT.SHIFT, 0));
       post(display, key(SWT.KeyDown, SWT.F10, 0));
@@ -202,6 +210,17 @@ final class PostedInput {
     }
     assumeTrue(exit == 0, "no python3 with libXtst for posted input");
     settle(display);
+  }
+
+  /**
+   * Dispatches until no event, timer, idle callback or posted runnable is pending, for at most
+   * {@link #DRAIN_BOUND}.
+   */
+  private static void drain(Display display) {
+    long deadline = System.nanoTime() + DRAIN_BOUND.toNanos();
+    while (display.readAndDispatch() && System.nanoTime() < deadline) {
+      // Each pass dispatches the highest-priority pending source.
+    }
   }
 
   private static void settle(Display display) {
