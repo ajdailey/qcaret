@@ -183,19 +183,7 @@ final class PostedInput {
       return;
     }
     if (!RunningPlatform.GTK) {
-      assertTrue(display.post(mouse(SWT.MouseMove, at, 0)), "Display.post failed");
-      final Display shown = display;
-      EventLoop.runUntil(
-          display,
-          new BooleanSupplier() {
-            @Override
-            public boolean getAsBoolean() {
-              return at.equals(shown.getCursorLocation());
-            }
-          },
-          EventLoop.BOUND);
-      drain(display);
-      assertEquals(at, display.getCursorLocation(), "the pointer moved");
+      hover(display, at);
       return;
     }
     final boolean[] moved = new boolean[1];
@@ -222,6 +210,34 @@ final class PostedInput {
       display.removeFilter(SWT.MouseMove, filter);
     }
     assertTrue(moved[0], "no MouseMove at " + at);
+  }
+
+  /**
+   * Posts a pointer motion and waits until the cursor location reaches the target, then drains. For
+   * a caller that waits on its own effect of the motion afterwards: on GTK a native child such as a
+   * WebKit view can take the motion without an SWT MouseMove reaching the Display.
+   *
+   * @param display the Display
+   * @param at the point in display coordinates
+   */
+  static void hover(Display display, final Point at) {
+    drain(display);
+    if (at.equals(display.getCursorLocation())) {
+      return;
+    }
+    assertTrue(display.post(mouse(SWT.MouseMove, at, 0)), "Display.post failed");
+    final Display shown = display;
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return at.equals(shown.getCursorLocation());
+          }
+        },
+        EventLoop.BOUND);
+    drain(display);
+    assertEquals(at, display.getCursorLocation(), "the pointer moved");
   }
 
   private static boolean gtk4() {

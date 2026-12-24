@@ -49,8 +49,10 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
 - `PostedInput.move` waits on GTK for the next SWT MouseMove, which follows
   X's crossing events (a GtkButton drops a press that comes before its enter
   event), and elsewhere for the cursor location to reach the target.
-  `BrowserPreviewSurfaceTest` clicks a link once WebKit reports the link under
-  the pointer as the Browser's status text.
+  `PostedInput.hover` waits only for the cursor location, for a move onto a
+  WebKit view, which can take the motion with no SWT MouseMove.
+  `BrowserPreviewSurfaceTest` hovers, then clicks a link once WebKit reports the
+  link under the pointer as the Browser's status text.
 - A `runUntil` condition that prints a control spaces its prints at least 250
   ms apart with `PrintPacing`: win32 `readAndDispatch` runs `asyncExec` runnables
   only on an empty message queue, and a print per check kept the queue from

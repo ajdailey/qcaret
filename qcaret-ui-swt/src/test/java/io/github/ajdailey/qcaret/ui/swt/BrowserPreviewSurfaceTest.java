@@ -407,8 +407,8 @@ class BrowserPreviewSurfaceTest {
         };
     browser.addStatusTextListener(hover);
     try {
-      PostedInput.move(display, window.tabs().toDisplay(1, 1));
-      PostedInput.move(display, at);
+      PostedInput.hover(display, window.tabs().toDisplay(1, 1));
+      PostedInput.hover(display, at);
       await(
           new BooleanSupplier() {
             @Override
