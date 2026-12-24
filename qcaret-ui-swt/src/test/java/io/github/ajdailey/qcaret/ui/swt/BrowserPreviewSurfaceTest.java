@@ -155,23 +155,25 @@ class BrowserPreviewSurfaceTest {
     return ((EditorTab) window.tabs().getSelection().getData()).preview;
   }
 
-  private void awaitBrowser(final boolean shown) {
+  /**
+   * Waits until the Browser pane shows its page: the bounds are met once its completed event
+   * arrived.
+   */
+  private void awaitBrowser() {
     await(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
             PreviewSlot slot = slot();
             BrowserPane pane = slot == null ? null : slot.browserPane();
-            // Loaded: the bounds are met once the page's completed event arrived.
-            boolean browser =
-                pane != null
-                    && pane.content() != null
-                    && !pane.start().armed()
-                    && !pane.bound().armed();
-            return browser == shown && controller.documents().markdownMode() != null;
+            return pane != null
+                && pane.content() != null
+                && !pane.start().armed()
+                && !pane.bound().armed()
+                && controller.documents().markdownMode() != null;
           }
         },
-        "Browser pane shown " + shown);
+        "Browser pane loaded");
     flush();
   }
 
@@ -197,7 +199,7 @@ class BrowserPreviewSurfaceTest {
     openMarkdown("# Mock guide\n\nBody text.\n");
     controller.execute(CommandId.PREVIEW_BROWSER);
     controller.execute(CommandId.MARKDOWN_SPLIT);
-    awaitBrowser(true);
+    awaitBrowser();
     assertTrue(slot().browserPane().content().html().body().contains("Mock guide"));
     assertEquals(
         UiText.STATUS_PREVIEW.format(UiText.PREVIEW_RENDERER_BROWSER.text()),
@@ -214,7 +216,7 @@ class BrowserPreviewSurfaceTest {
     openMarkdown("# Mock guide\n");
     controller.execute(CommandId.PREVIEW_BROWSER);
     controller.execute(CommandId.MARKDOWN_PREVIEW);
-    awaitBrowser(true);
+    awaitBrowser();
     assertTrue(
         slot()
             .browserPane()
@@ -278,7 +280,7 @@ class BrowserPreviewSurfaceTest {
     openMarkdown("# Mock guide\n");
     controller.execute(CommandId.PREVIEW_BROWSER);
     controller.execute(CommandId.MARKDOWN_PREVIEW);
-    awaitBrowser(true);
+    awaitBrowser();
     window.failBrowserPreview("Mock event loop failure");
     awaitBasic("Mock guide");
     String reason = window.previewBrowserUnavailable();
@@ -304,7 +306,7 @@ class BrowserPreviewSurfaceTest {
     openMarkdown("# Mock guide\n");
     controller.execute(CommandId.PREVIEW_BROWSER);
     controller.execute(CommandId.MARKDOWN_PREVIEW);
-    awaitBrowser(true);
+    awaitBrowser();
     window.shell().forceActive();
     slot().browserPane().focus();
     flush();
@@ -344,7 +346,7 @@ class BrowserPreviewSurfaceTest {
     openMarkdown("# Mock guide\n");
     controller.execute(CommandId.PREVIEW_BROWSER);
     controller.execute(CommandId.MARKDOWN_SPLIT);
-    awaitBrowser(true);
+    awaitBrowser();
     Event key = new Event();
     key.keyCode = 'm';
     key.stateMask = SWT.CTRL | SWT.SHIFT;
@@ -375,7 +377,7 @@ class BrowserPreviewSurfaceTest {
   private void clickOpens(String markdown, final String name) throws Exception {
     openMarkdown(markdown);
     controller.execute(CommandId.MARKDOWN_PREVIEW);
-    awaitBrowser(true);
+    awaitBrowser();
     window.shell().forceActive();
     await(
         new BooleanSupplier() {
@@ -428,7 +430,7 @@ class BrowserPreviewSurfaceTest {
             + "- [x] done\n- [ ] open\n");
     controller.execute(CommandId.PREVIEW_BROWSER);
     controller.execute(CommandId.MARKDOWN_SPLIT);
-    awaitBrowser(true);
+    awaitBrowser();
     shot(Path.of(out, "browser-light.png"));
     controller.execute(CommandId.THEME_DARK);
     flush();
