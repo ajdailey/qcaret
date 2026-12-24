@@ -30,6 +30,7 @@ desktop.ini
 # Markdown is local working material unless listed below.
 *.md
 !/README.md
+!/SECURITY.md
 !/docs/building.md
 !/docs/ci.md
 !/docs/command-line.md
