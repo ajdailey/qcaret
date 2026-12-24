@@ -391,8 +391,9 @@
                         <configLocation>${qcaret.config.dir}/checkstyle.xml</configLocation>
                         <includeTestSourceDirectory>true</includeTestSourceDirectory>
                         <!-- qcaret-app takes LICENSE and NOTICE from the repository root as a
-                             resource directory; skip agent worktrees and build output there. -->
-                        <resourceExcludes>.claude/**,**/target/**</resourceExcludes>
+                             resource directory; skip hidden folders, which hold agent worktrees,
+                             and build output there. -->
+                        <resourceExcludes>.*/**,**/target/**</resourceExcludes>
                         <consoleOutput>true</consoleOutput>
                         <failOnViolation>true</failOnViolation>
                         <violationSeverity>warning</violationSeverity>
