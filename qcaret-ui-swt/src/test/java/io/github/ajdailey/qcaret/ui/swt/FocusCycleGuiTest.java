@@ -609,7 +609,7 @@ class FocusCycleGuiTest {
     openFile("one.txt", "mock line a\nmock line b\n");
     openFile("two.txt", "mock line c\nmock line d\n");
     controller.execute(CommandId.BOOKMARKS_LIST);
-    settle();
+    awaitBookmarks();
     focusFirst(window.activeEditor().text());
   }
 
