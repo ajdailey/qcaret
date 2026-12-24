@@ -230,24 +230,15 @@ tab's menu: SWT 3.136.0 `Accessible` answers a lightweight `Accessible` in
 docks' table and tree rows are AppKit elements that carry no SWT action (SWT 3.135 `Control.accessibilityPerformAction`), so they do not
 take this path.
 
-AppKit shows a pop-up menu's first item above the point SWT requests. Each
+AppKit shows a pop-up menu's top 6 pt above the point SWT requests, measured
+from the menu's window frame on the macOS 15 runners and on macOS 27.3. Each
 keyboard menu requests `MenuBehavior.popupLocation` of the point its top
 belongs at: `KeyboardMenu.place` for the tab strip, the Workspace Browser,
 Bookmarks, Search Results and the hex view; `EditorPane.menuLocation` for the
 editor; and a `MenuDetect` listener on the preview, which passes
 `StyledText`'s point through `place`. `CocoaMenuBehavior` moves the point down
-by `POPUP_RISE`, chosen once from `OsTraits.macMajorVersion`; the other
-platforms return it unchanged.
-
-| macOS major version | `POPUP_RISE` | Measured |
-|---|---|---|
-| 1 through 15 (`RISE_THROUGH_15`) | 6 pt | macOS 15 runners |
-| Any other, unparsable included (`RISE_FROM_26`) | 1 pt | macOS 27; macOS 26 not measured |
-
-A JVM built against an older SDK reads 16 to 25 on macOS 26 and later, which
-takes 1 pt. On macOS 27 AppKit adds a native Ask Siri row, about 33 pt tall,
-above QCaret's items; the rise is measured to QCaret's first item, not the
-panel's top.
+by `POPUP_RISE`, 6 pt on every macOS version; the other platforms return it
+unchanged.
 
 ### Editor context menu
 
