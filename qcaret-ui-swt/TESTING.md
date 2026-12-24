@@ -122,7 +122,10 @@ A test disposes a real browser, or its Display, only after the browser's
 first page loaded: `BrowserHosts.awaitCreated` loads an empty page, and a
 pane test waits for the pane's own page. WebView2 creates its controller
 after the `Browser` constructor returns, and one dispose before then held
-`DestroyWindow` past the 120 s hang limit on a Windows CI runner.
+`DestroyWindow` past the 120 s hang limit on a Windows CI runner. A test that
+closes a pane before its first page loads calls
+`BrowserPreview.awaitClosedBrowsers` before disposing the Display, as quit
+does.
 
 ## Coverage
 
@@ -150,6 +153,7 @@ guards; the test methods hold the cases.
 | `MarkdownPreviewSurfaceTest` | The preview switch, Split and Preview, sync scrolling each way and off, the Browser item's state and GTK 4 reason, View > Markdown View's items, Ctrl+Shift+M from the preview on GTK 3, Find from Preview with Esc focusing the pane |
 | `HeadingJumpSurfaceTest` | A `file.md#id` request opening in Split with the editor and preview at the heading |
 | `BrowserPaneTest` | The real browser: the page as built, the `file:` image policy by trust and platform, no remote request under the policy (checked against a loopback server), link clicks canceled and forwarded on GTK 3 and win32, the pane's own `about:blank#id` scroll, and every failure and bound path running the failure action once |
+| `BrowserRetirementTest` | A preview closed in the event that created its browser: a render without HTML, `MainWindow.failBrowserPreview`, Close and a window dispose each leave the browser in the hidden shell until its first `completed` event; a browser whose page never loads is disposed at the bound and `BrowserPreview.awaitClosedBrowsers` returns. Regression: a dispose while WebView2 still built its controller held `DestroyWindow` past 120 s on a Windows CI runner |
 | `BrowserPreviewSurfaceTest` | The Browser renderer in a window: switching to and from Basic, Dark reloading the stylesheet, a throwing factory leaving Basic with the reason shown, `MainWindow.failBrowserPreview` showing Basic without the start bound, and Ctrl+Shift+M from the focused browser on GTK 3 and win32. Regression: on win32 the window's accelerators never see a key pressed in WebView2, so Ctrl+Shift+M and Ctrl+F did nothing with the page focused |
 | `ContextMenusTest` | The editor menu's cascades and top items, the status bar's line-ending and encoding popups, the results and bookmarks dock menus by pointer and keyboard, items disabled on an empty table |
 | `MemoryGaugeTest` | View > Memory Indicator, the figures and tool tip, a click's freed-heap notice, fill width and color, readable text, the accessible name |

@@ -84,8 +84,9 @@ import org.slf4j.LoggerFactory;
  * preview panes ({@link PreviewFailures}); its quit writes the crash file and the {@link
  * ErrorExitMarker}, which the next start reads before the Display ({@link ErrorExitStart}). The
  * loop ends when every main window is disposed or that quit threw. After that quit, unless it
- * threw, the {@link ExitNotice} shows the error and the crash file. Then the Display is disposed
- * and {@link #run} returns.
+ * threw, the {@link ExitNotice} shows the error and the crash file. Then {@link
+ * BrowserPreview#awaitClosedBrowsers} lets closed browsers finish their first page, the Display is
+ * disposed and {@link #run} returns.
  */
 final class Gui {
   private static final Logger LOG = LoggerFactory.getLogger(Gui.class);
@@ -283,6 +284,7 @@ final class Gui {
       }
       workers.close();
       if (display != null) {
+        BrowserPreview.awaitClosedBrowsers(display);
         display.dispose();
       }
       releaseSession();

@@ -45,6 +45,18 @@ public final class BrowserPreview {
   }
 
   /**
+   * Dispatches events until every closed browser still loading its first page is disposed ({@link
+   * BrowserRetirement}): after its first {@code completed} event, or at most {@link
+   * BrowserRetirement#BOUND_MILLIS} after it closed. Call on the Display's thread before disposing
+   * the Display.
+   *
+   * @param display the Display
+   */
+  public static void awaitClosedBrowsers(Display display) {
+    BrowserRetirement.drain(display);
+  }
+
+  /**
    * Records a browser failure; {@link #unavailable} reports it from now on.
    *
    * @param display the Display

@@ -192,7 +192,10 @@ caller's batch line keeps the pipe open until QCaret exits
    ([Error exit](../qcaret-app/docs/sessions-and-recovery.md#error-exit)).
 8. Runs the event loop until every main window is disposed, or until a quit
    `UiFailures` ran throws. After a `UiFailures` quit that did not throw it
-   shows the exit message box. Then it disposes the Display and returns.
+   shows the exit message box. Then `BrowserPreview.awaitClosedBrowsers` waits
+   for closed Markdown preview browsers to finish their first page, at most 60 s
+   ([Browser lifetime](../qcaret-ui-swt/docs/markdown-preview.md#browser-lifetime)),
+   and it disposes the Display and returns.
 
 A window close and Exit record the placement unless the run was given `-m` or a
 `--window-*` option, or runs beside a primary or without the session

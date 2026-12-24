@@ -24,7 +24,8 @@ both views.
   (`EditorView.focus`, as closing the find bar does) or selecting the tab
   focuses the pane, since the hidden editors would take keys unseen.
 - A renderer change swaps the panes and keeps the sash position; the
-  `MarkdownPane` stays hidden in the frame, a `BrowserPane` is disposed.
+  `MarkdownPane` stays hidden in the frame, a `BrowserPane` is disposed
+  ([Browser lifetime](#browser-lifetime)).
 
 `MarkdownSwitch` adds a separator and three radio items, Source, Split and
 Preview, at the toolbar's end while the selected tab is a Markdown tab, and
@@ -128,6 +129,32 @@ change, so the pane's UI-thread work is the `setText` call.
   navigation; it measured 6-16 s on a freshly booted CI runner. A failure raised while the pane's own browser call is on the
   stack runs after that call returns, since on cocoa an SWT timer runs inside
   the nested run loop of a native call.
+
+### Browser lifetime
+
+A closed preview's `Browser` is disposed after its first `completed` event or
+a bound. When a `BrowserPane`'s root is disposed before that event (a switch to Basic, a render without
+HTML, a browser failure, closing the tab or window), its `Dispose` listener,
+which runs before the root's children are released, hands the browser to
+`BrowserRetirement`:
+
+- The browser moves to a hidden shell from `MainWindow.iconShell`, one per
+  Display, that is never opened, so the tab or window closes at once.
+- It is disposed after its first `completed` event, or 60 s after the move
+  without one (`BrowserRetirement.BOUND_MILLIS`, equal to the start bound).
+  The hidden shell is disposed with its last browser.
+- Quit calls `BrowserPreview.awaitClosedBrowsers` before disposing the
+  Display: it dispatches events until no browser is held, so quit waits at most
+  the bound after the last window closes.
+- A pane closed by the Display's own dispose, as after a quit that threw,
+  disposes its browser at once.
+
+SWT's Edge creates the WebView2 controller after the `Browser` constructor
+returns and adds the listener that closes it once the controller exists. A
+dispose before then reaches `DestroyWindow` on the window WebView2 is still
+building on, which held the UI thread past 120 s on a Windows CI runner; the
+measured rate is at most about 1 in 10,000 such disposes. The rule applies on every
+platform; elsewhere it costs a hidden browser until its first page loads.
 
 | Platform | Engine | `setText(page, false)` base | `file:` image from the page |
 |---|---|---|---|

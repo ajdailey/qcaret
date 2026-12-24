@@ -57,6 +57,9 @@ import org.slf4j.LoggerFactory;
  *       failure action once; no browser exception leaves this class. A failure while this pane's
  *       own browser call is on the stack runs after that call returns: on Cocoa an SWT timer runs
  *       inside a nested run loop a native call spins.
+ *   <li>Disposing the pane, or its tab, window or Display, before the browser's first {@code
+ *       completed} event hands the browser to {@link BrowserRetirement}, which disposes it after
+ *       that event or its bound.
  * </ul>
  *
  * Call on the UI thread.
@@ -75,12 +78,14 @@ final class BrowserPane {
   private final LoadBound start;
   private final LoadBound bound;
   private final LinkGestures gestures;
+  private final UiDispatcher ui;
   private MarkdownPreviewContent content;
   private String expected;
   private String committing;
   private boolean stray;
   private boolean restored;
   private boolean loaded;
+  private boolean created;
   private boolean failed;
   private String anchor;
   private int calls;
@@ -105,6 +110,7 @@ final class BrowserPane {
       Runnable failure) {
     this.input = input;
     this.failure = failure;
+    this.ui = ui;
     this.start = timeout(ui, LoadBound.START_BOUND_MILLIS);
     this.bound = timeout(ui, LoadBound.LOAD_BOUND_MILLIS);
     this.gestures =
@@ -147,6 +153,7 @@ final class BrowserPane {
       browser.setJavascriptEnabled(false);
       BrowserBehavior.PLATFORM.menuMnemonics(browser, ui);
       listen();
+      retireOnDispose();
     } catch (SWTException | SWTError e) {
       root.dispose();
       throw e;
@@ -207,6 +214,7 @@ final class BrowserPane {
         new ProgressAdapter() {
           @Override
           public void completed(ProgressEvent event) {
+            created = true;
             if (stray) {
               stray = false;
               if (!restored && page() != null) {
@@ -241,6 +249,24 @@ final class BrowserPane {
         };
     browser.addListener(SWT.MouseUp, gesture);
     browser.addListener(SWT.KeyDown, gesture);
+  }
+
+  /**
+   * Hands a browser whose first page has not loaded to {@link BrowserRetirement} when the root is
+   * disposed, by {@link #dispose} or with its tab, window or Display. The root's {@code Dispose}
+   * event runs before its children are released.
+   */
+  private void retireOnDispose() {
+    root.addListener(
+        SWT.Dispose,
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            if (!created && !browser.isDisposed()) {
+              BrowserRetirement.of(root.getDisplay()).hold(browser, ui);
+            }
+          }
+        });
   }
 
   /**
@@ -420,7 +446,7 @@ final class BrowserPane {
    * @param task calls the browser
    */
   void call(Runnable task) {
-    if (failed || browser.isDisposed()) {
+    if (failed || root.isDisposed() || browser.isDisposed()) {
       return;
     }
     calls++;
@@ -488,6 +514,15 @@ final class BrowserPane {
    */
   MarkdownPreviewContent content() {
     return content;
+  }
+
+  /**
+   * Reports whether the browser's first page loaded.
+   *
+   * @return true after the first {@code completed} event
+   */
+  boolean created() {
+    return created;
   }
 
   /**

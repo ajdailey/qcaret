@@ -28,7 +28,7 @@ which `ArchitectureTest` in `qcaret-launcher` excepts by name:
 | `ui.swt.editor` | `EditorPane`, `ContentAdapter`, `EditorGestures`, `EditorLayout`, `CompletionPopup`, the painters | [Editor pane](docs/editor.md) |
 | `ui.swt.platform` | `PlatformTraits` and its win32, cocoa, GTK 3 and GTK 4 classes; each platform seam and its per-platform classes; `SystemPrograms` | [Main window](docs/main-window.md#platform-traits) |
 | `ui.swt`, `ui.swt.markdown` | `PrintJob`, `PdfPrinter`, `MarkdownPrinting`, `PrintMeasurer` | [Printing](docs/printing.md) |
-| `ui.swt.markdown`, `ui.swt` | `MarkdownPane`, `MarkdownStyler`, `MarkdownPainter`, `BrowserPane`, `BrowserPreview`, `LoadBound`, `BrowserFactory`, `PreviewSlot` | [Markdown preview](docs/markdown-preview.md) |
+| `ui.swt.markdown`, `ui.swt` | `MarkdownPane`, `MarkdownStyler`, `MarkdownPainter`, `BrowserPane`, `BrowserPreview`, `BrowserRetirement`, `LoadBound`, `BrowserFactory`, `PreviewSlot` | [Markdown preview](docs/markdown-preview.md) |
 | `ui.swt.hex`, `ui.swt` | `HexPane`, `HexCanvas`, `HexWindow`, `BinaryDialog` | [Hex view](docs/hex-view.md) |
 | `ui.swt`, `ui.swt.platform` | `SwtThemeService`, `ChromeColors`, `DialogColors`, `DialogTabs`, `CocoaChrome`, `ToolIcons`, `MenuIcons` | [Theme and icons](docs/theme-and-icons.md), [Win32 dark mode](docs/win32-dark.md) |
 
