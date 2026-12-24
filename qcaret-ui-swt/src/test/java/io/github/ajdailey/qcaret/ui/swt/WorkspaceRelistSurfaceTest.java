@@ -114,7 +114,9 @@ class WorkspaceRelistSurfaceTest {
         "root rows");
     idle();
     // GTK animates setTopItem's scroll over several frames, and a listing before its end reads a
-    // row still moving. The scroll has ended when row 30 keeps its y across a repaint.
+    // row still moving. The scroll has ended when row 30 keeps its y over two polls. A Paint wait
+    // does not serve: a cocoa Tree reports no Paint to a Display filter.
+    final int[] last = {Integer.MIN_VALUE};
     tree.setSelection(row(name(40)));
     tree.setTopItem(row(name(30)));
     await(
@@ -124,11 +126,13 @@ class WorkspaceRelistSurfaceTest {
             drain();
             if (!top().equals(name(30))) {
               tree.setTopItem(row(name(30)));
+              last[0] = Integer.MIN_VALUE;
               return false;
             }
-            int before = row(name(30)).getBounds().y;
-            return EventLoop.awaitPaint(display, tree, EventLoop.BOUND)
-                && row(name(30)).getBounds().y == before;
+            int y = row(name(30)).getBounds().y;
+            boolean still = y == last[0];
+            last[0] = y;
+            return still;
           }
         },
         "scrolled to " + name(30));
