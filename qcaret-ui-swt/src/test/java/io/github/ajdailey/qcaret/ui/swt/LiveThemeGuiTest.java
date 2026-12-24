@@ -45,6 +45,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -248,15 +249,18 @@ class LiveThemeGuiTest {
         "windows rebuilt");
   }
 
+  /**
+   * Dispatches until nothing is pending. A rebuild step runs as a posted runnable and posts the
+   * next, so the drain ends once the rebuild has finished or waits on its recheck timer, which
+   * repeats the waiting step's decision.
+   */
   private void settle() {
-    final long end = System.nanoTime() + 300_000_000L;
-    runUntil(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > end;
-          }
-        });
+    EventLoop.drain(display, BOUND);
+  }
+
+  /** Waits for a condition, then fails with the message if it never held. */
+  private void await(BooleanSupplier condition, String what) {
+    assertTrue(runUntil(condition), what);
   }
 
   private static List<String> titles(MainWindow window) {
@@ -285,7 +289,8 @@ class LiveThemeGuiTest {
     controller.find().setReplacement("LINE");
     controller.execute(CommandId.WORKSPACE_BROWSER);
     controller.execute(CommandId.BOOKMARKS_LIST);
-    settle();
+    assertTrue(
+        EventLoop.awaitPaint(display, slots.get(0).window().shell(), BOUND), "docks painted");
     // FindState.running is true while the search for the text runs on a worker.
     assertTrue(
         runUntil(
@@ -540,10 +545,25 @@ class LiveThemeGuiTest {
             }),
         "Markdown tab");
     assertTrue(controller.documents().setMarkdownMode(MarkdownViewMode.SPLIT));
-    settle();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return slots.get(0).window().activePreview() != null;
+          }
+        },
+        "preview shown");
 
     toggle();
-    settle();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            MainWindow now = slots.get(0).window();
+            return now.markdownSwitch().items()[1].getSelection() && now.activePreview() != null;
+          }
+        },
+        "Split shown after the rebuild");
 
     assertEquals(MarkdownViewMode.SPLIT, controller.documents().markdownMode());
     ToolItem[] modes = slots.get(0).window().markdownSwitch().items();
@@ -579,7 +599,19 @@ class LiveThemeGuiTest {
         "pane and viewer");
 
     toggle();
-    settle();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            WindowHexViews hex = slots.get(0).window().hexViews();
+            return hex.panes().size() == 1
+                && hex.panes().get(0).control().getVisible()
+                && hex.panes().get(0).rows().size() == size
+                && hex.windows().size() == 1
+                && hex.windows().get(0).pane().rows().size() == size;
+          }
+        },
+        "pane and viewer after the rebuild");
 
     final WindowHexViews hex = slots.get(0).window().hexViews();
     assertEquals(HexMode.SPLIT, controller.documents().hexMode());
@@ -652,7 +684,20 @@ class LiveThemeGuiTest {
     Shell oldShortcuts = slot.window().shortcutsWindow().shell();
 
     viewThemeDark(controller);
-    settle();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            MainWindow now = slot.window();
+            return now.shortcutsWindow() != null
+                && now.shortcutsWindow().table().getItemCount() == rows
+                && now.logWindow() != null
+                && now.textWindows().size() == 2
+                && now.diffWindows().size() == 1
+                && now.hexViews().windows().size() == 1;
+          }
+        },
+        "tool windows reopened");
 
     MainWindow now = slot.window();
     assertTrue(oldShortcuts.isDisposed());
@@ -695,7 +740,20 @@ class LiveThemeGuiTest {
     keyBounds = shortcuts.shell().getBounds();
 
     viewThemeDark(controller);
-    settle();
+    final Rectangle hexWanted = hexBounds;
+    final Rectangle keyWanted = keyBounds;
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            MainWindow now = slot.window();
+            return now.hexViews().windows().size() == 1
+                && hexWanted.equals(now.hexViews().windows().get(0).shell().getBounds())
+                && now.shortcutsWindow() != null
+                && keyWanted.equals(now.shortcutsWindow().shell().getBounds());
+          }
+        },
+        "tool windows at their bounds");
 
     MainWindow now = slot.window();
     assertEquals(1, now.hexViews().windows().size());
@@ -737,7 +795,32 @@ class LiveThemeGuiTest {
     }
 
     viewThemeDark(controller);
-    settle();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            MainWindow now = slot.window();
+            if (now.shortcutsWindow() == null
+                || now.logWindow() == null
+                || now.hexViews().windows().size() != 1) {
+              return false;
+            }
+            Shell[] reopened = {
+              now.shortcutsWindow().shell(),
+              now.hexViews().windows().get(0).shell(),
+              now.logWindow().shell()
+            };
+            for (int i = 0; i < reopened.length; i++) {
+              if (!Arrays.equals(pixels[i], Win32Windows.pixels(reopened[i]))) {
+                return false;
+              }
+            }
+            return Win32Windows.above(reopened[0], reopened[1])
+                && Win32Windows.above(reopened[1], reopened[2])
+                && display.getActiveShell() == reopened[0];
+          }
+        },
+        "tool windows reopened at their pixels and stacking");
 
     MainWindow now = slot.window();
     Shell[] after = {
@@ -853,7 +936,16 @@ class LiveThemeGuiTest {
     bar.filter().setText("*.mock");
 
     toggle();
-    settle();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            BrowseBar now = slots.get(0).window().workspaceDock().bar();
+            return "typed-folder".equals(now.path().getText())
+                && "*.mock".equals(now.filter().getText());
+          }
+        },
+        "typed fields after the rebuild");
 
     BrowseBar now = slots.get(0).window().workspaceDock().bar();
     assertNotSame(bar, now);
@@ -1065,12 +1157,14 @@ class LiveThemeGuiTest {
     toggle();
     toggle();
     settle();
+    display.update();
     System.gc();
     Map<String, Integer> before = counts();
     for (int i = 0; i < 10; i++) {
       toggle();
     }
     settle();
+    display.update();
     System.gc();
     Map<String, Integer> after = counts();
     assertEquals(before, after);

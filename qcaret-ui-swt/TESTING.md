@@ -24,9 +24,33 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   checked: touching `Display` loads the SWT natives, and under
   `-Dqcaret.target=<target>` the fragment is another platform's, so SWT exits
   the test JVM.
-- `EventLoop.runUntil` dispatches events until a condition holds, with no fixed
-  sleep. A condition that prints a control spaces its prints at least 250 ms
-  apart with `PrintPacing`: win32 `readAndDispatch` runs `asyncExec` runnables
+- A test waits on the effect it asserts, never a fixed time, through
+  `EventLoop` with `EventLoop.BOUND` (30 s):
+  - `runUntil` dispatches events until a condition holds.
+  - `drain` dispatches until nothing is pending. A timer or GTK frame
+    callback due later is not pending, so wait on its effect with `runUntil`.
+  - `awaitPaint` drains, redraws a control and waits for its Paint, then
+    drains again; every capture calls it.
+  - `awaitScreenChange` polls a screen area against an earlier `screen` copy,
+    for a native menu, combo list or tooltip, which sends no event once drawn.
+
+  A fixed wait stays only for an elapsed time under test or a "nothing
+  happened" check with no later marker: `MaximizeRoundTripTest` (no event
+  marks the window manager's last configure), the print cancel checks in
+  `PrintOutputTest` and `MarkdownPrintOutputTest`, `ModalShellsTest`'s
+  canceled recheck, `CocoaChromeTest`'s canceled sweep, the cocoa "SWT alone"
+  menu calls, `DialogTabsTest`'s key bound, `EditingSurfaceTest`'s ended
+  autoscroll, `BrowserPaneTest`'s no-request and no-refresh checks, and the
+  `IBusDriver` checks that no commit arrives. Two waits have no effect to wait
+  on yet and stay fixed: `BrowserPreviewSurfaceTest`'s 2 s before a link
+  click (JavaScript is off, so nothing reports when WebKit takes clicks) and
+  `WorkspaceRelistSurfaceTest`'s 300 ms hold on the top row.
+- `IBusDriver` sends a probe key after focusing an editor until the engine
+  composes it, then cancels it: the input context's focus reaches the IBus
+  daemon over D-Bus with no completion signal, and an earlier key is inserted
+  as typed.
+- A `runUntil` condition that prints a control spaces its prints at least 250
+  ms apart with `PrintPacing`: win32 `readAndDispatch` runs `asyncExec` runnables
   only on an empty message queue, and a print per check kept the queue from
   emptying, so the decoded image never reached `RestoredPreviewImageTest`'s
   pane within its 30 s bound. A retry loop that stops at the first good print
@@ -252,7 +276,7 @@ guards; the test methods hold the cases.
 | `WorkspaceRelistSurfaceTest` | Refresh and activation keeping the selected and top rows. Regression: rebuilding the rows cleared the selection on cocoa and win32 and scrolled win32 to the top |
 | `WorkspaceBrowseSurfaceTest` | Path, Parent, Workspace, filter, Hidden, Favorites and column sorting |
 | `WorkspaceFilesSurfaceTest` | Row file operations, F2 rename following an open document, Delete's prompt. Regression: `reveal` refilled a renamed folder empty, so it showed no expand arrow |
-| `WorkspaceMultiSelectTest` | Shift and Ctrl clicks through XTest, the row menu, Open, Copy Path, Delete and drag on several rows |
+| `WorkspaceMultiSelectTest` | Shift and Ctrl clicks through XTest, each press after the pointer motion arrives, the row menu, Open, Copy Path, Delete and drag on several rows |
 | `WorkspaceDockLayoutTest` | Directory expansion with the loading row, each expander clicked through XTest at the bounds read after the tree's next paint (a GTK 3 `Display.post` press can overtake the pointer's motion event, and GTK then ignores it), every control and column inside the dock, row tool tips, and a drag to the editor and tab strip by an XTest gesture from `python3` (GTK only; skips without `python3` and libXtst), since SWT's drag detection needs the pointer to move while the UI thread runs |
 | `WorkspaceInkTest` | GTK only: the browser icons' ink matching the toolbar's across theme switches and hide and show. Regression: the icon row draws no background, so its print read white and the icons stayed dark-inked on a dark window |
 | `TipDialogSurfaceTest` | Tip of the Day's controls; an open modal dialog counting as a prompt |

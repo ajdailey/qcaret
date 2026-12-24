@@ -37,9 +37,9 @@ import org.eclipse.swt.browser.Browser;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageLoader;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.MenuItem;
@@ -134,9 +134,7 @@ class BrowserPreviewSurfaceTest {
   }
 
   private void flush() {
-    while (display.readAndDispatch()) {
-      // Runs queued work.
-    }
+    EventLoop.drain(display, BOUND);
   }
 
   private void openMarkdown(String text) throws Exception {
@@ -319,8 +317,17 @@ class BrowserPreviewSurfaceTest {
           }
         },
         "Ctrl+Shift+M in the browser, mode " + controller.documents().markdownMode());
-    settle();
-    assertEquals(MarkdownViewMode.SOURCE, controller.documents().markdownMode());
+    // A second press as the marker: Source goes to Split, so a doubled first press shows Preview.
+    PostedInput.ctrlShift(display, 'm');
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return controller.documents().markdownMode() != MarkdownViewMode.SOURCE;
+          }
+        },
+        "Ctrl+Shift+M in the editor, mode " + controller.documents().markdownMode());
+    assertEquals(MarkdownViewMode.SPLIT, controller.documents().markdownMode());
   }
 
   /**
@@ -370,10 +377,32 @@ class BrowserPreviewSurfaceTest {
     controller.execute(CommandId.MARKDOWN_PREVIEW);
     awaitBrowser(true);
     window.shell().forceActive();
-    settle();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return display.getActiveShell() == window.shell();
+          }
+        },
+        "the window active");
+    flush();
     final int before = window.tabs().getItemCount();
-    Control browser = slot().browserPane().browser();
-    PostedInput.click(display, browser.toDisplay(browser.getSize().x / 2, browser.getSize().y / 3));
+    final Browser browser = slot().browserPane().browser();
+    final int x = browser.getSize().x / 2;
+    final int y = browser.getSize().y / 3;
+    final Point at = browser.toDisplay(x, y);
+    // Kept fixed: with JavaScript off, nothing reports when WebKit can take a click on the link.
+    final long until = System.nanoTime() + 2_000_000_000L;
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return System.nanoTime() > until;
+          }
+        },
+        BOUND);
+    PostedInput.click(display, at);
     await(
         new BooleanSupplier() {
           @Override
@@ -400,28 +429,15 @@ class BrowserPreviewSurfaceTest {
     controller.execute(CommandId.PREVIEW_BROWSER);
     controller.execute(CommandId.MARKDOWN_SPLIT);
     awaitBrowser(true);
-    settle();
     shot(Path.of(out, "browser-light.png"));
     controller.execute(CommandId.THEME_DARK);
     flush();
-    settle();
     shot(Path.of(out, "browser-dark.png"));
   }
 
-  private void settle() {
-    final long until = System.nanoTime() + 2_000_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
-  }
-
+  /** Copies the window's screen area to a PNG once the window has painted. */
   private void shot(Path file) throws Exception {
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), file + " painted");
     Files.createDirectories(file.getParent());
     Rectangle bounds = window.shell().getBounds();
     Image image = new Image(display, bounds.width, bounds.height);

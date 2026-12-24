@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 /** Timer scheduling and cancel through {@link SwtUiDispatcher}. */
 @Tag("swt")
 class SwtUiDispatcherTest {
-  private static final Duration BOUND = Duration.ofSeconds(20);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   /** Sets its flag when run. */
   private static final class Flag implements Runnable {

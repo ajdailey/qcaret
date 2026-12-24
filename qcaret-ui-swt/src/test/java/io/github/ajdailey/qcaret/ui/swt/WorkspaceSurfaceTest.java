@@ -59,7 +59,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class WorkspaceSurfaceTest {
-  private static final Duration BOUND = Duration.ofSeconds(20);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   @TempDir Path temp;
 
@@ -140,9 +140,7 @@ class WorkspaceSurfaceTest {
   }
 
   private void drain() {
-    while (display.readAndDispatch()) {
-      // Runs queued work.
-    }
+    EventLoop.drain(display, BOUND);
   }
 
   private void await(BooleanSupplier condition, String what) {
@@ -352,29 +350,18 @@ class WorkspaceSurfaceTest {
     controller.documents().closeActive();
     openFile("src/main/java/mock/Totals.java", 2);
     dock.press(null, UiText.WORKSPACE_REVEAL);
-    capture(dir, "workspace-browser", window.shell().getBounds());
+    capture(dir, "workspace-browser", window.shell());
     controller.execute(CommandId.QUICK_OPEN);
     final QuickOpenWindow popup = window.quickOpen();
-    capture(dir, "quick-open-empty", window.shell().getBounds());
+    capture(dir, "quick-open-empty", popup.shell());
     popup.filter().setText("tot");
-    capture(dir, "quick-open", window.shell().getBounds());
+    capture(dir, "quick-open", popup.shell());
   }
 
-  private void pause(int millis) {
-    final long until = System.nanoTime() + millis * 1_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
-  }
-
-  private void capture(String dir, String name, Rectangle bounds) {
-    pause(700);
+  /** Copies the main window's screen area to a PNG once a control has painted. */
+  private void capture(String dir, String name, Control painted) {
+    assertTrue(EventLoop.awaitPaint(display, painted, BOUND), name + " painted");
+    Rectangle bounds = window.shell().getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);
     try {

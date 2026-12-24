@@ -40,7 +40,9 @@ import org.junit.jupiter.api.Test;
  */
 @Tag("swt")
 class DialogTabsTest {
-  private static final Duration BOUND = Duration.ofSeconds(10);
+  private static final Duration BOUND = EventLoop.BOUND;
+
+  /** A posted key can leave a folder unmoved, which the case records; no event says so. */
   private static final Duration KEY_BOUND = Duration.ofSeconds(1);
 
   private Display display;
@@ -366,11 +368,7 @@ class DialogTabsTest {
     return fields;
   }
 
-  /** Dispatches pending events without sleeping. */
   private void settle() {
-    long deadline = System.nanoTime() + BOUND.toNanos();
-    while (System.nanoTime() < deadline && display.readAndDispatch()) {
-      // Runs queued work.
-    }
+    EventLoop.drain(display, BOUND);
   }
 }

@@ -130,20 +130,18 @@ class MarkdownPreviewShotsTest {
     assertTrue(EventLoop.runUntil(display, condition, BOUND), what);
   }
 
-  private void settle() {
-    final long until = System.nanoTime() + 1_000_000_000L;
+  /** Saves a shell once the preview's tables are laid out and the shell has painted. */
+  private void save(Shell shell, String name) {
     await(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return System.nanoTime() > until;
+            MarkdownPane pane = window.activePreview();
+            return pane == null || !pane.tables().busy();
           }
         },
-        "settled");
-  }
-
-  private void save(Shell shell, String name) {
-    settle();
+        "tables laid out");
+    assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + name);
     Point size = shell.getSize();
     Image image = new Image(display, size.x, size.y);
     GC gc = new GC(image);

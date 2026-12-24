@@ -79,10 +79,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class Win32DarkDialogsTest {
-  private static final Duration BOUND = Duration.ofSeconds(10);
-
-  /** Longest wait for a control that reads wrong to read right. */
-  private static final Duration RETRY = Duration.ofSeconds(2);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   /** Pixels cut from each edge of a control before reading it, past the border. */
   private static final int INSET = 3;
@@ -285,7 +282,7 @@ class Win32DarkDialogsTest {
               return reading[0] == null || reads(reading[0], text);
             }
           },
-          RETRY);
+          BOUND);
     }
     if (reading[0] != null && !reads(reading[0], text)) {
       bad.add(label);
@@ -483,8 +480,7 @@ class Win32DarkDialogsTest {
     table.select(0);
     tree.setSelection(tree.getItem(0));
     for (Control list : new Control[] {table, tree}) {
-      other.setFocus();
-      settle();
+      focus(other);
       Rectangle row =
           list instanceof Table t ? t.getItem(0).getBounds() : tree.getItem(0).getBounds();
       Point at = list.toDisplay(row.x, row.y);
@@ -493,8 +489,7 @@ class Win32DarkDialogsTest {
       RGB fill = rowMode(unfocused, row.height / 2);
       RGB ink = strongest(unfocused, fill);
       report.append(list + " unfocused " + hex(fill) + " ink " + hex(ink) + "\n");
-      list.setFocus();
-      settle();
+      focus(list);
       RGB focused =
           rowMode(capture(new Rectangle(at.x, at.y, row.width, row.height), list), row.height / 2);
       report.append(list + " focused " + hex(focused) + "\n");
@@ -547,17 +542,26 @@ class Win32DarkDialogsTest {
     }
   }
 
+  /** Runs every pending event, then paints every invalid area. */
   private void settle() {
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return !display.readAndDispatch();
-          }
-        },
-        BOUND);
+    EventLoop.drain(display, BOUND);
     display.update();
+  }
+
+  private void focus(final Control control) {
+    control.setFocus();
+    assertTrue(
+        EventLoop.runUntil(
+            display,
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return control.isFocusControl();
+              }
+            },
+            BOUND),
+        "focus in " + control);
+    settle();
   }
 
   private static Rectangle screenArea(Control control) {

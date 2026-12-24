@@ -58,7 +58,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class TabMoveGuiTest {
-  private static final Duration BOUND = Duration.ofSeconds(20);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   @TempDir Path temp;
 
@@ -206,15 +206,7 @@ class TabMoveGuiTest {
     if (folder == null) {
       return;
     }
-    runUntil(
-        new BooleanSupplier() {
-          private final long end = System.nanoTime() + 500_000_000L;
-
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > end;
-          }
-        });
+    assertTrue(EventLoop.awaitPaint(display, shell, BOUND), name + " painted");
     Rectangle area = shell.getBounds();
     Image image = new Image(display, area.width, area.height);
     GC gc = new GC(shell);

@@ -315,17 +315,18 @@ class SearchDialogHistoryTest {
 
   /** Saves the screen under the dialog and its open list. */
   private void shot(Path file) {
-    SearchDialog dialog = showDialog();
+    final SearchDialog dialog = showDialog();
     dialog.text().show(0);
-    final long until = System.nanoTime() + 500_000_000L;
     await(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return System.nanoTime() > until;
+            return dialog.text().listVisible();
           }
         },
         "the list shows");
+    assertTrue(EventLoop.awaitPaint(display, dialog.text().popup(), BOUND), "list painted");
+    assertTrue(EventLoop.awaitPaint(display, dialog.shell(), BOUND), "dialog painted");
     Rectangle bounds = dialog.shell().getBounds().union(dialog.text().popup().getBounds());
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);

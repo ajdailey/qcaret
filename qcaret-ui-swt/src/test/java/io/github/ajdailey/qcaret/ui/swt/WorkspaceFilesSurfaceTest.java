@@ -36,8 +36,10 @@ import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Shell;
@@ -55,7 +57,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class WorkspaceFilesSurfaceTest {
-  private static final Duration BOUND = Duration.ofSeconds(20);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   @TempDir Path temp;
 
@@ -346,14 +348,14 @@ class WorkspaceFilesSurfaceTest {
       Rectangle at = docs.getBounds();
       Point point = dock.tree().toDisplay(at.x + 20, at.y + at.height);
       menu.setLocation(point);
-      menu.setVisible(true);
-      capture(dir, "workspace-menu-" + theme, window.shell().getBounds());
+      showMenu(menu);
+      capture(dir, "workspace-menu-" + theme, window.shell());
       menu.setVisible(false);
 
       dock.tree().setSelection(docs);
       key(dock, SWT.F2);
       Shell rename = window.fileNameDialog().shell();
-      capture(dir, "workspace-rename-" + theme, window.shell().getBounds());
+      capture(dir, "workspace-rename-" + theme, rename);
       rename.close();
 
       key(dock, SWT.DEL);
@@ -365,26 +367,38 @@ class WorkspaceFilesSurfaceTest {
             }
           },
           "delete prompt");
-      capture(dir, "workspace-delete-" + theme, window.shell().getBounds());
+      capture(dir, "workspace-delete-" + theme, window.deleteDialog().shell());
       window.deleteDialog().shell().close();
     }
   }
 
-  private void pause(int millis) {
-    final long until = System.nanoTime() + millis * 1_000_000L;
-    EventLoop.runUntil(
-        display,
+  /** Opens a menu and waits for its Show event. */
+  private void showMenu(Menu menu) {
+    final boolean[] shown = new boolean[1];
+    Listener show =
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            shown[0] = true;
+          }
+        };
+    menu.addListener(SWT.Show, show);
+    menu.setVisible(true);
+    await(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return System.nanoTime() > until;
+            return shown[0];
           }
         },
-        BOUND);
+        "menu shown");
+    menu.removeListener(SWT.Show, show);
   }
 
-  private void capture(String dir, String name, Rectangle bounds) {
-    pause(700);
+  /** Copies the main window's screen area to a PNG once a control has painted. */
+  private void capture(String dir, String name, Control painted) {
+    assertTrue(EventLoop.awaitPaint(display, painted, BOUND), name + " painted");
+    Rectangle bounds = window.shell().getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);
     try {

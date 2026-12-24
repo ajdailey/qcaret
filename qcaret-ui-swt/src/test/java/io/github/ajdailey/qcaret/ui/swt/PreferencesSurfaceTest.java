@@ -63,7 +63,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class PreferencesSurfaceTest {
-  private static final Duration BOUND = Duration.ofSeconds(10);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   @TempDir Path temp;
 
@@ -339,10 +339,11 @@ class PreferencesSurfaceTest {
             new BooleanSupplier() {
               @Override
               public boolean getAsBoolean() {
-                return closed.shell().isDisposed() && !display.readAndDispatch();
+                return closed.shell().isDisposed();
               }
             },
             BOUND));
+    assertTrue(EventLoop.drain(display, BOUND));
   }
 
   @Test
@@ -598,38 +599,25 @@ class PreferencesSurfaceTest {
     String[] names = {"editor", "view", "files", "search", "appearance", "keys"};
     for (int i = 0; i < names.length; i++) {
       dialog.folder().select(i);
-      capture(dir, "preferences-" + names[i]);
+      capture(dir, "preferences-" + names[i], dialog.shell());
     }
     dialog.folder().select(PreferencesForm.Group.FILES.ordinal());
     dialog.pollSeconds().setText("0");
     dialog.apply();
-    capture(dir, "preferences-invalid");
+    capture(dir, "preferences-invalid", dialog.shell());
     dialog.shell().dispose();
     controller.execute(CommandId.THEME_DARK);
     PreferencesDialog dark = dialog();
     dark.shell().forceActive();
     dark.workspaceDefault().show(temp.getRoot().resolve("projects").resolve("site").toString());
     dark.folder().select(PreferencesForm.Group.SEARCH.ordinal());
-    capture(dir, "preferences-search-dark");
+    capture(dir, "preferences-search-dark", dark.shell());
     dark.shell().dispose();
   }
 
-  private void pause(int millis) {
-    final long until = System.nanoTime() + millis * 1_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
-  }
-
-  /** Copies the screen to a PNG. */
-  private void capture(String dir, String name) {
-    pause(700);
+  /** Copies the screen to a PNG once a control has painted. */
+  private void capture(String dir, String name, Control painted) {
+    assertTrue(EventLoop.awaitPaint(display, painted, BOUND), name + " painted");
     Rectangle bounds = display.getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);

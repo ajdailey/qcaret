@@ -53,7 +53,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class WorkspaceBrowseSurfaceTest {
-  private static final Duration BOUND = Duration.ofSeconds(20);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   @TempDir Path temp;
 
@@ -348,21 +348,8 @@ class WorkspaceBrowseSurfaceTest {
     }
   }
 
-  private void pause(int millis) {
-    final long until = System.nanoTime() + millis * 1_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
-  }
-
   private void capture(String dir, String name) {
-    pause(700);
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), name + " painted");
     Rectangle bounds = window.shell().getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);

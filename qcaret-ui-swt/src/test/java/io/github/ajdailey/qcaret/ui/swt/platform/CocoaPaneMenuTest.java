@@ -55,7 +55,11 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class CocoaPaneMenuTest {
-  private static final Duration BOUND = Duration.ofSeconds(10);
+  private static final Duration BOUND = EventLoop.BOUND;
+
+  /** A call made with the preview's action listeners removed can show nothing; no event says so. */
+  private static final Duration NO_MENU = Duration.ofSeconds(2);
+
   private static final int CALLS = 5;
   private static final int SLACK = 8;
   private static final int TOP_SLACK = 2;
@@ -116,7 +120,7 @@ class CocoaPaneMenuTest {
     text.setSelection(line, Math.min(line + 7, text.getCharCount()));
     new CocoaAccessibleLabels().listChildControls(folder);
     shell.open();
-    settle(1000);
+    assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "the shell paints");
   }
 
   @AfterEach
@@ -195,7 +199,7 @@ class CocoaPaneMenuTest {
     Listener show = closeOnShow(menu, shown);
     long before = CocoaObjc.lastMenuEvent(display);
     CocoaObjc.perform(view, CocoaAccessibleLabels.SHOW_MENU);
-    EventLoop.runUntil(display, closed(shown), Duration.ofSeconds(2));
+    EventLoop.runUntil(display, closed(shown), NO_MENU);
     menu.removeListener(SWT.Show, show);
     report
         .append(label)
@@ -206,7 +210,7 @@ class CocoaPaneMenuTest {
         .append(" -> ")
         .append(Long.toHexString(CocoaObjc.lastMenuEvent(display)))
         .append('\n');
-    settle(200);
+    awaitMenuGone();
     return shown[0] > 0 ? 1 : 0;
   }
 
@@ -222,8 +226,7 @@ class CocoaPaneMenuTest {
         new Listener() {
           @Override
           public void handleEvent(Event event) {
-            display.timerExec(
-                300,
+            whenMenuWindowShows(
                 new Runnable() {
                   @Override
                   public void run() {
@@ -240,7 +243,7 @@ class CocoaPaneMenuTest {
     open.run();
     EventLoop.runUntil(display, closed(shown), BOUND);
     menu.removeListener(SWT.Show, show);
-    settle(200);
+    awaitMenuGone();
     boolean near =
         frame[0] != null
             && Math.abs(frame[0].x - expected.x) <= SLACK
@@ -299,8 +302,7 @@ class CocoaPaneMenuTest {
           @Override
           public void handleEvent(Event event) {
             shown[0] = 1;
-            display.timerExec(
-                200,
+            whenMenuWindowShows(
                 new Runnable() {
                   @Override
                   public void run() {
@@ -325,17 +327,50 @@ class CocoaPaneMenuTest {
     };
   }
 
-  private void settle(long millis) {
-    final long until = System.nanoTime() + Duration.ofMillis(millis).toNanos();
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
+  /**
+   * Runs a task once a visible menu-class window is listed, or at the bound. Polls on a timer,
+   * which the menu's tracking loop runs.
+   */
+  private void whenMenuWindowShows(final Runnable task) {
+    final long deadline = System.nanoTime() + BOUND.toNanos();
+    display.timerExec(
+        20,
+        new Runnable() {
           @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
+          public void run() {
+            if (!menuShown() && System.nanoTime() < deadline) {
+              display.timerExec(20, this);
+              return;
+            }
+            task.run();
           }
-        },
-        BOUND);
+        });
+  }
+
+  private void awaitMenuGone() {
+    assertTrue(
+        EventLoop.runUntil(
+            display,
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return !menuShown();
+              }
+            },
+            BOUND),
+        "the menu window closes");
+  }
+
+  /** Returns whether a visible window other than the shell's has a menu class name. */
+  private boolean menuShown() {
+    long own = CocoaObjc.window(CocoaObjc.view(shell));
+    for (Long window : CocoaObjc.windows()) {
+      long id = window.longValue();
+      if (id != own && CocoaObjc.visible(id) && CocoaObjc.className(id).contains("Menu")) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static MarkdownPreviewInput input() {

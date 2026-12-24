@@ -241,12 +241,7 @@ class FormatErrorMarkSurfaceTest {
   }
 
   private void shoot(String dir, String name) throws Exception {
-    long until = System.nanoTime() + 500_000_000L;
-    while (System.nanoTime() < until) {
-      if (!display.readAndDispatch()) {
-        display.sleep();
-      }
-    }
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "painted");
     Files.createDirectories(Path.of(dir));
     Rectangle bounds = window.shell().getBounds();
     Image image = new Image(display, bounds.width, bounds.height);

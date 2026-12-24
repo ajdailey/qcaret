@@ -194,7 +194,6 @@ class DockShotsTest {
 
     controller.execute(dark ? CommandId.THEME_LIGHT : CommandId.THEME_DARK);
     drain();
-    pause(1000);
     String other = dark ? "light" : "dark";
     capture(dir, start, "plain-" + other);
     checkTables(!dark);
@@ -231,10 +230,20 @@ class DockShotsTest {
         || !ScreenProbe.shows(window.shell())) {
       return;
     }
-    RGB field = new RGB(0x2b, 0x2b, 0x2b);
+    final RGB field = new RGB(0x2b, 0x2b, 0x2b);
     for (Table table : new Table[] {window.bookmarksDock().table(), window.resultsDock().table()}) {
       Rectangle client = table.getClientArea();
-      Point at = table.toDisplay(client.x + 3, client.y + client.height - 4);
+      final Point at = table.toDisplay(client.x + 3, client.y + client.height - 4);
+      // Nothing signals that the dark chrome reached the screen: poll the pixel.
+      EventLoop.runUntil(
+          display,
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return field.equals(ScreenProbe.pixel(window.shell(), at.x, at.y));
+            }
+          },
+          BOUND);
       assertEquals(field, ScreenProbe.pixel(window.shell(), at.x, at.y), table + " at " + at);
     }
   }
@@ -249,22 +258,9 @@ class DockShotsTest {
     }
   }
 
-  private void pause(int millis) {
-    final long until = System.nanoTime() + millis * 1_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
-  }
-
-  /** Copies the window's area to a PNG. */
+  /** Copies the window's area to a PNG once the window has painted. */
   private void capture(String dir, ThemeMode start, String step) {
-    pause(500);
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "painted " + step);
     Rectangle bounds = window.shell().getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);

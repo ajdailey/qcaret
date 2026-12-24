@@ -189,13 +189,23 @@ class HexShotsTest {
 
   private void shoot(Path pane, Path viewer, Shell viewerShell) {
     await(ShotStates.highlighted(controller, window));
-    settle();
-    window.shell().forceActive();
-    settle();
+    raise(window.shell());
     capture(window.shell(), pane);
-    viewerShell.forceActive();
-    settle();
+    raise(viewerShell);
     capture(viewerShell, viewer);
+  }
+
+  /** Activates a shell, so it lies above the other, and waits for it to paint. */
+  private void raise(final Shell shell) {
+    shell.forceActive();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return display.getActiveShell() == shell;
+          }
+        });
+    assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + shell.getText());
   }
 
   /** Copies a shell's area of the screen to a PNG, without the trim past the window. */
@@ -230,17 +240,5 @@ class HexShotsTest {
 
   private void await(BooleanSupplier condition) {
     assertTrue(EventLoop.runUntil(display, condition, BOUND));
-  }
-
-  /** Runs the event loop for a second, so the reads land and reach the screen. */
-  private void settle() {
-    final long until = System.nanoTime() + 1_000_000_000L;
-    await(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        });
   }
 }

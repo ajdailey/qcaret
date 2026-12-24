@@ -64,7 +64,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class GuiTest {
-  private static final long BOUND_NANOS = TimeUnit.SECONDS.toNanos(10);
+  private static final long BOUND_NANOS = TimeUnit.SECONDS.toNanos(30);
   private static final boolean POSITIONED = !"1".equals(System.getenv("SWT_GTK4"));
   private static final String UNTITLED = "Untitled 1 - QCaret";
 
@@ -424,7 +424,7 @@ class GuiTest {
                 return recorder.workers.liveThreads() == 0;
               }
             },
-            Duration.ofSeconds(10)));
+            Duration.ofSeconds(30)));
     for (Thread thread : Thread.getAllStackTraces().keySet()) {
       assertTrue(!thread.getName().startsWith("qcaret-") || !thread.isAlive(), thread.getName());
     }
@@ -445,8 +445,7 @@ class GuiTest {
             window
                 .shell()
                 .getDisplay()
-                .timerExec(
-                    20,
+                .asyncExec(
                     new Runnable() {
                       @Override
                       public void run() {

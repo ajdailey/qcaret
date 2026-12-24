@@ -34,6 +34,7 @@ import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Shell;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -212,21 +213,15 @@ class GoToSymbolSurfaceTest {
     QuickOpenWindow popup = goToSymbol(5);
     popup.filter().setText("@s");
     popup.filter().setSelection(2);
-    capture(dir, "go-to-symbol-" + (dark ? "dark" : "light"), window.shell().getBounds());
+    capture(dir, "go-to-symbol-" + (dark ? "dark" : "light"), popup.shell());
     popup.shell().close();
   }
 
-  private void capture(String dir, String name, Rectangle bounds) {
-    final long until = System.nanoTime() + 700_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
+  /** Copies the main window's screen area, with the popup over it, once both have painted. */
+  private void capture(String dir, String name, Shell popup) {
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), EventLoop.BOUND), "window painted");
+    assertTrue(EventLoop.awaitPaint(display, popup, EventLoop.BOUND), "popup painted");
+    Rectangle bounds = window.shell().getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);
     try {

@@ -86,7 +86,10 @@ class MaximizeRoundTripTest {
     window.dispose();
   }
 
-  /** Dispatches events for 1 s, so a later configure can move the saved size. */
+  /**
+   * Dispatches events for 1 s, so a later configure can move the saved size. A fixed wait: the
+   * check is that nothing moves it, and no event marks a window manager's last configure.
+   */
   private void settle() {
     EventLoop.runUntil(
         display,

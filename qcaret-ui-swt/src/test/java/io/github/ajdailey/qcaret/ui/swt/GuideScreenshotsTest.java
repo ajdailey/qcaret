@@ -217,7 +217,7 @@ class GuideScreenshotsTest {
           }
         });
     controller.execute(CommandId.NEXT_RESULT);
-    settle();
+    drain();
     controller.find().open(false);
     controller.find().setText("items");
     await(
@@ -227,7 +227,6 @@ class GuideScreenshotsTest {
             return !controller.find().state().running();
           }
         });
-    settle();
     save(window.shell(), "main.png");
     controller.find().close();
 
@@ -237,13 +236,12 @@ class GuideScreenshotsTest {
     Text replacement = find(dialog("replace.png"), Text.class);
     assertNotNull(replacement);
     replacement.setText("entries");
-    settle();
     saveDialog("replace.png");
 
     controller.execute(CommandId.WORKSPACE_BROWSER);
     controller.execute(CommandId.SEARCH_RESULTS);
     controller.documents().select(1);
-    settle();
+    drain();
     EditorController editor = controller.documents().activeEditor();
     String text = editor.document().text().toString();
     List<Selection> words = new ArrayList<Selection>();
@@ -253,15 +251,20 @@ class GuideScreenshotsTest {
       words.add(Selection.of(at, at + 5));
     }
     editor.selections().set(SelectionSet.of(words, 0));
-    settle();
     save(window.shell(), "carets.png");
 
     editor.goTo(21, 5);
-    settle();
+    final EditorController folding = editor;
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return folding.projection().foldRegionCount() > 0;
+          }
+        });
     controller.execute(CommandId.FOLD);
     editor.goTo(26, 5);
     controller.execute(CommandId.FOLD);
-    settle();
     save(window.shell(), "folds.png");
     controller.execute(CommandId.UNFOLD_ALL);
 
@@ -270,20 +273,17 @@ class GuideScreenshotsTest {
     Text field = find(quickOpen, Text.class);
     assertNotNull(field);
     field.setText("set");
-    settle();
     saveDialog("quick-open.png");
 
     editor.goTo(8, 2);
     editor.type("private static final int RESERVED = 2;\n  ");
     editor.goTo(16, 4);
     editor.type("// Keep a slot free.\n    ");
-    settle();
     controller.execute(CommandId.COMPARE_WITH_DISK);
     Shell compare = dialog("compare.png");
     // Wide enough that both panes show every line of Shelf.java whole.
     Point compareSize = compare.getSize();
     compare.setSize(compareSize.x + 240, compareSize.y);
-    settle();
     saveDialog("compare.png");
 
     String edited = editor.document().text().toString();
@@ -302,7 +302,6 @@ class GuideScreenshotsTest {
             return window.activeEditor().lineChanges().revision() == marked.document().revision();
           }
         });
-    settle();
     save(window.shell(), "guides.png");
 
     controller.execute(CommandId.INSERT_NUMBER_SEQUENCE);
@@ -312,13 +311,11 @@ class GuideScreenshotsTest {
     sequence.step().setText("0x10");
     sequence.width().setSelection(4);
     sequence.base().select(1);
-    settle();
     saveDialog("number-sequence.png");
 
     controller.execute(CommandId.PREFERENCES);
     dialog("preferences.png");
     window.preferencesDialog().folder().select(PreferencesForm.Group.EDITOR.ordinal());
-    settle();
     saveDialog("preferences.png");
 
     shootBrowser(project);
@@ -349,7 +346,7 @@ class GuideScreenshotsTest {
             return dock.texts(src).contains("Shelf.java");
           }
         });
-    settle();
+    drain();
     Tree tree = dock.tree();
     TreeItem shelf = item(tree.getItems(), "Shelf.java");
     assertNotNull(shelf);
@@ -357,17 +354,27 @@ class GuideScreenshotsTest {
     Event detect = new Event();
     detect.detail = SWT.MENU_KEYBOARD;
     tree.notifyListeners(SWT.MenuDetect, detect);
-    Menu menu = tree.getMenu();
+    final Menu menu = tree.getMenu();
     assertNotNull(menu);
     assertTrue(menu.getItem(0).getEnabled());
     Rectangle row = shelf.getBounds();
-    menu.setLocation(
-        tree.toDisplay(row.x + row.width + 8, row.y + tree.getHeaderHeight() + row.height / 2));
+    Point at =
+        tree.toDisplay(row.x + row.width + 8, row.y + tree.getHeaderHeight() + row.height / 2);
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "window painted");
+    Rectangle menuArea = menuArea(display, at);
+    ImageData beforeMenu = EventLoop.screen(display, menuArea);
+    menu.setLocation(at);
     menu.setVisible(true);
-    settle();
+    assertTrue(EventLoop.awaitScreenChange(display, menuArea, beforeMenu, BOUND), "menu drawn");
     capture("browser.png");
     menu.setVisible(false);
-    settle();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !menu.isVisible();
+          }
+        });
   }
 
   /** Returns the row with a text at any depth. */
@@ -445,7 +452,7 @@ class GuideScreenshotsTest {
             return window.tabs().getItemCount() >= count && controller.documents().loading() == 0;
           }
         });
-    settle();
+    drain();
   }
 
   private static Path mockProject(Path root) throws IOException {
@@ -469,29 +476,37 @@ class GuideScreenshotsTest {
     assertTrue(EventLoop.runUntil(display, condition, BOUND));
   }
 
-  /** Runs the event loop for about a second, so queued view updates reach the widgets. */
-  private void settle() {
-    final long until = System.nanoTime() + 1_000_000_000L;
-    await(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        });
+  private void drain() {
+    assertTrue(EventLoop.drain(display, BOUND), "drained");
+  }
+
+  /**
+   * Returns the screen area a pop-up menu placed at a point covers first: below and right of it,
+   * inside the display.
+   */
+  static Rectangle menuArea(Display display, Point at) {
+    return new Rectangle(at.x + 2, at.y + 2, 60, 16).intersection(display.getBounds());
   }
 
   /** Returns the newest visible shell other than the main window. */
   private Shell dialog(String name) {
-    settle();
-    Shell dialog = null;
-    for (Shell shell : display.getShells()) {
-      if (shell != window.shell() && shell.isVisible()) {
-        dialog = shell;
-      }
-    }
-    assertNotNull(dialog, name);
-    return dialog;
+    final Shell[] dialog = new Shell[1];
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            for (Shell shell : display.getShells()) {
+              if (shell != window.shell() && shell.isVisible()) {
+                dialog[0] = shell;
+              }
+            }
+            return dialog[0] != null;
+          }
+        },
+        BOUND);
+    assertNotNull(dialog[0], name);
+    return dialog[0];
   }
 
   /** Saves the newest shell other than the main window, then closes it. */
@@ -499,7 +514,7 @@ class GuideScreenshotsTest {
     Shell dialog = dialog(name);
     save(dialog, name);
     dialog.dispose();
-    settle();
+    drain();
   }
 
   /** Returns the first control of a type below a composite. */
@@ -527,9 +542,7 @@ class GuideScreenshotsTest {
     if (shell == window.shell()) {
       await(ShotStates.highlighted(controller, window));
     }
-    while (display.readAndDispatch()) {
-      // Flush pending paints so the image shows the latest rows.
-    }
+    assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + name);
     Point size = shell.getSize();
     Image image = new Image(display, size.x, size.y);
     GC gc = new GC(image);

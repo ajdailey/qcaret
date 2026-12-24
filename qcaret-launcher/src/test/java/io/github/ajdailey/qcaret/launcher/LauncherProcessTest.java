@@ -37,7 +37,7 @@ class LauncherProcessTest {
   private static final String NATIVE_ACCESS = "--enable-native-access=ALL-UNNAMED";
   private static final String PRIMARY = Launcher.Handoff.PRIMARY.name();
   private static final String HANDED = Launcher.Handoff.HANDED.name();
-  private static final long LOG_WAIT_SECONDS = 10;
+  private static final long LOG_WAIT_SECONDS = 30;
 
   @TempDir Path temp;
 

@@ -42,7 +42,7 @@ import org.junit.jupiter.api.Test;
  */
 @Tag("swt")
 class CocoaTabElementsTest {
-  private static final Duration BOUND = Duration.ofSeconds(10);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   private Display display;
   private Shell shell;

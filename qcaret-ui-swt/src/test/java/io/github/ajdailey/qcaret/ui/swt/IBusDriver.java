@@ -41,6 +41,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StyledText;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.IME;
@@ -63,7 +64,7 @@ final class IBusDriver {
   private static final String BRIGHT = "昌";
   private static final String I = "我";
   private static final String PAIR = new String(Character.toChars(0x23201));
-  private static final Duration BOUND = Duration.ofSeconds(15);
+  private static final Duration BOUND = EventLoop.BOUND;
   private static final long QUIET_NANOS = 200_000_000L;
 
   private final Path temp;
@@ -180,7 +181,7 @@ final class IBusDriver {
     // A failed check can leave a composition for the next one.
     try {
       key("Escape");
-      quiet();
+      awaitNoComposition();
     } catch (Exception e) {
       write("  escape failed: " + e);
     }
@@ -339,7 +340,13 @@ final class IBusDriver {
     fresh("one\ntwo\n");
     caret(3);
     controller.execute(CommandId.ADD_CARET_BELOW);
-    quiet();
+    poll(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return editor().selections().selections().size() == 2;
+          }
+        });
     key("a");
     expect("one\ntwo" + SUN + "\n");
     key("space");
@@ -351,7 +358,7 @@ final class IBusDriver {
   void pairCommitsToEveryBlockRow() throws Exception {
     fresh("one\ntwo\nthree\n");
     editor().selections().setBlock(new BlockSelection(0, 1, 1, 1), document().tabWidth());
-    quiet();
+    EventLoop.drain(display, BOUND);
     key("a");
     key("a");
     key("d");
@@ -366,7 +373,13 @@ final class IBusDriver {
     String line = "hello ".repeat(40);
     fresh(line);
     controller.execute(CommandId.WORD_WRAP);
-    quiet();
+    poll(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return text.getLineCount() > 1;
+          }
+        });
     assertTrue(text.getLineCount() > 1);
     caret(180);
     String before = line.substring(0, 180);
@@ -418,9 +431,15 @@ final class IBusDriver {
     caret(5);
     key("a");
     expect("hello" + SUN);
-    int tabs = window.tabs().getItemCount();
+    final int tabs = window.tabs().getItemCount();
     controller.execute(CommandId.CLOSE);
-    quiet();
+    poll(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return window.tabs().getItemCount() == tabs - 1;
+          }
+        });
     assertEquals(tabs - 1, window.tabs().getItemCount());
   }
 
@@ -503,8 +522,47 @@ final class IBusDriver {
         });
     tool("xdotool", "search", "--name", "QCaret", "windowfocus", "--sync");
     text.setFocus();
-    quiet();
+    final StyledText focused = text;
+    poll(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return focused == display.getFocusControl();
+          }
+        });
     assertEquals(text, display.getFocusControl());
+    awaitEngine(content);
+  }
+
+  /**
+   * Waits for the engine to take the focused editor's keys. The input context's focus reaches the
+   * IBus daemon over D-Bus with no completion signal, and a key sent before it arrives is inserted
+   * as typed. A probe key is sent until it starts a composition, which Escape then cancels.
+   */
+  private void awaitEngine(final String content) throws Exception {
+    long deadline = System.nanoTime() + BOUND.toNanos();
+    boolean composed = false;
+    while (!composed && System.nanoTime() < deadline) {
+      key("a");
+      poll(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return document().preeditRange() != null
+                  || !content.equals(document().text().toString());
+            }
+          });
+      composed = document().preeditRange() != null;
+      if (!composed) {
+        controller.execute(CommandId.UNDO);
+        expect(content);
+      }
+    }
+    assertTrue(composed, "the engine composed no probe key");
+    key("Escape");
+    assertNull(awaitNoComposition(), "probe composition canceled");
+    expect(content);
+    trace.clear();
   }
 
   private EditorController editor() {
@@ -517,21 +575,39 @@ final class IBusDriver {
 
   private void caret(int offset) {
     editor().selections().set(SelectionSet.caret(offset));
-    quiet();
+    awaitWidgetSelection(offset, offset);
   }
 
   private void select(int from, int to) {
     editor().selections().set(SelectionSet.of(List.of(Selection.of(from, to)), 0));
-    quiet();
+    awaitWidgetSelection(from, to);
+  }
+
+  /** Waits for the widget to show a selection, or a caret where both ends match. */
+  private void awaitWidgetSelection(final int from, final int to) {
+    poll(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            Point shown = text.getSelection();
+            return shown.x == from && shown.y == to;
+          }
+        });
   }
 
   private void key(String name) throws Exception {
     tool("xdotool", "key", name);
   }
 
-  private void undo(String expected) {
+  private void undo(final String expected) {
     controller.execute(CommandId.UNDO);
-    quiet();
+    poll(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return expected.equals(document().text().toString()) && expected.equals(text.getText());
+          }
+        });
     assertEquals(expected, document().text().toString());
     assertEquals(expected, text.getText());
   }
@@ -570,7 +646,11 @@ final class IBusDriver {
     return document().preeditRange();
   }
 
-  /** Turns the event loop for a fixed time, for what must not happen and has no event to await. */
+  /**
+   * Turns the event loop for a fixed time, for a commit or event that must not arrive. Kept fixed:
+   * the IBus daemon delivers over D-Bus with no completion signal, and a marker key would pass
+   * through the engine and change the composition under check.
+   */
   private void quiet() {
     final long until = System.nanoTime() + QUIET_NANOS;
     poll(

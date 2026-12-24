@@ -723,14 +723,9 @@ class LiveSwitchTest {
     return EventLoop.runUntil(display, condition, BOUND);
   }
 
+  /** Dispatches every pending event, then paints every window's pending damage. */
   private void settle() {
-    runUntil(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return !display.readAndDispatch();
-          }
-        });
+    EventLoop.drain(display, BOUND);
     display.update();
   }
 }

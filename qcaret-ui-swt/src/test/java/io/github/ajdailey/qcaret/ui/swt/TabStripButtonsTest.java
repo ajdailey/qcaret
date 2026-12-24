@@ -46,6 +46,7 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Shell;
@@ -65,7 +66,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class TabStripButtonsTest {
-  private static final Duration BOUND = Duration.ofSeconds(20);
+  private static final Duration BOUND = EventLoop.BOUND;
   private static final int TABS = 30;
   private static final boolean GTK4 = "1".equals(System.getenv("SWT_GTK4"));
 
@@ -674,8 +675,7 @@ class TabStripButtonsTest {
       for (TabStripButtons.ListGlyph glyph : TabStripButtons.ListGlyph.values()) {
         buttons.setListGlyph(glyph);
         select(15);
-        click(buttons.buttons().get(1));
-        pause();
+        openList();
         String name = "tab-list-" + glyph.name().toLowerCase() + "-" + mode.name().toLowerCase();
         shoot(folder, name + ".png");
         buttons.tabList().menu().setVisible(false);
@@ -683,16 +683,32 @@ class TabStripButtonsTest {
     }
   }
 
-  private void pause() {
-    runUntil(
-        new BooleanSupplier() {
-          private final long end = System.nanoTime() + 700_000_000L;
-
+  /** Clicks the list button and waits for its menu to show and the window to paint after it. */
+  private void openList() {
+    final boolean[] shown = new boolean[1];
+    Listener show =
+        new Listener() {
           @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > end;
+          public void handleEvent(Event event) {
+            shown[0] |= event.widget == buttons.tabList().menu();
           }
-        });
+        };
+    display.addFilter(SWT.Show, show);
+    try {
+      click(buttons.buttons().get(1));
+      assertTrue(
+          runUntil(
+              new BooleanSupplier() {
+                @Override
+                public boolean getAsBoolean() {
+                  return shown[0];
+                }
+              }),
+          "tab list shown");
+    } finally {
+      display.removeFilter(SWT.Show, show);
+    }
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "painted");
   }
 
   private void shoot(String folder, String name) {

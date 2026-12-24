@@ -47,7 +47,10 @@ import org.junit.jupiter.api.Test;
  */
 @Tag("swt")
 class CocoaAccessibleLabelsTest {
-  private static final Duration BOUND = Duration.ofSeconds(10);
+  private static final Duration BOUND = EventLoop.BOUND;
+
+  /** SWT alone can show no menu for the action; no event says so. */
+  private static final Duration NO_MENU = Duration.ofSeconds(2);
 
   private Display display;
   private Shell shell;
@@ -153,12 +156,16 @@ class CocoaAccessibleLabelsTest {
           @Override
           public void handleEvent(Event event) {
             shown[0]++;
+            final long deadline = System.nanoTime() + BOUND.toNanos();
+            // The menu's tracking loop runs timers; close the menu once its window shows.
             display.timerExec(
-                300,
+                20,
                 new Runnable() {
                   @Override
                   public void run() {
-                    if (!menu.isDisposed()) {
+                    if (!menuShown() && System.nanoTime() < deadline) {
+                      display.timerExec(20, this);
+                    } else if (!menu.isDisposed()) {
                       menu.setVisible(false);
                     }
                   }
@@ -176,11 +183,12 @@ class CocoaAccessibleLabelsTest {
         });
     shell.open();
     text.setFocus();
-    settle(1000);
+    ready(text);
     long view = CocoaObjc.view(text);
     report.append("SWT alone: actions ").append(CocoaObjc.actionNames(view)).append('\n');
     CocoaObjc.perform(view, CocoaAccessibleLabels.SHOW_MENU);
-    settle(2000);
+    EventLoop.runUntil(display, shownOnce(shown), NO_MENU);
+    awaitMenuGone();
     report.append("SWT alone: shown ").append(shown[0]).append('\n');
     shown[0] = 0;
     at[0] = null;
@@ -202,7 +210,7 @@ class CocoaAccessibleLabelsTest {
     StyledText selected =
         (StyledText) ((Composite) folder.getSelection().getControl()).getChildren()[0];
     shell.open();
-    settle(1000);
+    assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "the shell paints");
     long view = CocoaObjc.view(folder);
     long target = CocoaObjc.view(selected);
     long frame = CocoaObjc.view(folder.getSelection().getControl());
@@ -281,16 +289,45 @@ class CocoaAccessibleLabelsTest {
     return false;
   }
 
-  private void settle(long millis) {
-    final long until = System.nanoTime() + Duration.ofMillis(millis).toNanos();
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
+  /** Waits for focus in a control and a paint of the shell. */
+  private void ready(final Control control) {
+    assertTrue(
+        EventLoop.runUntil(
+            display,
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return control.isFocusControl();
+              }
+            },
+            BOUND),
+        "focus in " + control);
+    assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "the shell paints");
+  }
+
+  private void awaitMenuGone() {
+    assertTrue(
+        EventLoop.runUntil(
+            display,
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return !menuShown();
+              }
+            },
+            BOUND),
+        "the menu window closes");
+  }
+
+  /** Returns whether a visible window other than the shell's has a menu class name. */
+  private boolean menuShown() {
+    long own = CocoaObjc.window(CocoaObjc.view(shell));
+    for (Long window : CocoaObjc.windows()) {
+      long id = window.longValue();
+      if (id != own && CocoaObjc.visible(id) && CocoaObjc.className(id).contains("Menu")) {
+        return true;
+      }
+    }
+    return false;
   }
 }

@@ -65,7 +65,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class WorkspaceDockLayoutTest {
-  private static final Duration BOUND = Duration.ofSeconds(20);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   @TempDir Path temp;
 
@@ -152,19 +152,6 @@ class WorkspaceDockLayoutTest {
     assertTrue(EventLoop.runUntil(display, condition, BOUND), what);
   }
 
-  private void pause(int millis) {
-    final long until = System.nanoTime() + millis * 1_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
-  }
-
   private WorkspaceDock browser() {
     controller.execute(CommandId.WORKSPACE_BROWSER);
     final WorkspaceDock dock = window.workspaceDock();
@@ -176,7 +163,7 @@ class WorkspaceDockLayoutTest {
           }
         },
         "rows");
-    pause(300);
+    assertTrue(EventLoop.awaitPaint(display, dock.tree(), BOUND), "rows painted");
     return dock;
   }
 
@@ -323,7 +310,8 @@ class WorkspaceDockLayoutTest {
           }
         },
         "beta listed");
-    pause(300);
+    // Runs the work the listings queued, which must leave both rows expanded.
+    EventLoop.drain(display, BOUND);
     assertEquals(List.of(alpha, beta), dock.expanded());
     assertTrue(row(dock, "alpha/").getExpanded() && row(dock, "beta/").getExpanded());
   }
@@ -479,6 +467,10 @@ class WorkspaceDockLayoutTest {
         "a tab " + name);
   }
 
+  /**
+   * Presses, moves in steps and releases. The sleeps pace the input: SWT detects a drag only from
+   * motion that arrives while the UI thread runs, and the drop target needs a hover before release.
+   */
   private static final String XTEST_DRAG =
       """
       import ctypes, sys, time

@@ -47,7 +47,7 @@ import org.junit.jupiter.api.Test;
  * cell padding, and an eight-column table in a narrow pane.
  */
 @Tag("swt")
-class MarkdownPaneTableTest {
+public class MarkdownPaneTableTest {
   private static final Duration BOUND = Duration.ofSeconds(30);
 
   private static final String LONG =
@@ -599,5 +599,17 @@ class MarkdownPaneTableTest {
           expected, text.getLinePixel(line + 1) - text.getLinePixel(line), slack, "line " + line);
       assertEquals(line == wrapped || line == last, text.getLine(line).endsWith(pad));
     }
+  }
+
+  /**
+   * Reports whether a pane shows a table's rows laid out with no measuring or layout turn left, for
+   * tests outside this package.
+   *
+   * @param pane the pane
+   * @param table the table's index in the render
+   * @return true once laid out
+   */
+  public static boolean tableLaidOut(MarkdownPane pane, int table) {
+    return pane.tables().laidOut(table) && !pane.tables().busy();
   }
 }

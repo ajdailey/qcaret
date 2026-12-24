@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -12,6 +11,7 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
 
 /**
  * Posts pointer clicks and key chords as a user's input on GTK: through {@link Display#post} on GTK
@@ -22,12 +22,10 @@ import org.eclipse.swt.widgets.Event;
  * callers run on GTK only. A key chord first dispatches every pending event: GTK 3 rebuilds a
  * window's accelerator table in an idle callback after a menu item's accelerator is added, as when
  * the item enables, and a key that arrives first misses the accelerator and reaches the focused
- * control.
+ * control. A posted click waits for SWT to see the pointer motion before the press; every other
+ * posted event is followed by a drain, and the caller waits for the input's effect.
  */
 final class PostedInput {
-  private static final Duration SETTLE = Duration.ofMillis(20);
-  private static final Duration DRAIN_BOUND = Duration.ofSeconds(30);
-
   private static final String XTEST =
       """
       import ctypes, sys
@@ -66,7 +64,7 @@ final class PostedInput {
    */
   static void click(Display display, Point at) {
     if (!gtk4()) {
-      post(display, mouse(SWT.MouseMove, at, 0));
+      move(display, at);
       post(display, mouse(SWT.MouseDown, at, 1));
       post(display, mouse(SWT.MouseUp, at, 1));
       return;
@@ -165,6 +163,44 @@ final class PostedInput {
     xtest(display, "keys", "ffe1", "ffc7");
   }
 
+  /**
+   * Posts a pointer motion and waits for SWT to dispatch a MouseMove or MouseEnter for it: a GTK 3
+   * press that arrives before GTK has handled the motion goes to the widget under the old pointer
+   * position.
+   */
+  private static void move(Display display, Point at) {
+    drain(display);
+    if (at.equals(display.getCursorLocation())) {
+      return;
+    }
+    final boolean[] moved = new boolean[1];
+    Listener filter =
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            moved[0] = true;
+          }
+        };
+    display.addFilter(SWT.MouseMove, filter);
+    display.addFilter(SWT.MouseEnter, filter);
+    try {
+      assertTrue(display.post(mouse(SWT.MouseMove, at, 0)), "Display.post failed");
+      EventLoop.runUntil(
+          display,
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return moved[0];
+            }
+          },
+          EventLoop.BOUND);
+    } finally {
+      display.removeFilter(SWT.MouseMove, filter);
+      display.removeFilter(SWT.MouseEnter, filter);
+    }
+    assertTrue(moved[0], "no motion event for the pointer moved to " + at);
+  }
+
   private static boolean gtk4() {
     return "1".equals(System.getenv("SWT_GTK4"));
   }
@@ -188,7 +224,7 @@ final class PostedInput {
 
   private static void post(Display display, Event event) {
     assertTrue(display.post(event), "Display.post failed");
-    settle(display);
+    drain(display);
   }
 
   private static void xtest(Display display, String... args) {
@@ -209,30 +245,10 @@ final class PostedInput {
       throw new AssertionError(e);
     }
     assumeTrue(exit == 0, "no python3 with libXtst for posted input");
-    settle(display);
+    drain(display);
   }
 
-  /**
-   * Dispatches until no event, timer, idle callback or posted runnable is pending, for at most
-   * {@link #DRAIN_BOUND}.
-   */
   private static void drain(Display display) {
-    long deadline = System.nanoTime() + DRAIN_BOUND.toNanos();
-    while (display.readAndDispatch() && System.nanoTime() < deadline) {
-      // Each pass dispatches the highest-priority pending source.
-    }
-  }
-
-  private static void settle(Display display) {
-    final long until = System.nanoTime() + SETTLE.toNanos();
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        Duration.ofSeconds(5));
+    EventLoop.drain(display, EventLoop.BOUND);
   }
 }

@@ -40,7 +40,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class AboutFitTest {
-  private static final Duration BOUND = Duration.ofSeconds(10);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   @TempDir Path temp;
 
@@ -77,6 +77,10 @@ class AboutFitTest {
     window.attach(controller);
     controller.documents().newDocument();
     window.open();
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "main window painted");
+    if (start != ThemeMode.SYSTEM) {
+      awaitNativeTheme(start == ThemeMode.DARK);
+    }
   }
 
   @AfterEach
@@ -128,20 +132,19 @@ class AboutFitTest {
             window,
             new RecordingPrograms());
     about.open();
-    settle();
+    assertTrue(EventLoop.awaitPaint(display, about.shell(), BOUND), "About painted");
+    awaitFit(about.shell());
     Point full = about.shell().getSize();
     about.shell().setSize(full.x - 120, full.y - 80);
     about.fit();
-    settle();
-    assertFits(about.shell());
+    awaitFit(about.shell());
     about.shell().dispose();
   }
 
   private void switchThenAbout(ThemeMode start, CommandId theme) {
     open(start);
-    settle();
     controller.execute(theme);
-    settle();
+    awaitNativeTheme(theme == CommandId.THEME_DARK);
     controller.execute(CommandId.ABOUT);
     assertTrue(
         EventLoop.runUntil(
@@ -153,50 +156,78 @@ class AboutFitTest {
               }
             },
             BOUND));
-    settle();
-    assertFits(window.shell().getShells()[0]);
+    awaitFit(window.shell().getShells()[0]);
   }
 
-  /** Runs the event loop for half a second, so GTK applies a theme change and the window maps. */
-  private void settle() {
-    final long until = System.nanoTime() + 500_000_000L;
+  /**
+   * Waits for GTK to restyle the main window to the theme: its native background turns dark or
+   * light. Native chrome follows a switch on GTK only, so other platforms drain pending events.
+   */
+  private void awaitNativeTheme(final boolean dark) {
+    if (!"gtk".equals(SWT.getPlatform())) {
+      EventLoop.drain(display, BOUND);
+      return;
+    }
+    assertTrue(
+        EventLoop.runUntil(
+            display,
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return ToolIcons.dark(window.shell().getBackground()) == dark;
+              }
+            },
+            BOUND),
+        "native background " + window.shell().getBackground() + ", dark " + dark);
+  }
+
+  /** Waits for the dialog to fit its content, and fails with the last misfit. */
+  private void awaitFit(final Shell dialog) {
     EventLoop.runUntil(
         display,
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return System.nanoTime() > until;
+            return misfit(dialog) == null;
           }
         },
         BOUND);
+    assertNull(misfit(dialog));
   }
 
   /**
-   * Asserts that the dialog's client area holds its content. At a fractional zoom the content size
-   * rounds up and the client area and trim round to nearest, so a client area that holds the
-   * content in device pixels can read one point short ({@link ScaleSlack}).
+   * Describes how the dialog fails to fit, or returns null: its client area holds its content and
+   * every wrapping label shows all its lines. At a fractional zoom the content size rounds up and
+   * the client area and trim round to nearest, so a client area that holds the content in device
+   * pixels can read one point short ({@link ScaleSlack}).
    */
-  private static void assertFits(Shell dialog) {
+  private static String misfit(Shell dialog) {
     Rectangle area = dialog.getClientArea();
     Point outer = dialog.computeSize(SWT.DEFAULT, SWT.DEFAULT, true);
     Rectangle trim = dialog.computeTrim(0, 0, 0, 0);
     int slack = ScaleSlack.of(dialog);
-    assertTrue(
-        area.width + slack >= outer.x - trim.width && area.height + slack >= outer.y - trim.height,
-        "client " + area + " under content " + outer + " less trim " + trim);
-    assertLabelsFit(dialog);
+    if (area.width + slack < outer.x - trim.width || area.height + slack < outer.y - trim.height) {
+      return "client " + area + " under content " + outer + " less trim " + trim;
+    }
+    return labelMisfit(dialog);
   }
 
-  private static void assertLabelsFit(Control control) {
+  private static String labelMisfit(Control control) {
     if (control instanceof Label label && (label.getStyle() & SWT.WRAP) != 0) {
       Rectangle bounds = label.getBounds();
       int needed = label.computeSize(bounds.width, SWT.DEFAULT, true).y;
-      assertTrue(bounds.height >= needed, label.getText() + ": " + bounds + " needs " + needed);
+      if (bounds.height < needed) {
+        return label.getText() + ": " + bounds + " needs " + needed;
+      }
     }
     if (control instanceof Composite composite) {
       for (Control child : composite.getChildren()) {
-        assertLabelsFit(child);
+        String misfit = labelMisfit(child);
+        if (misfit != null) {
+          return misfit;
+        }
       }
     }
+    return null;
   }
 }

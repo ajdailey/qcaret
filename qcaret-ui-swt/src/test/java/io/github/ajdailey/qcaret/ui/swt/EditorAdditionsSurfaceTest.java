@@ -125,9 +125,7 @@ class EditorAdditionsSurfaceTest {
   }
 
   private void flush() {
-    while (display.readAndDispatch()) {
-      // Paint.
-    }
+    EventLoop.drain(display, BOUND);
   }
 
   /** A first line of {@code columns} digits, then short lines. */

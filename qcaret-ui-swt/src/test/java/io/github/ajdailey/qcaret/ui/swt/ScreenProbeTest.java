@@ -2,10 +2,9 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import java.time.Duration;
-import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Image;
@@ -37,7 +36,8 @@ class ScreenProbeTest {
     shell = new Shell(display);
     shell.setBounds(40, 40, 320, 240);
     shell.open();
-    settle();
+    // ScreenProbe skips where the shell does not show, so a missing paint is not a failure here.
+    EventLoop.awaitPaint(display, shell, EventLoop.BOUND);
   }
 
   @AfterEach
@@ -57,7 +57,7 @@ class ScreenProbeTest {
     cover.setBackground(new Color(COVER));
     cover.setBounds(shell.getBounds());
     cover.open();
-    settle();
+    assertTrue(EventLoop.awaitPaint(display, cover, EventLoop.BOUND), "cover painted");
     assertFalse(ScreenProbe.shows(shell));
     assertThrows(
         TestAbortedException.class,
@@ -93,18 +93,5 @@ class ScreenProbeTest {
     } finally {
       image.dispose();
     }
-  }
-
-  private void settle() {
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return !display.readAndDispatch();
-          }
-        },
-        Duration.ofSeconds(5));
-    display.update();
   }
 }

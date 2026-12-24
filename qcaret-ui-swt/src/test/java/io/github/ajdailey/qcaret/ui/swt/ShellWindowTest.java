@@ -124,9 +124,7 @@ class ShellWindowTest {
   }
 
   private void drain() {
-    while (display.readAndDispatch()) {
-      // Runs queued work.
-    }
+    EventLoop.drain(display, BOUND);
   }
 
   private Path openFile(String name, String text) throws Exception {

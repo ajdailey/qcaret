@@ -230,15 +230,7 @@ class CaretCommandsSurfaceTest {
   }
 
   private void save(Shell shell, Path file) {
-    final long until = System.nanoTime() + 1_000_000_000L;
-    await(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        "settled");
+    assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + file);
     Point size = shell.getSize();
     Image image = new Image(display, size.x, size.y);
     GC gc = new GC(image);

@@ -1,6 +1,5 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -56,8 +55,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class TabColorsGuiTest {
-  private static final Duration BOUND = Duration.ofSeconds(20);
-  private static final Duration STRIP_BOUND = Duration.ofSeconds(5);
+  private static final Duration BOUND = EventLoop.BOUND;
   private static final Duration STRIP_READ_INTERVAL = Duration.ofMillis(100);
   private static final double READABLE = 4.5;
   private static final double DARK_LUMINANCE = 0.2;
@@ -154,10 +152,8 @@ class TabColorsGuiTest {
     open(ThemeMode.LIGHT);
     check("light-start", false);
     controller.setTheme(ThemeMode.DARK);
-    settle();
     check("light-then-dark", true);
     controller.setTheme(ThemeMode.LIGHT);
-    settle();
     check("light-dark-light", false);
     assertTrue(faults.isEmpty(), faults.toString());
   }
@@ -167,10 +163,8 @@ class TabColorsGuiTest {
     open(ThemeMode.DARK);
     check("dark-start", true);
     controller.setTheme(ThemeMode.LIGHT);
-    settle();
     check("dark-then-light", false);
     controller.setTheme(ThemeMode.DARK);
-    settle();
     check("dark-light-dark", true);
     assertTrue(faults.isEmpty(), faults.toString());
   }
@@ -180,10 +174,8 @@ class TabColorsGuiTest {
     open(ThemeMode.LIGHT);
     checkChrome("light-start", false);
     controller.setTheme(ThemeMode.DARK);
-    settle();
     checkChrome("light-then-dark", true);
     controller.setTheme(ThemeMode.LIGHT);
-    settle();
     checkChrome("light-dark-light", false);
     assertTrue(faults.isEmpty(), faults.toString());
   }
@@ -193,10 +185,8 @@ class TabColorsGuiTest {
     open(ThemeMode.DARK);
     checkChrome("dark-start", true);
     controller.setTheme(ThemeMode.LIGHT);
-    settle();
     checkChrome("dark-then-light", false);
     controller.setTheme(ThemeMode.DARK);
-    settle();
     checkChrome("dark-light-dark", true);
     assertTrue(faults.isEmpty(), faults.toString());
   }
@@ -212,42 +202,85 @@ class TabColorsGuiTest {
     controller.execute(CommandId.WORKSPACE_BROWSER);
     for (String scheme : new String[] {EditorSchemes.GRAPHITE, EditorSchemes.NIGHTWATER}) {
       controller.theme().setEditorColors(scheme);
-      settle();
       checkPanels(scheme);
     }
     assertTrue(faults.isEmpty(), faults.toString());
   }
 
-  private void checkPanels(String scheme) {
-    Palette palette = EditorSchemes.palette(scheme, ThemeMode.DARK, true);
-    window.shell().forceActive();
-    settle();
+  private void checkPanels(final String scheme) {
+    final Palette palette = EditorSchemes.palette(scheme, ThemeMode.DARK, true);
+    activate();
     window.shell().forceFocus();
-    settle();
-    expectGround(scheme + " tool bar", window.toolbarRow().bar(), PANEL);
-    expectGround(scheme + " status bar", window.statusBar(), PANEL);
-    expectGround(scheme + " path field", window.workspaceDock().bar().path(), FIELD);
-    CTabFolder tabs = window.tabs();
-    ImageData strip = read(tabs);
-    CTabItem selected = tabs.getSelection();
-    Rectangle end = tabs.getItem(tabs.getItemCount() - 1).getBounds();
-    expect(
-        scheme + " strip",
-        mode(strip, new Rectangle(end.x + end.width + 8, end.y + 3, 24, end.height - 6)),
-        rgb(palette.gutter()));
-    for (CTabItem item : tabs.getItems()) {
-      if (item != selected) {
-        Rectangle tab = inset(item.getBounds());
-        expect(scheme + " unselected tab", mode(strip, tab), rgb(palette.gutter()));
-        expectText(scheme + " unselected tab", strip, tab, rgb(palette.text()));
-      }
-    }
+    final CTabFolder tabs = window.tabs();
+    final CTabItem selected = tabs.getSelection();
+    untilClean(
+        new Runnable() {
+          @Override
+          public void run() {
+            expectGround(scheme + " tool bar", window.toolbarRow().bar(), PANEL);
+            expectGround(scheme + " status bar", window.statusBar(), PANEL);
+            expectGround(scheme + " path field", window.workspaceDock().bar().path(), FIELD);
+            ImageData strip = read(tabs);
+            Rectangle end = tabs.getItem(tabs.getItemCount() - 1).getBounds();
+            expect(
+                scheme + " strip",
+                mode(strip, new Rectangle(end.x + end.width + 8, end.y + 3, 24, end.height - 6)),
+                rgb(palette.gutter()));
+            for (CTabItem item : tabs.getItems()) {
+              if (item != selected) {
+                Rectangle tab = inset(item.getBounds());
+                expect(scheme + " unselected tab", mode(strip, tab), rgb(palette.gutter()));
+                expectText(scheme + " unselected tab", strip, tab, rgb(palette.text()));
+              }
+            }
+          }
+        });
     tabs.forceFocus();
-    settle();
-    strip = read(tabs);
-    Rectangle tab = inset(selected.getBounds());
-    expect(scheme + " focused selected tab", mode(strip, tab), rgb(palette.background()));
-    expectText(scheme + " focused selected tab", strip, tab, rgb(palette.text()));
+    untilClean(
+        new Runnable() {
+          @Override
+          public void run() {
+            ImageData strip = read(tabs);
+            Rectangle tab = inset(selected.getBounds());
+            expect(scheme + " focused selected tab", mode(strip, tab), rgb(palette.background()));
+            expectText(scheme + " focused selected tab", strip, tab, rgb(palette.text()));
+          }
+        });
+  }
+
+  /**
+   * Runs pixel checks until they record no fault or {@link #BOUND} passes, keeping the last run's
+   * faults: nothing signals that GTK or win32 finished restyling, so the checks poll the pixels.
+   */
+  private void untilClean(final Runnable checks) {
+    final int start = faults.size();
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            faults.subList(start, faults.size()).clear();
+            checks.run();
+            return faults.size() == start;
+          }
+        },
+        BOUND);
+  }
+
+  /** Activates the main window and waits for it to become the active shell. */
+  private void activate() {
+    window.shell().forceActive();
+    assertTrue(
+        EventLoop.runUntil(
+            display,
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return display.getActiveShell() == window.shell();
+              }
+            },
+            BOUND),
+        "main window active");
   }
 
   private void expectGround(String step, Control control, RGB expected) {
@@ -317,29 +350,37 @@ class TabColorsGuiTest {
   }
 
   /** Native chrome follows a switch on GTK only; win32 waits for a restart and cocoa the system. */
-  private void checkChrome(String step, boolean dark) {
+  private void checkChrome(final String step, final boolean dark) {
     assumeTrue("gtk".equals(SWT.getPlatform()), "native chrome follows a switch on GTK only");
-    window.shell().forceActive();
-    settle();
+    activate();
     window.showWarningMarker(true);
-    settle();
-    Rectangle shellArea = window.shell().getBounds();
-    ImageData data = capture(shellArea);
-    StripRead read = new StripRead(new ArrayList<String>());
-    inspect(step + " status bar", data, area(window.statusBar(), shellArea), dark, read);
-    for (Control child : window.statusBar().getChildren()) {
-      if (child instanceof Link) {
-        inspect(step + " warnings link", data, area(child, shellArea), dark, read);
-      }
-    }
-    faults.addAll(read.faults());
+    untilClean(
+        new Runnable() {
+          @Override
+          public void run() {
+            Rectangle shellArea = window.shell().getBounds();
+            ImageData data = capture(shellArea);
+            StripRead read = new StripRead(new ArrayList<String>());
+            inspect(step + " status bar", data, area(window.statusBar(), shellArea), dark, read);
+            for (Control child : window.statusBar().getChildren()) {
+              if (child instanceof Link) {
+                inspect(step + " warnings link", data, area(child, shellArea), dark, read);
+              }
+            }
+            faults.addAll(read.faults());
+            Icons.Variant logo = MainWindow.logoVariant(window.shell().getBackground());
+            if (logo != (dark ? Icons.Variant.DARK : Icons.Variant.LIGHT)) {
+              faults.add(step + " logo " + logo);
+            }
+            if (window.toolIcons().darkBackground() != dark) {
+              faults.add(step + " toolbar ink");
+            }
+            if (window.menuIcons().icons().darkBackground() != dark) {
+              faults.add(step + " menu ink");
+            }
+          }
+        });
     assertTrue(faults.isEmpty(), faults.toString());
-    assertEquals(
-        dark ? Icons.Variant.DARK : Icons.Variant.LIGHT,
-        MainWindow.logoVariant(window.shell().getBackground()),
-        step);
-    assertEquals(dark, window.toolIcons().darkBackground(), step + " toolbar ink");
-    assertEquals(dark, window.menuIcons().icons().darkBackground(), step + " menu ink");
   }
 
   private static Rectangle area(Control control, Rectangle shellArea) {
@@ -348,23 +389,8 @@ class TabColorsGuiTest {
     return new Rectangle(origin.x - shellArea.x, origin.y - shellArea.y, size.width, size.height);
   }
 
-  /** Runs the event loop for a fixed turn: nothing signals that GTK finished restyling. */
-  private void settle() {
-    final long end = System.nanoTime() + Duration.ofMillis(500).toNanos();
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() >= end;
-          }
-        },
-        BOUND);
-  }
-
   private void check(String step, boolean dark) {
-    window.shell().forceActive();
-    settle();
+    activate();
     window.shell().forceFocus();
     inspectStrip(window.tabs(), step + " unfocused", dark);
     window.tabs().forceFocus();
@@ -372,8 +398,8 @@ class TabColorsGuiTest {
   }
 
   /**
-   * Reads the strip until every tab passes or {@link #STRIP_BOUND} passes, then records the last
-   * read's faults.
+   * Reads the strip until every tab passes or {@link #BOUND} passes, then records the last read's
+   * faults.
    */
   private void inspectStrip(final CTabFolder tabs, final String step, final boolean dark) {
     final StripRead[] last = new StripRead[1];
@@ -392,7 +418,7 @@ class TabColorsGuiTest {
             return last[0].faults().isEmpty();
           }
         },
-        STRIP_BOUND);
+        BOUND);
     faults.addAll(last[0].faults());
   }
 

@@ -61,7 +61,7 @@ import org.junit.jupiter.api.io.TempDir;
 @Tag("swt")
 @EnabledOnOs(OS.WINDOWS)
 class Win32DarkBrowserTest {
-  private static final Duration BOUND = Duration.ofSeconds(10);
+  private static final Duration BOUND = EventLoop.BOUND;
   // The neutral grays of the dark win32 chrome.
   private static final RGB PANEL = new RGB(0x20, 0x20, 0x20);
   private static final RGB FIELD = new RGB(0x2b, 0x2b, 0x2b);
