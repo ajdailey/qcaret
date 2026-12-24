@@ -8,6 +8,10 @@ Classes tagged `swt` open windows and run under a display (Xvfb under
 `install` removes it. Each test builds `Gui` over `RecordingPrograms`, so no
 test starts a desktop program.
 
+Every class in the JVM shares `LogConfigurator.RECENT`, which keeps 500 lines.
+A test that looks for its own log line takes `RECENT.appended()` first and
+reads `RECENT.linesSince(mark)`, so the result does not depend on class order.
+
 | Class | Covers |
 |---|---|
 | `GuiTest` (`swt`) | The composed application: a `-m` run with a file at 900 x 600, location 50,40 shows the file's title and shuts down without a surviving `qcaret-` thread; a remembered placement opens and is saved again; a `--window-width` run and a `-m` run leave the saved placement unchanged; a saved dark theme's colors on the first window before it opens; a `BESIDE` launch restores and saves nothing; a quit during a reopen's read exits 0; a listener that throws costs one event; a quit listener added after `Gui`'s, on the lifecycle worker, finds the tab in the session file and takes `SessionLock`, and after Cancel at the unsaved prompt the lock is still held; a browser data folder that cannot be prepared makes the Browser preview renderer unavailable. A size or location one point off at a fractional zoom counts as exact, and a location is expected clamped into the work area as `WindowGeometry.place` clamps it |

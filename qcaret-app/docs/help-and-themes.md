@@ -106,7 +106,9 @@ inverse, for text read back from such a widget, such as an accessible name.
 toolkit and settings directory for About and Copy Details.
 
 `RecentLog` holds the last 500 log lines, each cut at 2,000 chars, for the
-launcher's `RecentHandler`. `LogFiles` is the debug log file's contract.
+launcher's `RecentHandler`. `appended()` counts every line appended, dropped
+lines included; `linesSince(mark)` returns the held lines appended after that
+count. `LogFiles` is the debug log file's contract.
 `EventLoopWatchdog` reports UI-thread stalls at `-d 2` and above, or with the
 debug log file attached at start.
 

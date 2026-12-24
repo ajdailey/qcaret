@@ -130,9 +130,10 @@ class BesideLaunchTest {
         });
   }
 
-  private static int windowsOpened() {
+  /** Counts the main-window-open lines in the recent lines appended after {@code mark}. */
+  private static int windowsOpened(long mark) {
     int count = 0;
-    for (String line : LogConfigurator.RECENT.snapshot()) {
+    for (String line : LogConfigurator.RECENT.linesSince(mark)) {
       if (line.contains(OPENED)) {
         count++;
       }
@@ -153,7 +154,7 @@ class BesideLaunchTest {
     Path sessionFile = settings.resolve(SessionStore.FILE);
     byte[] saved = Files.readAllBytes(sessionFile);
     final Thread self = Thread.currentThread();
-    final int before = windowsOpened();
+    final long mark = LogConfigurator.RECENT.appended();
     final List<String> seen = new CopyOnWriteArrayList<String>();
     String home = System.getProperty("user.home");
     String homeFolder = System.getProperty(HomeFolder.PROPERTY);
@@ -172,7 +173,7 @@ class BesideLaunchTest {
               long deadline = System.nanoTime() + BOUND_NANOS;
               // The geometry line is logged from the running event loop; Display.findDisplay
               // returns the Display while its constructor runs, when asyncExec fails.
-              while (windowsOpened() == before && System.nanoTime() < deadline) {
+              while (windowsOpened(mark) == 0 && System.nanoTime() < deadline) {
                 try {
                   Thread.sleep(20);
                 } catch (InterruptedException e) {

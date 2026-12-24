@@ -248,7 +248,8 @@ after the change.
 `ThemeColorsTest`, `FontFilesTest`, `AboutInfoTest`, `UiTextTest`,
 `MnemonicsTest` (`Mnemonics.literal` doubling every `&`, round-tripping
 through `Mnemonics.plain`),
-`PseudoBundleTest` (the `en-XA` pseudo bundle), `RecentLogTest`,
+`PseudoBundleTest` (the `en-XA` pseudo bundle), `RecentLogTest`
+(`linesSince` after the buffer drops lines),
 `EventLoopWatchdogTest` and `NoticeQueueTest` (order, 8 s each, repeats, the
 bound, `showNow` and the notice it puts back, `end`, `clear`, a move to another
 line) cover the rest, and
