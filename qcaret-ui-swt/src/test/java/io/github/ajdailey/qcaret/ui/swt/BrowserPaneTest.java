@@ -150,6 +150,17 @@ class BrowserPaneTest {
     return pane;
   }
 
+  /**
+   * A pane whose first page loaded, for a test that loads nothing itself, so the {@code @AfterEach}
+   * Display dispose never meets a browser still being created ({@link BrowserHosts#awaitCreated}).
+   */
+  private BrowserPane loadedPane() {
+    BrowserPane pane = pane();
+    pane.showRendered(content("x", new int[0], List.<String>of()));
+    awaitLoaded(pane.browser());
+    return pane;
+  }
+
   private static MarkdownPreviewContent content(String body, int[] lines, List<String> ids) {
     return new MarkdownPreviewContent(
         new MarkdownRenderer().render("text\n", null, new CancellationToken()),
@@ -485,7 +496,7 @@ class BrowserPaneTest {
 
   @Test
   void aThrowingCallRunsTheFailureActionOnce() {
-    BrowserPane pane = pane();
+    BrowserPane pane = loadedPane();
     pane.call(
         new Runnable() {
           @Override
@@ -511,7 +522,7 @@ class BrowserPaneTest {
 
   @Test
   void aThrowingCallWithoutAMessageNamesTheFailureClass() {
-    BrowserPane pane = pane();
+    BrowserPane pane = loadedPane();
     pane.call(
         new Runnable() {
           @Override
@@ -527,7 +538,7 @@ class BrowserPaneTest {
 
   @Test
   void theLoadBoundExpiringRunsTheFailureAction() {
-    BrowserPane pane = pane();
+    BrowserPane pane = loadedPane();
     pane.bound().arm();
     pane.bound().run();
     assertEquals(1, failureActions);
@@ -539,7 +550,7 @@ class BrowserPaneTest {
 
   @Test
   void theStartBoundExpiringRunsTheFailureAction() {
-    BrowserPane pane = pane();
+    BrowserPane pane = loadedPane();
     pane.start().arm();
     pane.start().run();
     assertEquals(1, failureActions);
@@ -551,7 +562,7 @@ class BrowserPaneTest {
 
   @Test
   void aFailureDuringTheOwnCallRunsAfterItReturns() {
-    final BrowserPane pane = pane();
+    final BrowserPane pane = loadedPane();
     final int[] during = new int[] {-1};
     pane.call(
         new Runnable() {

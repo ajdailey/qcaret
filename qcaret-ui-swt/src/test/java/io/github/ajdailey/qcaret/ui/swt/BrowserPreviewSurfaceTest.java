@@ -163,8 +163,13 @@ class BrowserPreviewSurfaceTest {
           @Override
           public boolean getAsBoolean() {
             PreviewSlot slot = slot();
+            BrowserPane pane = slot == null ? null : slot.browserPane();
+            // Loaded: the bounds are met once the page's completed event arrived.
             boolean browser =
-                slot != null && slot.browserPane() != null && slot.browserPane().content() != null;
+                pane != null
+                    && pane.content() != null
+                    && !pane.start().armed()
+                    && !pane.bound().armed();
             return browser == shown && controller.documents().markdownMode() != null;
           }
         },

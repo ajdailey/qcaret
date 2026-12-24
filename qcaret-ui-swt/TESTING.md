@@ -118,6 +118,12 @@ that race opposite ways. A window built in a test gets `UnboundDispatcher`,
 which schedules no bound, each expiry is called directly, and real loads get
 90 s.
 
+A test disposes a real browser, or its Display, only after the browser's
+first page loaded: `BrowserHosts.awaitCreated` loads an empty page, and a
+pane test waits for the pane's own page. WebView2 creates its controller
+after the `Browser` constructor returns, and one dispose before then held
+`DestroyWindow` past the 120 s hang limit on a Windows CI runner.
+
 ## Coverage
 
 Each class sits in the package of the code it covers. Rows name what a class

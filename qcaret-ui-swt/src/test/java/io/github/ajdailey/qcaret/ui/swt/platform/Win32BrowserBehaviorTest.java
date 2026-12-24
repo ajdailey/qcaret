@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assumptions.abort;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
+import io.github.ajdailey.qcaret.ui.swt.BrowserHosts;
 import java.util.ArrayList;
 import java.util.List;
 import org.eclipse.swt.SWT;
@@ -71,6 +72,7 @@ class Win32BrowserBehaviorTest {
       } catch (SWTError e) {
         browser = abort("no Browser: " + e.getMessage());
       }
+      BrowserHosts.awaitCreated(browser);
       final List<Runnable> posted = new ArrayList<Runnable>();
       new Win32BrowserBehavior().menuMnemonics(browser, new Posts(posted));
       Event plain = key('f', SWT.ALT | SWT.SHIFT);
