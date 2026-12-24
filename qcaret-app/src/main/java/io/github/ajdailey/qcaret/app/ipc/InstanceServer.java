@@ -48,7 +48,7 @@ import org.slf4j.LoggerFactory;
  * #BACKLOG}. Authentication and the request run within {@link #EXCHANGE_BOUND}. A peer that fails
  * authentication gets no reply and no file is opened. Each path must be absolute; the {@link
  * Receiver} opens it like a command-line path. A malformed request gets {@code ERR} once the rest
- * of it is read, up to {@code END}.
+ * of it is read, up to {@code END}. A request is taken only once its {@code END} is read.
  *
  * <p>Until {@link #deliverTo} names the {@link Receiver}, each authenticated request stays on its
  * open connection, so at most {@link #MAX_CONNECTIONS} requests of {@link Protocol#MAX_OPEN} files
@@ -79,8 +79,11 @@ public final class InstanceServer implements AutoCloseable {
   /** Connections the socket backlog keeps waiting for a slot. */
   public static final int BACKLOG = 128;
 
-  /** Longest read of one client's authentication and request. */
-  public static final Duration EXCHANGE_BOUND = Duration.ofSeconds(5);
+  /**
+   * Longest read of one client's authentication and request, from accept; shorter than {@link
+   * InstanceClient#EXCHANGE_BOUND}. It covers a launch or primary stalled for seconds by paging.
+   */
+  public static final Duration EXCHANGE_BOUND = Duration.ofSeconds(20);
 
   /**
    * How long after {@link #claim} requests are held for {@link #deliverTo}; shorter than {@link

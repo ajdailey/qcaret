@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.app.ipc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -23,6 +24,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,7 +38,11 @@ import org.junit.jupiter.api.io.TempDir;
  * tells it from the {@code ERR} of a malformed request. Each case then hands off one more launch.
  */
 class HandoffLimitsTest {
-  private static final Duration BOUND = Duration.ofSeconds(20);
+  /** A peer's socket bound; outlasts the server's, so a dropped peer reads the close. */
+  private static final Duration BOUND = InstanceServer.EXCHANGE_BOUND.plusSeconds(30);
+
+  /** A stall past the 5 s exchange bound that dropped a paged-out launch. */
+  private static final Duration STALL = Duration.ofSeconds(6);
 
   @TempDir Path temp;
 
@@ -270,6 +277,42 @@ class HandoffLimitsTest {
       peer.send(Protocol.END);
       assertEquals(Protocol.ERR, peer.readLine());
       peer.assertClosedWithoutReset();
+    }
+    assertTrue(received.isEmpty(), received.toString());
+    assertServesTheNextLaunch();
+  }
+
+  /** A launch stalled after PROOF past 5 s and within the exchange bound is still taken. */
+  @Test
+  void aPeerStalledAfterProofWithinTheExchangeBoundIsTaken() throws Exception {
+    assertTrue(STALL.compareTo(InstanceServer.EXCHANGE_BOUND) < 0);
+    CountDownLatch neverReleased = new CountDownLatch(1);
+    try (Peer peer = new Peer()) {
+      byte[] nonceC = Protocol.secret();
+      peer.send(Protocol.HELLO + Protocol.encode(nonceC));
+      String proof = peer.readLine();
+      assertNotNull(proof);
+      assertFalse(neverReleased.await(STALL.toMillis(), TimeUnit.MILLISECONDS));
+      byte[] nonceS = Protocol.decode(proof.substring(Protocol.PROOF.length()).split(" ")[0]);
+      peer.send(
+          Protocol.AUTH
+              + Protocol.encode(Protocol.proof(peer.endpoint.token(), "client", nonceS, nonceC)));
+      peer.send(window());
+      peer.send(open("stalled.txt"));
+      peer.send(Protocol.END);
+      assertEquals(Protocol.OK, peer.readLine());
+    }
+    assertEquals(1, received.size());
+  }
+
+  /** A well-formed request whose connection ends before END is not taken. */
+  @Test
+  void aRequestWithoutEndIsNotTaken() throws Exception {
+    try (Peer peer = new Peer().authenticate()) {
+      peer.send(window());
+      peer.send(open("unended.txt"));
+      peer.socket.shutdownOutput();
+      assertNull(peer.readLine());
     }
     assertTrue(received.isEmpty(), received.toString());
     assertServesTheNextLaunch();

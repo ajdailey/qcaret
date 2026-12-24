@@ -38,12 +38,14 @@ and does not refuse the file.
 ## Protocol
 
 `InstanceClient.handOff` runs in the launcher before the Display exists. It
-waits up to 2 s (`ENDPOINT_WAIT`) for a missing or refused endpoint, connects
-within 1 s (`CONNECT_BOUND`), then runs one exchange on non-blocking channels
-against one 35 s deadline (`LineChannel`), because the ArchUnit rules ban
-`java.net.Socket` and its timeouts. Lines are printable ASCII, at most 16 KiB,
-256 `OPEN` lines and 1 MiB per connection. A launch naming more than 256 files
-is not handed off; it opens its own window as a failed handoff does.
+waits up to 2 s (`ENDPOINT_WAIT`) for a missing or refused endpoint, runs
+`Protocol.warm` (the first `SecureRandom` and HMAC use measured up to 1.6 s on
+a loaded host), connects within 1 s (`CONNECT_BOUND`), then runs the exchange
+on non-blocking channels against one 35 s deadline (`LineChannel`), because
+the ArchUnit rules ban `java.net.Socket` and its timeouts. Lines are printable
+ASCII, at most 16 KiB, 256 `OPEN` lines and 1 MiB per connection. A launch
+naming more than 256 files is not handed off; it opens its own window as a
+failed handoff does.
 
 ```text
 C: QCARET 1 HELLO nonceC
@@ -71,6 +73,11 @@ S: OK | ERR
   reset, and on Windows the reset discards the `ERR` before the client reads
   it.
 - The client reads only an endpoint file `EndpointCheck` trusts (below).
+- The server takes a request only once it reads `END`. An exchange that fails
+  before the client has written `END` runs once more on a new connection to
+  the same endpoint, within the same deadline, with one INFO line. A wrong
+  proof or the deadline ends the handoff without a retry, and so does a
+  failure after `END`, since the primary may have taken the files.
 - A lost `OK` after the primary acted opens the files twice: the launch cannot
   tell.
 - A failed step throws `HandoffFailedException`, whose `endpointId` names the
@@ -128,8 +135,10 @@ two blocks the launch in `open`.
 
 Simultaneous launches queue. `InstanceServer` serves `MAX_CONNECTIONS` (4)
 connections at once; further launches wait in the socket backlog (`BACKLOG`,
-128). A connection reads authentication and the request within 5 s
-(`InstanceServer.EXCHANGE_BOUND`). `start`
+128). A connection reads authentication and the request within 20 s of its
+accept (`InstanceServer.EXCHANGE_BOUND`), long enough for a launch or primary
+stalled by paging. A launch queued behind 4 connections that stall waits up to
+20 s for a slot; behind 8 or more, its 35 s deadline can end first. `start`
 runs before the first window and `deliverTo` names the `Receiver` after it, so
 until then each authenticated request stays on its connection, at most 4
 requests of 256 files. `deliverTo` does not block; the first released thread
@@ -146,6 +155,7 @@ that request `ERR`. Either leaves the interrupt flag set.
 | Primary process dies | Lost with the connection | Connection error |
 | Primary accepts and never answers | None | Time-out at `InstanceClient.EXCHANGE_BOUND` (35 s) |
 
-`InstanceClient.EXCHANGE_BOUND` must exceed `WINDOW_BOUND`, so a client reads
-the `ERR` instead of timing out. `OK` means the running instance holds the
-launch: a request `WindowSet` keeps during a restore has its `OK` already.
+`InstanceClient.EXCHANGE_BOUND` must exceed `WINDOW_BOUND` and
+`InstanceServer.EXCHANGE_BOUND`, so a client reads the `ERR` instead of timing
+out. `OK` means the running instance holds the launch: a request `WindowSet`
+keeps during a restore has its `OK` already.
