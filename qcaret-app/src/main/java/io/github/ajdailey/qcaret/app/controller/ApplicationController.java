@@ -7,6 +7,7 @@ import io.github.ajdailey.qcaret.app.config.ConfigStore;
 import io.github.ajdailey.qcaret.app.config.Options;
 import io.github.ajdailey.qcaret.app.config.Preferences;
 import io.github.ajdailey.qcaret.app.config.UiState;
+import io.github.ajdailey.qcaret.app.config.WindowState;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.log.LogFiles;
 import io.github.ajdailey.qcaret.app.log.RecentLog;
@@ -1416,21 +1417,14 @@ public final class ApplicationController {
   }
 
   /**
-   * Returns this window's normal position and client-area size.
+   * Returns this window's normal position, client-area size and maximized state.
    *
-   * @return the bounds; null fields are unknown
+   * @return the state; null bounds fields are unknown
    */
-  WindowGeometry.Request windowBounds() {
-    return view.windowBounds();
-  }
-
-  /**
-   * Reports whether this window is maximized.
-   *
-   * @return true when maximized
-   */
-  boolean windowMaximized() {
-    return view.windowMaximized();
+  WindowState windowState() {
+    WindowGeometry.Request bounds = view.windowBounds();
+    return new WindowState(
+        bounds.x(), bounds.y(), bounds.width(), bounds.height(), view.windowMaximized());
   }
 
   /** Records this window's normal bounds and maximized state unless the set saves none. */

@@ -621,9 +621,7 @@ public final class WindowSet {
 
   /** Opens a saved window at its bounds; null when it cannot be created. */
   ApplicationController openRestored(WindowState bounds) {
-    return create(
-        new WindowGeometry.Request(bounds.x(), bounds.y(), bounds.width(), bounds.height()),
-        bounds.maximized());
+    return create(bounds);
   }
 
   // Windows.
@@ -661,8 +659,7 @@ public final class WindowSet {
 
   /** Opens an untitled document in a new window; File > New Window. */
   public void newWindow() {
-    ApplicationController window =
-        openWindow(new WindowGeometry.Request(null, null, null, null), false);
+    ApplicationController window = openWindow(WindowState.UNKNOWN);
     if (window != null) {
       window.documents().newDocument();
     }
@@ -672,19 +669,23 @@ public final class WindowSet {
    * Opens a window through the factory with {@code workspace.default} as its workspace; null while
    * quitting or when none was created.
    */
-  ApplicationController openWindow(WindowGeometry.Request at, boolean maximized) {
-    ApplicationController window = create(at, maximized);
+  ApplicationController openWindow(WindowState at) {
+    ApplicationController window = create(at);
     if (window != null) {
       workspaceDefault.apply(window.workspace());
     }
     return window;
   }
 
-  private ApplicationController create(WindowGeometry.Request at, boolean maximized) {
+  private ApplicationController create(WindowState at) {
     if (isQuitting() || factory == null) {
       return null;
     }
-    ApplicationController window = factory.create(this, at, maximized);
+    ApplicationController window =
+        factory.create(
+            this,
+            new WindowGeometry.Request(at.x(), at.y(), at.width(), at.height()),
+            at.maximized());
     if (window == null) {
       LOG.warn("New window not created");
     } else {
@@ -736,9 +737,7 @@ public final class WindowSet {
     ApplicationController window =
         request.newWindow()
             ? openWindow(
-                new WindowGeometry.Request(
-                    request.x(), request.y(), request.width(), request.height()),
-                false)
+                new WindowState(request.x(), request.y(), request.width(), request.height(), false))
             : target();
     if (window == null) {
       return;

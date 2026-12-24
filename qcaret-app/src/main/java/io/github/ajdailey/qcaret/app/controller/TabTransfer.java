@@ -1,8 +1,8 @@
 package io.github.ajdailey.qcaret.app.controller;
 
+import io.github.ajdailey.qcaret.app.config.WindowState;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
-import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.document.Document;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -98,10 +98,9 @@ final class TabTransfer {
         && placement.y() == null
         && source.documents().count() == 1
         && set.settings().current().options().closeWindowWithLastTab()) {
-      return set.openWindow(source.windowBounds(), source.windowMaximized());
+      return set.openWindow(source.windowState());
     }
-    return set.openWindow(
-        new WindowGeometry.Request(placement.x(), placement.y(), null, null), false);
+    return set.openWindow(new WindowState(placement.x(), placement.y(), null, null, false));
   }
 
   /** See {@link WindowSet#addMoveListener}. */

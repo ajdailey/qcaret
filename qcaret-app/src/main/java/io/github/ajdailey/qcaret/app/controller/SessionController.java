@@ -9,7 +9,6 @@ import io.github.ajdailey.qcaret.app.session.SessionStore;
 import io.github.ajdailey.qcaret.app.session.SessionText;
 import io.github.ajdailey.qcaret.app.view.MainView;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
-import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.document.Document;
@@ -599,10 +598,7 @@ final class SessionController implements DocumentController.FileMemory {
     if (!set.rememberWindow() && index < placements.size()) {
       return placements.get(index);
     }
-    MainView view = window.view();
-    WindowGeometry.Request bounds = view.windowBounds();
-    return new WindowState(
-        bounds.x(), bounds.y(), bounds.width(), bounds.height(), view.windowMaximized());
+    return window.windowState();
   }
 
   private static Session.Window window(

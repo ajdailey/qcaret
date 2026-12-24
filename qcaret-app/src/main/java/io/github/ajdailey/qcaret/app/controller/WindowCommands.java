@@ -1,11 +1,9 @@
 package io.github.ajdailey.qcaret.app.controller;
 
 import io.github.ajdailey.qcaret.app.cli.StartupRequest;
-import io.github.ajdailey.qcaret.app.config.WindowState;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.MainView;
 import io.github.ajdailey.qcaret.app.view.TabInput;
-import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.document.Document;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -24,7 +22,6 @@ import java.util.List;
 final class WindowCommands implements Opening.Ended {
   private final ApplicationController window;
   private final WindowSet set;
-  private final MainView view;
   private final Settings settings;
   private final DocumentController documents;
   private final CompareController compare;
@@ -49,7 +46,6 @@ final class WindowCommands implements Opening.Ended {
       CompareController compare) {
     this.window = window;
     this.set = set;
-    this.view = view;
     this.settings = settings;
     this.documents = documents;
     this.compare = compare;
@@ -144,17 +140,7 @@ final class WindowCommands implements Opening.Ended {
   /** See {@link ApplicationController#rememberWindow}. */
   void rememberWindow() {
     if (set.rememberWindow()) {
-      WindowGeometry.Request bounds = view.windowBounds();
-      settings.record(
-          settings
-              .current()
-              .withWindow(
-                  new WindowState(
-                      bounds.x(),
-                      bounds.y(),
-                      bounds.width(),
-                      bounds.height(),
-                      view.windowMaximized())));
+      settings.record(settings.current().withWindow(window.windowState()));
     }
   }
 }

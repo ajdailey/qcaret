@@ -205,8 +205,8 @@ pause of the file check holds only there. It is also refused when the target
 holds the same file. Nothing moves while quitting.
 A move that takes the last tab follows [Last tab](#last-tab). When that closes
 the source and the new window has no corner (Move to New Window), the new
-window opens at the source's `windowBounds` and maximized state; otherwise it
-opens where a new window opens. A closed source's search results, workspace and
+window opens at the source's `ApplicationController.windowState`, its bounds
+and maximized state; otherwise it opens where a new window opens. A closed source's search results, workspace and
 other docks close with it, as on any window close.
 `addMoveListener` runs once per move; `SessionController.changed` is one
 listener.
