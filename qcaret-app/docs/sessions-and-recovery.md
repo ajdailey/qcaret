@@ -87,10 +87,11 @@ decodes the file warns and detects too.
 marks, overview strip, line numbers and workspace browser from `UiState.view`
 (`ui.wordWrap` and the other keys in [Settings](settings.md#keys)). A window
 that restores a session entry then takes the entry's values; a start without
-the session and a new window keep the keys. A View toggle changes its own window and writes the key; the restore
-writes none. `Gui` loads the session with `SessionStore.load(ViewDefaults)`, so
-an entry that lacks a display key, or holds a value other than `true` or
-`false`, reads the preference.
+the session and a new window keep the keys. A View toggle, or the browser's
+Hide Browser button (`WorkspaceController.hide`), changes its own window and
+writes the key; the restore writes none. `Gui` loads the session with
+`SessionStore.load(ViewDefaults)`, so an entry that lacks a display key, or
+holds a value other than `true` or `false`, reads the preference.
 
 `WorkspaceDefault` gives a window not restored from the session
 `workspace.default` as its workspace folder: the window open at a start without

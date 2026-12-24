@@ -8,8 +8,9 @@ import io.github.ajdailey.qcaret.app.session.Session;
  * View > Word Wrap, Show Whitespace, Show Line Endings, Overview Strip, Line Numbers and Workspace
  * Browser for one window. The window starts from {@link ViewDefaults}; a session restore then sets
  * its saved state through {@link DocumentController#restoreDisplay} and {@link
- * WorkspaceController#restored} without writing a key. A toggle changes this window only and writes
- * its new state as the default. Confined to the UI thread.
+ * WorkspaceController#restored} without writing a key. A toggle, or the browser's {@link
+ * WorkspaceController#hide}, changes this window only and writes its new state as the default.
+ * Confined to the UI thread.
  */
 final class ViewToggles {
   private final Settings settings;
@@ -33,6 +34,13 @@ final class ViewToggles {
     if (view.workspaceBrowser() != workspace.shown()) {
       workspace.toggle();
     }
+    workspace.onHide(
+        new Runnable() {
+          @Override
+          public void run() {
+            save(defaults().withWorkspaceBrowser(false));
+          }
+        });
   }
 
   void toggleWrap() {

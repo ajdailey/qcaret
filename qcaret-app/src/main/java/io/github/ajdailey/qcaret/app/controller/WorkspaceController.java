@@ -39,6 +39,12 @@ import java.util.function.Consumer;
  * or stale index returns its charge, and {@link #dispose} cancels the build and returns the charge.
  */
 public final class WorkspaceController implements WorkspaceInput {
+  private static final Runnable NO_ACTION =
+      new Runnable() {
+        @Override
+        public void run() {}
+      };
+
   private final MainView view;
   private final Workers workers;
   private final UiDispatcher ui;
@@ -52,6 +58,7 @@ public final class WorkspaceController implements WorkspaceInput {
   private WorkspaceFiles files;
   private WorkspaceBrowse browse;
   private BrowserWindows peers;
+  private Runnable onHide = NO_ACTION;
   private final WorkspaceFollow following;
   private final WorkspaceSelection selection;
   private final BrowserListings listings;
@@ -258,6 +265,15 @@ public final class WorkspaceController implements WorkspaceInput {
     return listings.shown();
   }
 
+  /**
+   * Names what {@link #hide} runs after hiding the browser.
+   *
+   * @param action runs on the UI thread
+   */
+  void onHide(Runnable action) {
+    onHide = action;
+  }
+
   /** Shows the browser, listing its idle directories again, or hides it. */
   void toggle() {
     setShown(!listings.shown());
@@ -429,7 +445,10 @@ public final class WorkspaceController implements WorkspaceInput {
 
   @Override
   public void hide() {
-    setShown(false);
+    if (!disposed) {
+      setShown(false);
+      onHide.run();
+    }
   }
 
   /**

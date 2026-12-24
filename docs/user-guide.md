@@ -1082,7 +1082,8 @@ default folder that no longer exists leaves the workspace folder unset.
 
 ![The workspace browser with a filter, the Size and Modified columns and a row's menu](images/guide/browser.png)
 
-**View > Workspace Browser** shows the workspace folder's tree.
+**View > Workspace Browser** shows the workspace folder's tree. New windows
+show or hide the browser as you last left it.
 
 - Press `Enter` or double-click a file to open it, or drag it onto any QCaret
   window. A drag to another program copies the file.
@@ -1103,7 +1104,7 @@ The buttons above the tree:
 | **Parent Folder**, **Home Folder** | Show the folder above, or your home folder |
 | **Workspace Folder** | Show the workspace folder again |
 | **Favorites** | List your favorite folders, and add or remove the shown one |
-| **Hide Browser** | Hide the browser |
+| **Hide Browser** | Hide the browser, as **View > Workspace Browser** does |
 
 The browser can show any folder without changing the workspace folder. Type a
 path in the path field and press `Enter`: a path relative to the shown folder,
@@ -1799,7 +1800,7 @@ until **OK** or **Apply**.
 | Editor | Line ending for new documents | LF | LF, CRLF, or Platform (CRLF on Windows, else LF) |
 | Editor | Encoding for new documents | UTF-8 | Also for a missing file opened by name and an empty file |
 | Editor | Editor colors | Follow theme | [Choose editor colors](#choose-editor-colors) |
-| View | New windows start with: Word wrap, Whitespace marks, Line ending marks, Workspace browser | Off | What a window not restored from the session starts with |
+| View | New windows start with: Word wrap, Whitespace marks, Line ending marks, Workspace browser | Off | What a window not restored from the session starts with. The View menu items, and **Hide Browser** for the browser, also set these |
 | View | New windows start with: Overview strip, Line numbers | On | As above |
 | View | Every window shows: Toolbar | On | As the View menu item |
 | View | Every window shows: Right margin, Indent guides, Modified line marks, Memory indicator | Off | As the View menu items |

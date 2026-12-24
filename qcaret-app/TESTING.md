@@ -65,7 +65,7 @@ permission skip where the user writes every file.
 | `RecoveryControllerTest` | Each recovery lifecycle step, the dialog's choices, failed writes, the snapshot quit, unreadable originals and recovery files, and `recovery.keepDays` on a fixed clock. Regression: a save replaced an unreadable original on Windows without asking |
 | `ConfigStoreTest` | `qcaret.conf`: merging stores, every key's round trip and default, invalid values and files, the `.invalid` copy, the 1 MiB cap, a read-only directory, owner-only creation, UTF-8 (with and without a BOM) and ISO-8859-1 files, a save through a link |
 | `SettingsTest` | The ordered write queue and `refresh`, a read-only directory, `setFrom` |
-| `ViewDefaultsTest` | The `ui.*` window defaults for a new window and a start without the session, and a restored window keeping its own state |
+| `ViewDefaultsTest` | The `ui.*` window defaults for a new window and a start without the session, a View toggle or the browser's Hide button changing its window only and writing the key, and a restored window keeping its own state |
 | `NewFileDefaultsTest` | `editor.newLineEnding` and `editor.newEncoding` on New, and their lists in Preferences |
 | `PreferencesControllerTest` | Each Preferences setting's effect on the running window, except those tested with their area (`ExternalChangeTest`, `SearchControllerTest` and others), zoom against the Preferences size, Clear History. The theme and font listing gets 120 s instead of 20 s because it scans the host's real font folders (regression: 22.1 s on a loaded Windows runner) |
 | `SnapshotDefaultTest`, `SnapshotDefaultFormTest` | `session.snapshot`'s default per settings mode, a stored value winning, and the effective value in Preferences |

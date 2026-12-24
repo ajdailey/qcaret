@@ -141,6 +141,22 @@ class ViewDefaultsTest {
   }
 
   @Test
+  void theBrowsersHideButtonHidesItsWindowOnlyAndWritesTheKey() throws Exception {
+    ViewDefaults shown = ViewDefaults.DEFAULTS.withWorkspaceBrowser(true);
+    Windows windows = windows(shown);
+    windows.set.newWindow();
+    windows.settle("new window");
+    ApplicationController first = windows.first();
+    first.workspace().hide();
+    assertShows(ViewDefaults.DEFAULTS, windows, 0);
+    assertShows(shown, windows, 1);
+    assertFalse(first.preferences().state().view().workspaceBrowser());
+    windows.set.newWindow();
+    windows.settle("third window");
+    assertShows(ViewDefaults.DEFAULTS, windows, 2);
+  }
+
+  @Test
   void aRestoredWindowKeepsItsSessionStateOverTheDefaults() throws Exception {
     SessionStore store = new SessionStore(location());
     Session.Window saved =

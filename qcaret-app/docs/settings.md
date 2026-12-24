@@ -190,7 +190,7 @@ listed at the end of Help > Keyboard Shortcuts.
 | `ui.lineEndings` | `true`, `false`: such a window starts with the line-ending marks | `false` | View > Show Line Endings; Tools > Preferences, View |
 | `ui.overview` | `true`, `false`: such a window starts with the overview strip | `true` | View > Overview Strip; Tools > Preferences, View |
 | `ui.lineNumbers` | `true`, `false`: such a window starts with line numbers | `true` | View > Line Numbers; Tools > Preferences, View |
-| `ui.workspaceBrowser` | `true`, `false`: such a window starts with the workspace browser shown | `false` | View > Workspace Browser; Tools > Preferences, View |
+| `ui.workspaceBrowser` | `true`, `false`: such a window starts with the workspace browser shown | `false` | View > Workspace Browser; the browser's Hide Browser button; Tools > Preferences, View |
 | `ui.lastDateFormat` | The pattern Insert Date and Time used last, selected first in its list | none | Edit > Insert Date and Time |
 | `ui.numberSequence.start`, `ui.numberSequence.step` | Whole numbers in 64 bits: the start and step Insert Number Sequence used last | 1, 1 | Edit > Insert Number Sequence |
 | `ui.numberSequence.width` | 0 to 64: the zero-padded width Insert Number Sequence used last | 0 | Edit > Insert Number Sequence |
