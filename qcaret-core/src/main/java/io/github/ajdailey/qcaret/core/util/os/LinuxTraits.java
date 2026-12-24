@@ -45,11 +45,6 @@ final class LinuxTraits implements OsTraits {
   }
 
   @Override
-  public int macMajorVersion() {
-    return 0;
-  }
-
-  @Override
   public FileConfinement fileConfinement() {
     return LinuxFileConfinement.INSTANCE;
   }
