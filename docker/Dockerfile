@@ -19,6 +19,7 @@ FROM eclipse-temurin:21.0.13.1_2-jdk-noble@sha256:43151467884a80872f6b3683c08969
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       git unzip jq xvfb xauth x11-utils xz-utils gcc libc6-dev libgtk-3-0t64 libgtk-4-1 \
+      python3 \
       libwebkit2gtk-4.1-0 fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/*
 
