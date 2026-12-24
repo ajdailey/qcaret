@@ -311,7 +311,8 @@ class EditingSurfaceTest {
     assertEquals(selection, data.palette.getRGB(data.getPixel(inside, shortRow + half)));
     // A resize and a horizontal scroll keep the block and its painting past the line ends.
     window.shell().setSize(980, 420);
-    text.setHorizontalPixel(Math.max(0, at.x + text.getHorizontalPixel() - 620));
+    final int target = Math.max(0, at.x + text.getHorizontalPixel() - 620);
+    text.setHorizontalPixel(target);
     screenshot("block-selection");
     drain();
     assertEquals(new BlockSelection(0, 150, 6, 156), editor().selections().block());
@@ -331,6 +332,9 @@ class EditingSurfaceTest {
             if (!pacing.due()) {
               return false;
             }
+            // Under Xvfb the scroll can fall back after the resize to StyledText's clamp for the
+            // earlier, wider client area (644 to 176 pixels, measured); scroll again.
+            shown.setHorizontalPixel(target);
             ImageData scrolled = print(shown);
             int x = shown.getLocationAtOffset(150).x + inside3;
             // Until the resize settles, column 150 can lie outside the printed image.
