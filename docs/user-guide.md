@@ -578,10 +578,15 @@ bookmarks; nothing is read again.
 - Right-click the tab and choose **Move to New Window**, or select
   **Window > Move to New Window**.
 
-A window left without tabs stays open. A tab does not move into a window that
-already shows the same file, or while a save, copy, reload, conversion or
-rename of its file runs or a change prompt is open; a notice says so. Search
-results stay in their window and still lead to the moved tab.
+Moving a window's last tab out of it acts like closing that tab: an empty
+untitled document opens in the window, or, with **Close the window with its
+last tab** on, the window closes. When that window closes, **Move to New
+Window** opens the new window where the old one was.
+
+A tab does not move into a window that already shows the same file, or while a
+save, copy, reload, conversion or rename of its file runs or a change prompt is
+open; a notice says so. Search results stay in their window and still lead to
+the moved tab.
 
 ### Open another window
 
@@ -1803,7 +1808,7 @@ until **OK** or **Apply**.
 | Files | Write recovery files every (seconds), Keep recovery files for (days) | 30, 30 | 5 to 600 seconds; 1 to 365 days |
 | Files | Quit without asking; restore unsaved and untitled buffers at the next start | On per user; Off in a portable copy or with `--settings` | [Quit without asking](#quit-without-asking) |
 | Files | Restore the session at start | On | [Session restore](#session-restore) |
-| Files | Close the window with its last tab | Off | Closing the last tab closes the window; in the last window, QCaret quits |
+| Files | Close the window with its last tab | Off | Closing the last tab, or moving it to another window, closes the window; in the last window, QCaret quits |
 | Files | After closing the shown tab, show the last used tab | Off | Closing the shown tab shows the tab used before it |
 | Search and Workspace | Longest line searched (characters) | 1,000,000 | HyperSearch and replace skip and count a longer line, 10,000 to 100,000,000 |
 | Search and Workspace | Days a replace run's backups are kept | 7 | 1 to 365 |

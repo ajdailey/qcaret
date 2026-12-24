@@ -1686,6 +1686,11 @@ public final class DocumentController {
     closing.setLastTab(rule);
   }
 
+  /** Applies the {@link #setLastTab} rule after a tab move took the last tab; nothing otherwise. */
+  void lastTabMovedOut() {
+    closing.lastTabMovedOut();
+  }
+
   /** Sets what runs as each document closes, before it releases its text. */
   void setCloseListener(Consumer<Document> listener) {
     closeListener = listener;

@@ -24,6 +24,7 @@ import io.github.ajdailey.qcaret.app.view.MainView;
 import io.github.ajdailey.qcaret.app.view.RecoveryInput;
 import io.github.ajdailey.qcaret.app.view.TabInput;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
+import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.document.Document;
@@ -1412,6 +1413,24 @@ public final class ApplicationController {
 
   void queueNotice(String notice) {
     view.queueNotice(notice);
+  }
+
+  /**
+   * Returns this window's normal position and client-area size.
+   *
+   * @return the bounds; null fields are unknown
+   */
+  WindowGeometry.Request windowBounds() {
+    return view.windowBounds();
+  }
+
+  /**
+   * Reports whether this window is maximized.
+   *
+   * @return true when maximized
+   */
+  boolean windowMaximized() {
+    return view.windowMaximized();
   }
 
   /** Records this window's normal bounds and maximized state unless the set saves none. */

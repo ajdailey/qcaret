@@ -33,6 +33,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Closing a window's last tab: an untitled document takes its place, or the window closes. */
 class LastTabTest {
@@ -64,7 +66,7 @@ class LastTabTest {
     closeWindowWithLastTab(set.settings());
   }
 
-  private static void closeWindowWithLastTab(Settings settings) {
+  static void closeWindowWithLastTab(Settings settings) {
     Preferences current = settings.current();
     Options o = current.options();
     settings.set(
@@ -221,18 +223,43 @@ class LastTabTest {
     assertEquals(List.of(a.toString()), first.documents().labels());
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aTabMovedOutOfItsWindowFollowsTheRuleAsAClose(boolean option) throws Exception {
+    if (option) {
+      closeWindowWithLastTab();
+    }
+    ApplicationController second = windows.second();
+    windows.open(second, file("a.txt"));
+    Document moved = second.documents().activeDocument();
+    assertSame(
+        first, set.moveDocument(second, moved, first, new WindowSet.Placement(0, null, null)));
+    windows.ui.runPending();
+    assertTrue(first.documents().isOpen(moved));
+    assertFalse(set.isQuitting());
+    if (option) {
+      assertEquals(List.of(first), set.windows());
+      assertEquals(0, second.documents().count());
+    } else {
+      assertEquals(List.of(first, second), set.windows());
+      assertTrue(Harness.lonePristine(second.documents()), second.documents().labels().toString());
+    }
+  }
+
   @Test
-  void aTabMovedOutLeavesItsWindowEmpty() throws Exception {
+  void withTheOptionATabMovedOutOfAWindowWithOthersOpensNoUntitled() throws Exception {
+    closeWindowWithLastTab();
     windows.open(first, file("a.txt"));
+    windows.open(first, file("b.txt"));
     ApplicationController target =
         set.moveDocument(
             first,
             first.documents().activeDocument(),
             null,
             new WindowSet.Placement(0, null, null));
-    assertNotNull(target);
-    assertEquals(0, first.documents().count());
-    assertEquals(2, set.windows().size());
+    windows.ui.runPending();
+    assertEquals(List.of(first, target), set.windows());
+    assertEquals(List.of(file("a.txt").toString()), first.documents().labels());
   }
 
   @Test

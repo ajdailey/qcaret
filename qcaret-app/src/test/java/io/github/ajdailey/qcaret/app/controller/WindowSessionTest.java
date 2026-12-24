@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qcaret.app.cli.FileRequest;
@@ -682,6 +683,32 @@ class WindowSessionTest {
               }
             }),
         "the saved session holds the moved tab");
+  }
+
+  @Test
+  void withTheLastTabOptionMoveToNewWindowOnTheOnlyTabSavesOneWindow() throws Exception {
+    Path a = file("a.txt", "a\n");
+    final Windows windows = start(true);
+    ApplicationController first = windows.first();
+    LastTabTest.closeWindowWithLastTab(windows.set.settings());
+    first.documents().closeAll(null);
+    windows.open(first, a);
+
+    first.execute(CommandId.MOVE_TO_NEW_WINDOW);
+
+    windows.await(
+        new SpacedRead(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                Session saved = store().load();
+                return windows.set.windows().size() == 1
+                    && saved.windows().size() == 1
+                    && tabs(saved.windows().get(0)).equals(List.of(a.toString()));
+              }
+            }),
+        "the saved session holds one window with the moved tab");
+    assertSame(windows.controllers.get(1), windows.set.windows().get(0));
   }
 
   @Test

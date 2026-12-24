@@ -122,7 +122,7 @@ class DocumentLifecycleTest {
     ApplicationController target = move(document);
     target.documents().reopenWithEncoding(StandardCharsets.ISO_8859_1);
     windows.settle("reopen");
-    assertEquals(0, first.documents().count());
+    assertTrue(Harness.lonePristine(first.documents()), first.documents().labels().toString());
     assertEquals(1, target.documents().count());
     Document reopened = target.documents().activeDocument();
     assertEquals(StandardCharsets.ISO_8859_1, reopened.encoding().charset());

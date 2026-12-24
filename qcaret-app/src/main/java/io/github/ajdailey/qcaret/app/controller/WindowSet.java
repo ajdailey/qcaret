@@ -272,7 +272,7 @@ public final class WindowSet {
     this.session = new SessionController(this, recovery, workers, ui);
     this.copies = new RunningCopies(this, ui);
     this.quitSequence = new QuitSequence(this, session, recovery, copies, settings, workers, ui);
-    this.transfer = new TabTransfer(this);
+    this.transfer = new TabTransfer(this, ui);
     this.handoffs =
         new HandoffGroups(
             ui,
@@ -776,8 +776,10 @@ public final class WindowSet {
 
   /**
    * Moves a tab to another window or a new one with its live document; nothing is read again. The
-   * source window shows its next tab, or stays open and empty. The target window shows the tab and
-   * comes to the front. Call on the UI thread.
+   * source window shows its next tab. A source left without a tab follows the last-tab rule in a
+   * later UI task, as a close of that tab: an untitled document, or with {@code
+   * tabs.closeWindowWithLastTab} on the window closes and a new window with no corner given takes
+   * its bounds. The target window shows the tab and comes to the front. Call on the UI thread.
    *
    * <p>Nothing moves while quitting, while the tab's save, copy, reload or conversion runs or its
    * change prompt shows (a notice says so), when the target holds the same file (a notice says so),
@@ -794,7 +796,16 @@ public final class WindowSet {
       Document document,
       ApplicationController target,
       Placement placement) {
-    return transfer.moveDocument(source, document, target, placement);
+    return transfer.moveDocument(source, document, target, placement, true);
+  }
+
+  /**
+   * Moves a tab out of a closing window as {@link #moveDocument} does, leaving the emptied window
+   * to its close.
+   */
+  void moveFromClosing(
+      ApplicationController source, Document document, ApplicationController target, Placement at) {
+    transfer.moveDocument(source, document, target, at, false);
   }
 
   /**

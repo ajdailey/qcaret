@@ -130,6 +130,31 @@ class UnsavedTabsMoveTest {
   }
 
   @Test
+  void aCloseThatMovesEveryTabClosesTheWindowOnce() throws Exception {
+    snapshot(true);
+    ApplicationController second = windows.second();
+    open(second, "kept.txt", "kept\n");
+    Document edited = open(first, "edited.txt", "edited\n");
+    first.documents().activeEditor().type("x");
+    Document draft = untitled(first, "draft");
+    int raised = windows.view(second).raised;
+
+    first.closeWindow();
+    assertEquals(List.of(second), set.windows());
+    windows.ui.runPending();
+
+    assertNull(windows.view(first).unsaved, "the close asked");
+    assertEquals(List.of(second), set.windows());
+    assertTrue(windows.view(first).disposed);
+    assertFalse(windows.view(second).hidden);
+    assertEquals(3, second.documents().count());
+    assertTrue(second.documents().isOpen(edited));
+    assertTrue(second.documents().isOpen(draft));
+    assertEquals(raised + 2, windows.view(second).raised);
+    assertFalse(set.isQuitting());
+  }
+
+  @Test
   void withTheSettingOffClosingTheSourceStillAsks() throws Exception {
     Document edited = open(first, "edited.txt", "edited\n");
     first.documents().activeEditor().type("x");

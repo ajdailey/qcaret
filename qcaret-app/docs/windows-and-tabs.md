@@ -104,7 +104,7 @@ A window's close button runs `requestClose`, which asks about that window's
 documents and closes it alone; the last window quits instead, and a further
 window stays open while the session restores. With `session.snapshot` on,
 `UnsavedTabsMove` first moves each dirty tab, untitled ones included, to the
-end of the other window activated last through `moveDocument`, so the close
+end of the other window activated last through `moveFromClosing`, so the close
 asks nothing. A tab `canMove` refuses stays and is asked about, with no move
 notice.
 
@@ -164,8 +164,14 @@ when it is the only tab, so closing it does nothing and Close All keeps it when
 it comes last. With the option on, the window closes through `requestClose`,
 and the last window quits.
 
-A tab move, a window close and a quit close documents without `LastTab`. A
-window left by a move stays open, empty. No untitled document opens while a quit
+A window close and a quit close documents without `LastTab`. A tab move that
+takes the last tab applies `LastTab` to the source in a later UI task, after the
+move has returned, through `DocumentController.lastTabMovedOut`: an untitled
+document, or with the option on `requestClose`. The task does nothing once the
+window has closed or holds a tab again, so a drag's source window stays open
+while the view still handles the release. `UnsavedTabsMove` moves through
+`WindowSet.moveFromClosing`, which skips the rule, so a closing window neither
+gains an untitled document nor closes twice. No untitled document opens while a quit
 asks, writes its snapshot or runs (`WindowSet.quitRunning`), so none reaches the
 session.
 
@@ -197,6 +203,11 @@ tab's file (save, Save a Copy As, reload, change prompt, workspace rename) or
 its conversion runs: each delivers to the source's window, and a rename's
 pause of the file check holds only there. It is also refused when the target
 holds the same file. Nothing moves while quitting.
+A move that takes the last tab follows [Last tab](#last-tab). When that closes
+the source and the new window has no corner (Move to New Window), the new
+window opens at the source's `windowBounds` and maximized state; otherwise it
+opens where a new window opens. A closed source's search results, workspace and
+other docks close with it, as on any window close.
 `addMoveListener` runs once per move; `SessionController.changed` is one
 listener.
 

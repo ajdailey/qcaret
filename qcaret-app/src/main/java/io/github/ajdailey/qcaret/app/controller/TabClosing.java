@@ -48,6 +48,11 @@ final class TabClosing {
     lastTab = rule;
   }
 
+  /** {@link DocumentController#lastTabMovedOut}. */
+  void lastTabMovedOut() {
+    lastClosed.run();
+  }
+
   /** Closes a document as the user's close, which {@link LastTab} may keep open. */
   void closeByUser(OpenDocument d) {
     if (!keepsLast(d)) {

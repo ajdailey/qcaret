@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.app.controller;
 
 import io.github.ajdailey.qcaret.app.i18n.UiText;
+import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.document.Document;
 import java.nio.file.Path;
@@ -13,23 +14,32 @@ import java.util.List;
  */
 final class TabTransfer {
   private final WindowSet set;
+  private final UiDispatcher ui;
   private final List<Runnable> moveListeners = new ArrayList<Runnable>();
 
   /**
    * Creates the moves over a set.
    *
    * @param set the windows
+   * @param ui the route onto the UI thread
    */
-  TabTransfer(WindowSet set) {
+  TabTransfer(WindowSet set, UiDispatcher ui) {
     this.set = set;
+    this.ui = ui;
   }
 
-  /** See {@link WindowSet#moveDocument}. */
+  /**
+   * See {@link WindowSet#moveDocument}.
+   *
+   * @param lastTabRule true to apply {@link LastTab} to a source the move leaves without a tab;
+   *     false for a source that is closing
+   */
   ApplicationController moveDocument(
-      ApplicationController source,
+      final ApplicationController source,
       Document document,
       ApplicationController target,
-      WindowSet.Placement placement) {
+      WindowSet.Placement placement,
+      boolean lastTabRule) {
     List<ApplicationController> windows = set.windows();
     if (set.isQuitting()
         || target == source
@@ -50,9 +60,7 @@ final class TabTransfer {
     }
     ApplicationController destination = target;
     if (destination == null) {
-      destination =
-          set.openWindow(
-              new WindowGeometry.Request(placement.x(), placement.y(), null, null), false);
+      destination = openFor(source, placement, lastTabRule);
       if (destination == null) {
         return null;
       }
@@ -65,7 +73,35 @@ final class TabTransfer {
     for (Runnable listener : new ArrayList<Runnable>(moveListeners)) {
       listener.run();
     }
+    if (lastTabRule && source.documents().count() == 0) {
+      ui.asyncExec(
+          new Runnable() {
+            @Override
+            public void run() {
+              if (set.windows().contains(source)) {
+                source.documents().lastTabMovedOut();
+              }
+            }
+          });
+    }
     return destination;
+  }
+
+  /**
+   * Opens the new window of a move. A window that replaces a source the move closes, with no corner
+   * given, takes the source's bounds and maximized state.
+   */
+  private ApplicationController openFor(
+      ApplicationController source, WindowSet.Placement placement, boolean lastTabRule) {
+    if (lastTabRule
+        && placement.x() == null
+        && placement.y() == null
+        && source.documents().count() == 1
+        && set.settings().current().options().closeWindowWithLastTab()) {
+      return set.openWindow(source.windowBounds(), source.windowMaximized());
+    }
+    return set.openWindow(
+        new WindowGeometry.Request(placement.x(), placement.y(), null, null), false);
   }
 
   /** See {@link WindowSet#addMoveListener}. */

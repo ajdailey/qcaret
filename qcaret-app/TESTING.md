@@ -38,12 +38,13 @@ permission skip where the user writes every file.
 | `WindowCommandsTest` | The Window menu's labels and indexes, Show Window, moving a tab to another window |
 | `WindowSessionTest` | Launches and quits during a restore or the recovery dialog, multi-window capture and restore, Clear History in every window and the session file, the notices of a failed write and of a session another instance owns |
 | `TabMoveTest` | The state a tab move carries, refusals, saves, copies, transforms, replace runs and word lookups that end after a move, close and quit around a move; the memory budget released once per document |
+| `EmptiedWindowTest` | A tab move that takes a window's last tab, with `tabs.closeWindowWithLastTab` off and on: an untitled document or the window closing, only after the move returned; Move to New Window on the only tab and its placement; a refused move or a tab moved back applying no rule |
 | `UnsavedTabsMoveTest` | A window close with `session.snapshot` on after a tab moved out: unsaved tabs moving to the other window without a prompt, and the prompt with the setting off |
 | `ViewRebindTest` | `DocumentController.stageViews` and `rebindViews`: every tab bound again in order with its view state, split, composition, completion and preview, and tabs changed during staging |
 | `DocumentLifecycleTest` | An `OpenDocument` entry moving across windows with its settings, buffer id and grammar, and a rename or close racing the move |
 | `QuitPromptsTest` | The quit's unsaved prompts: answers, Cancel, each way a save ends the quit, edits during the saves, Compare at a save conflict |
 | `QuitAndCloseSavesTest` | A quit's save racing a window close's save of the same document; a quit with `session.snapshot` on in a window set that does not own the session (`-m`) |
-| `LastTabTest` | The untitled document opened after the last tab closes, `tabs.closeWindowWithLastTab`, and the untitled document left out of the session |
+| `LastTabTest` | The untitled document opened after the last tab closes or moves out, `tabs.closeWindowWithLastTab`, and the untitled document left out of the session |
 | `TabCloseTest` | The tab shown after each close command, unsaved prompts in tab order, `tabs.closeShowsLastUsed` |
 | `AlwaysOnTopTest` | The toggle, its disabled state where unsupported, and the per-window saved flag |
 

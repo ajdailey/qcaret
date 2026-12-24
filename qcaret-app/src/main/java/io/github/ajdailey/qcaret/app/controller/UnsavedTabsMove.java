@@ -24,8 +24,8 @@ final class UnsavedTabsMove {
 
   /**
    * Moves each unsaved tab of a window, in tab order, after the last tab of the other window
-   * activated last, as {@link WindowSet#moveDocument} does. A tab that cannot move ({@link
-   * DocumentController#canMove}) stays, with no notice.
+   * activated last, as {@link WindowSet#moveDocument} does but leaving the emptied window to its
+   * close. A tab that cannot move ({@link DocumentController#canMove}) stays, with no notice.
    *
    * @param closing the window
    */
@@ -43,7 +43,7 @@ final class UnsavedTabsMove {
     DocumentController documents = closing.documents();
     for (Document document : documents.openDocuments()) {
       if (document.isDirty() && documents.canMove(document)) {
-        set.moveDocument(closing, document, target, END);
+        set.moveFromClosing(closing, document, target, END);
       }
     }
   }
