@@ -39,6 +39,7 @@ import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.widgets.Canvas;
+import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
@@ -65,7 +66,7 @@ import org.junit.jupiter.api.io.TempDir;
  * Each dock's list carries the dock's accessible name. {@link WindowFocusCycle} skips a tab row
  * with no tab and a hidden, disabled or zero-size control, selects the first row of a list it
  * focuses with rows and no selection, and counts from a {@link PendingFocus} area until a FocusIn
- * outside it.
+ * outside it; a FocusIn inside nested pending areas drops the innermost one and every older one.
  */
 @Tag("swt")
 class FocusCycleGuiTest {
@@ -525,6 +526,25 @@ class FocusCycleGuiTest {
     assertNull(pending.newest(), "a FocusIn outside every pending area drops them");
     assertTrue(cycle.move(false));
     assertSame(second, display.getFocusControl());
+  }
+
+  @Test
+  void aFocusInInNestedPendingAreasDropsTheInnermostAndTheOlderOnes() {
+    display = new Display();
+    Shell shell = new Shell(display);
+    shell.setLayout(new FillLayout(SWT.VERTICAL));
+    Composite outer = new Composite(shell, SWT.NONE);
+    outer.setLayout(new FillLayout());
+    Text inner = new Text(outer, SWT.BORDER);
+    Text other = new Text(shell, SWT.BORDER);
+    shell.setSize(300, 300);
+    shell.open();
+    PendingFocus pending = new PendingFocus(shell);
+    pending.add(other);
+    pending.add(outer);
+    pending.add(inner);
+    inner.notifyListeners(SWT.FocusIn, new Event());
+    assertNull(pending.newest(), "the inner area and every older one are dropped");
   }
 
   private void openWindow() {
