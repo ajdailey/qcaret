@@ -115,6 +115,13 @@ final class TabStrip {
      * @return the menu, or null before the window is attached
      */
     TabMenu tabMenu();
+
+    /**
+     * Returns the window's view focus, which a tab's views take the focus through.
+     *
+     * @return the view focus
+     */
+    ViewFocus viewFocus();
   }
 
   private final Shell shell;
@@ -164,6 +171,7 @@ final class TabStrip {
                 && event.item.getData() instanceof EditorTab tab) {
               // Arrow keys on the focused row keep the focus there; TabClick handles a click.
               if (!tabs.isFocusControl()) {
+                host.viewFocus().cancel();
                 tab.pane.focus();
               }
               tab.input.activated();
@@ -215,6 +223,7 @@ final class TabStrip {
           @Override
           public void run() {
             if (tabs.getSelection().getData() instanceof EditorTab tab) {
+              host.viewFocus().cancel();
               tab.focusShown();
             }
           }

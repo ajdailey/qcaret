@@ -41,6 +41,7 @@ final class FindBar {
   private final Button replaceAllButton;
   private final Label notice;
   private final FindController find;
+  private final ViewFocus viewFocus;
   private boolean syncing;
   private final FindListener listener =
       new FindListener() {
@@ -55,8 +56,9 @@ final class FindBar {
         }
       };
 
-  FindBar(Composite parent, FindController find) {
+  FindBar(Composite parent, FindController find, ViewFocus viewFocus) {
     this.find = find;
+    this.viewFocus = viewFocus;
     bar = new Composite(parent, SWT.NONE);
     GridData barData = new GridData(SWT.FILL, SWT.CENTER, true, false);
     barData.exclude = true;
@@ -284,6 +286,7 @@ final class FindBar {
 
   /** Focuses the search field and selects its text. */
   void focus() {
+    viewFocus.cancel();
     Text text = field.text();
     if (!text.isDisposed()) {
       text.setFocus();

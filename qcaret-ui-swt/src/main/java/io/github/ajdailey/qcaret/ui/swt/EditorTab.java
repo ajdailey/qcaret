@@ -28,6 +28,7 @@ import java.util.function.Function;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.custom.SashForm;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
 
@@ -86,14 +87,7 @@ final class EditorTab implements TabView, SelectionListener {
     @Override
     public void focus() {
       pane = editor;
-      // In Preview the frame sizes the editors to nothing; a focused editor takes keys unseen.
-      if (preview != null && preview.mode() == MarkdownViewMode.PREVIEW) {
-        preview.focus();
-      } else if (hex != null && hex.mode() == HexMode.HEX) {
-        hex.pane().focus();
-      } else {
-        editor.focus();
-      }
+      focusView(editor);
     }
 
     @Override
@@ -333,13 +327,7 @@ final class EditorTab implements TabView, SelectionListener {
       // hidden never focused.
       EditorPane focused = pane;
       strip.folder().setSelection(item);
-      if (preview != null && preview.mode() == MarkdownViewMode.PREVIEW) {
-        preview.focus();
-      } else if (hex != null && hex.mode() == HexMode.HEX) {
-        hex.pane().focus();
-      } else {
-        focused.focus();
-      }
+      focusView(focused);
       input.activated();
     }
   }
@@ -363,7 +351,7 @@ final class EditorTab implements TabView, SelectionListener {
     strip.disposeLater(frame);
     CTabItem next = strip.folder().getSelection();
     if (next != null && next.getData() instanceof EditorTab shown) {
-      shown.pane.focus();
+      host.viewFocus().focus(shown.pane.text());
     }
   }
 
@@ -383,6 +371,7 @@ final class EditorTab implements TabView, SelectionListener {
             new Runnable() {
               @Override
               public void run() {
+                host.viewFocus().cancel();
                 pane.focus();
               }
             },
@@ -400,6 +389,7 @@ final class EditorTab implements TabView, SelectionListener {
     return new Runnable() {
       @Override
       public void run() {
+        host.viewFocus().cancel();
         pane.focus();
       }
     };
@@ -498,6 +488,31 @@ final class EditorTab implements TabView, SelectionListener {
     pane = panes.get(0);
     ViewNames.apply(panes, title, sideBySide());
     sash.layout(true);
-    pane.focus();
+    host.viewFocus().focus(pane.text());
+  }
+
+  /**
+   * Focuses the preview in Preview, the hex pane in Hex, else an editor, through the window's
+   * {@link ViewFocus}. In Preview the frame sizes the editors to nothing, and a focused editor
+   * takes keys unseen.
+   */
+  private void focusView(EditorPane editor) {
+    Control target = editor.text();
+    if (preview != null && preview.mode() == MarkdownViewMode.PREVIEW) {
+      BrowserPane browser = preview.browserPane();
+      MarkdownPane basic = preview.created();
+      if (browser != null) {
+        target = browser.browser();
+      } else if (basic != null) {
+        target = basic.text();
+      } else {
+        target = null;
+      }
+    } else if (hex != null && hex.mode() == HexMode.HEX) {
+      target = hex.pane().canvas();
+    }
+    if (target != null) {
+      host.viewFocus().focus(target);
+    }
   }
 }

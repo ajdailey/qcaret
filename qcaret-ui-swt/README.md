@@ -21,7 +21,7 @@ which `ArchitectureTest` in `qcaret-launcher` excepts by name:
 
 | Package | Main classes | Detail |
 |---|---|---|
-| `ui.swt` | `MainWindow`, `TabStrip`, `EditorTab`, `MainToolBar`, status bar, `WindowViews`, `MainWindowSlot`, `FocusCycle`, `PendingFocus`, file drop | [Main window](docs/main-window.md) |
+| `ui.swt` | `MainWindow`, `TabStrip`, `EditorTab`, `MainToolBar`, status bar, `WindowViews`, `MainWindowSlot`, `FocusCycle`, `PendingFocus`, `ViewFocus`, file drop | [Main window](docs/main-window.md) |
 | `ui.swt` | `MainMenuBar`, `EncodingCascade`, `RecentMenus`, `SavedMacroItems`, `AppMenu`, `ToolMenuBars` | [Menus](docs/menus.md) |
 | `ui.swt` | `WindowDialogs`, `PreferencesDialog`, `CommandPaletteWindow`, `QuickOpenWindow`, `WorkspaceDock`, `FindBar`, `SearchDialog`, `BookmarksDock`, `OutlineDock`, `DiffWindow`, `ErrorExitBox`, the macro dialogs | [Dialogs and docks](docs/dialogs-and-docks.md) |
 | `ui.swt.search` | `ResultsDock`, `ReplaceDialog`, `ReportWindow` | [Dialogs and docks](docs/dialogs-and-docks.md#results-dock) |

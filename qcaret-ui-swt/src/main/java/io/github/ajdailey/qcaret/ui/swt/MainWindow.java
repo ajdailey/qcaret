@@ -178,6 +178,7 @@ public final class MainWindow implements MainView {
 
   private final Shell shell;
   private final PendingFocus pendingFocus;
+  private final ViewFocus viewFocus;
   private final CTabFolder tabs;
   private final List<Image> icons;
   private final ToolIcons toolIcons;
@@ -379,8 +380,14 @@ public final class MainWindow implements MainView {
               public TabMenu tabMenu() {
                 return tabMenu;
               }
+
+              @Override
+              public ViewFocus viewFocus() {
+                return MainWindow.this.viewFocus;
+              }
             });
     tabs = tabStrip.folder();
+    viewFocus = new ViewFocus(shell, tabs);
     dialogs =
         new WindowDialogs(
             shell,
@@ -555,7 +562,7 @@ public final class MainWindow implements MainView {
             });
     tabButtons.setKeymap(keymap);
     dispatchWindowKeys();
-    findBar = new FindBar(shell, owner.find());
+    findBar = new FindBar(shell, owner.find(), viewFocus);
     findBar.control().moveAbove(statusBar);
     loadBar = new ProgressRow(shell, true);
     loadBar.control().moveAbove(statusBar);
@@ -820,6 +827,7 @@ public final class MainWindow implements MainView {
 
   /** Focuses the pane that had the focus last: the selected tab's preview, else its editor. */
   private void focusPane() {
+    viewFocus.cancel();
     Control last = paneFocus.last();
     if (paneFocus.preview() && last != null) {
       last.setFocus();
@@ -833,6 +841,7 @@ public final class MainWindow implements MainView {
    * in a selection; a menu opened from the keyboard shows below the caret and moves nothing.
    */
   private void showEditorMenu(EditorPane pane, EditorInput input, Event event) {
+    viewFocus.cancel();
     pane.focus();
     Point at = new Point(event.x, event.y);
     if (event.detail == SWT.MENU_KEYBOARD) {
@@ -971,6 +980,7 @@ public final class MainWindow implements MainView {
    */
   @Override
   public void cycleFocus(boolean forward) {
+    viewFocus.cancel();
     FocusCycle cycle = new WindowFocusCycle(shell, pendingFocus);
     tabStrip.addRegions(cycle);
     cycle.addTabRow(tabs);
@@ -1880,6 +1890,7 @@ public final class MainWindow implements MainView {
       shell.setMinimized(false);
     }
     WindowRaise.PLATFORM.raise(shell);
+    viewFocus.raised();
   }
 
   @Override
