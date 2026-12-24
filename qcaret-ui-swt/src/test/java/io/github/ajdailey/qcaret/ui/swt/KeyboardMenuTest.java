@@ -96,7 +96,7 @@ class KeyboardMenuTest {
   }
 
   @Test
-  void placeRequestsAPointSixLowerOnCocoaOnly() {
+  void placeSixLowerOnCocoaOnly() {
     Event event = new Event();
     KeyboardMenu.place(event, new Point(40, 70));
     int rise = RunningPlatform.COCOA ? 6 : 0;
