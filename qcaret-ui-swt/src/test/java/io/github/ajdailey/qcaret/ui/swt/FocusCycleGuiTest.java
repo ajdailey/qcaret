@@ -57,13 +57,15 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Focus Next Region and Focus Previous Region in a real window: every region in order each way with
- * a split tab and the four docks shown, the editor and the file tab row alone without docks, a
- * Markdown preview in Split and in Preview, an arrow key on the focused file tab row, F6 and
- * Shift+F6 posted as keys, Shift+F10 on the file tab row opening its selected tab's menu, a click
- * on another tab focusing its editor from the tab row and from a dock, and a tab shown again
- * focusing its last-focused split half. Each dock's list carries the dock's accessible name. {@link
- * WindowFocusCycle} skips a tab row with no tab and a hidden, disabled or zero-size control, and
- * selects the first row of a list it focuses with rows and no selection.
+ * a split tab and the four docks shown, two moves in one event-loop turn, the editor and the file
+ * tab row alone without docks, a Markdown preview in Split and in Preview, an arrow key on the
+ * focused file tab row, F6 and Shift+F6 posted as keys, each twice with no wait between, Shift+F10
+ * on the file tab row opening its selected tab's menu, a click on another tab focusing its editor
+ * from the tab row and from a dock, and a tab shown again focusing its last-focused split half.
+ * Each dock's list carries the dock's accessible name. {@link WindowFocusCycle} skips a tab row
+ * with no tab and a hidden, disabled or zero-size control, selects the first row of a list it
+ * focuses with rows and no selection, and counts from a {@link PendingFocus} area until a FocusIn
+ * outside it.
  */
 @Tag("swt")
 class FocusCycleGuiTest {
@@ -158,6 +160,34 @@ class FocusCycleGuiTest {
             "editor 2",
             "editor 1"),
         backward);
+  }
+
+  @Test
+  void twoMovesBeforeAnyEventIsDispatchedReachTheSecondRegionEachWay() throws IOException {
+    openTwoFilesWithBookmarks();
+    controller.execute(CommandId.FOCUS_NEXT_REGION);
+    controller.execute(CommandId.FOCUS_NEXT_REGION);
+    assertEquals("bookmarks", awaitFocus("bookmarks"));
+    controller.execute(CommandId.FOCUS_PREVIOUS_REGION);
+    controller.execute(CommandId.FOCUS_PREVIOUS_REGION);
+    assertEquals("editor 1", awaitFocus("editor 1"));
+  }
+
+  @Test
+  void f6PostedTwiceWithNoWaitBetweenReachesTheSecondRegionEachWay() throws IOException {
+    PostedInput.assumeGtk();
+    openTwoFilesWithBookmarks();
+    List<String> events = recordInput();
+    PostedInput.f6(display, false);
+    PostedInput.f6(display, false);
+    assertEquals("bookmarks", awaitFocus("bookmarks"), "F6 twice from the editor " + events);
+    PostedInput.f6(display, false);
+    PostedInput.f6(display, false);
+    assertEquals("file tabs", awaitFocus("file tabs"), "F6 twice from Bookmarks " + events);
+    PostedInput.f6(display, true);
+    PostedInput.f6(display, true);
+    assertEquals(
+        "bookmarks", awaitFocus("bookmarks"), "Shift+F6 twice from the file tab row " + events);
   }
 
   @Test
@@ -413,7 +443,7 @@ class FocusCycleGuiTest {
     shell.setSize(300, 500);
     shell.open();
     focusFirst(shell, start);
-    WindowFocusCycle cycle = new WindowFocusCycle(shell);
+    WindowFocusCycle cycle = new WindowFocusCycle(shell, new PendingFocus(shell));
     cycle.addRegion(start, start);
     cycle.addRegion(table, table);
     cycle.addRegion(tree, tree);
@@ -447,7 +477,7 @@ class FocusCycleGuiTest {
     hidden.setVisible(false);
     disabled.setEnabled(false);
     focusFirst(shell, first);
-    WindowFocusCycle cycle = new WindowFocusCycle(shell);
+    WindowFocusCycle cycle = new WindowFocusCycle(shell, new PendingFocus(shell));
     cycle.addRegion(first, first);
     cycle.addTabRow(empty);
     cycle.addTabRow(filled);
@@ -462,11 +492,39 @@ class FocusCycleGuiTest {
     assertSame(first, display.getFocusControl());
     assertTrue(cycle.move(false));
     assertSame(last, display.getFocusControl());
-    WindowFocusCycle alone = new WindowFocusCycle(shell);
+    WindowFocusCycle alone = new WindowFocusCycle(shell, new PendingFocus(shell));
     alone.addRegion(last, last);
     alone.addTabRow(empty);
     assertFalse(alone.move(true), "the only shown region holds focus");
     assertSame(last, display.getFocusControl());
+  }
+
+  @Test
+  void aMoveCountsFromAPendingRegionUntilAFocusInElsewhere() {
+    display = new Display();
+    Shell shell = new Shell(display);
+    shell.setLayout(new FillLayout(SWT.VERTICAL));
+    Text first = new Text(shell, SWT.BORDER);
+    Text second = new Text(shell, SWT.BORDER);
+    Text third = new Text(shell, SWT.BORDER);
+    shell.setSize(300, 300);
+    shell.open();
+    focusFirst(shell, first);
+    final PendingFocus pending = new PendingFocus(shell);
+    WindowFocusCycle cycle = new WindowFocusCycle(shell, pending);
+    cycle.addRegion(first, first);
+    cycle.addRegion(second, second);
+    cycle.addRegion(third, third);
+    // A move into the second region whose FocusIn has not arrived.
+    pending.add(second);
+    assertTrue(cycle.move(true));
+    assertSame(third, display.getFocusControl());
+    assertTrue(awaitNoPending(pending), "the third region's FocusIn drops both areas");
+    pending.add(second);
+    first.notifyListeners(SWT.FocusIn, new Event());
+    assertNull(pending.newest(), "a FocusIn outside every pending area drops them");
+    assertTrue(cycle.move(false));
+    assertSame(second, display.getFocusControl());
   }
 
   private void openWindow() {
@@ -512,6 +570,16 @@ class FocusCycleGuiTest {
     openWindow();
     openFile("one.txt", "mock line a\nmock line b\n");
     openFile("two.txt", "mock line c\nmock line d\n");
+    focusFirst(window.activeEditor().text());
+  }
+
+  /** Opens two plain files, shows Bookmarks and focuses the second file's editor. */
+  private void openTwoFilesWithBookmarks() throws IOException {
+    openWindow();
+    openFile("one.txt", "mock line a\nmock line b\n");
+    openFile("two.txt", "mock line c\nmock line d\n");
+    controller.execute(CommandId.BOOKMARKS_LIST);
+    settle();
     focusFirst(window.activeEditor().text());
   }
 
@@ -615,6 +683,19 @@ class FocusCycleGuiTest {
     controller.execute(command);
     settle();
     return region(display.getFocusControl());
+  }
+
+  /** Dispatches events until every pending move's FocusIn has arrived. */
+  private boolean awaitNoPending(final PendingFocus pending) {
+    return EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return pending.newest() == null;
+          }
+        },
+        BOUND);
   }
 
   /** Waits for focus in a region and returns the region that holds it. */

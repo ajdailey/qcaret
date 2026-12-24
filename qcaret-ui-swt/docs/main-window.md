@@ -146,6 +146,13 @@ to the first or the last.
   Markdown tab in Source has no preview stop, and in Preview no editor stop.
 - The first region holding the focus is the current one; an editor lies
   inside the tab row's `CTabFolder` and comes before it.
+- Each window keeps one `PendingFocus` across cycles: the areas that moves
+  focused and whose FocusIn has not arrived. The next move counts from the
+  newest of them, so two F6 presses handled before the first FocusIn move
+  focus two regions. A FocusIn inside a pending area drops it and the older
+  ones; a FocusIn anywhere else in the window, such as a click or Tab, drops
+  them all. A FocusIn on an editor counts as arriving in the editor's area,
+  not the tab row that contains it.
 - A dock's `Table` or `Tree` that takes focus with rows and no selection
   selects its first row, so a screen reader reads a row.
 - The tab row takes focus through `forceFocus`, since `CTabFolder.setFocus`

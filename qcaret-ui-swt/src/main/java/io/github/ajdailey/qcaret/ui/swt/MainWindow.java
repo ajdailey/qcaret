@@ -177,6 +177,7 @@ public final class MainWindow implements MainView {
   }
 
   private final Shell shell;
+  private final PendingFocus pendingFocus;
   private final CTabFolder tabs;
   private final List<Image> icons;
   private final ToolIcons toolIcons;
@@ -279,6 +280,7 @@ public final class MainWindow implements MainView {
     this.browserDispatcher = dispatcher;
     this.statusUpdates = new StatusUpdates(dispatcher, this::showStatus);
     shell = new Shell(display, SWT.SHELL_TRIM);
+    pendingFocus = new PendingFocus(shell);
     fullScreen = PlatformTraits.PLATFORM.fullScreen(shell, dispatcher);
     shell.setText(UiText.WINDOW_TITLE.text());
     icons = Icons.load(display, Icons.Variant.DARK);
@@ -969,7 +971,7 @@ public final class MainWindow implements MainView {
    */
   @Override
   public void cycleFocus(boolean forward) {
-    FocusCycle cycle = new WindowFocusCycle(shell);
+    FocusCycle cycle = new WindowFocusCycle(shell, pendingFocus);
     tabStrip.addRegions(cycle);
     cycle.addTabRow(tabs);
     if (workspaceDock != null) {
