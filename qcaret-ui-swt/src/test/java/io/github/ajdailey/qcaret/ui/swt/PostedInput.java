@@ -1,8 +1,10 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qcaret.ui.swt.platform.RunningPlatform;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,8 +24,9 @@ import org.eclipse.swt.widgets.Listener;
  * callers run on GTK only. A key chord first dispatches every pending event: GTK 3 rebuilds a
  * window's accelerator table in an idle callback after a menu item's accelerator is added, as when
  * the item enables, and a key that arrives first misses the accelerator and reaches the focused
- * control. A posted click waits for SWT to see the pointer motion before the press; every other
- * posted event is followed by a drain, and the caller waits for the input's effect.
+ * control. A posted click waits for the window system to deliver the pointer motion before the
+ * press (see {@link #move}); every other posted event is followed by a drain, and the caller waits
+ * for the input's effect.
  */
 final class PostedInput {
   private static final String XTEST =
@@ -164,16 +167,35 @@ final class PostedInput {
   }
 
   /**
-   * Posts a pointer motion and waits for SWT to dispatch a MouseMove or MouseEnter for it: a GTK 3
-   * press that arrives before GTK has handled the motion goes to the widget under the old pointer
-   * position. Returns at once when the pointer is already there.
+   * Posts a pointer motion and waits until the window system has delivered it. On GTK the wait ends
+   * at the next SWT MouseMove, not a MouseEnter: X sends every crossing event of a move before its
+   * motion, and a GtkButton takes a click only after its own enter event, so a press that comes
+   * first is lost. Elsewhere the wait ends when the cursor location reaches the target: the
+   * windows-aarch64 runner sent no MouseMove for a move onto a ToolBar item. Returns at once when
+   * the pointer is already there.
    *
    * @param display the Display
    * @param at the point in display coordinates
    */
-  static void move(Display display, Point at) {
+  static void move(Display display, final Point at) {
     drain(display);
     if (at.equals(display.getCursorLocation())) {
+      return;
+    }
+    if (!RunningPlatform.GTK) {
+      assertTrue(display.post(mouse(SWT.MouseMove, at, 0)), "Display.post failed");
+      final Display shown = display;
+      EventLoop.runUntil(
+          display,
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return at.equals(shown.getCursorLocation());
+            }
+          },
+          EventLoop.BOUND);
+      drain(display);
+      assertEquals(at, display.getCursorLocation(), "the pointer moved");
       return;
     }
     final boolean[] moved = new boolean[1];
@@ -185,7 +207,6 @@ final class PostedInput {
           }
         };
     display.addFilter(SWT.MouseMove, filter);
-    display.addFilter(SWT.MouseEnter, filter);
     try {
       assertTrue(display.post(mouse(SWT.MouseMove, at, 0)), "Display.post failed");
       EventLoop.runUntil(
@@ -199,9 +220,8 @@ final class PostedInput {
           EventLoop.BOUND);
     } finally {
       display.removeFilter(SWT.MouseMove, filter);
-      display.removeFilter(SWT.MouseEnter, filter);
     }
-    assertTrue(moved[0], "no motion event for the pointer moved to " + at);
+    assertTrue(moved[0], "no MouseMove at " + at);
   }
 
   private static boolean gtk4() {
