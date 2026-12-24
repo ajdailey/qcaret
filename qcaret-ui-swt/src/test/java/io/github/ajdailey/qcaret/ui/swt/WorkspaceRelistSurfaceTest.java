@@ -19,6 +19,7 @@ import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
+import io.github.ajdailey.qcaret.ui.swt.platform.RunningPlatform;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -114,8 +115,12 @@ class WorkspaceRelistSurfaceTest {
         "root rows");
     idle();
     // GTK animates setTopItem's scroll over several frames, and a listing before its end reads a
-    // row still moving. The scroll has ended when row 30 keeps its y over two polls. A Paint wait
-    // does not serve: a cocoa Tree reports no Paint to a Display filter.
+    // row still moving: there the scroll has ended when row 30 sits where row 0 sat unscrolled.
+    // Cocoa
+    // and win32 scroll at once, and row 30's y there need not match row 0's, so the scroll has
+    // ended
+    // when row 30 keeps its y over two polls.
+    final int rest = tree.getItem(0).getBounds().y;
     final int[] last = {Integer.MIN_VALUE};
     tree.setSelection(row(name(40)));
     tree.setTopItem(row(name(30)));
@@ -130,6 +135,9 @@ class WorkspaceRelistSurfaceTest {
               return false;
             }
             int y = row(name(30)).getBounds().y;
+            if (RunningPlatform.GTK) {
+              return y == rest;
+            }
             boolean still = y == last[0];
             last[0] = y;
             return still;
