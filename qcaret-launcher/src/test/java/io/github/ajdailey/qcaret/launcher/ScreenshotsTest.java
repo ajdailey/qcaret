@@ -18,6 +18,7 @@ import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.theme.TokenRole;
 import io.github.ajdailey.qcaret.app.view.SearchForm;
 import io.github.ajdailey.qcaret.app.view.SearchScope;
+import io.github.ajdailey.qcaret.app.view.WorkspaceNode;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.MainWindow;
 import io.github.ajdailey.qcaret.ui.swt.editor.EditorPane;
@@ -152,7 +153,6 @@ class ScreenshotsTest {
                 50,
                 new Runnable() {
                   private int phase;
-                  private int ticks;
 
                   @Override
                   public void run() {
@@ -201,8 +201,7 @@ class ScreenshotsTest {
                         }
                       }
                       default -> {
-                        // At least 1.5 s for the browser and results, then the highlighting.
-                        return ++ticks >= 30 && highlighted(controller, window);
+                        return revealed(window, project) && highlighted(controller, window);
                       }
                     }
                     return false;
@@ -252,6 +251,17 @@ class ScreenshotsTest {
         if (style.foreground != null && roles.contains(style.foreground.getRGB())) {
           return true;
         }
+      }
+    }
+    return false;
+  }
+
+  /** Returns true once the browser has expanded {@code src} to show the revealed file's row. */
+  private static boolean revealed(MainWindow window, Path project) {
+    Path src = project.resolve("src");
+    for (WorkspaceNode node : window.expandedWorkspace()) {
+      if (node.path().equals(src)) {
+        return true;
       }
     }
     return false;

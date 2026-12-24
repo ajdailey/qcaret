@@ -25,7 +25,7 @@ import org.junit.jupiter.api.condition.OS;
  */
 @Tag("swt")
 class GtkX11RaiseTest {
-  private static final Duration BOUND = Duration.ofSeconds(10);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   private Display display;
 
@@ -71,6 +71,7 @@ class GtkX11RaiseTest {
     GtkX11Raise raise = new GtkX11Raise();
     long window = raise.gdkWindow(shell);
     long first = Integer.toUnsignedLong(raise.serverTime(shell, window));
+    // X server times count milliseconds: the second read must come at least one later.
     Thread.sleep(20);
     long second = Integer.toUnsignedLong(raise.serverTime(shell, window));
     assertTrue(first != 0 && second > first, first + " then " + second);

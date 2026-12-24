@@ -67,7 +67,10 @@ class BrowserPaneTest {
   /** Covers the WebView2 start of the first browser control on a CI runner. */
   private static final Duration BOUND = Duration.ofSeconds(90);
 
-  /** Time a loaded page gets to start any request or navigation it would make. */
+  /**
+   * Time a loaded page gets to start any request or navigation it would make. Kept fixed: a later
+   * page load as a marker cancels the earlier page's pending refresh and requests.
+   */
   private static final long SETTLE_NANOS = 2_000_000_000L;
 
   @TempDir Path temp;
@@ -163,6 +166,7 @@ class BrowserPaneTest {
     assertTrue(EventLoop.runUntil(display, condition, BOUND), what);
   }
 
+  /** Runs the event loop for {@link #SETTLE_NANOS}, for requests that must not arrive. */
   private void settle() {
     final long until = System.nanoTime() + SETTLE_NANOS;
     EventLoop.runUntil(
@@ -174,6 +178,20 @@ class BrowserPaneTest {
           }
         },
         BOUND);
+  }
+
+  /** Activates the shell, waits for the activation, and runs the events it queued. */
+  private void awaitActive() {
+    shell.forceActive();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return display.getActiveShell() == shell;
+          }
+        },
+        "the shell active");
+    EventLoop.drain(display, BOUND);
   }
 
   private void awaitLoaded(Browser browser) {
@@ -218,7 +236,17 @@ class BrowserPaneTest {
   private Object width(Browser browser, String page, boolean trusted) {
     browser.setText(page, trusted);
     awaitLoaded(browser);
-    settle();
+    final Browser loading = browser;
+    // complete holds once the image has loaded or failed.
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return Boolean.TRUE.equals(
+                loading.evaluate("return document.getElementById('i').complete;"));
+          }
+        },
+        "the image loaded or failed");
     return browser.evaluate("return document.getElementById('i').naturalWidth;");
   }
 
@@ -346,8 +374,7 @@ class BrowserPaneTest {
             new int[0],
             List.<String>of()));
     awaitLoaded(pane.browser());
-    shell.forceActive();
-    settle();
+    awaitActive();
     assertEquals(List.of(), followed);
     Point at = pane.browser().toDisplay(30, 25);
     post(SWT.MouseMove, at, 0);
@@ -400,8 +427,7 @@ class BrowserPaneTest {
             "Mock first page"));
     awaitLoaded(pane.browser());
     pane.scrollToAnchor("tail");
-    shell.forceActive();
-    settle();
+    awaitActive();
     Point at = pane.browser().toDisplay(30, 25);
     post(SWT.MouseMove, at, 0);
     post(SWT.MouseDown, at, 1);
@@ -476,8 +502,19 @@ class BrowserPaneTest {
           }
         },
         "the scroll navigated, allowed " + allowed);
-    settle();
-    assertEquals(List.of("about:blank", "about:blank#qcaret-line-150"), allowed);
+    // A second scroll as the marker: once it navigates, no other navigation came between.
+    pane.scrollToAnchor("qcaret-line-20");
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return allowed.size() >= 3;
+          }
+        },
+        "the marker scroll navigated, allowed " + allowed);
+    assertEquals(
+        List.of("about:blank", "about:blank#qcaret-line-150", "about:blank#qcaret-line-20"),
+        allowed);
     assertEquals(List.of(), followed);
     assertNotNull(pane.content());
     assertFalse(pane.noticeShown());

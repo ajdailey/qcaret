@@ -27,7 +27,7 @@ test starts a desktop program.
 | `AbnormalShutdownTest` (`swt`) | `CrashChild` types into the untitled document, waits for its recovery file and is killed with `destroyForcibly`; `Gui` started again offers the buffer and restores it dirty |
 | `BesideRunTest` (`swt`, Linux) | `Main` as a child process whose handoff fails under a held `instance.lock`, and one with a directory at `instance.lock` (`ALONE`) while this JVM holds `SessionLock`: each opens a window and, after SIGTERM, has left the session file and the placement unchanged. With `-l`, a handoff the endpoint check refuses (`rw-r--r--`) leaves its WARN in the child's log file once |
 | `StoreFaultsTest` (`swt`) | A start over a malformed, oversized and unknown-version session file, and a remembered charset the runtime lacks |
-| `ScreenshotsTest` (`swt`) | Runs only with `-Dqcaret.screenshots=<dir>` (`tools/screenshots.sh`): the README screenshots from generated mock files, in the light and the dark theme; each waits for the grammars to load and the editor to paint a token role color |
+| `ScreenshotsTest` (`swt`) | Runs only with `-Dqcaret.screenshots=<dir>` (`tools/screenshots.sh`): the README screenshots from generated mock files, in the light and the dark theme; each waits for the browser to show the revealed file, the grammars to load and the editor to paint a token role color |
 | `ShutdownHookTest` | The hook's task run directly |
 | `LogConfiguratorTest` | The planted handlers, levels and properties gone after `install`; the format, level mapping and logger-name shortening |
 | `RetainingLogManagerTest` | `reset()` keeping the handlers once retained |

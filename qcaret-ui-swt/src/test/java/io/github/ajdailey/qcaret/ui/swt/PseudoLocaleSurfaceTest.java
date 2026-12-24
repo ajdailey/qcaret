@@ -203,18 +203,9 @@ class PseudoLocaleSurfaceTest {
     assertTrue(EventLoop.runUntil(display, condition, BOUND), what);
   }
 
-  /** Runs the event loop for a fixed turn, for layouts that signal nothing when done. */
-  private void settle() {
-    final long end = System.nanoTime() + Duration.ofMillis(300).toNanos();
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() >= end;
-          }
-        },
-        BOUND);
+  /** Waits for a paint of the control, which follows GTK's size allocation in the same frame. */
+  private void awaitLaidOut(Control control) {
+    assertTrue(EventLoop.awaitPaint(display, control, BOUND), control + " painted");
   }
 
   private void openFile(Path file) {
@@ -286,7 +277,7 @@ class PseudoLocaleSurfaceTest {
           }
         },
         "hex pane");
-    settle();
+    awaitLaidOut(window.shell());
     texts.shell("main window", window.shell());
     heading("hex pane", window.hexViews().panes().get(0));
     shot("main window", window.shell());
@@ -355,13 +346,15 @@ class PseudoLocaleSurfaceTest {
           }
         },
         command + " window");
-    settle();
+    for (Shell shell : opened) {
+      awaitLaidOut(shell);
+    }
     for (Shell shell : opened) {
       check(command.name(), shell);
       shot(command.name(), shell);
       shell.dispose();
     }
-    settle();
+    EventLoop.drain(display, BOUND);
   }
 
   /**
@@ -385,7 +378,7 @@ class PseudoLocaleSurfaceTest {
   private void popup(String where, Menu menu) {
     texts.menu(where, menu);
     menu.setVisible(false);
-    settle();
+    EventLoop.drain(display, BOUND);
   }
 
   /** Checks a window, then each page of its tab folders. */
@@ -395,7 +388,10 @@ class PseudoLocaleSurfaceTest {
       for (int page = 0; page < folder.getItemCount(); page++) {
         folder.setSelection(page);
         folder.notifyListeners(SWT.Selection, new Event());
-        settle();
+        Control content = folder.getItem(page).getControl();
+        if (content != null) {
+          awaitLaidOut(content);
+        }
         texts.control(where + " page " + page, folder.getItem(page).getControl());
       }
     }
@@ -446,7 +442,7 @@ class PseudoLocaleSurfaceTest {
           }
         },
         "binary prompt");
-    settle();
+    awaitLaidOut(prompt[0]);
     check("binary prompt", prompt[0]);
     prompt[0].getDefaultButton().notifyListeners(SWT.Selection, new Event());
     await(
@@ -458,7 +454,7 @@ class PseudoLocaleSurfaceTest {
           }
         },
         "Hex Viewer");
-    settle();
+    awaitLaidOut(window.hexViews().windows().get(0).shell());
     HexWindow viewer = window.hexViews().windows().get(0);
     check("Hex Viewer", viewer.shell());
     heading("Hex Viewer", viewer.pane());

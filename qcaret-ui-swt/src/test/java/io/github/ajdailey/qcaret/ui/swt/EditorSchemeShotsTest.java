@@ -204,7 +204,7 @@ class EditorSchemeShotsTest {
       for (int tab = 0; tab < tabs; tab++) {
         controller.documents().select(tab);
         await(ShotStates.highlighted(controller, window));
-        settle();
+        assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "tab " + tab + " painted");
         Image one = new Image(display, size.x, size.y);
         GC gc = new GC(one);
         try {
@@ -246,10 +246,15 @@ class EditorSchemeShotsTest {
     dialog.folder().select(0);
     Combo list = dialog.editorColors();
     assertNotNull(list);
-    settle();
-    list.setListVisible(true);
-    settle();
+    assertTrue(EventLoop.awaitPaint(display, dialog.shell(), BOUND), "dialog painted");
     Rectangle combo = display.map(list.getParent(), null, list.getBounds());
+    // The dropped list covers the rows below the Combo.
+    Rectangle rows =
+        new Rectangle(combo.x, combo.y + combo.height + 2, combo.width, combo.height * 2)
+            .intersection(display.getBounds());
+    ImageData closed = EventLoop.screen(display, rows);
+    list.setListVisible(true);
+    assertTrue(EventLoop.awaitScreenChange(display, rows, closed, BOUND), "pop-up drawn");
     Rectangle page = display.map(list.getParent(), null, list.getParent().getClientArea());
     Rectangle screen = display.getBounds();
     int x = page.x;
@@ -268,7 +273,7 @@ class EditorSchemeShotsTest {
     }
     list.setListVisible(false);
     dialog.shell().dispose();
-    settle();
+    assertTrue(EventLoop.drain(display, BOUND), "drained");
   }
 
   private static void write(ImageData data, Path file) {
@@ -279,17 +284,5 @@ class EditorSchemeShotsTest {
 
   private void await(BooleanSupplier condition) {
     assertTrue(EventLoop.runUntil(display, condition, BOUND));
-  }
-
-  /** Runs the event loop for half a second, so queued view updates reach the widgets. */
-  private void settle() {
-    final long until = System.nanoTime() + 500_000_000L;
-    await(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        });
   }
 }

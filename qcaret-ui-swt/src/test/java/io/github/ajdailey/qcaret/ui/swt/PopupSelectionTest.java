@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test;
  */
 @Tag("swt")
 class PopupSelectionTest {
-  private static final Duration BOUND = Duration.ofSeconds(5);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   private static final int TOLERANCE = 8;
 
@@ -117,16 +117,9 @@ class PopupSelectionTest {
     }
   }
 
+  /** Runs every pending event, then paints every invalid area. */
   private void settle() {
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return !display.readAndDispatch();
-          }
-        },
-        BOUND);
+    EventLoop.drain(display, BOUND);
     display.update();
   }
 

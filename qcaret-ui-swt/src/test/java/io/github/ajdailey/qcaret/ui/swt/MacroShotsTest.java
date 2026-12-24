@@ -35,6 +35,8 @@ import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Listener;
+import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Shell;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -139,17 +141,64 @@ class MacroShotsTest {
   private void shoot(Path menu, Path manage) {
     window.shell().forceActive();
     window.activeText().setFocus();
-    settle();
-    post(SWT.KeyDown, SWT.ALT, 0);
-    post(SWT.KeyDown, 0, 'm');
-    post(SWT.KeyUp, 0, 'm');
-    post(SWT.KeyUp, SWT.ALT, 0);
-    settle();
-    Rectangle bounds = window.shell().getBounds();
-    capture(new Rectangle(bounds.x, bounds.y, 760, 300), menu);
-    post(SWT.KeyDown, SWT.ESC, 0);
-    post(SWT.KeyUp, SWT.ESC, 0);
-    settle();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return window.activeText().isFocusControl();
+          }
+        });
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "window painted");
+    // Show and Hide from any menu bar cascade; the dropdown then draws over the toolbar row.
+    final int[] shown = new int[1];
+    final int[] hidden = new int[1];
+    Listener visibility =
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            if (event.widget instanceof Menu) {
+              if (event.type == SWT.Show) {
+                shown[0]++;
+              } else {
+                hidden[0]++;
+              }
+            }
+          }
+        };
+    display.addFilter(SWT.Show, visibility);
+    display.addFilter(SWT.Hide, visibility);
+    try {
+      Rectangle bounds = window.shell().getBounds();
+      Point top = window.shell().toDisplay(0, 0);
+      final Rectangle below =
+          new Rectangle(bounds.x, top.y + 2, 760, 30).intersection(display.getBounds());
+      final ImageData before = EventLoop.screen(display, below);
+      post(SWT.KeyDown, SWT.ALT, 0);
+      post(SWT.KeyDown, 0, 'm');
+      post(SWT.KeyUp, 0, 'm');
+      post(SWT.KeyUp, SWT.ALT, 0);
+      await(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return shown[0] > 0;
+            }
+          });
+      assertTrue(EventLoop.awaitScreenChange(display, below, before, BOUND), "pop-up drawn");
+      capture(new Rectangle(bounds.x, bounds.y, 760, 300), menu);
+      post(SWT.KeyDown, SWT.ESC, 0);
+      post(SWT.KeyUp, SWT.ESC, 0);
+      await(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return hidden[0] >= shown[0];
+            }
+          });
+    } finally {
+      display.removeFilter(SWT.Show, visibility);
+      display.removeFilter(SWT.Hide, visibility);
+    }
     controller.execute(CommandId.MANAGE_MACROS);
     await(
         new BooleanSupplier() {
@@ -164,10 +213,10 @@ class MacroShotsTest {
     manager.table().notifyListeners(SWT.Selection, new Event());
     Shell dialog = manager.shell();
     dialog.forceActive();
-    settle();
+    assertTrue(EventLoop.awaitPaint(display, dialog, BOUND), "dialog painted");
     capture(dialog.getBounds(), manage);
     dialog.dispose();
-    settle();
+    assertTrue(EventLoop.drain(display, BOUND), "drained");
   }
 
   private void post(int type, int keyCode, int character) {
@@ -195,17 +244,5 @@ class MacroShotsTest {
 
   private void await(BooleanSupplier condition) {
     assertTrue(EventLoop.runUntil(display, condition, BOUND));
-  }
-
-  /** Runs the event loop for a second, so the menu and dialogs reach the screen. */
-  private void settle() {
-    final long until = System.nanoTime() + 1_000_000_000L;
-    await(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        });
   }
 }

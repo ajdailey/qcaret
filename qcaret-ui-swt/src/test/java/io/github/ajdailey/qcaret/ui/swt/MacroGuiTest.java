@@ -61,7 +61,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class MacroGuiTest {
-  private static final Duration BOUND = Duration.ofSeconds(20);
+  private static final Duration BOUND = EventLoop.BOUND;
   private static final KeyStroke KEY = KeyStroke.of(KeyStroke.PRIMARY | KeyStroke.SHIFT, 'j');
 
   @TempDir Path temp;
@@ -617,9 +617,8 @@ class MacroGuiTest {
     assertNotEquals(mouse, window.noticeText());
   }
 
+  /** Runs the posted repaint and selection events. */
   private void flush() {
-    for (int i = 0; i < 20 && display.readAndDispatch(); i++) {
-      // Runs the posted repaint and selection events.
-    }
+    EventLoop.drain(display, BOUND);
   }
 }

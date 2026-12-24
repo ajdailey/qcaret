@@ -28,7 +28,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.graphics.GC;
@@ -59,7 +58,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class Win32DarkInkTest {
-  private static final Duration BOUND = Duration.ofSeconds(10);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   /** WCAG contrast an enabled icon's strongest pixel keeps on its drawn background. */
   private static final double ICON_CONTRAST = 3.0;
@@ -204,15 +203,7 @@ class Win32DarkInkTest {
 
   /** Runs queued events and paints every pending area. */
   private void settle() {
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return !display.readAndDispatch();
-          }
-        },
-        BOUND);
+    EventLoop.drain(display, BOUND);
     display.update();
   }
 

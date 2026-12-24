@@ -154,23 +154,12 @@ class MarkdownPreviewSurfaceTest {
   }
 
   private void flush() {
-    while (display.readAndDispatch()) {
-      // Runs queued work.
-    }
+    EventLoop.drain(display, BOUND);
   }
 
-  /** Runs the event loop for 1 s, past the paint that reports a scroll and the follow it starts. */
-  private void settle() {
-    final long until = System.nanoTime() + 1_000_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
+  /** Waits for a view's paint, which reports its scroll, and runs the follow the report posts. */
+  private void awaitScrollReport(Control view) {
+    assertTrue(EventLoop.awaitPaint(display, view, BOUND), view + " painted");
   }
 
   private void openFile(String name, String text) throws Exception {
@@ -410,11 +399,11 @@ class MarkdownPreviewSurfaceTest {
     window.menuBar().syncAll();
     assertFalse(window.menuBar().item(CommandId.MARKDOWN_SYNC_SCROLL).getSelection());
     editor.scrollToRow(200);
-    settle();
+    awaitScrollReport(editor.text());
     assertEquals(0, pane.text().getTopIndex());
     final int editorTop = editor.topRow();
     pane.text().setTopIndex(400);
-    settle();
+    awaitScrollReport(pane.text());
     assertEquals(400, pane.text().getTopIndex());
     assertEquals(editorTop, editor.topRow());
     controller.execute(CommandId.MARKDOWN_SYNC_SCROLL);
@@ -604,7 +593,7 @@ class MarkdownPreviewSurfaceTest {
           }
         },
         "Ctrl+A selects the source");
-    settle();
+    flush();
     assertEquals(new Point(0, 4), preview.getSelection());
   }
 
@@ -782,18 +771,9 @@ class MarkdownPreviewSurfaceTest {
     assertEquals(0, pane.text().getLinePixel(line));
   }
 
-  /** Saves the window as the screen shows it, after 2 s of event loop for the repaint. */
+  /** Saves the window as the screen shows it, once the window has painted. */
   private void shot(Path file) throws Exception {
-    final long until = System.nanoTime() + 2_000_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), file + " painted");
     Files.createDirectories(file.getParent());
     Rectangle bounds = window.shell().getBounds();
     Image image = new Image(display, bounds.width, bounds.height);

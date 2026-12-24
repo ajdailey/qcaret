@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
 @Tag("swt")
 class CocoaChromeTest {
   private static final RGB DARK_LIST = new RGB(0x1e, 0x1e, 0x1e);
-  private static final Duration BOUND = Duration.ofSeconds(10);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   private Display display;
   private Shell shell;

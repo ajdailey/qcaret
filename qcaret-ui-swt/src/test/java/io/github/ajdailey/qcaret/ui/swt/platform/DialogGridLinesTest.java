@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qcaret.ui.swt.EventLoop;
 import io.github.ajdailey.qcaret.ui.swt.ScaleSlack;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -34,8 +35,7 @@ import org.junit.jupiter.api.Test;
  */
 @Tag("swt")
 class DialogGridLinesTest {
-  private static final Duration BOUND = Duration.ofSeconds(5);
-  private static final Duration SETTLE = Duration.ofMillis(100);
+  private static final Duration BOUND = EventLoop.BOUND;
   private static final int TOLERANCE = 8;
 
   private Display display;
@@ -116,7 +116,7 @@ class DialogGridLinesTest {
     long deadline = System.nanoTime() + BOUND.toNanos();
     while (!ScreenPixels.near(pixels.at(middleX, middleY), field, TOLERANCE)
         && System.nanoTime() < deadline) {
-      pixels = ScreenPixels.read(table, SETTLE);
+      pixels = ScreenPixels.read(table, BOUND);
     }
     assumeTrue(
         ScreenPixels.near(pixels.at(middleX, middleY), field, TOLERANCE),

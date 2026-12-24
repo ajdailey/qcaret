@@ -472,21 +472,22 @@ class SearchSurfaceTest {
   }
 
   /** Saves the screen as {@code find-history.png} under {@code qcaret.screenshots}, when set. */
-  private void historyScreenshot(HistoryField field) {
+  private void historyScreenshot(final HistoryField field) {
     String dir = System.getProperty("qcaret.screenshots");
     if (dir == null) {
       return;
     }
     field.show(0);
-    final long until = System.nanoTime() + 500_000_000L;
     await(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return System.nanoTime() > until;
+            return field.listVisible();
           }
         },
         "the list shows");
+    assertTrue(EventLoop.awaitPaint(display, field.popup(), BOUND), "list painted");
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "window painted");
     Rectangle bounds = window.shell().getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);

@@ -38,6 +38,7 @@ import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Shell;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -263,22 +264,13 @@ class CompareSurfaceTest {
     capture(dir, "diff-view");
   }
 
-  private void pause(int millis) {
-    final long until = System.nanoTime() + millis * 1_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
-  }
-
-  /** Copies the screen to a PNG. */
+  /** Copies the screen to a PNG once every visible shell has painted. */
   private void capture(String dir, String name) {
-    pause(700);
+    for (Shell shell : display.getShells()) {
+      if (shell.isVisible()) {
+        assertTrue(EventLoop.awaitPaint(display, shell, EventLoop.BOUND), "painted " + name);
+      }
+    }
     Rectangle bounds = display.getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);

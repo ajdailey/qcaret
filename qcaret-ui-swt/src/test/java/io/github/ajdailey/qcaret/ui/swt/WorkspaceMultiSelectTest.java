@@ -46,6 +46,7 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Tree;
@@ -65,7 +66,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class WorkspaceMultiSelectTest {
-  private static final Duration BOUND = Duration.ofSeconds(20);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   /** X keysyms of the left Shift and Control keys. */
   private static final int SHIFT = 0xffe1;
@@ -156,19 +157,6 @@ class WorkspaceMultiSelectTest {
     assertTrue(EventLoop.runUntil(display, condition, BOUND), what);
   }
 
-  private void pause(int millis) {
-    final long until = System.nanoTime() + millis * 1_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
-  }
-
   private WorkspaceDock browser() {
     controller.execute(CommandId.WORKSPACE_BROWSER);
     final WorkspaceDock dock = window.workspaceDock();
@@ -180,7 +168,8 @@ class WorkspaceMultiSelectTest {
           }
         },
         "rows");
-    pause(300);
+    // Row bounds for a posted click are valid once the tree has painted its rows.
+    assertTrue(EventLoop.awaitPaint(display, dock.tree(), BOUND), "rows painted");
     return dock;
   }
 
@@ -350,8 +339,23 @@ class WorkspaceMultiSelectTest {
     enter.item = row(dock, "todo.txt");
     dock.tree().notifyListeners(SWT.DefaultSelection, enter);
     awaitTabs(List.of("todo.txt"));
-    pause(300);
-    awaitTabs(List.of("todo.txt"));
+    // A marker opened after Enter: once it shows and nothing loads, no second row opened.
+    Path marker = temp.resolve("marker.txt");
+    try {
+      Files.writeString(marker, "mock marker\n", StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      throw new AssertionError(e);
+    }
+    controller.documents().open(List.of(marker));
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return tabTexts().contains("marker.txt") && controller.documents().loading() == 0;
+          }
+        },
+        "the marker");
+    awaitTabs(List.of("todo.txt", "marker.txt"));
   }
 
   @Test
@@ -464,8 +468,14 @@ class WorkspaceMultiSelectTest {
     awaitSelection(dock.tree(), List.of("notes.txt", "todo.txt"));
     StyledText text = window.activeText();
     Rectangle area = text.getClientArea();
+    Point from = center(dock, "notes.txt");
+    Point to = text.toDisplay(area.width / 2, area.height / 2);
     xtest(
-        XTEST_DRAG, center(dock, "notes.txt"), text.toDisplay(area.width / 2, area.height / 2), 0);
+        XTEST_DRAG,
+        String.valueOf(from.x),
+        String.valueOf(from.y),
+        String.valueOf(to.x),
+        String.valueOf(to.y));
     awaitTabs(List.of("notes.txt", "todo.txt"));
   }
 
@@ -483,38 +493,92 @@ class WorkspaceMultiSelectTest {
         .toDisplay(bounds.x + bounds.width / 2, header + bounds.y + bounds.height / 2);
   }
 
-  /** Clicks a row's name with a modifier key held, or none for 0. */
+  /**
+   * Clicks a row's name with a modifier key held, or none for 0: moves the pointer and waits for
+   * the motion to arrive, then presses and releases and waits for the release.
+   */
   private void click(WorkspaceDock dock, String text, int keysym) {
-    Point at = center(dock, text);
-    xtest(XTEST_CLICK, at, at, keysym);
+    final Point at = center(dock, text);
+    final List<Integer> types = new ArrayList<Integer>();
+    Listener record =
+        new Listener() {
+          @Override
+          public void handleEvent(Event event) {
+            types.add(event.type);
+          }
+        };
+    int[] watched = {SWT.MouseEnter, SWT.MouseMove, SWT.MouseUp};
+    for (int type : watched) {
+      display.addFilter(type, record);
+    }
+    try {
+      boolean there = at.equals(display.getCursorLocation());
+      xtest(XTEST_MOVE, String.valueOf(at.x), String.valueOf(at.y));
+      if (!there) {
+        await(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return types.contains(SWT.MouseEnter) || types.contains(SWT.MouseMove);
+              }
+            },
+            "pointer motion to " + at);
+      }
+      xtest(XTEST_CLICK, String.valueOf(keysym));
+      await(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return types.contains(SWT.MouseUp);
+            }
+          },
+          "button release at " + at);
+    } finally {
+      for (int type : watched) {
+        display.removeFilter(type, record);
+      }
+    }
   }
 
-  private static final String XTEST_CLICK =
+  private static final String XTEST_MOVE =
       """
-      import ctypes, sys, time
+      import ctypes, sys
       x11 = ctypes.CDLL("libX11.so.6")
       xtst = ctypes.CDLL("libXtst.so.6")
       x11.XOpenDisplay.restype = ctypes.c_void_p
       d = ctypes.c_void_p(x11.XOpenDisplay(None))
-      x, y, key = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[5])
-      code = x11.XKeysymToKeycode(d, key) if key else 0
-      xtst.XTestFakeMotionEvent(d, -1, x, y, 0)
+      xtst.XTestFakeMotionEvent(d, -1, int(sys.argv[1]), int(sys.argv[2]), 0)
       x11.XFlush(d)
-      time.sleep(0.05)
+      x11.XCloseDisplay(d)
+      """;
+
+  /**
+   * Presses a modifier, clicks and releases the modifier. The X server applies each request in
+   * order, so the button events carry the modifier's state.
+   */
+  private static final String XTEST_CLICK =
+      """
+      import ctypes, sys
+      x11 = ctypes.CDLL("libX11.so.6")
+      xtst = ctypes.CDLL("libXtst.so.6")
+      x11.XOpenDisplay.restype = ctypes.c_void_p
+      d = ctypes.c_void_p(x11.XOpenDisplay(None))
+      key = int(sys.argv[1])
+      code = x11.XKeysymToKeycode(d, key) if key else 0
       if code:
           xtst.XTestFakeKeyEvent(d, code, True, 0)
-          x11.XFlush(d)
-          time.sleep(0.05)
       xtst.XTestFakeButtonEvent(d, 1, True, 0)
       xtst.XTestFakeButtonEvent(d, 1, False, 0)
-      x11.XFlush(d)
-      time.sleep(0.05)
       if code:
           xtst.XTestFakeKeyEvent(d, code, False, 0)
       x11.XFlush(d)
       x11.XCloseDisplay(d)
       """;
 
+  /**
+   * Presses, moves in steps and releases. The sleeps pace the input: SWT detects a drag only from
+   * motion that arrives while the UI thread runs, and the drop target needs a hover before release.
+   */
   private static final String XTEST_DRAG =
       """
       import ctypes, sys, time
@@ -542,22 +606,15 @@ class WorkspaceMultiSelectTest {
 
   /**
    * Runs an XTest script from a separate process, so the UI thread keeps reading events, and waits
-   * for it with the event loop running.
+   * for it with the event loop running. The caller waits for the input's effect.
    */
-  private void xtest(String script, Point from, Point to, int keysym) {
+  private void xtest(String script, String... args) {
+    List<String> command = new ArrayList<String>(List.of("python3", "-I", "-c", script));
+    command.addAll(List.of(args));
     Process python;
     try {
       python =
-          new ProcessBuilder(
-                  "python3",
-                  "-I",
-                  "-c",
-                  script,
-                  String.valueOf(from.x),
-                  String.valueOf(from.y),
-                  String.valueOf(to.x),
-                  String.valueOf(to.y),
-                  String.valueOf(keysym))
+          new ProcessBuilder(command)
               .redirectErrorStream(true)
               .redirectOutput(ProcessBuilder.Redirect.DISCARD)
               .start();
@@ -575,7 +632,6 @@ class WorkspaceMultiSelectTest {
         },
         "the posted input");
     assumeTrue(gesture.exitValue() == 0, "no python3 with libXtst for posted input");
-    pause(100);
   }
 
   /**
@@ -602,20 +658,39 @@ class WorkspaceMultiSelectTest {
       Menu menu = menu(dock);
       Rectangle at = row(dock, "todo.txt").getBounds();
       menu.setLocation(dock.tree().toDisplay(at.x + 20, at.y + at.height));
+      final boolean[] shown = new boolean[1];
+      Listener show =
+          new Listener() {
+            @Override
+            public void handleEvent(Event event) {
+              shown[0] = true;
+            }
+          };
+      menu.addListener(SWT.Show, show);
       menu.setVisible(true);
-      capture(dir, "workspace-multi-menu-" + theme);
+      await(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return shown[0];
+            }
+          },
+          "menu shown");
+      menu.removeListener(SWT.Show, show);
+      capture(dir, "workspace-multi-menu-" + theme, window.shell());
       menu.setVisible(false);
       Event key = new Event();
       key.keyCode = SWT.DEL;
       dock.tree().notifyListeners(SWT.KeyDown, key);
       awaitDeletePrompt();
-      capture(dir, "workspace-multi-delete-" + theme);
+      capture(dir, "workspace-multi-delete-" + theme, window.deleteDialog().shell());
       window.deleteDialog().shell().close();
     }
   }
 
-  private void capture(String dir, String name) {
-    pause(700);
+  /** Copies the main window's screen area to a PNG once a control has painted. */
+  private void capture(String dir, String name, Control painted) {
+    assertTrue(EventLoop.awaitPaint(display, painted, BOUND), name + " painted");
     Rectangle bounds = window.shell().getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);

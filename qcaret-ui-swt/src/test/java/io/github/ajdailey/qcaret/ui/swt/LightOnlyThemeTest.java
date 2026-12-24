@@ -41,7 +41,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class LightOnlyThemeTest {
-  private static final Duration BOUND = Duration.ofSeconds(20);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   @TempDir Path temp;
 
@@ -71,14 +71,12 @@ class LightOnlyThemeTest {
     assumeTrue("gtk".equals(SWT.getPlatform()), "only GTK reads the settings file");
     assumeTrue(!"1".equals(System.getenv("SWT_GTK4")), "the settings file is GTK 3's");
     open();
-    settle();
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "main window painted");
     ScreenProbe.assumeShows(window.shell());
     check("dark start", true);
     controller.setTheme(ThemeMode.LIGHT);
-    settle();
     check("switch to light", false);
     controller.setTheme(ThemeMode.DARK);
-    settle();
     check("switch to dark", true);
   }
 
@@ -111,8 +109,22 @@ class LightOnlyThemeTest {
     window.open();
   }
 
-  private void check(String step, boolean darkPalette) {
+  /**
+   * Waits for the palette to switch, then for a paint after it, since GTK restyles before it
+   * paints, and checks that the chrome stayed light.
+   */
+  private void check(String step, final boolean darkPalette) {
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return ToolIcons.dark(window.tabs().getBackground()) == darkPalette;
+          }
+        },
+        BOUND);
     assertEquals(darkPalette, ToolIcons.dark(window.tabs().getBackground()), step + " palette");
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), step + " painted");
     assertFalse(ToolIcons.dark(drawnStatusBar()), step + " drawn chrome");
     assertFalse(window.toolIcons().darkBackground(), step + " toolbar ink");
     assertFalse(window.menuIcons().icons().darkBackground(), step + " menu ink");
@@ -132,19 +144,5 @@ class LightOnlyThemeTest {
       gc.dispose();
       image.dispose();
     }
-  }
-
-  /** Runs the event loop for a fixed turn: nothing signals that GTK finished restyling. */
-  private void settle() {
-    final long end = System.nanoTime() + Duration.ofMillis(500).toNanos();
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() >= end;
-          }
-        },
-        BOUND);
   }
 }

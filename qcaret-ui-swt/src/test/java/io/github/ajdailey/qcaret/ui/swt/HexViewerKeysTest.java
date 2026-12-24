@@ -342,7 +342,7 @@ class HexViewerKeysTest {
             return !viewer.pane().findBar().getVisible() && viewer.pane().canvas().isFocusControl();
           }
         },
-        Duration.ofSeconds(5));
+        BOUND);
     assertFalse(viewer.pane().findBar().getVisible(), "Esc closes the bar: " + seen);
     assertTrue(viewer.pane().canvas().isFocusControl(), "the rows focused: " + seen);
   }
@@ -408,7 +408,7 @@ class HexViewerKeysTest {
                 && viewer.pane().canvas().isFocusControl();
           }
         },
-        Duration.ofSeconds(5));
+        BOUND);
     assumeTrue(
         display.getActiveShell() == viewer.shell() && viewer.pane().canvas().isFocusControl(),
         "the viewer is not the foreground window");
@@ -438,7 +438,7 @@ class HexViewerKeysTest {
               return seen.get();
             }
           },
-          Duration.ofSeconds(5));
+          BOUND);
     } finally {
       display.removeFilter(SWT.KeyDown, probe);
     }

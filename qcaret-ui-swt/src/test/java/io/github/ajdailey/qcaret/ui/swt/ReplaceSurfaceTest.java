@@ -321,16 +321,7 @@ class ReplaceSurfaceTest {
       return;
     }
     shell.forceActive();
-    final long until = System.nanoTime() + 500_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
+    assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + name);
     Rectangle bounds = shell.getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);

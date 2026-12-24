@@ -282,7 +282,9 @@ class EditorColorsSurfaceTest {
             new BooleanSupplier() {
               @Override
               public boolean getAsBoolean() {
-                return window.tabs().getItemCount() >= 2 && controller.documents().loading() == 0;
+                return controller.documents().loading() == 0
+                    && window.tabs().getSelection() != null
+                    && window.tabs().getSelection().getText().contains("Shelf.java");
               }
             },
             BOUND));
@@ -317,18 +319,9 @@ class EditorColorsSurfaceTest {
       }
       """;
 
-  /** Copies the main window from the screen to a PNG after the event loop settles. */
+  /** Copies the main window from the screen to a PNG once it has painted. */
   private void capture(String dir, String name) {
-    final long until = System.nanoTime() + 1_000_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), EventLoop.BOUND), "painted " + name);
     Rectangle bounds = window.shell().getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);

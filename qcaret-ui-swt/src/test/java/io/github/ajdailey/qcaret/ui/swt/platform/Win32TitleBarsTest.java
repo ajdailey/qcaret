@@ -3,8 +3,10 @@ package io.github.ajdailey.qcaret.ui.swt.platform;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qcaret.ui.swt.EventLoop;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
@@ -32,8 +34,6 @@ class Win32TitleBarsTest {
   /** The shell's client color, read back to check that the screen shows the shell. */
   private static final RGB PROBE = new RGB(0x12, 0x9a, 0x56);
 
-  private static final long BOUND_MILLIS = 5_000;
-
   @Test
   void setTurnsAnOpenTitleBarDarkAndBack() {
     turn(true);
@@ -55,13 +55,22 @@ class Win32TitleBarsTest {
       shell.setBounds(40, 40, 480, 240);
       shell.open();
       shell.forceActive();
-      settle(display);
       Rectangle client = shell.getClientArea();
-      Point origin = shell.toDisplay(client.width / 2, client.height / 2);
+      final Display shown = display;
+      final Point origin = shell.toDisplay(client.width / 2, client.height / 2);
       assumeTrue(
-          PROBE.equals(mode(display, new Rectangle(origin.x, origin.y, 1, 1))),
+          EventLoop.runUntil(
+              display,
+              new BooleanSupplier() {
+                @Override
+                public boolean getAsBoolean() {
+                  shown.update();
+                  return PROBE.equals(mode(shown, new Rectangle(origin.x, origin.y, 1, 1)));
+                }
+              },
+              EventLoop.BOUND),
           "the screen shows the shell");
-      assertTrue(luminance(caption(display, shell)) > 0.8, "light title bar at creation");
+      assertTrue(waitFor(display, shell, false), "light title bar at creation");
       set(shell, true, product);
       assertTrue(waitFor(display, shell, true), "dark title bar after the switch");
       set(shell, false, product);
@@ -81,18 +90,18 @@ class Win32TitleBarsTest {
   }
 
   /** Reads the title bar until it shows the side or the bound passes. */
-  private static boolean waitFor(Display display, Shell shell, boolean dark) {
-    long end = System.currentTimeMillis() + BOUND_MILLIS;
-    while (true) {
-      settle(display);
-      double luminance = luminance(caption(display, shell));
-      if (dark ? luminance < 0.2 : luminance > 0.8) {
-        return true;
-      }
-      if (System.currentTimeMillis() > end) {
-        return false;
-      }
-    }
+  private static boolean waitFor(final Display display, final Shell shell, final boolean dark) {
+    return EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            display.update();
+            double luminance = luminance(caption(display, shell));
+            return dark ? luminance < 0.2 : luminance > 0.8;
+          }
+        },
+        EventLoop.BOUND);
   }
 
   /** Returns the mode of the row halfway down the title bar, from 30% to 60% of the width. */
@@ -130,24 +139,6 @@ class Win32TitleBarsTest {
     } finally {
       gc.dispose();
       image.dispose();
-    }
-  }
-
-  private static void settle(Display display) {
-    long end = System.currentTimeMillis() + 200;
-    while (System.currentTimeMillis() < end) {
-      if (!display.readAndDispatch()) {
-        display.update();
-        sleepTurn();
-      }
-    }
-  }
-
-  private static void sleepTurn() {
-    try {
-      Thread.sleep(10);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
     }
   }
 

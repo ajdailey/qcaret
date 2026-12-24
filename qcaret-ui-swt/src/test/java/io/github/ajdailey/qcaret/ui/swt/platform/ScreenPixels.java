@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt.platform;
 
+import io.github.ajdailey.qcaret.ui.swt.EventLoop;
 import java.time.Duration;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
@@ -23,7 +24,8 @@ final class ScreenPixels {
   }
 
   /**
-   * Dispatches pending events for up to a bound, paints, and reads a control from the screen.
+   * Dispatches until no event is pending or the bound passes, paints, and reads a control from the
+   * screen.
    *
    * @param control the control
    * @param bound the longest time to dispatch
@@ -31,10 +33,7 @@ final class ScreenPixels {
    */
   static ScreenPixels read(Control control, Duration bound) {
     Display display = control.getDisplay();
-    long deadline = System.nanoTime() + bound.toNanos();
-    while (System.nanoTime() < deadline && display.readAndDispatch()) {
-      // Runs queued work.
-    }
+    EventLoop.drain(display, bound);
     control.update();
     display.update();
     Point size = control.getSize();

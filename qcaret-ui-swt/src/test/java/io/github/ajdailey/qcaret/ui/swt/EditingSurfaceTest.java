@@ -200,17 +200,7 @@ class EditingSurfaceTest {
     if (dir == null) {
       return;
     }
-    // Let the window system apply a resize and repaint before the copy.
-    final long until = System.nanoTime() + 500_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "painted " + name);
     capture(name);
   }
 
@@ -394,7 +384,10 @@ class EditingSurfaceTest {
     return -1;
   }
 
-  /** Dispatches events for a time measured by a Display timer. */
+  /**
+   * Dispatches events until a Display timer fires. A fixed wait by contract: it shows that an ended
+   * autoscroll fires no further step, and no event marks a step that does not happen.
+   */
   private void dispatchFor(int millis) {
     final boolean[] done = new boolean[1];
     display.timerExec(

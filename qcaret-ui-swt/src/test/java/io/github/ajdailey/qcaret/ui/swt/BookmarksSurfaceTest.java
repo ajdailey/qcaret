@@ -56,7 +56,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class BookmarksSurfaceTest {
-  private static final Duration BOUND = Duration.ofSeconds(20);
+  private static final Duration BOUND = Duration.ofSeconds(30);
 
   private static final String TEXT =
       "/** Mock totals. */\n"
@@ -332,11 +332,14 @@ class BookmarksSurfaceTest {
     assumeTrue(dir != null, "qcaret.screenshots not set");
     bookmarks();
     comment(9, "Read by the mock report");
-    StyledText text = pane().text();
+    final StyledText text = pane().text();
     text.setFocus();
     caretAt(2);
     drain();
     Point at = text.toDisplay(3, text.getLinePixel(4) + text.getLineHeight() / 2);
+    // The native tooltip opens below and right of the pointer.
+    Rectangle tip = new Rectangle(at.x, at.y + 8, 200, 40).intersection(display.getBounds());
+    ImageData before = EventLoop.screen(display, tip);
     Event move = new Event();
     move.type = SWT.MouseMove;
     move.x = at.x;
@@ -344,7 +347,16 @@ class BookmarksSurfaceTest {
     display.post(move);
     move.x = at.x + 1;
     display.post(move);
-    pause(1500);
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return text.getToolTipText() != null;
+          }
+        },
+        "tooltip text");
+    // GTK opens the tooltip on its own timer and sends no event.
+    assertTrue(EventLoop.awaitScreenChange(display, tip, before, BOUND), "pop-up drawn");
     capture(dir, "bookmark-tooltip", true);
     move.x = at.x + 400;
     display.post(move);
@@ -364,22 +376,9 @@ class BookmarksSurfaceTest {
     capture(dir, "bookmarks-list", false);
   }
 
-  private void pause(int millis) {
-    final long until = System.nanoTime() + millis * 1_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
-  }
-
-  /** Copies the shell's area, or the whole screen, to a PNG. */
+  /** Copies the shell's area, or the whole screen, to a PNG once the shell has painted. */
   private void capture(String dir, String name, boolean screen) {
-    pause(500);
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "painted " + name);
     Rectangle bounds = screen ? display.getBounds() : window.shell().getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);

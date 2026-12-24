@@ -458,16 +458,7 @@ class ProductivitySurfaceTest {
   }
 
   private void capture(String dir, String name) {
-    final long until = System.nanoTime() + 500_000_000L;
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "painted " + name);
     Rectangle bounds = window.shell().getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);

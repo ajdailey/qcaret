@@ -17,6 +17,7 @@ import io.github.ajdailey.qcaret.app.controller.ApplicationController;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
+import io.github.ajdailey.qcaret.app.view.MarkdownViewMode;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
@@ -119,12 +120,16 @@ class FocusCycleGuiTest {
     controller.execute(CommandId.SEARCH_RESULTS);
     controller.execute(CommandId.BOOKMARKS_LIST);
     controller.execute(CommandId.MARKDOWN_OUTLINE);
-    settle();
-    assertTrue(
-        window.workspaceShown()
-            && window.resultsShown()
-            && window.bookmarksShown()
-            && window.outlineShown(),
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return window.workspaceShown()
+                && window.resultsShown()
+                && window.bookmarksShown()
+                && window.outlineShown();
+          }
+        },
         "every dock shown");
     // Markdown opens in Split under the default preferences, so the preview is a stop.
     focusFirst(window.activeEditors().get(0).text());
@@ -169,7 +174,7 @@ class FocusCycleGuiTest {
     assertEquals("editor 1", move(CommandId.FOCUS_NEXT_REGION));
     assertEquals("file tabs", move(CommandId.FOCUS_PREVIOUS_REGION));
     controller.execute(CommandId.BOOKMARKS_LIST);
-    settle();
+    awaitBookmarks();
     assertEquals("bookmarks", move(CommandId.FOCUS_NEXT_REGION));
     assertEquals("editor 1", move(CommandId.FOCUS_NEXT_REGION));
   }
@@ -189,27 +194,18 @@ class FocusCycleGuiTest {
         },
         "Markdown grammar");
     controller.execute(CommandId.MARKDOWN_SOURCE);
-    settle();
+    awaitMode(MarkdownViewMode.SOURCE);
     focusFirst(window.activeEditor().text());
     assertEquals("file tabs", move(CommandId.FOCUS_NEXT_REGION));
     assertEquals("editor 1", move(CommandId.FOCUS_NEXT_REGION));
     controller.execute(CommandId.MARKDOWN_SPLIT);
-    settle();
-    await(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return window.activePreview() != null;
-          }
-        },
-        "preview shown");
-    settle();
+    awaitMode(MarkdownViewMode.SPLIT);
     focusFirst(window.activeEditor().text());
     assertEquals("preview", move(CommandId.FOCUS_NEXT_REGION));
     assertEquals("file tabs", move(CommandId.FOCUS_NEXT_REGION));
     assertEquals("editor 1", move(CommandId.FOCUS_NEXT_REGION));
     controller.execute(CommandId.MARKDOWN_PREVIEW);
-    settle();
+    awaitMode(MarkdownViewMode.PREVIEW);
     assertEquals("file tabs", move(CommandId.FOCUS_NEXT_REGION));
     assertEquals("preview", move(CommandId.FOCUS_NEXT_REGION));
     assertEquals("file tabs", move(CommandId.FOCUS_PREVIOUS_REGION));
@@ -231,7 +227,7 @@ class FocusCycleGuiTest {
           }
         },
         "the first tab shown");
-    settle();
+    EventLoop.drain(display, BOUND);
     assertEquals("file tabs", region(display.getFocusControl()));
   }
 
@@ -283,7 +279,7 @@ class FocusCycleGuiTest {
             },
             BOUND);
     menu.setVisible(false);
-    settle();
+    EventLoop.drain(display, BOUND);
     assertTrue(opened, "the tab menu opened; MenuDetect " + details + "; " + events);
     assertEquals(List.of(SWT.MENU_KEYBOARD), details);
     assertSame(selected, tabs.getSelection());
@@ -315,7 +311,7 @@ class FocusCycleGuiTest {
     PostedInput.assumeGtk();
     openTwoFiles();
     controller.execute(CommandId.BOOKMARKS_LIST);
-    settle();
+    awaitBookmarks();
     focusFirst(window.bookmarksDock().table());
     final CTabFolder tabs = window.tabs();
     clickTab(tabs.getItem(0));
@@ -347,7 +343,14 @@ class FocusCycleGuiTest {
     controller.execute(CommandId.WORKSPACE_BROWSER);
     controller.execute(CommandId.SEARCH_RESULTS);
     controller.execute(CommandId.BOOKMARKS_LIST);
-    settle();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return window.workspaceShown() && window.resultsShown() && window.bookmarksShown();
+          }
+        },
+        "every dock shown");
     assertEquals(
         UiText.ACCESSIBLE_WORKSPACE_BROWSER.text(),
         AccessibleName.of(window.workspaceDock().tree()).name());
@@ -369,7 +372,14 @@ class FocusCycleGuiTest {
     openWindow();
     openFile("one.txt", "mock line a\nmock line b\n");
     controller.execute(CommandId.SPLIT_HORIZONTAL);
-    settle();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return window.activeEditors().size() == 2;
+          }
+        },
+        "split");
     final List<EditorPane> halves = window.activeEditors();
     assertEquals(2, halves.size());
     focusFirst(halves.get(1).text());
@@ -528,7 +538,7 @@ class FocusCycleGuiTest {
           }
         },
         name);
-    settle();
+    EventLoop.drain(display, BOUND);
   }
 
   private void focusFirst(Control control) {
@@ -596,24 +606,47 @@ class FocusCycleGuiTest {
     assertTrue(EventLoop.runUntil(display, condition, BOUND), what);
   }
 
-  /** Runs queued work and lets layout and focus events arrive. */
-  private void settle() {
-    final long until = System.nanoTime() + Duration.ofMillis(100).toNanos();
+  private void awaitBookmarks() {
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return window.bookmarksShown();
+          }
+        },
+        "bookmarks shown");
+  }
+
+  /** Waits until the selected tab's preview slot has applied a Markdown mode. */
+  private void awaitMode(final MarkdownViewMode mode) {
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            EditorTab tab = (EditorTab) window.tabs().getSelection().getData();
+            return tab.preview != null && tab.preview.mode() == mode;
+          }
+        },
+        mode.toString());
+  }
+
+  /**
+   * Runs a command and returns the region that holds focus once it leaves the region that held it
+   * before, or after {@link #BOUND} when focus stays.
+   */
+  private String move(CommandId command) {
+    final String before = region(display.getFocusControl());
+    controller.execute(command);
     EventLoop.runUntil(
         display,
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return System.nanoTime() > until;
+            return !before.equals(region(display.getFocusControl()));
           }
         },
         BOUND);
-  }
-
-  /** Runs a command and returns the region that holds focus after it. */
-  private String move(CommandId command) {
-    controller.execute(command);
-    settle();
+    EventLoop.drain(display, BOUND);
     return region(display.getFocusControl());
   }
 

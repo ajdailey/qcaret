@@ -32,7 +32,7 @@ import org.slf4j.LoggerFactory;
 
 /** The debug log file: location, level, roll-over, detach and the write-failure path. */
 class FileLogTest {
-  private static final Duration BOUND = Duration.ofSeconds(10);
+  private static final Duration BOUND = Duration.ofSeconds(30);
   private static final Logger LOG = LoggerFactory.getLogger(FileLogTest.class);
 
   @TempDir Path temp;

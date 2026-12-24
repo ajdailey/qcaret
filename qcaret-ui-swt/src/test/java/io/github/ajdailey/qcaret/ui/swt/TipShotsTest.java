@@ -20,7 +20,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
@@ -96,18 +95,7 @@ class TipShotsTest {
   }
 
   private void save(Shell shell, String name) {
-    final long until = System.nanoTime() + 1_000_000_000L;
-    assertTrue(
-        EventLoop.runUntil(
-            display,
-            new BooleanSupplier() {
-              @Override
-              public boolean getAsBoolean() {
-                return System.nanoTime() > until;
-              }
-            },
-            BOUND),
-        "settled");
+    assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + name);
     Point size = shell.getSize();
     Image image = new Image(display, size.x, size.y);
     GC gc = new GC(image);

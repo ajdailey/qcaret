@@ -56,7 +56,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 @Tag("swt")
 class TabStripGuiTest {
-  private static final Duration BOUND = Duration.ofSeconds(20);
+  private static final Duration BOUND = EventLoop.BOUND;
 
   @TempDir Path temp;
 
@@ -212,15 +212,25 @@ class TabStripGuiTest {
           }
         },
         2);
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
+    // A later marker: a selection or focus change the add queued runs before it.
+    final boolean[] marker = new boolean[1];
+    display.asyncExec(
+        new Runnable() {
           @Override
-          public boolean getAsBoolean() {
-            return false;
+          public void run() {
+            marker[0] = true;
           }
-        },
-        Duration.ofMillis(200));
+        });
+    assertTrue(
+        runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return marker[0];
+              }
+            }),
+        "marker ran");
+    EventLoop.drain(display, BOUND);
     assertEquals(3, window.tabs().getItemCount());
     assertSame(selected, window.tabs().getSelection());
     assertSame(focused, display.getFocusControl());

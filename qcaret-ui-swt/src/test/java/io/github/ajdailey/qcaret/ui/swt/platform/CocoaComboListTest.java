@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
@@ -44,7 +45,7 @@ import org.junit.jupiter.api.Test;
  */
 @Tag("swt")
 class CocoaComboListTest {
-  private static final Duration BOUND = Duration.ofSeconds(10);
+  private static final Duration BOUND = EventLoop.BOUND;
   private static final String COCOA = "org.eclipse.swt.internal.cocoa.";
 
   /** WCAG AA contrast for normal text. */
@@ -96,33 +97,54 @@ class CocoaComboListTest {
     combo.setBounds(40, 40, 220, combo.computeSize(SWT.DEFAULT, SWT.DEFAULT).y);
     shell.open();
     shell.forceActive();
-    settle();
+    assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "the shell paints");
     Point at = combo.toDisplay(0, 0);
     Point size = combo.getSize();
-    Rectangle field = new Rectangle(at.x, at.y, size.x, size.y);
-    ImageData closed = capture(field);
+    final Rectangle field = new Rectangle(at.x, at.y, size.x, size.y);
+    final Rectangle titleArea = new Rectangle(8, 2, field.width - 30, field.height - 4);
+    final ImageData[] shown = {null};
+    // The title is on screen once a capture holds ink and matches the one before it.
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            ImageData next = capture(field);
+            boolean steady = shown[0] != null && same(shown[0], next) && bands(next, titleArea) > 0;
+            shown[0] = next;
+            return steady;
+          }
+        },
+        BOUND);
+    ImageData closed = shown[0];
     report.append("closed\n");
-    double title = weakestBand(closed, new Rectangle(8, 2, field.width - 30, field.height - 4));
+    double title = weakestBand(closed, titleArea);
     save(name + "-closed", closed);
     final Rectangle area =
         new Rectangle(field.x - 60, field.y - 40, field.width + 120, ROW * ITEMS.length + 80);
+    final Rectangle itemsArea =
+        new Rectangle(field.x - area.x + 14, 0, field.width - 40, area.height);
     final ImageData[] open = {null};
     final long view = viewId(combo);
+    final long deadline = System.nanoTime() + BOUND.toNanos();
+    // The menu's tracking loop runs timers: capture until every item shows in two equal captures.
     display.timerExec(
-        900,
+        20,
         new Runnable() {
+          ImageData last;
+
           @Override
           public void run() {
-            open[0] = capture(area);
-            send(send(view, "menu", 0), "cancelTracking", 0);
-          }
-        });
-    display.timerExec(
-        5000,
-        new Runnable() {
-          @Override
-          public void run() {
-            send(send(view, "menu", 0), "cancelTracking", 0);
+            ImageData next = capture(area);
+            boolean steady =
+                last != null && same(last, next) && bands(next, itemsArea) >= ITEMS.length;
+            last = next;
+            if (steady || System.nanoTime() > deadline) {
+              open[0] = next;
+              send(send(view, "menu", 0), "cancelTracking", 0);
+            } else {
+              display.timerExec(20, this);
+            }
           }
         });
     send(view, "performClick:", 0);
@@ -138,9 +160,7 @@ class CocoaComboListTest {
     assumeTrue(open[0] != null, "the menu did not open");
     report.append("open\n");
     int bands = report.length();
-    double items =
-        weakestBand(
-            open[0], new Rectangle(field.x - area.x + 14, 0, field.width - 40, open[0].height));
+    double items = weakestBand(open[0], itemsArea);
     save(name + "-open", open[0]);
     assumeTrue(
         report.substring(bands).split("\n").length >= ITEMS.length,
@@ -189,6 +209,26 @@ class CocoaComboListTest {
     return min;
   }
 
+  /** Returns the number of text bands in an area: runs of at least five rows that hold ink. */
+  private static int bands(ImageData data, Rectangle area) {
+    int count = 0;
+    int start = -1;
+    for (int y = area.y; y <= area.y + area.height; y++) {
+      boolean inked = y < area.y + area.height && inked(data, area, y);
+      if (inked && start < 0) {
+        start = y;
+      } else if (!inked && start >= 0) {
+        count += y - start >= 5 ? 1 : 0;
+        start = -1;
+      }
+    }
+    return count;
+  }
+
+  private static boolean same(ImageData a, ImageData b) {
+    return a.width == b.width && a.height == b.height && Arrays.equals(a.data, b.data);
+  }
+
   /** Returns true when a row holds at least two pixels at 1.6 contrast to its most common color. */
   private static boolean inked(ImageData data, Rectangle area, int y) {
     RGB row = mode(data, area.x, y, area.width, 1);
@@ -234,19 +274,6 @@ class CocoaComboListTest {
       }
     }
     return best;
-  }
-
-  private void settle() {
-    final long until = System.nanoTime() + Duration.ofSeconds(1).toNanos();
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        },
-        BOUND);
   }
 
   private void save(String name, ImageData data) {

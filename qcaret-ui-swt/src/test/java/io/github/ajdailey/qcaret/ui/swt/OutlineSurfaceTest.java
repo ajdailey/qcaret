@@ -133,9 +133,7 @@ class OutlineSurfaceTest {
   }
 
   private void flush() {
-    while (display.readAndDispatch()) {
-      // Runs queued work.
-    }
+    EventLoop.drain(display, BOUND);
   }
 
   private void openFile(String name, String text, final boolean markdown) throws Exception {

@@ -40,6 +40,7 @@ import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
@@ -118,7 +119,7 @@ class CocoaWindowMenuTest {
     window.attach(controller);
     window.place(new WindowGeometry.Request(null, null, 900, 600), null);
     window.open();
-    settle(1000);
+    painted(window.shell());
     report.append("macOS ").append(System.getProperty("os.version")).append('\n');
   }
 
@@ -140,10 +141,9 @@ class CocoaWindowMenuTest {
   void theEditorsKeyboardMenuShowsAtTheCaretLinesBottom() throws Exception {
     openFile("lines.txt", "one\ntwo\nthree\nfour\n");
     controller.documents().activeEditor().selectFromView(8, 8);
-    settle(300);
     StyledText text = window.activeText();
-    text.setFocus();
-    settle(300);
+    caretAt(text, 8);
+    focus(text);
     boolean placed = placed("editor", below(text), CocoaObjc.view(text));
     CocoaObjc.save("window-editor-menu-place", report);
     assertTrue(placed, report.toString());
@@ -153,12 +153,19 @@ class CocoaWindowMenuTest {
   void theEditorsShowMenuActionOpensAtTheCaretWithThePointerOffTheWindow() throws Exception {
     openFile("pointer.txt", "one\ntwo\nthree\nfour\n");
     controller.documents().activeEditor().selectFromView(8, 8);
-    settle(300);
     StyledText text = window.activeText();
-    text.setFocus();
-    Point off = offWindow();
+    caretAt(text, 8);
+    focus(text);
+    final Point off = offWindow();
     display.setCursorLocation(off);
-    settle(300);
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return display.getCursorLocation().equals(off);
+          }
+        },
+        "the pointer at " + off);
     long view = CocoaObjc.view(text);
     List<String> actions = CocoaObjc.actionNames(view);
     report.append("actions ").append(actions).append(", pointer at ").append(off).append('\n');
@@ -168,7 +175,7 @@ class CocoaWindowMenuTest {
       report.append("call ").append(i + 1).append(", pointer ").append(pointer).append(": ");
       assertFalse(window.shell().getBounds().contains(pointer), report.toString());
       opened += placed("editor", below(text), view) ? 1 : 0;
-      settle(200);
+      EventLoop.drain(display, BOUND);
     }
     CocoaObjc.save("window-editor-show-menu-pointer-off", report);
     assertTrue(actions.contains(SHOW_MENU), report.toString());
@@ -197,12 +204,10 @@ class CocoaWindowMenuTest {
           }
         },
         "the preview");
-    settle(500);
     StyledText text = window.activePreview().text();
     int line = text.getOffsetAtLine(2);
     text.setSelection(line, line + 4);
-    text.setFocus();
-    settle(300);
+    focus(text);
     boolean placed = placed("preview", below(text), CocoaObjc.view(text));
     CocoaObjc.save("window-preview-menu-place", report);
     assertTrue(placed, report.toString());
@@ -213,8 +218,7 @@ class CocoaWindowMenuTest {
     Table table = searchResults(1);
     table.setSelection(1);
     table.notifyListeners(SWT.Selection, new Event());
-    table.setFocus();
-    settle(300);
+    focus(table);
     long view = CocoaObjc.view(table);
     List<String> actions = CocoaObjc.actionNames(view);
     report.append("actions ").append(actions).append('\n');
@@ -223,7 +227,7 @@ class CocoaWindowMenuTest {
       Rectangle frame = showMenu(view);
       report.append("call ").append(i + 1).append(": menu window ").append(frame).append('\n');
       opened += frame == null ? 0 : 1;
-      settle(200);
+      EventLoop.drain(display, BOUND);
     }
     CocoaObjc.save("window-results-show-menu", report);
     assertTrue(actions.contains(SHOW_MENU), report.toString());
@@ -250,8 +254,7 @@ class CocoaWindowMenuTest {
         "three bookmarks");
     table.setSelection(1);
     table.notifyListeners(SWT.Selection, new Event());
-    table.setFocus();
-    settle(300);
+    focus(table);
     int opened = opensAtTheRow("bookmarks", CocoaObjc.view(table), KeyboardMenu.below(table));
     CocoaObjc.save("window-bookmarks-show-menu", report);
     assertEquals(CALLS + RAPID_CALLS, opened, report.toString());
@@ -286,8 +289,7 @@ class CocoaWindowMenuTest {
     TreeItem row = tree.getItem(1);
     tree.setSelection(row);
     tree.notifyListeners(SWT.Selection, new Event());
-    tree.setFocus();
-    settle(300);
+    focus(tree);
     int opened = opensAtTheRow("browser", CocoaObjc.view(tree), KeyboardMenu.below(tree, row));
     CocoaObjc.save("window-browser-show-menu", report);
     assertEquals(CALLS + RAPID_CALLS, opened, report.toString());
@@ -300,7 +302,8 @@ class CocoaWindowMenuTest {
     CTabFolder tabs = window.tabs();
     tabs.setSelection(0);
     tabs.forceFocus();
-    settle(300);
+    focused(tabs);
+    painted(tabs);
     List<Long> elements = CocoaObjc.children(CocoaObjc.view(tabs));
     List<List<String>> actions = new ArrayList<List<String>>();
     List<String> descriptions = new ArrayList<String>();
@@ -335,8 +338,8 @@ class CocoaWindowMenuTest {
     CTabFolder tabs = window.tabs();
     tabs.setSelection(0);
     // VoiceOver acts on a tab while the keyboard focus stays in the editor.
-    window.activeText().setFocus();
-    settle(300);
+    focus(window.activeText());
+    painted(tabs);
     List<Long> elements = CocoaObjc.children(CocoaObjc.view(tabs));
     assertTrue(elements.size() > 1, report.toString());
     Rectangle frame = showMenu(elements.get(1).longValue());
@@ -355,7 +358,7 @@ class CocoaWindowMenuTest {
     // runners: 21 pt with the window centered; 125 pt on a 1024x768 screen with it at the top).
     Rectangle screen = display.getPrimaryMonitor().getClientArea();
     window.shell().setLocation(window.shell().getLocation().x, screen.y);
-    settle(300);
+    painted(window.shell());
     report.append("screen client area ").append(screen).append('\n');
     Table table = searchResults(200);
     Rectangle frame = table.getBounds();
@@ -380,8 +383,7 @@ class CocoaWindowMenuTest {
         "row " + cut + " past the visible bottom " + bottom);
     table.select(table.indexOf(row));
     table.notifyListeners(SWT.Selection, new Event());
-    table.setFocus();
-    settle(300);
+    focus(table);
     Rectangle before = row.getBounds(0);
     report
         .append("row ")
@@ -444,13 +446,15 @@ class CocoaWindowMenuTest {
           }
         },
         "search ends");
-    settle(300);
-    return window.resultsDock().table();
+    Table table = window.resultsDock().table();
+    painted(table);
+    return table;
   }
 
   /**
-   * Checks that a view lists {@code AXShowMenu}, performs it three times with a pause and ten times
-   * without one, and returns how many calls showed the menu at a row's point.
+   * Checks that a view lists {@code AXShowMenu}, performs it three times with a drain of pending
+   * events between calls and ten times without one, and returns how many calls showed the menu at a
+   * row's point.
    */
   private int opensAtTheRow(String label, long view, Point expected) {
     List<String> actions = CocoaObjc.actionNames(view);
@@ -472,7 +476,7 @@ class CocoaWindowMenuTest {
           .append('\n');
       opened += near ? 1 : 0;
       if (i < CALLS) {
-        settle(200);
+        EventLoop.drain(display, BOUND);
       }
     }
     return opened;
@@ -524,7 +528,8 @@ class CocoaWindowMenuTest {
 
   /**
    * Performs {@code AXShowMenu} on a view and returns the frame of the menu's window, read while
-   * the menu tracks, or null when no menu showed.
+   * the menu tracks once a visible menu-class window is listed, or null when no menu showed. Waits
+   * for the menu window to close before returning.
    */
   private Rectangle showMenu(long view) {
     final Rectangle[] frame = {null};
@@ -537,11 +542,17 @@ class CocoaWindowMenuTest {
               return;
             }
             state[0] = 1;
+            final long deadline = System.nanoTime() + BOUND.toNanos();
+            // The menu's tracking loop runs timers; poll for its window there.
             display.timerExec(
-                300,
+                20,
                 new Runnable() {
                   @Override
                   public void run() {
+                    if (!menuShown() && System.nanoTime() < deadline) {
+                      display.timerExec(20, this);
+                      return;
+                    }
                     frame[0] = menuWindow();
                     state[0] = 2;
                     if (!menu.isDisposed()) {
@@ -562,12 +573,31 @@ class CocoaWindowMenuTest {
               return state[0] == 2;
             }
           },
-          Duration.ofSeconds(3));
+          BOUND);
     } finally {
       display.removeFilter(SWT.Show, show);
     }
-    settle(200);
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !menuShown();
+          }
+        },
+        "the menu window closes");
     return frame[0];
+  }
+
+  /** Returns whether a visible window other than the main window has a menu class name. */
+  private boolean menuShown() {
+    long own = CocoaObjc.window(CocoaObjc.view(window.shell()));
+    for (Long each : CocoaObjc.windows()) {
+      long id = each.longValue();
+      if (id != own && CocoaObjc.visible(id) && CocoaObjc.className(id).contains("Menu")) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Returns the frame of the visible window that is not the main window, a menu's by class. */
@@ -628,23 +658,43 @@ class CocoaWindowMenuTest {
           }
         },
         "open " + name);
-    settle(300);
+    painted(window.shell());
   }
 
   private void await(BooleanSupplier condition, String what) {
     assertTrue(EventLoop.runUntil(display, condition, BOUND), what);
   }
 
-  private void settle(long millis) {
-    final long until = System.nanoTime() + Duration.ofMillis(millis).toNanos();
-    EventLoop.runUntil(
-        display,
+  private void painted(Control control) {
+    assertTrue(EventLoop.awaitPaint(display, control, BOUND), "a paint of " + control);
+  }
+
+  private void focused(final Control control) {
+    await(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return System.nanoTime() > until;
+            return control.isFocusControl();
           }
         },
-        BOUND);
+        "focus in " + control);
+  }
+
+  /** Focuses a control, then waits for the focus and a paint of the control. */
+  private void focus(Control control) {
+    control.setFocus();
+    focused(control);
+    painted(control);
+  }
+
+  private void caretAt(final StyledText text, final int offset) {
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return text.getCaretOffset() == offset;
+          }
+        },
+        "the caret at " + offset);
   }
 }

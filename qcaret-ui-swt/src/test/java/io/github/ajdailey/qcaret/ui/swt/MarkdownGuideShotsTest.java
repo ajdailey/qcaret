@@ -16,6 +16,7 @@ import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.markdown.MarkdownPane;
+import io.github.ajdailey.qcaret.ui.swt.markdown.MarkdownPaneTableTest;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -146,31 +147,47 @@ class MarkdownGuideShotsTest {
     MarkdownToolItems tools = window.markdownSwitch().tools();
     Menu menu = tools.menu();
     Rectangle bounds = tools.item().getBounds();
-    menu.setLocation(tools.item().getParent().toDisplay(bounds.x, bounds.y + bounds.height));
-    menu.setVisible(true);
     await(ShotStates.highlighted(controller, window));
-    settle();
+    openMenu(menu, tools.item().getParent().toDisplay(bounds.x, bounds.y + bounds.height));
     capture(file);
+    closeMenu(menu);
+  }
+
+  /** Opens a pop-up menu at a point once the window has painted, and waits for it to draw. */
+  private void openMenu(Menu menu, Point at) {
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "window painted");
+    Rectangle area = GuideScreenshotsTest.menuArea(display, at);
+    ImageData before = EventLoop.screen(display, area);
+    menu.setLocation(at);
+    menu.setVisible(true);
+    assertTrue(EventLoop.awaitScreenChange(display, area, before, BOUND), "pop-up drawn");
+  }
+
+  private void closeMenu(final Menu menu) {
     menu.setVisible(false);
-    settle();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !menu.isVisible();
+          }
+        });
   }
 
   /** Saves a 480 px wide window with the toolbar's More menu open, then restores the width. */
   private void shootNarrow(Path file) {
     Rectangle before = window.shell().getBounds();
     window.shell().setSize(480, before.height);
-    settle();
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "narrow window painted");
     ToolbarOverflow row = window.toolbarRow();
     Menu menu = row.menu();
     Rectangle bounds = row.more().getParent().getBounds();
     // Right-aligned to the button, so the capture of the window holds the menu.
-    menu.setLocation(row.row().toDisplay(bounds.x + bounds.width - 220, bounds.y + bounds.height));
-    menu.setVisible(true);
-    settle();
+    openMenu(menu, row.row().toDisplay(bounds.x + bounds.width - 220, bounds.y + bounds.height));
     capture(file);
-    menu.setVisible(false);
+    closeMenu(menu);
     window.shell().setBounds(before);
-    settle();
+    assertTrue(EventLoop.drain(display, BOUND), "drained");
   }
 
   /** Saves the Basic preview, then the Browser preview, and returns to Basic. */
@@ -183,11 +200,11 @@ class MarkdownGuideShotsTest {
             MarkdownPane pane = window.activePreview();
             return slot().browserPane() == null
                 && pane != null
-                && pane.text().getText().contains("mock-reader\t");
+                && pane.text().getText().contains("mock-reader\t")
+                && MarkdownPaneTableTest.tableLaidOut(pane, 0);
           }
         });
     await(ShotStates.highlighted(controller, window));
-    settle();
     capture(basic);
     controller.execute(CommandId.PREVIEW_BROWSER);
     await(
@@ -195,11 +212,13 @@ class MarkdownGuideShotsTest {
           @Override
           public boolean getAsBoolean() {
             BrowserPane pane = slot().browserPane();
-            return pane != null && pane.content() != null;
+            return pane != null
+                && pane.content() != null
+                && !pane.start().armed()
+                && !pane.bound().armed();
           }
         });
     await(ShotStates.highlighted(controller, window));
-    settle();
     assertNull(BrowserPreview.unavailable(display));
     capture(browser);
     controller.execute(CommandId.PREVIEW_BASIC);
@@ -220,8 +239,12 @@ class MarkdownGuideShotsTest {
         });
   }
 
-  /** Copies the main window's area of the screen to a PNG, without the trim past the window. */
+  /**
+   * Copies the main window's area of the screen to a PNG once the window has painted, without the
+   * trim past the window.
+   */
   private void capture(Path file) {
+    assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "painted " + file);
     Rectangle bounds = window.shell().getBounds();
     Image image = new Image(display, bounds.width, bounds.height);
     GC gc = new GC(display);
@@ -252,17 +275,5 @@ class MarkdownGuideShotsTest {
 
   private void await(BooleanSupplier condition) {
     assertTrue(EventLoop.runUntil(display, condition, BOUND));
-  }
-
-  /** Runs the event loop for two seconds, so table turns and the page load reach the screen. */
-  private void settle() {
-    final long until = System.nanoTime() + 2_000_000_000L;
-    await(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return System.nanoTime() > until;
-          }
-        });
   }
 }

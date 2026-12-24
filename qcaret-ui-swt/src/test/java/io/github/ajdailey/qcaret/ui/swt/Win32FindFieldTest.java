@@ -232,13 +232,7 @@ class Win32FindFieldTest {
   }
 
   private void settle() {
-    runUntil(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return !display.readAndDispatch();
-          }
-        });
+    EventLoop.drain(display, BOUND);
     display.update();
   }
 }
