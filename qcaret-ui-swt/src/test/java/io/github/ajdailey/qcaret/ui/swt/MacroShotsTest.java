@@ -27,8 +27,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
@@ -172,7 +170,7 @@ class MacroShotsTest {
       Point top = window.shell().toDisplay(0, 0);
       final Rectangle below =
           new Rectangle(bounds.x, top.y + 2, 760, 30).intersection(display.getBounds());
-      final ImageData before = EventLoop.screen(display, below);
+      final ImageData before = Pixels.screen(display, below);
       post(SWT.KeyDown, SWT.ALT, 0);
       post(SWT.KeyDown, 0, 'm');
       post(SWT.KeyUp, 0, 'm');
@@ -229,17 +227,9 @@ class MacroShotsTest {
 
   /** Copies an area of the screen to a PNG. */
   private void capture(Rectangle area, Path file) {
-    Image image = new Image(display, area.width, area.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, area.x, area.y);
-      ImageLoader loader = new ImageLoader();
-      loader.data = new ImageData[] {image.getImageData()};
-      loader.save(file.toString(), SWT.IMAGE_PNG);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageLoader loader = new ImageLoader();
+    loader.data = new ImageData[] {Pixels.screen(display, area)};
+    loader.save(file.toString(), SWT.IMAGE_PNG);
   }
 
   private void await(BooleanSupplier condition) {

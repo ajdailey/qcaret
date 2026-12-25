@@ -32,8 +32,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Rectangle;
@@ -328,17 +326,9 @@ class SearchDialogHistoryTest {
     assertTrue(EventLoop.awaitPaint(display, dialog.text().popup(), BOUND), "list painted");
     assertTrue(EventLoop.awaitPaint(display, dialog.shell(), BOUND), "dialog painted");
     Rectangle bounds = dialog.shell().getBounds().union(dialog.text().popup().getBounds());
-    Image image = new Image(display, bounds.width, bounds.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, bounds.x, bounds.y);
-    } finally {
-      gc.dispose();
-    }
     ImageLoader loader = new ImageLoader();
-    loader.data = new ImageData[] {image.getImageData()};
+    loader.data = new ImageData[] {Pixels.screen(display, bounds)};
     loader.save(file.toString(), SWT.IMAGE_PNG);
-    image.dispose();
     dialog.shell().close();
     drain();
   }

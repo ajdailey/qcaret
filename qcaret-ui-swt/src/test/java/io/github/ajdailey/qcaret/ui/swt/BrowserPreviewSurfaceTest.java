@@ -36,8 +36,6 @@ import org.eclipse.swt.SWTError;
 import org.eclipse.swt.browser.Browser;
 import org.eclipse.swt.browser.StatusTextEvent;
 import org.eclipse.swt.browser.StatusTextListener;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
@@ -458,16 +456,8 @@ class BrowserPreviewSurfaceTest {
     assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), file + " painted");
     Files.createDirectories(file.getParent());
     Rectangle bounds = window.shell().getBounds();
-    Image image = new Image(display, bounds.width, bounds.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, bounds.x, bounds.y);
-      ImageLoader loader = new ImageLoader();
-      loader.data = new org.eclipse.swt.graphics.ImageData[] {image.getImageData()};
-      loader.save(file.toString(), SWT.IMAGE_PNG);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageLoader loader = new ImageLoader();
+    loader.data = new org.eclipse.swt.graphics.ImageData[] {Pixels.screen(display, bounds)};
+    loader.save(file.toString(), SWT.IMAGE_PNG);
   }
 }

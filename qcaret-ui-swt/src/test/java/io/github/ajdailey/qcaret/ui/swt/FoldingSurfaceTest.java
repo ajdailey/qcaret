@@ -34,8 +34,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StyledText;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Rectangle;
@@ -348,16 +346,8 @@ class FoldingSurfaceTest {
     }
     assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "painted " + name);
     Rectangle bounds = window.shell().getBounds();
-    Image image = new Image(display, bounds.width, bounds.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, bounds.x, bounds.y);
-    } finally {
-      gc.dispose();
-    }
     ImageLoader loader = new ImageLoader();
-    loader.data = new ImageData[] {image.getImageData()};
+    loader.data = new ImageData[] {Pixels.screen(display, bounds)};
     loader.save(Path.of(dir, name + ".png").toString(), SWT.IMAGE_PNG);
-    image.dispose();
   }
 }

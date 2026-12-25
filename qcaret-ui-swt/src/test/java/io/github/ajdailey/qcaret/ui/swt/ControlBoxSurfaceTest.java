@@ -266,7 +266,8 @@ class ControlBoxSurfaceTest {
     Point at = text.getLocationAtOffset(shown(LINE_1 + 3));
     RGB match = rgb(Palette.LIGHT.findMatch());
     int height = text.getLineHeight();
-    assertEquals(match, TextPaint.at(data, at.x + 2, at.y + height - 3));
+    // At 200 % the digit's antialiased edge reaches at.x + 2 in this row.
+    assertEquals(match, TextPaint.at(data, at.x + 1, at.y + height - 3));
     assertEquals(match, TextPaint.at(data, at.x + cell() - 3, at.y + height - 3));
   }
 

@@ -460,16 +460,8 @@ class ProductivitySurfaceTest {
   private void capture(String dir, String name) {
     assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "painted " + name);
     Rectangle bounds = window.shell().getBounds();
-    Image image = new Image(display, bounds.width, bounds.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, bounds.x, bounds.y);
-    } finally {
-      gc.dispose();
-    }
     ImageLoader loader = new ImageLoader();
-    loader.data = new ImageData[] {image.getImageData()};
+    loader.data = new ImageData[] {Pixels.screen(display, bounds)};
     loader.save(Path.of(dir, name + ".png").toString(), SWT.IMAGE_PNG);
-    image.dispose();
   }
 }

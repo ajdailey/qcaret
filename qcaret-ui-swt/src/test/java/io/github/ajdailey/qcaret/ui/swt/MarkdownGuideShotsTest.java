@@ -26,8 +26,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
@@ -157,7 +155,7 @@ class MarkdownGuideShotsTest {
   private void openMenu(Menu menu, Point at) {
     assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "window painted");
     Rectangle area = GuideScreenshotsTest.menuArea(display, at);
-    ImageData before = EventLoop.screen(display, area);
+    ImageData before = Pixels.screen(display, area);
     menu.setLocation(at);
     menu.setVisible(true);
     assertTrue(EventLoop.awaitScreenChange(display, area, before, BOUND), "pop-up drawn");
@@ -246,31 +244,12 @@ class MarkdownGuideShotsTest {
   private void capture(Path file) {
     assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "painted " + file);
     Rectangle bounds = window.shell().getBounds();
-    Image image = new Image(display, bounds.width, bounds.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, bounds.x, bounds.y);
-    } finally {
-      gc.dispose();
-    }
-    try {
-      ImageData data = Pixels.read(image, window.shell());
-      int width = GuideScreenshotsTest.contentWidth(data);
-      int height = GuideScreenshotsTest.contentHeight(data);
-      Image cut = new Image(display, width, height);
-      GC cutGc = new GC(cut);
-      try {
-        cutGc.drawImage(image, 0, 0, width, height, 0, 0, width, height);
-        ImageLoader loader = new ImageLoader();
-        loader.data = new ImageData[] {cut.getImageData()};
-        loader.save(file.toString(), SWT.IMAGE_PNG);
-      } finally {
-        cutGc.dispose();
-        cut.dispose();
-      }
-    } finally {
-      image.dispose();
-    }
+    ImageData data = Pixels.screen(display, bounds);
+    int width = GuideScreenshotsTest.contentWidth(data);
+    int height = GuideScreenshotsTest.contentHeight(data);
+    ImageLoader loader = new ImageLoader();
+    loader.data = new ImageData[] {Pixels.crop(data, width, height)};
+    loader.save(file.toString(), SWT.IMAGE_PNG);
   }
 
   private void await(BooleanSupplier condition) {

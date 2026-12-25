@@ -31,8 +31,9 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
     callback due later is not pending, so wait on its effect with `runUntil`.
   - `awaitPaint` drains, redraws a control and waits for its Paint, then
     drains again; every capture calls it.
-  - `awaitScreenChange` polls a screen area against an earlier `screen` copy,
-    for a native menu, combo list or tooltip, which sends no event once drawn.
+  - `awaitScreenChange` polls a screen area against an earlier
+    `Pixels.screen` copy, for a native menu, combo list or tooltip, which
+    sends no event once drawn.
 
   A fixed wait stays only for an elapsed time under test or a "nothing
   happened" check with no later marker: `MaximizeRoundTripTest` (no event
@@ -83,7 +84,13 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   the control's monitor zoom and keeps the first device pixel of each logical
   pixel, so coordinates stay logical and colors exact at 200 %. On cocoa
   `Image.getImageData()` resamples a 200 % image with interpolation, which
-  blends fill edges and glyphs. Screenshot PNGs keep `getImageData()`.
+  blends fill edges and glyphs.
+- Every Display copy, screenshot PNGs included, goes through `Pixels.screen`,
+  which copies a screen area and reads it as `Pixels.read` does, at the zoom of
+  the monitor holding the area. On a 200 % cocoa display `GC.copyArea` draws
+  only into the image's 200 % representation, and `getImageData()` reads the
+  untouched 100 % one as white. At 100 % `Pixels.screen` returns what
+  `getImageData()` returns.
 - A test that posts a press through `notifyListeners` and dispatches events
   before the release drops real `MouseMove` events in a Display filter added
   before the window opens, ahead of `EditorGestures`' filter, as
@@ -246,7 +253,7 @@ guards; the test methods hold the cases.
 | `FoldingSurfaceTest` | Fold marker clicks against the projection, carets over a collapsed region, folds per split view, Enter after an opener |
 | `ProductivitySurfaceTest` | Palette commands, word completion, bracket, occurrence and bookmark pixels |
 | `FontFamilyTest` | Family scan, fallback, gutter measurement, zoom, the log window following, and the Preferences family and color-scheme controls. Two-family cases skip on a host with fewer |
-| `ControlBoxSurfaceTest` | Control chars drawn as boxes in a real editor: columns, row height, outline pixels, find color, clicks, double click, typing ESC, copy and the GTK selection clipboard, and the comparison view |
+| `ControlBoxSurfaceTest` | Control chars drawn as boxes in a real editor: columns, row height, outline pixels, find color (sampled at `at.x + 1`, clear of the label digit's antialiased edge at 200 %), clicks, double click, typing ESC, copy and the GTK selection clipboard, and the comparison view |
 | `ShownContentTest` | `ShownContent`'s copy key putting the original chars in plain text, RTF and HTML, and the GTK selection clipboard. Regression: `StyledText` builds every format from `getLine`, so both held U+FFFC |
 | `BoxDriftSurfaceTest` | Text after a row of boxes within 1 px of its column, also at 150 %. Regression: a whole-point box width moved the following text 1 to 1.5 px on win32 at 150 % |
 | `ControlBoxesTest` | Style splitting around boxed runs, box widths at 150 %, 125 % and fractional advances, box contrast of 3:1 on every scheme, without a display |
@@ -349,7 +356,7 @@ show the window or list.
 | `LinkContrastTest` | `SwtThemeService.readable` adjusting an unreadable link and keeping a readable one |
 | `DialogColorsTest` | Native dialog colors off win32, the win32 colors per control class under dark, and the `HINT` painted in empty single-line fields at 4.5:1 |
 | `CocoaChromeTest` | `CocoaChrome`'s sweep with `SWT.Skin` held, as cocoa holds it while a menu tracks: fields created during and after menus, a stale field at `SWT.Show`, read-only and editable `Combo` colors |
-| `CocoaComboListTest` | cocoa only: a read-only `Combo` pinned against `CocoaChrome`'s side showing title and menu items at 4.5:1 each way. Regression: items drawn `#656565` on `#323232` under a dark pin |
+| `CocoaComboListTest` | cocoa only: a read-only `Combo` pinned against `CocoaChrome`'s side showing title and menu items at 4.5:1 each way, except the highlighted row, whose colors macOS draws (4.44:1 dark, 2.76:1 light at 200 %, measured). Regression: items drawn `#656565` on `#323232` under a dark pin |
 | `DialogGridLinesTest` | `DialogColors.gridLines`: native lines outside a dark dialog; on win32 `#404040` rules and header dividers from the screen (fails if SWT stops honoring the header line key); `Win32GridLines` rule placement. Regression: rules at multiples of the item height drifted into the text by row 12 at 150 % |
 | `DialogTabsTest` | Each platform's `DialogTabs` class and folder, `CocoaDialogTabs` Ctrl+PageDown and Ctrl+PageUp traversal, and on win32 the same keys and mnemonics on both folders (written to `target/diagnostics/dialog-tabs/keys.txt`) |
 | `CaretPlacementTest` | A caret after a combining mark placed where the precomposed char's caret is, and the cocoa placement on every toolkit. Regression: SWT 3.135 cocoa drew it one char right |

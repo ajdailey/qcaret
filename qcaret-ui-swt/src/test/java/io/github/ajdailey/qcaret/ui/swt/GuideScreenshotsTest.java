@@ -362,7 +362,7 @@ class GuideScreenshotsTest {
         tree.toDisplay(row.x + row.width + 8, row.y + tree.getHeaderHeight() + row.height / 2);
     assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "window painted");
     Rectangle menuArea = menuArea(display, at);
-    ImageData beforeMenu = EventLoop.screen(display, menuArea);
+    ImageData beforeMenu = Pixels.screen(display, menuArea);
     menu.setLocation(at);
     menu.setVisible(true);
     assertTrue(EventLoop.awaitScreenChange(display, menuArea, beforeMenu, BOUND), "menu drawn");
@@ -397,31 +397,12 @@ class GuideScreenshotsTest {
    */
   private void capture(String name) {
     Rectangle bounds = window.shell().getBounds();
-    Image image = new Image(display, bounds.width, bounds.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, bounds.x, bounds.y);
-    } finally {
-      gc.dispose();
-    }
-    try {
-      ImageData data = Pixels.read(image, window.shell());
-      int height = contentHeight(data);
-      int width = contentWidth(data);
-      Image cut = new Image(display, width, height);
-      GC cutGc = new GC(cut);
-      try {
-        cutGc.drawImage(image, 0, 0, width, height, 0, 0, width, height);
-        ImageLoader loader = new ImageLoader();
-        loader.data = new ImageData[] {cut.getImageData()};
-        loader.save(out.resolve(name).toString(), SWT.IMAGE_PNG);
-      } finally {
-        cutGc.dispose();
-        cut.dispose();
-      }
-    } finally {
-      image.dispose();
-    }
+    ImageData data = Pixels.screen(display, bounds);
+    int height = contentHeight(data);
+    int width = contentWidth(data);
+    ImageLoader loader = new ImageLoader();
+    loader.data = new ImageData[] {Pixels.crop(data, width, height)};
+    loader.save(out.resolve(name).toString(), SWT.IMAGE_PNG);
   }
 
   /** Returns the image's width without the columns at its right that match its last column. */

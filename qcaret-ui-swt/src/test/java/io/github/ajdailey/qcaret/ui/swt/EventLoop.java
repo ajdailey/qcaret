@@ -4,8 +4,6 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
@@ -132,32 +130,13 @@ public final class EventLoop {
   }
 
   /**
-   * Copies a screen area.
-   *
-   * @param display the Display
-   * @param area the area in display coordinates
-   * @return the pixels
-   */
-  public static ImageData screen(Display display, Rectangle area) {
-    Image image = new Image(display, area.width, area.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, area.x, area.y);
-      return image.getImageData();
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
-  }
-
-  /**
    * Dispatches until a screen area differs from an earlier copy, or the bound passes. A native
    * pop-up, such as a menu, a combo list or a tooltip, sends no event once drawn, so its pixels are
    * polled.
    *
    * @param display the Display, on the calling thread
    * @param area the area in display coordinates
-   * @param before the area's copy from {@link #screen} before the pop-up opened
+   * @param before the area's copy from {@link Pixels#screen} before the pop-up opened
    * @param bound the longest wait
    * @return true when the area changed
    */
@@ -168,7 +147,7 @@ public final class EventLoop {
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return !Arrays.equals(before.data, screen(display, area).data);
+            return !Arrays.equals(before.data, Pixels.screen(display, area).data);
           }
         },
         bound);

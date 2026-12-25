@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.ui.swt.EventLoop;
+import io.github.ajdailey.qcaret.ui.swt.Pixels;
 import io.github.ajdailey.qcaret.ui.swt.SwtUiDispatcher;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -12,13 +13,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
@@ -36,12 +37,12 @@ import org.junit.jupiter.api.Test;
 /**
  * On cocoa a read-only {@link Combo} under {@link CocoaChrome}, pinned to the side opposite the one
  * SWT read its colors under, shows its closed title and every item of its open menu at 4.5
- * contrast, read from the screen. The menu opens through {@code performClick:} on the {@code
- * NSPopUpButton} and closes through {@code cancelTracking} from a timer, which runs while the menu
- * tracks. Each case saves its captures and band readings to {@code
- * target/diagnostics/cocoa-combo-list/}. It pins against item titles drawn {@code #656565} on the
- * dark menu (2.2:1) while the chrome gave the Combo a white foreground. Skipped where the screen
- * does not show the menu.
+ * contrast, read from the screen, except the highlighted menu row, whose colors macOS draws. The
+ * menu opens through {@code performClick:} on the {@code NSPopUpButton} and closes through {@code
+ * cancelTracking} from a timer, which runs while the menu tracks. Each case saves its captures and
+ * band readings to {@code target/diagnostics/cocoa-combo-list/}. It pins against item titles drawn
+ * {@code #656565} on the dark menu (2.2:1) while the chrome gave the Combo a white foreground.
+ * Skipped where the screen does not show the menu.
  */
 @Tag("swt")
 class CocoaComboListTest {
@@ -54,6 +55,9 @@ class CocoaComboListTest {
   private static final String[] ITEMS = {
     "Follow theme", "Light", "Dark", "Sandstone", "Nightwater", "Garden Light"
   };
+
+  /** Largest channel difference between a menu row's ground and the menu's. */
+  private static final int GROUND_TOLERANCE = 24;
 
   /** Height the capture allows each menu row; macOS 15 rows are 22 pixels. */
   private static final int ROW = 24;
@@ -118,7 +122,7 @@ class CocoaComboListTest {
         BOUND);
     ImageData closed = shown[0];
     report.append("closed\n");
-    double title = weakestBand(closed, titleArea);
+    double title = weakestBand(closed, titleArea, false);
     save(name + "-closed", closed);
     final Rectangle area =
         new Rectangle(field.x - 60, field.y - 40, field.width + 120, ROW * ITEMS.length + 80);
@@ -160,7 +164,7 @@ class CocoaComboListTest {
     assumeTrue(open[0] != null, "the menu did not open");
     report.append("open\n");
     int bands = report.length();
-    double items = weakestBand(open[0], itemsArea);
+    double items = weakestBand(open[0], itemsArea, true);
     save(name + "-open", open[0]);
     assumeTrue(
         report.substring(bands).split("\n").length >= ITEMS.length,
@@ -170,23 +174,18 @@ class CocoaComboListTest {
   }
 
   private ImageData capture(Rectangle area) {
-    Image image = new Image(display, area.width, area.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, area.x, area.y);
-      return image.getImageData();
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    return Pixels.screen(display, area);
   }
 
   /**
    * Returns the lowest contrast of any text band in an area: each run of at least five rows that
-   * holds ink, read as its strongest pixel against the band's most common color.
+   * holds ink, read as its strongest pixel against the band's most common color. With {@code
+   * highlight} set, a band whose ground differs from the ground most bands share is the menu's
+   * highlighted row and is reported but not checked: macOS draws that row's colors, and QCaret
+   * keeps the menu native.
    */
-  private double weakestBand(ImageData data, Rectangle area) {
-    double min = Double.MAX_VALUE;
+  private double weakestBand(ImageData data, Rectangle area, boolean highlight) {
+    List<Band> bands = new ArrayList<Band>();
     int start = -1;
     for (int y = area.y; y <= area.y + area.height; y++) {
       boolean inked = y < area.y + area.height && inked(data, area, y);
@@ -196,18 +195,50 @@ class CocoaComboListTest {
         if (y - start >= 5) {
           RGB ground = mode(data, area.x, start, area.width, y - start);
           RGB ink = strongest(data, area.x, start, area.width, y - start, ground);
-          double contrast = Contrast.ratio(ink, ground);
-          min = Math.min(min, contrast);
-          report.append(
-              String.format(
-                  "rows %d-%d ground %s ink %s %.2f%n",
-                  start, y - 1, hex(ground), hex(ink), contrast));
+          bands.add(new Band(start, y - 1, ground, ink, Contrast.ratio(ink, ground)));
         }
         start = -1;
       }
     }
+    RGB menu = highlight ? commonGround(bands) : null;
+    double min = Double.MAX_VALUE;
+    for (Band band : bands) {
+      boolean skipped = menu != null && !ScreenPixels.near(band.ground(), menu, GROUND_TOLERANCE);
+      if (!skipped) {
+        min = Math.min(min, band.contrast());
+      }
+      report.append(
+          String.format(
+              "rows %d-%d ground %s ink %s %.2f%s%n",
+              band.first(),
+              band.last(),
+              hex(band.ground()),
+              hex(band.ink()),
+              band.contrast(),
+              skipped ? " highlighted row, not checked" : ""));
+    }
     return min;
   }
+
+  /** Returns the ground most bands share. */
+  private static RGB commonGround(List<Band> bands) {
+    Map<RGB, Integer> counts = new HashMap<RGB, Integer>();
+    RGB best = null;
+    int bestCount = 0;
+    for (Band band : bands) {
+      Integer count = counts.get(band.ground());
+      int next = count == null ? 1 : count + 1;
+      counts.put(band.ground(), next);
+      if (next > bestCount) {
+        best = band.ground();
+        bestCount = next;
+      }
+    }
+    return best;
+  }
+
+  /** A run of inked rows, read as its strongest pixel against its most common color. */
+  private record Band(int first, int last, RGB ground, RGB ink, double contrast) {}
 
   /** Returns the number of text bands in an area: runs of at least five rows that hold ink. */
   private static int bands(ImageData data, Rectangle area) {

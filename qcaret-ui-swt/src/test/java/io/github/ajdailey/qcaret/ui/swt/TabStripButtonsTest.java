@@ -713,13 +713,11 @@ class TabStripButtonsTest {
 
   private void shoot(String folder, String name) {
     Rectangle area = window.shell().getBounds();
-    Image image = new Image(display, area.width, area.height + 320);
-    GC gc = new GC(display);
-    gc.copyArea(image, area.x, area.y);
-    gc.dispose();
     ImageLoader loader = new ImageLoader();
-    loader.data = new ImageData[] {image.getImageData()};
+    loader.data =
+        new ImageData[] {
+          Pixels.screen(display, new Rectangle(area.x, area.y, area.width, area.height + 320))
+        };
     loader.save(Path.of(folder, name).toString(), SWT.IMAGE_PNG);
-    image.dispose();
   }
 }

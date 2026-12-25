@@ -252,7 +252,7 @@ class EditorSchemeShotsTest {
     Rectangle rows =
         new Rectangle(combo.x, combo.y + combo.height + 2, combo.width, combo.height * 2)
             .intersection(display.getBounds());
-    ImageData closed = EventLoop.screen(display, rows);
+    ImageData closed = Pixels.screen(display, rows);
     list.setListVisible(true);
     assertTrue(EventLoop.awaitScreenChange(display, rows, closed, BOUND), "pop-up drawn");
     Rectangle page = display.map(list.getParent(), null, list.getParent().getClientArea());
@@ -262,15 +262,9 @@ class EditorSchemeShotsTest {
     int width = Math.min(screen.width - x, combo.x + combo.width + 8 - x);
     // A GTK list row is taller than the Combo's item height; the shot ends below the last row.
     int height = Math.min(screen.height - y, combo.height * (list.getItemCount() + 1));
-    Image image = new Image(display, width, height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, x, y);
-      write(image.getImageData(), out.resolve("editor-colors.png"));
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    write(
+        Pixels.screen(display, new Rectangle(x, y, width, height)),
+        out.resolve("editor-colors.png"));
     list.setListVisible(false);
     dialog.shell().dispose();
     assertTrue(EventLoop.drain(display, BOUND), "drained");

@@ -48,8 +48,6 @@ import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.dnd.Clipboard;
 import org.eclipse.swt.dnd.TextTransfer;
 import org.eclipse.swt.dnd.Transfer;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
@@ -776,17 +774,9 @@ class MarkdownPreviewSurfaceTest {
     assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), file + " painted");
     Files.createDirectories(file.getParent());
     Rectangle bounds = window.shell().getBounds();
-    Image image = new Image(display, bounds.width, bounds.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, bounds.x, bounds.y);
-      ImageLoader loader = new ImageLoader();
-      loader.data = new ImageData[] {image.getImageData()};
-      loader.save(file.toString(), SWT.IMAGE_PNG);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageLoader loader = new ImageLoader();
+    loader.data = new ImageData[] {Pixels.screen(display, bounds)};
+    loader.save(file.toString(), SWT.IMAGE_PNG);
   }
 
   private void post(int type, int keyCode, int character) {

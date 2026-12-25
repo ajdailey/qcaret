@@ -339,7 +339,7 @@ class BookmarksSurfaceTest {
     Point at = text.toDisplay(3, text.getLinePixel(4) + text.getLineHeight() / 2);
     // The native tooltip opens below and right of the pointer.
     Rectangle tip = new Rectangle(at.x, at.y + 8, 200, 40).intersection(display.getBounds());
-    ImageData before = EventLoop.screen(display, tip);
+    ImageData before = Pixels.screen(display, tip);
     Event move = new Event();
     move.type = SWT.MouseMove;
     move.x = at.x;
@@ -380,16 +380,8 @@ class BookmarksSurfaceTest {
   private void capture(String dir, String name, boolean screen) {
     assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "painted " + name);
     Rectangle bounds = screen ? display.getBounds() : window.shell().getBounds();
-    Image image = new Image(display, bounds.width, bounds.height);
-    GC gc = new GC(display);
-    try {
-      gc.copyArea(image, bounds.x, bounds.y);
-    } finally {
-      gc.dispose();
-    }
     ImageLoader loader = new ImageLoader();
-    loader.data = new ImageData[] {image.getImageData()};
+    loader.data = new ImageData[] {Pixels.screen(display, bounds)};
     loader.save(Path.of(dir, name + ".png").toString(), SWT.IMAGE_PNG);
-    image.dispose();
   }
 }

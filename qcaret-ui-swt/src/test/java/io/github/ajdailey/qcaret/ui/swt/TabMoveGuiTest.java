@@ -213,7 +213,7 @@ class TabMoveGuiTest {
     gc.copyArea(image, 0, 0);
     gc.dispose();
     ImageLoader loader = new ImageLoader();
-    loader.data = new ImageData[] {image.getImageData()};
+    loader.data = new ImageData[] {Pixels.read(image, shell)};
     loader.save(folder + "/" + name, SWT.IMAGE_PNG);
     image.dispose();
   }
