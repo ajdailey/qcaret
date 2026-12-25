@@ -583,6 +583,7 @@ class FocusCycleGuiTest {
     window.attach(controller);
     window.place(new WindowGeometry.Request(40, 40, 1000, 700), null);
     window.open();
+    ScreenProbe.parkPointer(window.shell());
     // The Markdown preview and Outline need the grammar set.
     controller.loadGrammars();
     await(

@@ -95,6 +95,7 @@ class KeyCaptureSurfaceTest {
             false);
     window.attach(controller);
     window.open();
+    ScreenProbe.parkPointer(window.shell());
   }
 
   @AfterEach
