@@ -204,8 +204,11 @@ A portable copy keeps its settings, logs and cache in its own folder and
 registers nothing with the system.
 
 1. Extract `qcaret-<version>-windows-<arch>-portable.zip` or
-   `qcaret-<version>-linux-<arch>-portable.tar.gz` into a folder you can
-   write to. On Windows, **Portable** in setup gives the same result.
+   `qcaret-<version>-linux-<arch>-portable.tar.gz` into a folder that only
+   your account can write to, such as one in your home or user folder. On
+   Windows, **Portable** in setup gives the same result. In a folder other
+   accounts can write to, such as one on a shared drive, QCaret logs a
+   warning at each start ([Fix a settings folder that QCaret refuses](#fix-a-settings-folder-that-qcaret-refuses)).
 2. Run `qcaret.exe` on Windows, or `bin/qcaret` on Linux.
 
 The folder holds `portable.txt`, which keeps QCaret's files in the folder. To
@@ -2017,6 +2020,35 @@ QCaret runs.
 In a portable copy on Linux, the system's graphics and toolkit files that
 QCaret writes also go into the settings folder.
 
+### Fix a settings folder that QCaret refuses
+
+QCaret expects a settings folder that your account owns and no other account
+can write to. Otherwise:
+
+- A per-user folder or a `--settings` folder: QCaret does not start, and
+  prints `qcaret: <reason>` naming the account that owns the folder or who
+  can write to it.
+- A portable copy's folder: QCaret starts and logs a warning with the same
+  reason.
+ In a per-user or `--settings` folder, a folder inside it, such as `macros`
+or `recovery`, that another account owns or can write to is not used, and
+QCaret logs a warning or shows a message naming the reason. A portable copy
+uses its folders either way.
+
+To fix the folder:
+
+- Linux and macOS: run `chmod go-w <folder>`. If another account owns the
+  folder, use a folder of your own instead.
+- Windows: open the folder's **Properties > Security** and remove write
+  permission for every account other than yours, `SYSTEM` and
+  `Administrators`.
+
+A file in the settings folder can be a symbolic link, such as a `qcaret.conf`
+kept in a dotfiles folder. QCaret reads and saves through the link only when
+your account owns the link and no other account can write to the folder it
+points into. Otherwise QCaret logs a warning and does not read or save that
+file.
+
 ### Move a portable installation
 
 Close QCaret, then move or copy the QCaret folder. A portable copy saves paths
@@ -2064,7 +2096,7 @@ Windows launchers and the JVM options file format are in
 | `--diff <a> <b>` | Open the read-only comparison of two files |
 | `--window-width <px>`, `--window-height <px>` | Window size in pixels, without the frame, for this run, not saved; without them, the remembered size, else 1024 x 768 |
 | `--window-x <px>`, `--window-y <px>` | Window position for this run; ignored on Wayland and under GTK 4 |
-| `--settings <dir>` | Use this [settings folder](#settings-folder), created for your account only when missing |
+| `--settings <dir>` | Use this [settings folder](#settings-folder), created for your account only when missing. QCaret exits with status 1 when another account owns the folder or can write to it |
 | `--gtk4` | Linux, `bin/qcaret` only: start with the experimental GTK 4 toolkit (linux-x86_64). Without the GTK 4 libraries QCaret starts on GTK 3 and logs a warning. `java -jar`, `qcaret.exe` and `qcaret.cmd` reject it; after `--` it is a file name |
 | `--` | End of options; the remaining arguments are files, a `+<line>` too |
 | `file` | Opened in a tab. A missing file opens an empty document that saves to that path. Without a file, an untitled document opens |

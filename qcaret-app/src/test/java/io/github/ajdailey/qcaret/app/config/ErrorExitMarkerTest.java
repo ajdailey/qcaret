@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.ajdailey.qcaret.app.LinkFixtures;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -59,5 +60,16 @@ class ErrorExitMarkerTest {
         new ErrorExitMarker(new SettingsLocation(SettingsMode.EXPLICIT, notDirectory));
     assertFalse(marker.write());
     assertEquals(ErrorExitMarker.State.ABSENT, marker.read());
+  }
+
+  /** A marker linked into a folder other accounts can write is not written through. */
+  @Test
+  void aWriteDoesNotGoThroughALinkIntoAFolderOthersCanWrite() throws Exception {
+    Path target = LinkFixtures.sharedFolder(temp.resolve("shared")).resolve("victim.txt");
+    Files.writeString(target, "mock-private\n", StandardCharsets.US_ASCII);
+    LinkFixtures.link(temp.resolve(ErrorExitMarker.FILE), target);
+    ErrorExitMarker marker = new ErrorExitMarker(new SettingsLocation(SettingsMode.EXPLICIT, temp));
+    assertFalse(marker.write());
+    assertEquals("mock-private\n", Files.readString(target, StandardCharsets.US_ASCII));
   }
 }

@@ -11,7 +11,7 @@ and Homebrew casks. The interactive install on each platform is in the
 | `.deb` (Debian, Ubuntu), `.rpm` (Fedora, RHEL) | `/opt/qcaret`, `/usr/bin/qcaret`, a desktop entry and icons, and **Open With** for the text and source types the desktop entry lists. Requires glibc 2.34 or later (Ubuntu 22.04, Debian 12, RHEL 9, Fedora 35 or newer) and GTK 3: `libc6 (>= 2.34)` and `libgtk-3-0t64` or `libgtk-3-0`, or `glibc >= 2.34` and `gtk3` |
 | `-setup.exe`, for all users | `C:\Program Files\QCaret`, or another folder under Program Files |
 | `-setup.exe`, for me only | `%LOCALAPPDATA%\Programs\QCaret` |
-| `-setup.exe`, portable | A folder you choose and can write to, outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows |
+| `-setup.exe`, portable | A folder you choose outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows. Choose a folder only your account can write to; in any other folder QCaret logs a warning at each start |
 | `.dmg` (macOS) | `/Applications/QCaret.app`, dragged there from the disk image |
 
 Uninstalling keeps the settings: `%APPDATA%\QCaret` on Windows,

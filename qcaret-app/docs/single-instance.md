@@ -108,8 +108,8 @@ modification time refuses the file: a rename sets `ctime`, so a file renamed
 away and back while open is refused.
 
 `AclCheck` accepts deny, audit and alarm entries and inherit-only entries for
-any account, since they give no right on the file. It trusts the user, and the
-owner of the profile directory (`USERPROFILE`) and the accounts its allow
+any account, since they give no right on the file. It trusts the user, and
+through `AclTrust.profileAccounts` the owner of the profile directory (`USERPROFILE`) and the accounts its allow
 entries give write, append, delete, delete child, write ACL or write owner:
 `SYSTEM` and `Administrators` on a default profile. Windows localizes their
 names, so they are not looked up by name. `user.home` is not used, since the

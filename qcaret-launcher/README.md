@@ -29,7 +29,7 @@ statuses, is [Exit status](../docs/command-line.md#exit-status).
 | Status | Cause |
 |---|---|
 | 0 | Help, version, a launch handed to the running instance, or the last window closed |
-| 1 | Bad command line, a `--settings` path that cannot be a directory, or an `IOException` out of the log or GUI setup |
+| 1 | Bad command line, a `--settings` path that cannot be a directory, a `--settings` or per-user settings directory another account owns or can write (`SafePaths.settingsDirectory`; a portable one logs a WARN instead), or an `IOException` out of the log or GUI setup |
 | 3 | SWT failed to start: its natives failed to load (`LinkageError`) or `SWTError`, from `Display` class initialization or `new Display()`; typically no loadable GTK |
 | 4 | `UiFailures` quit the application ([UI-thread failures](#ui-thread-failures)) |
 
@@ -316,7 +316,9 @@ message become `_`, a backstop behind `LogText.oneLine` at the call sites.
 
 `LogFileHandler` writes each line with one unbuffered write, so a crash loses
 no line and a slow disk holds the thread that logs. It writes no lock file. The
-`logs` folder is created owner-only, and on POSIX the file `rw-------`.
+`logs` folder is created owner-only, and on POSIX the file `rw-------`. A
+symbolic link at the file's name is deleted and the file opened with
+`NOFOLLOW_LINKS`, so a log line never goes where a link points.
 
 From the command-line parse until the attach, `Launcher` holds the file's
 records (`LogConfigurator.holdForFile`): `FileRelayHandler` keeps each one,

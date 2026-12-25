@@ -7,10 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.ajdailey.qcaret.app.LinkFixtures;
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.command.KeyStroke;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
@@ -249,5 +251,45 @@ class MacroStoreTest {
     Runnable task = uiQueue.poll(20, TimeUnit.SECONDS);
     assertNotNull(task, "UI task");
     task.run();
+  }
+
+  /** A macro file linked into a folder other accounts can write is not written through. */
+  @Test
+  void aWriteDoesNotGoThroughALinkIntoAFolderOthersCanWrite() throws IOException {
+    Path target = LinkFixtures.sharedFolder(temp.resolve("shared")).resolve("victim.txt");
+    Files.writeString(target, "mock-private\n", StandardCharsets.US_ASCII);
+    Path folder = LinkFixtures.ownFolder(store.directory());
+    LinkFixtures.link(folder.resolve("m" + MacroStore.SUFFIX), target);
+    assertThrows(
+        IOException.class,
+        new Executable() {
+          @Override
+          public void execute() throws Throwable {
+            store.write(macro("m", CommandId.UNDO));
+          }
+        });
+    assertEquals("mock-private\n", Files.readString(target, StandardCharsets.US_ASCII));
+  }
+
+  /** A macro folder other accounts can write is refused for reading and writing. */
+  @Test
+  void aMacroFolderOthersCanWriteIsRefused() throws IOException {
+    LinkFixtures.sharedFolder(LinkFixtures.ownFolder(settings).resolve(MacroStore.DIRECTORY));
+    assertThrows(
+        IOException.class,
+        new Executable() {
+          @Override
+          public void execute() throws Throwable {
+            store.write(macro("m", CommandId.UNDO));
+          }
+        });
+    assertThrows(
+        IOException.class,
+        new Executable() {
+          @Override
+          public void execute() throws Throwable {
+            store.readAll();
+          }
+        });
   }
 }

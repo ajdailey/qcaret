@@ -55,6 +55,11 @@ final class WindowsTraits implements OsTraits {
   }
 
   @Override
+  public FolderTrust folderTrust() {
+    return WindowsFolderTrust.INSTANCE;
+  }
+
+  @Override
   public List<Path> fontDirectories(Map<String, String> env, String home) {
     List<Path> folders = new ArrayList<Path>();
     EnvPaths.addFolder(folders, EnvPaths.windows(env, "WINDIR"), "Fonts");

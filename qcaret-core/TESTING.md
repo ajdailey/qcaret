@@ -67,7 +67,9 @@ read-only file skip where the user writes read-only files.
 | `ChecksumsTest` | Known vectors for all four algorithms, a file past three buffers, a cancel, a surrogate pair split across pieces, an unencodable char |
 | `ChecksumListTest` | Line parsing and writing, escaped names, each `ChecksumCheck` outcome |
 | `ChecksumNamesTest` | `ChecksumCheck.checkName` under Windows and Linux traits on every OS; on POSIX a FIFO and `/dev/zero` unreadable within a 30 s bound, which a missing regular-file check fails instead of hanging |
-| `SafePathsTest` | The path rules; each refusal's `PathFormException` reason; Windows-only device names and trailing dots and spaces |
+| `SafePathsTest` | The path rules; each refusal's `PathFormException` reason; Windows-only device names and trailing dots and spaces; an existing settings folder with group or other write refused, and a `FolderTrust` refusal ending the validation with its reason |
+| `SettingsLinksTest` | A settings file's link chain followed when the user owns it into the user's folders; refused into a folder others can write, and for another owner through an injected `FolderTrust` |
+| `FolderTrustTest` | Each system's `FolderTrust` class; `PosixFolderTrust` and `WindowsFolderTrust` on injected owners, permissions and ACL entries (another owner, group or other write, a write entry for another account refused; read and inherit-only entries accepted); `PosixFolderTrust` on a real folder and link; a user name that does not resolve skipping only the owner part, injected and with `user.name` set to a mock name; a dangling link checked without its target (`WindowsFolderTrust` reads a link's file store from its folder, since `Files.getFileStore` follows the link) |
 | `OsTraitsTest` | Every answer of each system's `OsTraits`, each class declaring every method itself (no default method), `runsInsteadOfOpening`, `onNetwork` for each system's share and automounter forms |
 | `RegularOpenTest` | A regular file opening and reading, a missing file as `NoSuchFileException`, a folder refused; a FIFO refused within 30 s (a blocked open fails the test and a writer releases it); on Linux the calls linking, so a JDK that removes a member fails, and an unlinked `PosixRegularOpen` still refusing the FIFO |
 | `LocalFilesTest` | Links to a local file followed through two hops; on Linux and macOS a link to `/net`, absolute or through `..` counted from the real folder, and on Windows a link to a UNC share, refused before it is examined; a link loop ended at 40 hops; a read over its limit and a link to `/dev/zero` refused |
@@ -75,7 +77,7 @@ read-only file skip where the user writes read-only files.
 | `ForegroundRightsTest` | Each system's `ForegroundRights` class; on Windows, user32 `AllowSetForegroundWindow` linking |
 | `WindowsDeviceNamesTest` | The Windows device and UNC share forms on every OS |
 | `RunnableTypesTest` | The `WINDOWS` and `MAC` extensions in either case, among them app packages, disk images, themes and search connectors, `PATHEXT` entries |
-| `AtomicFilesTest` | Write, replace and the move retry; `deleteIfExists`, and on Windows its retry past a handle opened without delete sharing; a write through a link, dangling or not, keeping the link, and a secret replacing it; on Windows, `writeOwnerOnly` and `privateDirectory` leaving one ACL entry for the user and the user as owner |
+| `AtomicFilesTest` | Write, replace and the move retry; `deleteIfExists`, and on Windows its retry past a handle opened without delete sharing; a write through a link, dangling or not, keeping the link, and a secret and `writeReplacingLink` replacing it; on Windows, `writeOwnerOnly` and `privateDirectory` leaving one ACL entry for the user and the user as owner |
 | `LogTextTest`, `UtilTest`, `TestkitTest` | The other classes |
 
 ### Editing commands

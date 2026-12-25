@@ -122,6 +122,13 @@ public interface OsTraits {
   ForegroundRights foregroundRights();
 
   /**
+   * Returns the check that no other account can change a settings folder or a link in it.
+   *
+   * @return {@link WindowsFolderTrust} on Windows, else {@link PosixFolderTrust}
+   */
+  FolderTrust folderTrust();
+
+  /**
    * Returns the folders the system keeps fonts in.
    *
    * @param env the process environment

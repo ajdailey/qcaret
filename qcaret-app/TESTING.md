@@ -52,7 +52,7 @@ permission skip where the user writes every file.
 
 | Class | Covers |
 |---|---|
-| `SessionStoreTest` | Session file round trip, limits, malformed, oversized and unknown-version files, one WARN per run of failed writes |
+| `SessionStoreTest` | Session file round trip, limits, malformed, oversized and unknown-version files, one WARN per run of failed writes, no write through a link into a folder others can write |
 | `SessionOverflowTest` | Each save limit reached by one entry past it: the count left out and the file holding exactly the limit |
 | `StartWithFilesTest` | A start with files and `session.snapshot` on: the named files opening after the restore, and their unsaved buffers restored by the next start. The window title naming no restored tab before the named file (also when it is the restored front tab or does not open) and, for two named files with either or both failing, naming only the final tab. Regressions: the title named each restored tab selected before the named file; a File > Open or handoff ending before the launch open ended the hold and wrote its own title |
 | `SessionLockTest` | The session lock held by a child JVM and by this one, and refused as a user file |
@@ -61,9 +61,9 @@ permission skip where the user writes every file.
 | `SaveBackoffTest` | The retry delay doubling from 2 s to the 60 s cap |
 | `RecoveryFileTest` | Recovery file round trip over every buffer size, surrogates, damage |
 | `RecoveryStoreTest` | Liveness by lock, age limits, claims of a dead instance's files, a sibling's claim racing `open` (regression: the directory was deleted before `recovery.lock` was taken), a held `recovery.lock` |
-| `ErrorExitMarkerTest` | The error exit marker's write, shown, pending and clear states; the crash file name a pending marker holds |
+| `ErrorExitMarkerTest` | The error exit marker's write, shown, pending and clear states; the crash file name a pending marker holds; no write through a link into a folder others can write |
 | `RecoveryControllerTest` | Each recovery lifecycle step, the dialog's choices, failed writes, the snapshot quit, unreadable originals and recovery files, and `recovery.keepDays` on a fixed clock. Regression: a save replaced an unreadable original on Windows without asking |
-| `ConfigStoreTest` | `qcaret.conf`: merging stores, every key's round trip and default, invalid values and files, the `.invalid` copy, the 1 MiB cap, a read-only directory, owner-only creation, UTF-8 (with and without a BOM) and ISO-8859-1 files, a save through a link |
+| `ConfigStoreTest` | `qcaret.conf`: merging stores, every key's round trip and default, invalid values and files, the `.invalid` copy, the 1 MiB cap, a read-only directory, owner-only creation, UTF-8 (with and without a BOM) and ISO-8859-1 files, a save through a link the user owns into the user's folder, and none through a link into a folder others can write, nor an `.invalid` copy of its target |
 | `SettingsTest` | The ordered write queue and `refresh`, a read-only directory, `setFrom` |
 | `ViewDefaultsTest` | The `ui.*` window defaults for a new window and a start without the session, a View toggle or the browser's Hide button changing its window only and writing the key, and a restored window keeping its own state |
 | `NewFileDefaultsTest` | `editor.newLineEnding` and `editor.newEncoding` on New, and their lists in Preferences |
@@ -84,6 +84,7 @@ permission skip where the user writes every file.
 | `CommandStatesTest` | Every command's checked and enabled state with no document, a text document and a binary view; the status fields |
 | `ShellCommandsTest` | Every command but open and close on a binary view leaving the file and folder unchanged; encoding, line ending and tab commands; Help commands and their failure notices; the zoom bounds |
 | `GuideTabTest` | User Guide opens one read-only Basic tab in Preview with Browser chosen, its images read from the jar and nothing written to the settings directory; a second request selects it at a heading; no session tab or dirty buffer holds it; Find and Outline work in it; User Guide in Web Browser launches the written copy |
+| `UserGuideCopyTest` | The guide copy replacing a symbolic link at its name, the file the link named unchanged |
 | `UserGuidePageTest` | The shipped guide page: every `#` link names a heading anchor, images embedded, no script or other reference, the content security policy first |
 | `LicenseNoticesTest` | The Licenses text naming every bundled component at the versions the parent POM pins |
 | `KeymapTest` | No stroke bound twice on any platform, each platform's key choices, the lookups, saved macro keys and their conflicts, and the `CONTROL` fold off macOS |
@@ -171,7 +172,7 @@ after the change.
 | `MacroRedrawHoldTest` | The run's view held for a run and released at its end and on a refresh turn |
 | `MacroRandomTest` | Live equals replay over 36 seeded runs of 40 actions, after a write and parse of the text format |
 | `MacroFormatTest` | The text format's round trip, comments, BOM, malformed lines with their line number |
-| `MacroStoreTest` | The macro folder: write, list, rename and delete, unreadable files listed with a reason |
+| `MacroStoreTest` | The macro folder: write, list, rename and delete, unreadable files listed with a reason; a folder others can write refused, no write through a link into one |
 | `MacroCommandsTest` | The Macros menu's states, Save Recorded Macro, macro keys, Run Multiple Times, Manage Macros, a folder write failure without a message |
 | `MacroNamesTest`, `MacroRecorderTest`, `RecordabilityTest` | Macro names; recording merges and notices; each command group's class |
 

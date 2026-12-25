@@ -88,8 +88,8 @@ public final class UserGuide {
 
   /**
    * Copies the page to {@code <settings>/cache/guide.html}, creating the folder owner-only and
-   * replacing the file atomically; streams it, so the page is never held in the heap. Blocks; call
-   * on a worker.
+   * replacing the file, or a symbolic link in its place, atomically; streams it, so the page is
+   * never held in the heap. Blocks; call on a worker.
    *
    * @param settings the settings directory
    * @return the copy
@@ -103,7 +103,7 @@ public final class UserGuide {
       }
       Path folder = SafePaths.settingsDirectory(SafePaths.child(settings, FOLDER));
       Path copy = SafePaths.child(folder, FILE);
-      AtomicFiles.write(copy, page);
+      AtomicFiles.writeReplacingLink(copy, page);
       return copy;
     }
   }

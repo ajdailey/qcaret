@@ -110,8 +110,11 @@ and Time the clock at replay.
 `MacroStore` keeps one `<name>.qcmacro` file per saved macro in `macros/` under
 the settings folder, so portable and `--settings` starts keep them there. It
 lists, writes, renames and deletes on a `qcaret-io-` worker and reports on the
-UI thread; a write goes to a temporary file that replaces the target. Nothing
-watches the folder.
+UI thread; a write goes to a temporary file that replaces the target. A
+`macros/` folder another account owns or can write is refused for listing and
+writing, and a macro file that is a link goes through `SettingsLinks.resolve`
+([Settings folder trust](../../qcaret-core/docs/files-and-encodings.md#settings-folder-trust)).
+Nothing watches the folder.
 
 A name is 1 to 64 letters, digits, spaces, `-` and `_`, with no outer space,
 not a Windows device name (`CON`, `NUL`, `COM1`), and unique ignoring case. A

@@ -1,43 +1,24 @@
 package io.github.ajdailey.qcaret.app.ipc;
 
 import io.github.ajdailey.qcaret.core.util.os.Accounts;
+import io.github.ajdailey.qcaret.core.util.os.AclTrust;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.AclEntry;
-import java.nio.file.attribute.AclEntryFlag;
-import java.nio.file.attribute.AclEntryPermission;
-import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.UserPrincipal;
-import java.util.Collections;
-import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
  * Checks {@code instance.endpoint} on a file system with ACLs and no POSIX permissions (Windows).
  * The file must be owned by the user, and every allow entry that applies to the file itself must be
- * for a trusted account. Deny, audit and alarm entries and inherit-only entries give no account a
- * right on the file, so they are accepted for any account. Trusted are the user, and the owner of
- * the user's profile directory and every account its allow entries give a right in {@link #WRITE}:
- * on a default profile {@code SYSTEM} and {@code Administrators}, whose names Windows localizes, so
- * they are not looked up by name. The caller passes the profile from {@code USERPROFILE}, not
- * {@code user.home}, which a launcher or test can set to any directory.
+ * for the user or one of {@link AclTrust#profileAccounts}. Deny, audit and alarm entries and
+ * inherit-only entries give no account a right on the file, so they are accepted for any account.
  */
 final class AclCheck {
-  /** Rights that make an account a writer of the profile directory. */
-  static final Set<AclEntryPermission> WRITE =
-      EnumSet.of(
-          AclEntryPermission.WRITE_DATA,
-          AclEntryPermission.APPEND_DATA,
-          AclEntryPermission.DELETE,
-          AclEntryPermission.DELETE_CHILD,
-          AclEntryPermission.WRITE_ACL,
-          AclEntryPermission.WRITE_OWNER);
-
   private AclCheck() {}
 
   /**
@@ -54,9 +35,7 @@ final class AclCheck {
   static String refusal(Path file, String user, Path profile) throws HandoffConfigurationException {
     Set<UserPrincipal> trusted;
     try {
-      AclFileAttributeView view = Files.getFileAttributeView(profile, AclFileAttributeView.class);
-      trusted = writers(view);
-      trusted.add(view.getOwner());
+      trusted = AclTrust.profileAccounts(profile);
     } catch (IOException e) {
       throw new HandoffConfigurationException(
           "the ACL of the profile directory " + profile + " cannot be read: " + e);
@@ -94,26 +73,10 @@ final class AclCheck {
    */
   static String refusal(List<AclEntry> acl, Set<UserPrincipal> trusted) {
     for (AclEntry entry : acl) {
-      if (applies(entry) && !trusted.contains(entry.principal())) {
+      if (AclTrust.applies(entry) && !trusted.contains(entry.principal())) {
         return "instance.endpoint has an allow entry for another account";
       }
     }
     return null;
-  }
-
-  /** Accounts an allow entry that applies to the object itself gives a right in {@link #WRITE}. */
-  private static Set<UserPrincipal> writers(AclFileAttributeView view) throws IOException {
-    Set<UserPrincipal> writers = new HashSet<UserPrincipal>();
-    for (AclEntry entry : view.getAcl()) {
-      if (applies(entry) && !Collections.disjoint(entry.permissions(), WRITE)) {
-        writers.add(entry.principal());
-      }
-    }
-    return writers;
-  }
-
-  /** True for an allow entry that applies to the object itself. */
-  private static boolean applies(AclEntry entry) {
-    return entry.type() == AclEntryType.ALLOW && !entry.flags().contains(AclEntryFlag.INHERIT_ONLY);
   }
 }

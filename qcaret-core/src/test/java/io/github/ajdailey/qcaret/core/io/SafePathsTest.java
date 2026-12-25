@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qcaret.core.util.os.FolderTrust;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.File;
 import java.io.IOException;
@@ -242,6 +243,102 @@ class SafePathsTest {
     assertTrue(Files.isDirectory(dir));
     assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
     assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(dir)));
+  }
+
+  /**
+   * An existing settings folder other accounts in its group, or every account, can write is
+   * refused.
+   */
+  @Test
+  void anExistingSettingsFolderOthersCanWriteIsRefused() throws Exception {
+    for (String mode : List.of("rwxrwx---", "rwx---rwx")) {
+      final Path dir = Files.createDirectories(temp.resolve(mode.replace('-', 'x')));
+      assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
+      Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString(mode));
+      IOException refused =
+          assertThrows(
+              IOException.class,
+              new Executable() {
+                @Override
+                public void execute() throws Throwable {
+                  SafePaths.settingsDirectory(dir);
+                }
+              });
+      assertTrue(
+          refused.getMessage().contains("can write " + dir.toRealPath()), refused.getMessage());
+    }
+  }
+
+  /** The folder check's reason, such as another owner, ends the validation with that reason. */
+  @Test
+  void aRefusedSettingsFolderFailsWithTheReason() throws Exception {
+    final Path dir = temp.resolve("settings");
+    IOException refused =
+        assertThrows(
+            IOException.class,
+            new Executable() {
+              @Override
+              public void execute() throws Throwable {
+                SafePaths.settingsDirectory(
+                    dir,
+                    new FolderTrust() {
+                      @Override
+                      public String refusal(Path folder) {
+                        return folder + " belongs to another account, mock-other";
+                      }
+
+                      @Override
+                      public String linkRefusal(Path link) {
+                        return null;
+                      }
+
+                      @Override
+                      public String userLookupFailure() {
+
+                        return null;
+                      }
+                    });
+              }
+            });
+    assertEquals(
+        dir.toRealPath() + " belongs to another account, mock-other", refused.getMessage());
+  }
+
+  /** An accepted folder skips the check with every folder under it, and only those. */
+  @Test
+  void anAcceptedFolderCoversItsSubfolders() throws Exception {
+    final FolderTrust refusing =
+        new FolderTrust() {
+          @Override
+          public String refusal(Path folder) {
+            return "mock-other can write " + folder;
+          }
+
+          @Override
+          public String linkRefusal(Path link) {
+            return null;
+          }
+
+          @Override
+          public String userLookupFailure() {
+            return null;
+          }
+        };
+    Path portable = Files.createDirectory(temp.resolve("portable"));
+    SafePaths.acceptUntrusted(portable);
+    assertEquals(portable.toRealPath(), SafePaths.settingsDirectory(portable, refusing));
+    Path nested =
+        SafePaths.settingsDirectory(portable.resolve("cache").resolve("webview2"), refusing);
+    assertTrue(Files.isDirectory(nested));
+    final Path sibling = temp.resolve("portable-other");
+    assertThrows(
+        IOException.class,
+        new Executable() {
+          @Override
+          public void execute() throws Throwable {
+            SafePaths.settingsDirectory(sibling, refusing);
+          }
+        });
   }
 
   @Test

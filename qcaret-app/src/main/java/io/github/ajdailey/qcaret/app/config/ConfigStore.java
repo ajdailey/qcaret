@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.app.config;
 import io.github.ajdailey.qcaret.core.io.AtomicFiles;
 import io.github.ajdailey.qcaret.core.io.PropertiesFiles;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
+import io.github.ajdailey.qcaret.core.io.SettingsLinks;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.core.util.Streams;
 import java.io.ByteArrayOutputStream;
@@ -10,6 +11,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -205,10 +207,14 @@ public final class ConfigStore {
       }
       if (keepInvalid && Files.exists(file)) {
         Path invalid = SafePaths.child(dir, SettingsLocation.SETTINGS_FILE + INVALID_SUFFIX);
-        Files.copy(file, invalid, StandardCopyOption.REPLACE_EXISTING);
+        Files.copy(
+            SettingsLinks.resolve(file),
+            invalid,
+            StandardCopyOption.REPLACE_EXISTING,
+            LinkOption.NOFOLLOW_LINKS);
       }
       keepInvalid = false;
-      AtomicFiles.write(file, bytes);
+      AtomicFiles.write(SettingsLinks.resolve(file), bytes);
       return true;
     } catch (IOException e) {
       saveFailed(e);
@@ -244,7 +250,7 @@ public final class ConfigStore {
     }
     rewritten.setProperty(VERSION_KEY, VERSION);
     try {
-      AtomicFiles.write(file, format(rewritten));
+      AtomicFiles.write(SettingsLinks.resolve(file), format(rewritten));
       LOG.info(
           "Path keys under the installation rewritten relative in {}",
           SettingsLocation.SETTINGS_FILE);
@@ -318,7 +324,8 @@ public final class ConfigStore {
    */
   private Properties read(Path file) {
     byte[] bytes;
-    try (InputStream in = Files.newInputStream(file)) {
+    try (InputStream in =
+        Files.newInputStream(SettingsLinks.resolve(file), LinkOption.NOFOLLOW_LINKS)) {
       bytes = Streams.readLimited(in, MAX_BYTES);
     } catch (NoSuchFileException e) {
       keepInvalid = false;

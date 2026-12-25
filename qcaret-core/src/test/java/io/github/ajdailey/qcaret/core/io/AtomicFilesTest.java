@@ -318,4 +318,28 @@ class AtomicFilesTest {
     names.sort(null);
     return names;
   }
+
+  /** {@link AtomicFiles#writeReplacingLink} replaces a link and leaves the file it named. */
+  @Test
+  void writeReplacingLinkReplacesTheLink() throws IOException {
+    Path target = temp.resolve("victim.txt");
+    Files.writeString(target, "mock-private\n", StandardCharsets.US_ASCII);
+    Path link = temp.resolve("guide.html");
+    try {
+      Files.createSymbolicLink(link, target);
+    } catch (IOException | UnsupportedOperationException e) {
+      assumeTrue(false, "no symbolic links: " + e);
+    }
+    AtomicFiles.writeReplacingLink(link, "page".getBytes(StandardCharsets.US_ASCII));
+    assertFalse(Files.isSymbolicLink(link));
+    assertEquals("page", Files.readString(link, StandardCharsets.US_ASCII));
+    assertEquals("mock-private\n", Files.readString(target, StandardCharsets.US_ASCII));
+    Files.delete(link);
+    Files.createSymbolicLink(link, target);
+    AtomicFiles.writeReplacingLink(
+        link, new ByteArrayInputStream("stream".getBytes(StandardCharsets.US_ASCII)));
+    assertFalse(Files.isSymbolicLink(link));
+    assertEquals("stream", Files.readString(link, StandardCharsets.US_ASCII));
+    assertEquals("mock-private\n", Files.readString(target, StandardCharsets.US_ASCII));
+  }
 }

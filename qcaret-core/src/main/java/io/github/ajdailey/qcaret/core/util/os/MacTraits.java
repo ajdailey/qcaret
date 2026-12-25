@@ -51,6 +51,11 @@ final class MacTraits implements OsTraits {
   }
 
   @Override
+  public FolderTrust folderTrust() {
+    return PosixFolderTrust.INSTANCE;
+  }
+
+  @Override
   public List<Path> fontDirectories(Map<String, String> env, String home) {
     List<Path> folders = new ArrayList<Path>();
     for (String library : FONT_LIBRARIES) {

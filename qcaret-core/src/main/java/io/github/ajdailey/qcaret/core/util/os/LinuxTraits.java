@@ -55,6 +55,11 @@ final class LinuxTraits implements OsTraits {
   }
 
   @Override
+  public FolderTrust folderTrust() {
+    return PosixFolderTrust.INSTANCE;
+  }
+
+  @Override
   public List<Path> fontDirectories(Map<String, String> env, String home) {
     List<Path> folders = new ArrayList<Path>();
     EnvPaths.addFolder(folders, home, ".fonts");

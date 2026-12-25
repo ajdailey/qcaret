@@ -141,7 +141,10 @@ runner:
 - Portable, `/PORTABLE /DESKTOP`: a one-line `portable.txt`, no `qcaret.conf`,
   registry entry, shortcut or started QCaret; QCaret writes its `-l` log in the
   folder, and an install over it keeps `portable.txt`, `qcaret.conf` and
-  `logs\`.
+  `logs\`. The runner's work folder on `D:` gives Users write, so this run also
+  covers a portable folder other accounts can write. When `Main window open`
+  does not appear, here or for the zip below, `Wait-MainWindow` fails with
+  `qcaret.exe`'s exit code, every file under `logs` and `icacls` of the folder.
 - Refusals: exit 2 for `/USER` into the portable folder or a folder holding
   only `qcaret.conf`, and for `/PORTABLE` under Program Files. Exit 2 with the
   message on standard error, no folder, file or `HKLM` entry written, for

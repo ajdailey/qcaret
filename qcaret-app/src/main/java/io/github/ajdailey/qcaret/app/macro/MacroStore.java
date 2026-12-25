@@ -4,6 +4,7 @@ import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.io.AtomicFiles;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
+import io.github.ajdailey.qcaret.core.io.SettingsLinks;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import java.io.IOException;
 import java.io.InputStream;
@@ -13,6 +14,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -220,7 +222,8 @@ public final class MacroStore {
    * Reads every file of the folder.
    *
    * @return the entries by name ignoring case; empty for a missing folder
-   * @throws IOException when the folder cannot be listed
+   * @throws IOException when the folder cannot be listed, or another account owns it or can write
+   *     it
    */
   @WorkerThread
   List<Entry> readAll() throws IOException {
@@ -228,6 +231,7 @@ public final class MacroStore {
     if (!Files.isDirectory(directory)) {
       return List.of();
     }
+    SafePaths.settingsDirectory(directory);
     try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory, "*" + SUFFIX)) {
       for (Path file : stream) {
         Path fileName = file.getFileName();
@@ -271,7 +275,8 @@ public final class MacroStore {
   @WorkerThread
   private static String read(Path file) throws IOException {
     byte[] bytes;
-    try (InputStream in = Files.newInputStream(file)) {
+    try (InputStream in =
+        Files.newInputStream(SettingsLinks.resolve(file), LinkOption.NOFOLLOW_LINKS)) {
       bytes = in.readNBytes(MAX_BYTES + 1);
     }
     if (bytes.length > MAX_BYTES) {
@@ -306,8 +311,9 @@ public final class MacroStore {
     } catch (IllegalArgumentException e) {
       throw new IOException("macro not writable: " + e.getMessage(), e);
     }
-    Files.createDirectories(directory);
-    AtomicFiles.write(SafePaths.child(directory, macro.name() + SUFFIX), content);
+    SafePaths.settingsDirectory(directory);
+    AtomicFiles.write(
+        SettingsLinks.resolve(SafePaths.child(directory, macro.name() + SUFFIX)), content);
     warned.remove(macro.name() + SUFFIX);
   }
 

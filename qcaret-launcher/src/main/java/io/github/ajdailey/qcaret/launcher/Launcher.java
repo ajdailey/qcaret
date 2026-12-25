@@ -10,6 +10,7 @@ import io.github.ajdailey.qcaret.app.cli.Version;
 import io.github.ajdailey.qcaret.app.config.ConfigStore;
 import io.github.ajdailey.qcaret.app.config.Preferences;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
+import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.ipc.HandoffConfigurationException;
 import io.github.ajdailey.qcaret.app.ipc.HandoffFailedException;
 import io.github.ajdailey.qcaret.app.ipc.InstanceClient;
@@ -21,6 +22,7 @@ import io.github.ajdailey.qcaret.ui.swt.platform.LaunchDocuments;
 import io.github.ajdailey.qcaret.ui.swt.platform.SystemPrograms;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -120,6 +122,40 @@ public final class Launcher {
     }
   }
 
+  /**
+   * Checks an existing portable or per-user settings folder ({@link SafePaths#settingsDirectory}).
+   * A refused per-user folder prints {@code qcaret: <reason>}; a refused portable folder stays in
+   * use with one WARN through {@link SafePaths#acceptUntrusted}, and links in it are still not
+   * followed.
+   *
+   * @param location the settings location, not from {@code --settings}
+   * @return false when the launch must exit 1
+   */
+  boolean checkSettings(SettingsLocation location) {
+    Path folder = location.directory();
+    if (!Files.isDirectory(folder)) {
+      return true;
+    }
+    try {
+      SafePaths.settingsDirectory(folder);
+      return true;
+    } catch (IOException e) {
+      if (location.mode() != SettingsMode.PORTABLE) {
+        err.println("qcaret: " + LogText.oneLine(e.getMessage()));
+        return false;
+      }
+      LOG.warn(
+          "Portable folder in use although {}; symbolic links in it are not followed",
+          LogText.oneLine(e.getMessage()));
+    }
+    try {
+      SafePaths.acceptUntrusted(folder);
+    } catch (IOException e) {
+      LOG.warn("Portable folder not accepted: {}", LogText.oneLine(e.getMessage()));
+    }
+    return true;
+  }
+
   /** Runs the launch after the command line parsed; ends the log hold before {@link Gui}. */
   private int start(CommandLine line, UnopenedNames unopened) {
     Thread.setDefaultUncaughtExceptionHandler(new FailureLogger());
@@ -133,6 +169,12 @@ public final class Launcher {
         LOG.debug("Command-line file: {}", LogText.oneLine(file.path()));
       }
     }
+    String lookup = OsTraits.current().folderTrust().userLookupFailure();
+    if (lookup != null) {
+      LOG.warn(
+          "Settings folder owners not checked: {}; only other accounts' write access is",
+          LogText.oneLine(lookup));
+    }
     Path settings = null;
     if (request.settingsDirectory() != null) {
       try {
@@ -143,6 +185,9 @@ public final class Launcher {
       }
     }
     SettingsLocation location = SettingsLocation.fromSystem(settings);
+    if (settings == null && !checkSettings(location)) {
+      return EXIT_USAGE;
+    }
     boolean browserData = PlatformSetup.apply(OsTraits.current(), location);
     if (LOG.isInfoEnabled()) {
       LOG.info(

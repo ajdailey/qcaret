@@ -18,11 +18,11 @@ appears.
 | Keyboard Shortcuts | Opens the view's filtered table of the `Keymap` |
 | Command-Line Options | Shows the usage text |
 | User Guide | Opens or selects the window's guide tab (`GuideTab`, [User guide tab](documents.md#user-guide-tab)) |
-| User Guide in Web Browser | Copies the guide page to `<settings>/cache/guide.html` on a worker and opens it (below) |
+| User Guide in Web Browser | Copies the guide page to `<settings>/cache/guide.html` on a worker, replacing a symbolic link at that name (`AtomicFiles.writeReplacingLink`), and opens it (below) |
 | Tip of the Day | Opens one modeless dialog per window, or raises it (below) |
 | Show Log | Shows the `RecentLog` lines and clears the status-bar marker, which a WARN or ERROR line on any thread sets through one posted task at a time |
 | Debug Log File | Attaches or detaches the log file on a worker and saves `log.debugFile`; its check follows `LogFiles.attached` |
-| Open Log Folder, Open Settings Folder | Create the folder owner-only when missing |
+| Open Log Folder, Open Settings Folder | Create the folder owner-only when missing; a folder another account owns or can write shows `NOTICE_FOLDER_FAILED` with the reason |
 | Report an Issue | Collects the About details on a worker, puts them on the clipboard and opens `AboutInfo.ISSUES_URL` through `MainView.launchUrl` |
 | Check for Updates | Opens `AboutInfo.RELEASES_URL` through `MainView.launchUrl`, with `NOTICE_LAUNCH_FAILED` when no application takes it |
 | About, Licenses | Read on workers; `showLicenses` shows `LICENSE`, `NOTICE` and `THIRD-PARTY.txt` from the jar through `MainView.showText` |

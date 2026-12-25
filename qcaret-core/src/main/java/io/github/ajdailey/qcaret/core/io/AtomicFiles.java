@@ -36,8 +36,9 @@ import java.util.Set;
  *
  * <p>{@link #write} resolves a target that is a symbolic link first, dangling or not, as {@link
  * SafeSave} does: the link stays a link, the temporary file goes in the directory of the file it
- * names, and that file is replaced. {@link #writeOwnerOnly} replaces the link itself, so a secret
- * is never written where a link points.
+ * names, and that file is replaced. {@link #writeOwnerOnly} and {@link #writeReplacingLink} replace
+ * the link itself, so the content is never written where a link points. A settings file goes
+ * through {@link SettingsLinks#resolve} first.
  */
 public final class AtomicFiles {
   private static final Set<PosixFilePermission> OWNER_FILE =
@@ -118,7 +119,7 @@ public final class AtomicFiles {
    *     unchanged and the temporary file deleted
    */
   public static void write(Path file, byte[] content) throws IOException {
-    write(file, content, null, false);
+    write(file, content, null, false, true);
   }
 
   /**
@@ -130,7 +131,31 @@ public final class AtomicFiles {
    *     unchanged and the temporary file deleted
    */
   public static void write(Path file, InputStream content) throws IOException {
-    write(file, null, content, false);
+    write(file, null, content, false, true);
+  }
+
+  /**
+   * Writes a file atomically as {@link #write(Path, byte[])}, except that a target that is a
+   * symbolic link is replaced, not followed.
+   *
+   * @param file the target, in an existing directory
+   * @param content the bytes
+   * @throws IOException as {@link #write(Path, byte[])}
+   */
+  public static void writeReplacingLink(Path file, byte[] content) throws IOException {
+    write(file, content, null, false, false);
+  }
+
+  /**
+   * Writes a file atomically from a stream as {@link #write(Path, InputStream)}, except that a
+   * target that is a symbolic link is replaced, not followed.
+   *
+   * @param file the target, in an existing directory
+   * @param content the bytes
+   * @throws IOException as {@link #write(Path, InputStream)}
+   */
+  public static void writeReplacingLink(Path file, InputStream content) throws IOException {
+    write(file, null, content, false, false);
   }
 
   /**
@@ -146,7 +171,7 @@ public final class AtomicFiles {
    *     is then unchanged and the temporary file deleted
    */
   public static void writeOwnerOnly(Path file, byte[] content) throws IOException {
-    write(file, content, null, true);
+    write(file, content, null, true, false);
   }
 
   /**
@@ -265,9 +290,10 @@ public final class AtomicFiles {
     return end;
   }
 
-  private static void write(Path target, byte[] content, InputStream source, boolean restrict)
+  private static void write(
+      Path target, byte[] content, InputStream source, boolean restrict, boolean follow)
       throws IOException {
-    Path file = restrict ? target : linkEnd(target);
+    Path file = follow ? linkEnd(target) : target;
     Path dir = parent(file);
     if (!restrict || !aclOnly(dir)) {
       write(dir, file, content, source, restrict);

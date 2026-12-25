@@ -23,7 +23,9 @@ import java.nio.charset.CoderResult;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.util.HashMap;
@@ -347,7 +349,8 @@ public final class RecoveryFile {
    * @throws IOException when the file cannot be read
    */
   public static Header header(Path file) throws IOException {
-    try (InputStream in = new BufferedInputStream(Files.newInputStream(file))) {
+    try (InputStream in =
+        new BufferedInputStream(Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS))) {
       return parseHeader(in, new long[1]);
     }
   }
@@ -371,8 +374,10 @@ public final class RecoveryFile {
 
   private static Header read(Path file, DocumentBuilder text, LoadReservation reservation)
       throws IOException {
-    long size = Files.size(file);
-    try (InputStream in = new BufferedInputStream(Files.newInputStream(file))) {
+    long size =
+        Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).size();
+    try (InputStream in =
+        new BufferedInputStream(Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS))) {
       long[] consumed = new long[1];
       Header header = parseHeader(in, consumed);
       long body = size - consumed[0] - TRAILER_BYTES;

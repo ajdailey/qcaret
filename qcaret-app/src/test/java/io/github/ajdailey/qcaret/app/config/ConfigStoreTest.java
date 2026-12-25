@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qcaret.app.LinkFixtures;
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.command.KeyStroke;
 import io.github.ajdailey.qcaret.app.command.ShortcutOverrides;
@@ -608,10 +609,28 @@ class ConfigStoreTest {
     assertEquals(List.of("café"), store(temp).load().state().texts());
   }
 
+  /**
+   * A {@code qcaret.conf} linked into a folder other accounts can write is neither read nor written
+   * through: the save fails, the file the link names keeps its bytes, and no {@code .invalid} copy
+   * takes them into the settings folder.
+   */
+  @Test
+  void aSaveDoesNotWriteThroughALinkIntoAFolderOthersCanWrite() throws IOException {
+    Path target = LinkFixtures.sharedFolder(temp.resolve("shared")).resolve("victim.txt");
+    Files.writeString(target, "version=9\n", StandardCharsets.US_ASCII);
+    LinkFixtures.link(conf(), target);
+    ConfigStore store = store(temp);
+    Preferences loaded = store.load();
+    assertFalse(store.save(loaded, loaded.withTheme(ThemeMode.DARK)));
+    assertEquals("version=9\n", Files.readString(target, StandardCharsets.US_ASCII));
+    assertTrue(Files.isSymbolicLink(conf()));
+    assertFalse(Files.exists(invalid()));
+  }
+
   /** A linked {@code qcaret.conf}, as in a dotfiles repository, stays a link through a save. */
   @Test
   void aSaveWritesThroughALinkedFile() throws IOException {
-    Path dotfiles = Files.createDirectory(temp.resolve("dotfiles"));
+    Path dotfiles = LinkFixtures.ownFolder(temp.resolve("dotfiles"));
     Path target = dotfiles.resolve("qcaret.conf");
     Files.writeString(target, "version=1\n", StandardCharsets.US_ASCII);
     try {

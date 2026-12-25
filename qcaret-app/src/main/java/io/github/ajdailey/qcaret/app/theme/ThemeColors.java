@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.app.theme;
 
 import io.github.ajdailey.qcaret.core.io.SafePaths;
+import io.github.ajdailey.qcaret.core.io.SettingsLinks;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.core.util.Streams;
 import java.io.IOException;
@@ -8,6 +9,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -149,7 +151,8 @@ public final class ThemeColors {
       if (!Files.isRegularFile(file)) {
         throw new IOException("no such file");
       }
-      try (InputStream in = Files.newInputStream(file)) {
+      try (InputStream in =
+          Files.newInputStream(SettingsLinks.resolve(file), LinkOption.NOFOLLOW_LINKS)) {
         byte[] bytes = Streams.readLimited(in, MAX_FILE_BYTES);
         return parse(new String(bytes, StandardCharsets.UTF_8), name);
       }

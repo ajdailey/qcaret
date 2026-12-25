@@ -170,7 +170,8 @@ public final class RecoveryStore {
   /**
    * Creates this instance's directory and takes its lock, both under {@value #GATE}.
    *
-   * @throws IOException when the directory cannot be created or locked, or the gate stays held
+   * @throws IOException when the directory cannot be created or locked, another account owns it or
+   *     the recovery folder or can write either, or the gate stays held
    */
   public void open() throws IOException {
     ProcessLock gate = gate(settings, gateWait);
@@ -178,6 +179,7 @@ public final class RecoveryStore {
       throw new IOException("Recovery folder is busy");
     }
     try {
+      SafePaths.settingsDirectory(root);
       SafePaths.settingsDirectory(own);
       created.run();
       ProcessLock taken = ProcessLock.tryAcquire(own.resolve(LOCK));

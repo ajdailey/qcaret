@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qcaret.app.LinkFixtures;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.config.ViewDefaults;
@@ -490,5 +491,16 @@ class SessionStoreTest {
     assertNull(SessionText.charset("x-mock-unknown"));
     assertNull(SessionText.charset("bad name"));
     assertEquals(StandardCharsets.UTF_16BE, SessionText.charset("UTF-16BE"));
+  }
+
+  /** A session file linked into a folder other accounts can write is not written through. */
+  @Test
+  void aWriteDoesNotGoThroughALinkIntoAFolderOthersCanWrite() throws Exception {
+    Path target = LinkFixtures.sharedFolder(temp.resolve("shared")).resolve("victim.txt");
+    Files.writeString(target, "mock-private\n", StandardCharsets.US_ASCII);
+    LinkFixtures.link(temp.resolve(SessionStore.FILE), target);
+    assertEquals(SessionStore.Write.FAILED, store().write(session()));
+    assertEquals("mock-private\n", Files.readString(target, StandardCharsets.US_ASCII));
+    assertTrue(Files.isSymbolicLink(temp.resolve(SessionStore.FILE)));
   }
 }
