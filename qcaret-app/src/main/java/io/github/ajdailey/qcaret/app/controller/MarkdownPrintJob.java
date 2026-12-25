@@ -12,7 +12,6 @@ import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.markdown.MarkdownRenderer;
 import io.github.ajdailey.qcaret.core.markdown.RenderedMarkdown;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -68,9 +67,7 @@ final class MarkdownPrintJob implements PrintController.Pages {
       return new byte[0];
     }
     try {
-      return Files.size(path) > MarkdownImages.MAX_FILE_BYTES
-          ? new byte[0]
-          : Files.readAllBytes(path);
+      return MarkdownImageFiles.DISK.read(path);
     } catch (IOException e) {
       return new byte[0];
     }

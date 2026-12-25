@@ -1584,6 +1584,21 @@ final class FakeView implements MainView {
     }
   }
 
+  /** The paths {@link #askOpenNetworkFile} asked about. */
+  final List<String> networkFilesAsked = new ArrayList<String>();
+
+  /** Answers {@link #askOpenNetworkFile} with Open; false answers Cancel. */
+  boolean openNetworkFiles = true;
+
+  @Override
+  public void askOpenNetworkFile(String path, Runnable open) {
+    ui.checkUiThread();
+    networkFilesAsked.add(path);
+    if (openNetworkFiles) {
+      open.run();
+    }
+  }
+
   /** Each {@link #cycleFocus} direction, {@code next} or {@code previous}. */
   final List<String> focusCycles = new ArrayList<String>();
 

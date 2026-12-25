@@ -19,9 +19,12 @@ import java.util.regex.Matcher;
  * <ul>
  *   <li>A line longer than the limit gets no tokens and ends in its start state.
  *   <li>Each regex search reads the line through a {@link BoundedChars} that ends it after a read
- *       count proportional to the line and the context's rule count, and checks the cancellation
- *       token. A search that reaches the count or overflows the stack leaves the rest of the line
- *       plain; a cancel throws {@link java.util.concurrent.CancellationException}.
+ *       count proportional to the rest of the line and the context's rule count, and checks the
+ *       cancellation token. All searches of one line share {@value #LINE_READS_PER_CHAR} reads per
+ *       char plus {@link BoundedChars#BASE_READS}, so a line that makes every position retry a long
+ *       search costs time linear in its length. A search that reaches either count or overflows the
+ *       stack leaves the rest of the line plain; a cancel throws {@link
+ *       java.util.concurrent.CancellationException}.
  *   <li>At a line's end, spans that do not continue past it are closed.
  *   <li>A {@code bodyNextLine} span's begin pushes a pending context. Until the line's end the
  *       rules of the context below it apply, and a pop removes that context; at the line's end each
@@ -37,6 +40,9 @@ public final class Tokenizer {
 
   /** Context changes allowed at one position without consuming a char. */
   private static final int ZERO_WIDTH_STEPS = 16;
+
+  /** Regex reads per char that all searches of one line share. */
+  static final int LINE_READS_PER_CHAR = 256;
 
   /** Deepest context stack; a push beyond it is skipped. */
   static final int MAX_DEPTH = 256;
@@ -116,6 +122,7 @@ public final class Tokenizer {
     load(state);
     int length = line.length();
     chars.reset(line, Long.MAX_VALUE, token);
+    long lineReads = (long) LINE_READS_PER_CHAR * (length + 1) + BoundedChars.BASE_READS;
     int pos = 0;
     int zeroWidth = 0;
     try {
@@ -133,7 +140,9 @@ public final class Tokenizer {
           if (subset != null) {
             Matcher candidate = matcher(subset);
             chars.allow(
-                4L * (subset.alts().length + 2) * (length - at + 1) + BoundedChars.BASE_READS);
+                Math.min(
+                    4L * (subset.alts().length + 2) * (length - at + 1) + BoundedChars.BASE_READS,
+                    lineReads - chars.used()));
             candidate.region(at, length);
             if (candidate.lookingAt()) {
               m = candidate;

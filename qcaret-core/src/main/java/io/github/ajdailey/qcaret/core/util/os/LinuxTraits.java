@@ -88,4 +88,9 @@ final class LinuxTraits implements OsTraits {
   public boolean runsInsteadOfOpening(Path file) {
     return Files.isExecutable(file);
   }
+
+  @Override
+  public RegularOpen regularOpen() {
+    return PosixRegularOpen.Linux.INSTANCE;
+  }
 }

@@ -2146,6 +2146,10 @@ public enum UiText {
   OPEN_LINK_TITLE,
   /** That dialog's question. */
   OPEN_LINK_MESSAGE,
+  /** Title of the dialog that asks before a preview link opens a file on another computer. */
+  OPEN_NETWORK_FILE_TITLE,
+  /** That dialog's question. */
+  OPEN_NETWORK_FILE_MESSAGE,
   /** Tool tip and name of a Markdown tab's toolbar drop-down. */
   MARKDOWN_ACTIONS,
   /** Tool tip and name of the button listing the toolbar buttons a narrow window hides. */

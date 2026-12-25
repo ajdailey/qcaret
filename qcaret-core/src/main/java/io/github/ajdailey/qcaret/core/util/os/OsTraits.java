@@ -159,4 +159,11 @@ public interface OsTraits {
    * @return true when the file would run
    */
   boolean runsInsteadOfOpening(Path file);
+
+  /**
+   * Returns how a regular file is opened for reading without blocking on a FIFO.
+   *
+   * @return {@link WindowsRegularOpen} on Windows, else {@link PosixRegularOpen}
+   */
+  RegularOpen regularOpen();
 }

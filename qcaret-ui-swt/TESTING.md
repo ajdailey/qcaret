@@ -320,7 +320,7 @@ guards; the test methods hold the cases.
 | `MarkdownToolbarSurfaceTest` | The Markdown actions button and menu, the renderer items and status field, Browser unavailable with its reason |
 | `MarkdownZoomSurfaceTest` | Zoom acting on the focused pane, the find bar keeping the target, Ctrl+wheel, a later preview taking the zoom |
 | `OutlineSurfaceTest` | The Outline dock following tabs, caret and edits, navigation, theme, sliced fill, placement |
-| `PreviewLinkDialogTest` | The web link prompt; local links not prompting |
+| `PreviewLinkDialogTest` | The web link prompt; the network file prompt with its title and bidirectional controls written out; local links not prompting |
 | `ToolbarOverflowSurfaceTest` | Hidden buttons listed under More at any width, no cut button, the menu running and mirroring button state |
 
 ### Hex view

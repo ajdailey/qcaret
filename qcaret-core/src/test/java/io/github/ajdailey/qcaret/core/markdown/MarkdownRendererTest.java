@@ -444,4 +444,18 @@ class MarkdownRendererTest {
     assertEquals("a (rel.png)", untitled.text());
     assertNotNull(untitled.images().get(0).target());
   }
+
+  /**
+   * Regression: commonmark's inline parse is superlinear in a block of brackets ({@code [[a](b)}
+   * 16,000 times parsed in 12.9 s) and could not be canceled.
+   */
+  @Test
+  void aBlockWithTooManyBracketsShowsAsWritten() {
+    String crafted = "[[a](b)".repeat(GuardedInlineParser.MAX_BLOCK_OPENERS / 2 + 1);
+    RenderedMarkdown r = Render.of(crafted + "\n\n[ok](x)\n");
+    assertEquals(crafted, Render.line(r, 0));
+    assertEquals(1, r.links().size());
+    String under = "[[a](b)".repeat(GuardedInlineParser.MAX_BLOCK_OPENERS / 2);
+    assertEquals(GuardedInlineParser.MAX_BLOCK_OPENERS / 2, Render.of(under).links().size());
+  }
 }

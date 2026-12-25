@@ -179,13 +179,17 @@ end.
 
 ## Tokenizer
 
-`Tokenizer` tokenizes one line from a start state to an end state; a state is
-an interned context stack of at most 256 contexts. A deeper push is skipped, so
+`Tokenizer` tokenizes one line from a start state to an end state; a state is an
+interned context stack of at most 256 contexts. A deeper push is skipped, so
 unclosed nested comments do not grow the states without bound. A line over the
 limit (10,000 chars by default) gets no tokens and keeps its state. Each search
 reads the line through a `BoundedChars` that checks the `CancellationToken` and
-ends the search after `4 * (rules + 2) * remaining chars + 65,536` reads; that,
-or a `StackOverflowError`, leaves the rest of the line plain.
+ends the search after `4 * (rules + 2) * remaining chars + 65,536` reads. All
+searches of a line share `LINE_READS_PER_CHAR * (length + 1) + 65,536` reads
+(256 per char), so a line that makes every position retry a long search stays
+linear in its length (a 10,000-char line of C# `$` costs 2.5 s with the
+per-search count alone, measured). Either count, or a `StackOverflowError`,
+leaves the rest of the line plain.
 
 ## SyntaxEngine
 

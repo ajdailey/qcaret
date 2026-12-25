@@ -1,5 +1,7 @@
 package io.github.ajdailey.qcaret.core.markdown;
 
+import io.github.ajdailey.qcaret.core.util.os.DeviceNames;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -23,6 +25,9 @@ import java.util.regex.Pattern;
  *       Windows drive.
  *   <li>A {@link Kind#FILE} target's fragment, the text after its first {@code #}, is its {@link
  *       #anchor}, percent-decoded once: the heading the file opens at.
+ *   <li>A {@link Kind#FILE} path that names a device ({@link DeviceNames#opensDevice}) has no path;
+ *       one that reaches another computer ({@link DeviceNames#onNetwork} against the document's
+ *       folder) is {@link #network}.
  * </ul>
  *
  * @param kind the classification
@@ -31,8 +36,10 @@ import java.util.regex.Pattern;
  *     relative path in an untitled document and for a path the file system rejects
  * @param anchor for {@link Kind#ANCHOR}, the name after {@code #}; for {@link Kind#FILE}, the
  *     fragment, null when none or empty; null for {@link Kind#URL}
+ * @param network true for a {@link Kind#FILE} path whose read would connect to another computer;
+ *     nothing reads it unasked
  */
-public record LinkTarget(Kind kind, String destination, Path path, String anchor) {
+public record LinkTarget(Kind kind, String destination, Path path, String anchor, boolean network) {
   /** What a destination points at. */
   public enum Kind {
     /** A local file. */
@@ -47,23 +54,35 @@ public record LinkTarget(Kind kind, String destination, Path path, String anchor
       Pattern.compile("[A-Za-z][A-Za-z0-9+.\\-]+:.*", Pattern.DOTALL);
 
   /**
-   * Classifies a destination.
+   * Classifies a destination with this system's {@link DeviceNames}.
    *
    * @param destination the destination, after Markdown escapes
    * @param folder the document's folder, or null for an untitled document
    * @return the target
    */
   public static LinkTarget of(String destination, Path folder) {
+    return of(destination, folder, OsTraits.current().deviceNames());
+  }
+
+  /**
+   * Classifies a destination.
+   *
+   * @param destination the destination, after Markdown escapes
+   * @param folder the document's folder, or null for an untitled document
+   * @param names the device names of the system the path is read on
+   * @return the target
+   */
+  public static LinkTarget of(String destination, Path folder, DeviceNames names) {
     if (destination.isEmpty() || destination.charAt(0) == '#') {
       String name = destination.isEmpty() ? "" : decode(destination.substring(1));
-      return new LinkTarget(Kind.ANCHOR, destination, null, name);
+      return new LinkTarget(Kind.ANCHOR, destination, null, name, false);
     }
     if (destination.startsWith("//")) {
-      return new LinkTarget(Kind.URL, destination, null, null);
+      return new LinkTarget(Kind.URL, destination, null, null, false);
     }
     if (SCHEME.matcher(destination).matches()) {
       if (!destination.regionMatches(true, 0, "file:", 0, 5)) {
-        return new LinkTarget(Kind.URL, destination, null, null);
+        return new LinkTarget(Kind.URL, destination, null, null, false);
       }
       int hash = destination.indexOf('#');
       Path path;
@@ -74,10 +93,19 @@ public record LinkTarget(Kind kind, String destination, Path path, String anchor
       } catch (IllegalArgumentException | FileSystemNotFoundException e) {
         path = null;
       }
-      return new LinkTarget(Kind.FILE, destination, path, fragment(destination));
+      return file(destination, path, folder, names);
     }
+    return file(destination, resolve(destination, folder), folder, names);
+  }
+
+  private static LinkTarget file(String destination, Path path, Path folder, DeviceNames names) {
+    String anchor = fragment(destination);
+    if (path == null || names.opensDevice(path.toString())) {
+      return new LinkTarget(Kind.FILE, destination, null, anchor, false);
+    }
+    String from = folder == null ? null : folder.toString();
     return new LinkTarget(
-        Kind.FILE, destination, resolve(destination, folder), fragment(destination));
+        Kind.FILE, destination, path, anchor, names.onNetwork(from, path.toString()));
   }
 
   /** The decoded text after the first {@code #}; null when there is none or it is empty. */

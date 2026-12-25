@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.app.view.MarkdownHtml;
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.markdown.MarkdownRenderer;
+import io.github.ajdailey.qcaret.core.markdown.MarkdownTree;
 import io.github.ajdailey.qcaret.core.syntax.GrammarReader;
 import io.github.ajdailey.qcaret.core.syntax.GrammarSet;
 import io.github.ajdailey.qcaret.core.syntax.SyntaxEngine;
@@ -127,6 +129,59 @@ class MarkdownHtmlWriterTest {
     assertHas(html, "<blockquote id=\"qcaret-line-8\">");
     assertHas(html, "<p id=\"qcaret-line-9\">Quoted</p>");
     assertHas(html, "<p id=\"qcaret-line-11\">twice</p>");
+  }
+
+  /** Regression: every TOC listed every heading, H x T entries; 64 KB ran out of memory. */
+  @Test
+  void tocEntriesStayWithinTheLimitAcrossTocs() {
+    String html = body("#\n".repeat(1500) + "[TOC]\n".repeat(1500));
+    int entries = html.split("<li>", -1).length - 1;
+    assertTrue(entries <= MarkdownTree.TOC_ENTRY_LIMIT, "entries " + entries);
+  }
+
+  /**
+   * Regression: each TOC copied the heading list even when it listed nothing, so 32,000 headings
+   * each followed by a TOC took minutes. Speed is the contract here.
+   */
+  @Test
+  void manyTocsPastTheLimitStayLinear() {
+    long started = System.nanoTime();
+    String html = body("# h\n\n[[_TOC_]]\n\n".repeat(32_000));
+    assertTrue(System.nanoTime() - started < 10_000_000_000L);
+    assertTrue(html.split("<li>", -1).length - 1 == 32_000);
+  }
+
+  /**
+   * Regression: an image linked to {@code /dev/zero} passed the size check (0 bytes) and the read
+   * filled the heap; one linked to a FIFO blocked the render thread.
+   */
+  @Test
+  void anImageThatIsADeviceOrFifoIsNotRead() throws Exception {
+    Path zero = Path.of("/dev/zero");
+    assumeTrue(Files.exists(zero), "no /dev/zero");
+    Files.createSymbolicLink(temp.resolve("zero.png"), zero);
+    Process mkfifo = new ProcessBuilder("mkfifo", temp.resolve("pipe.png").toString()).start();
+    assumeTrue(mkfifo.waitFor() == 0, "mkfifo failed");
+    final String[] html = new String[1];
+    Thread render =
+        new Thread(
+            new Runnable() {
+              @Override
+              public void run() {
+                html[0] = body("![z](zero.png)\n\n![p](pipe.png)\n");
+              }
+            });
+    render.start();
+    render.join(30_000);
+    if (render.isAlive()) {
+      try (java.io.OutputStream release = Files.newOutputStream(temp.resolve("pipe.png"))) {
+        release.flush();
+      }
+      render.join(30_000);
+      throw new AssertionError("the render blocked on the FIFO");
+    }
+    assertHas(html[0], "<span class=\"image-missing\">z</span>");
+    assertHas(html[0], "<span class=\"image-missing\">p</span>");
   }
 
   @Test

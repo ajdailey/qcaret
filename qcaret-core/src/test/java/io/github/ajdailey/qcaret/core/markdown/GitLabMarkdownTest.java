@@ -102,6 +102,19 @@ class GitLabMarkdownTest {
     }
   }
 
+  /**
+   * Regression: every TOC listed every heading, so 1,500 headings and 1,500 TOCs in a 10 KB file
+   * wrote 2.25 million entries; a 64 KB file ran out of memory.
+   */
+  @Test
+  void tocEntriesStayWithinTheLimitAcrossTocs() {
+    int n = 1500;
+    RenderedMarkdown r = Render.of("#\n".repeat(n) + "[TOC]\n".repeat(n));
+    assertTrue(r.links().size() <= MarkdownTree.TOC_ENTRY_LIMIT, "links " + r.links().size());
+    RenderedMarkdown many = Render.of("# h\n".repeat(20_000) + "[TOC]\n[TOC]\n");
+    assertEquals(20_000, many.links().size());
+  }
+
   @Test
   void aTocAfterABlockKeepsItsFirstMarkerOffTheSeparator() {
     RenderedMarkdown r = Render.of("# A\n\npara\n\n[[_TOC_]]\n");

@@ -96,7 +96,7 @@ through the transient parent.
 | `GoToDialog` | Search > Go to Line, and Go to Offset in a hex view; modal; OK is enabled while the controller's validator accepts the text |
 | `TabWidthDialog` | Edit > Tab Width > Other: a modal width field; OK answers it, Cancel and Esc close without an answer |
 | `ReloadDialog` | Asks before Reload from Disk replaces unsaved changes; modal, Cancel is the default |
-| `OpenLinkDialog` | Asks before a Markdown preview link opens a web address (`MainView.askOpenUrl`): the address in a read-only field, Open and Cancel; modal, Cancel the default and focused |
+| `OpenLinkDialog` | Asks before a Markdown preview link opens a web address (`MainView.askOpenUrl`, Open Link) or a file on another computer (`askOpenNetworkFile`, Open Network File): the address or path in a read-only field with bidirectional controls written out, Open and Cancel; modal, Cancel the default and focused |
 | `ReplaceOpenDialog` | Asks before Save As replaces a file another tab holds with unsaved changes |
 | `ClearHistoryDialog` | Asks before Clear History |
 | `DocumentChooser` | Asks for the document Compare Documents compares with |

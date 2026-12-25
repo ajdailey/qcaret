@@ -5,6 +5,7 @@ import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.QuickOpenInput;
 import io.github.ajdailey.qcaret.app.view.QuickOpenRow;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
+import io.github.ajdailey.qcaret.core.text.BidiControls;
 import java.util.List;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Font;
@@ -131,7 +132,8 @@ final class QuickOpenWindow {
       table.removeAll();
       for (QuickOpenRow row : rows) {
         TableItem item = new TableItem(table, SWT.NONE);
-        item.setText(new String[] {row.name(), row.detail()});
+        item.setText(
+            new String[] {BidiControls.visible(row.name()), BidiControls.visible(row.detail())});
         if (row.open()) {
           item.setFont(bold);
         }

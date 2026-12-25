@@ -195,9 +195,9 @@ after the change.
 |---|---|
 | `SyntaxHighlighterTest` | The highlighter on real workers: edits shift tokens at once, and outputs for an older revision never overwrite newer text |
 | `SyntaxControllerTest` | Grammar detection, the manual choice across reload and session, the recent list, user grammars, comment commands |
-| `MarkdownPreviewTest` | `MarkdownPreview` on real workers: when it renders, stale results dropped, scroll sync, link clicks allowed and dropped per renderer, the Browser renderer's fallback and palette rebuild, the shown images decoded again once after `paneWidened` |
+| `MarkdownPreviewTest` | `MarkdownPreview` on real workers: when it renders, stale results dropped, scroll sync, link clicks allowed and dropped per renderer (an address with a space dropped), a network file link asking first (regression: it opened unasked), the Browser renderer's fallback and palette rebuild, the shown images decoded again once after `paneWidened` |
 | `MarkdownFindTest` | Find, Replace and HyperSearch on a Markdown tab in Split and Preview |
-| `MarkdownHtmlWriterTest`, `MarkdownPageTest`, `InertMetaTest` | The Browser and export HTML, its content security policy and stylesheets, and `<meta` disarmed in the body |
+| `MarkdownHtmlWriterTest`, `MarkdownPageTest`, `InertMetaTest` | The Browser and export HTML, its content security policy and stylesheets, and `<meta` disarmed in the body; the TOC entry limit, and 32,000 TOCs within 10 s (regression: each copied the heading list); an image linked to `/dev/zero` or a FIFO shown as alt text within 30 s (regression: the read filled the heap or blocked the render) |
 | `MarkdownExportTest` | File > Export as HTML: the page, images, refusals |
 | `MarkdownCommandsTest`, `MarkdownOpenModeTest` | View > Markdown View, Cycle Markdown View, Sync Scrolling; `markdown.openMode` and a picked mode kept |
 | `BrowserFallbackNoticeTest` | The Browser fallback notice once per window on a restored or opened preview, none where Browser runs, with Basic saved or on the user guide tab. Regression: a restored Preview tab showed Basic for a saved Browser choice with no notice |
@@ -205,7 +205,7 @@ after the change.
 | `MarkdownOutlineTest`, `OutlineTreeTest` | The Outline dock; heading nesting |
 | `MarkdownImagesTest` | Image sizes and decoding on a worker |
 | `PreviewMatchTest` | A source match mapped to its rendered text |
-| `PreviewLinkAskTest` | The prompt before a preview link opens an address |
+| `PreviewLinkAskTest` | The prompt before a preview link opens an address or a file on another computer |
 | `SyntaxMenuTest`, `GrammarWiringTest` | The Syntax menu; fold regions, indent rules and bracket matching from the grammar |
 | `HighlightComposerTest`, `TokenCacheTest`, `GrammarRulesTest`, `PatternIndentRulesTest` | Background precedence; the token cache; indent rules and the read limit |
 
@@ -246,8 +246,8 @@ after the change.
 `StartupRequestTest` (session ownership), `SettingsLocationTest`,
 `WindowGeometryTest`, `ThemeControllerTest`, `PaletteTest`,
 `ThemeColorsTest`, `FontFilesTest`, `AboutInfoTest`, `UiTextTest`,
-`MnemonicsTest` (`Mnemonics.literal` doubling every `&`, round-tripping
-through `Mnemonics.plain`),
+`MnemonicsTest` (`Mnemonics.literal` doubling every `&` and writing out
+bidirectional controls, round-tripping through `Mnemonics.plain`),
 `PseudoBundleTest` (the `en-XA` pseudo bundle), `RecentLogTest`
 (`linesSince` after the buffer drops lines),
 `EventLoopWatchdogTest` and `NoticeQueueTest` (order, 8 s each, repeats, the

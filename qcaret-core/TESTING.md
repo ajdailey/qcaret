@@ -45,7 +45,7 @@ read-only file skip where the user writes read-only files.
 | Class | Covers |
 |---|---|
 | `LineEndingStatsTest` | `LineEndingStats.Counter` over text read in random pieces, CR LF split between pieces |
-| `DocumentFilesTest` | Every BOM and mixed endings round-tripped byte for byte, binary and unmappable files, a canceled load, a file larger than one 1 MiB read block (regression: the read stopped after the first block), all 256 windows-1252 bytes |
+| `DocumentFilesTest` | Every BOM and mixed endings round-tripped byte for byte, binary and unmappable files, a canceled load, a file larger than one 1 MiB read block (regression: the read stopped after the first block), all 256 windows-1252 bytes; on POSIX file systems, a FIFO refused by `estimate` and `load` within 30 s (regression: a plain open blocked until a writer came) |
 | `DocumentSaveCancelTest` | A cancel mid-save: a hard-linked file ends with the whole new text (regression: a partial file was left), an atomic save leaves the file as it was |
 | `StreamingLoadTest` | The block-wise load against a whole-array decode, with a block boundary at each offset of every multi-byte sequence; detection that fails past the first block; reservation raises and refusals |
 | `LoadHeapTest` | Loads, edits and reloads at the budget's limit in a 128 MiB child JVM: wide text behind an ASCII head is refused instead of running out of memory |
@@ -68,11 +68,13 @@ read-only file skip where the user writes read-only files.
 | `ChecksumListTest` | Line parsing and writing, escaped names, each `ChecksumCheck` outcome |
 | `ChecksumNamesTest` | `ChecksumCheck.checkName` under Windows and Linux traits on every OS; on POSIX a FIFO and `/dev/zero` unreadable within a 30 s bound, which a missing regular-file check fails instead of hanging |
 | `SafePathsTest` | The path rules; each refusal's `PathFormException` reason; Windows-only device names and trailing dots and spaces |
-| `OsTraitsTest` | Every answer of each system's `OsTraits`, each class declaring every method itself (no default method), `runsInsteadOfOpening` |
+| `OsTraitsTest` | Every answer of each system's `OsTraits`, each class declaring every method itself (no default method), `runsInsteadOfOpening`, `onNetwork` for each system's share and automounter forms |
+| `RegularOpenTest` | A regular file opening and reading, a missing file as `NoSuchFileException`, a folder refused; a FIFO refused within 30 s (a blocked open fails the test and a writer releases it); on Linux the calls linking, so a JDK that removes a member fails, and an unlinked `PosixRegularOpen` still refusing the FIFO |
+| `LocalFilesTest` | Links to a local file followed through two hops; on Linux and macOS a link to `/net`, absolute or through `..` counted from the real folder, and on Windows a link to a UNC share, refused before it is examined; a link loop ended at 40 hops; a read over its limit and a link to `/dev/zero` refused |
 | `FileConfinementTest` | Linux and macOS `placeBrowserData` returning true without touching `BrowserData`; on Windows, a folder without inherited entries and the user at read and execute getting one full-access entry and becoming writable with no `cleared` call, since nothing was deleted, and a second call leaving the ACL unchanged; existing unwritable WebView2 files deleted before the entry is added, and nothing deleted on a second call; a directory inside a granted folder without a user write entry deleted, with no second entry; one `cleared` call for each delete and none otherwise; a DENY write entry for the user returning false with one `failed` call and nothing deleted |
 | `ForegroundRightsTest` | Each system's `ForegroundRights` class; on Windows, user32 `AllowSetForegroundWindow` linking |
 | `WindowsDeviceNamesTest` | The Windows device and UNC share forms on every OS |
-| `RunnableTypesTest` | The `WINDOWS` and `MAC` extensions, `PATHEXT` entries |
+| `RunnableTypesTest` | The `WINDOWS` and `MAC` extensions in either case, among them app packages, disk images, themes and search connectors, `PATHEXT` entries |
 | `AtomicFilesTest` | Write, replace and the move retry; `deleteIfExists`, and on Windows its retry past a handle opened without delete sharing; a write through a link, dangling or not, keeping the link, and a secret replacing it; on Windows, `writeOwnerOnly` and `privateDirectory` leaving one ACL entry for the user and the user as owner |
 | `LogTextTest`, `UtilTest`, `TestkitTest` | The other classes |
 
@@ -106,7 +108,7 @@ read-only file skip where the user writes read-only files.
 | `BuiltInGrammarsTest` | One sample per built-in grammar with its tokens, embedded HTML languages, here documents; every grammar but plain text names a category |
 | `SyntaxEngineTest` | Seeded random edits between stopped passes, then every line's tokens and fold regions against a new engine. Two cases pin defects it found: an edit before a stopped frontier, and an edit between a CR and an LF shifting later lines by one too few |
 | `FoldRegionsTest` | Each grammar's sections and region markers on a sample, unpaired markers, markers in comments, `fold="false"`, `FoldRegions.merge` |
-| `TokenizerTest` | States across lines, the line limit, a runaway regex and a stack overflow left plain, a cancel, nested and captured-end spans, the derive and depth limits, `bodyNextLine` |
+| `TokenizerTest` | States across lines, the line limit, a runaway regex and a stack overflow left plain, a cancel, nested and captured-end spans, the derive and depth limits, `bodyNextLine`; a 10,000-char line of C# `$`, CSS `[` or Markdown `[` stopping at the line's read count (regression: each position had its own count, seconds per line) |
 | `GrammarReaderTest` | Every element, a refused DOCTYPE, schema and regex errors, symbol rule groups, folding elements |
 | `SymbolScannerTest` | Definitions in comments and strings ignored, the count and line limits, a cancel |
 | `SymbolRescanTest` | `rescan` equal to `scanAll` after each of 150 random edit steps to a 4,000-line text |
@@ -118,10 +120,11 @@ read-only file skip where the user writes read-only files.
 
 | Class | Covers |
 |---|---|
-| `MarkdownRendererTest` | Each block and inline form's rendered text and records, control chars widened under their ranges, CR LF and CR input equal to LF, a cancel before and between blocks, a 256 KiB input |
-| `GitLabMarkdownTest` | Heading ids against GitLab's documented examples, tables of contents, `>>>` quotes, footnotes, alerts, front matter, image size |
+| `MarkdownRendererTest` | Each block and inline form's rendered text and records, control chars widened under their ranges, CR LF and CR input equal to LF, a cancel before and between blocks, a 256 KiB input; a block over `MAX_BLOCK_OPENERS` brackets shown as written and one at the limit parsed (regression: `[[a](b)` repeated parsed in seconds) |
+| `GitLabMarkdownTest` | Heading ids against GitLab's documented examples, tables of contents and their entry limit (regression: 1,500 headings and TOCs wrote 2.25 million entries), `>>>` quotes, footnotes, alerts, front matter, image size |
 | `SourceMapTest` | Rendered to source and back at each block kind |
-| `LinkTargetTest` | Each destination form's classification, percent decoding |
+| `LinkTargetTest` | Each destination form's classification, percent decoding; a device path without a path under the Windows names; on Linux and macOS, `/net` marked `network`; on Windows, UNC and `file://host` paths off the document's share |
+| `BidiControlsTest` | Each bidirectional control written out; other text, other format chars included, returned as is |
 | `HeadingPathTest` | `name#id` splitting, an existing file named with `#`, `headingSourceLine` against every rendered heading |
 
 ### Search and replace

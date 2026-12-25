@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.view.WorkspaceInput;
 import io.github.ajdailey.qcaret.app.view.WorkspaceNode;
+import io.github.ajdailey.qcaret.core.text.BidiControls;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -175,11 +176,11 @@ final class BrowserTreeSync {
     }
   }
 
+  /** A row's cells; the name shows bidirectional controls as text ({@link BidiControls}). */
   private static String[] texts(WorkspaceNode row) {
+    String name = BidiControls.visible(row.name());
     return new String[] {
-      row.kind() == WorkspaceNode.Kind.DIRECTORY ? row.name() + "/" : row.name(),
-      row.size(),
-      row.modified()
+      row.kind() == WorkspaceNode.Kind.DIRECTORY ? name + "/" : name, row.size(), row.modified()
     };
   }
 

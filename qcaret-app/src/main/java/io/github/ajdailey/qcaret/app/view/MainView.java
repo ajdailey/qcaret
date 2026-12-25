@@ -412,6 +412,15 @@ public interface MainView
   void askOpenUrl(String url, Runnable open);
 
   /**
+   * Asks whether to open a file on another computer from a Markdown preview link: a modal dialog
+   * with the full path, Open and Cancel, Cancel the default. Returns at once.
+   *
+   * @param path the file's path
+   * @param open runs on Open; Cancel and closing the dialog run nothing
+   */
+  void askOpenNetworkFile(String path, Runnable open);
+
+  /**
    * Moves keyboard focus to the window's next or previous region that is shown and can take focus,
    * wrapping at the ends. A window builds the region order from what it shows.
    *

@@ -93,4 +93,10 @@ final class WindowsDeviceNames implements DeviceNames {
   private static char asciiLower(char c) {
     return c >= 'A' && c <= 'Z' ? (char) (c + ('a' - 'A')) : c;
   }
+
+  @Override
+  public boolean onNetwork(String folder, String path) {
+    String share = uncShare(path);
+    return share != null && (folder == null || !sameShare(share, uncShare(folder)));
+  }
 }

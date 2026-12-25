@@ -1,9 +1,9 @@
 package io.github.ajdailey.qcaret.core.markdown;
 
 /**
- * An image. A {@link LinkTarget.Kind#FILE} target with a path renders as one {@link #PLACEHOLDER}
- * char, the space the image takes; any other target renders as the alt text followed by the
- * destination in parentheses.
+ * An image. A {@link LinkTarget.Kind#FILE} target with a path that is not {@link
+ * LinkTarget#network} renders as one {@link #PLACEHOLDER} char, the space the image takes; any
+ * other target renders as the alt text followed by the destination in parentheses.
  *
  * @param start the first rendered char
  * @param end the char after the last
@@ -21,13 +21,13 @@ public record MarkdownImage(
   /**
    * Reports whether the image renders as {@link #PLACEHOLDER}.
    *
-   * @return true for a local file with a path
+   * @return true for a local file with a path that is not {@link LinkTarget#network}
    */
   public boolean drawable() {
     return drawable(target);
   }
 
   static boolean drawable(LinkTarget target) {
-    return target.kind() == LinkTarget.Kind.FILE && target.path() != null;
+    return target.kind() == LinkTarget.Kind.FILE && target.path() != null && !target.network();
   }
 }

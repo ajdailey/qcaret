@@ -1,10 +1,17 @@
 package io.github.ajdailey.qcaret.core.markdown;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.ajdailey.qcaret.core.util.os.DeviceNames;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 /** {@link LinkTarget}: classification of link and image destinations. */
 class LinkTargetTest {
@@ -82,5 +89,37 @@ class LinkTargetTest {
     assertEquals("a%", LinkTarget.decode("a%"));
     assertEquals("a%ff", LinkTarget.decode("a%ff"));
     assertEquals("a+b é😀", LinkTarget.decode("a+b%20%C3%A9😀"));
+  }
+
+  /** Regression: a device or network path was a readable file, so a render read or stat'ed it. */
+  @Test
+  void aDevicePathHasNoPathAndANetworkPathIsMarked() {
+    DeviceNames windows = OsTraits.of("Windows 11").deviceNames();
+    LinkTarget device = LinkTarget.of("CON.png", folder, windows);
+    assertEquals(LinkTarget.Kind.FILE, device.kind());
+    assertNull(device.path());
+    assertFalse(LinkTarget.of("con.png", folder, OsTraits.of("Linux").deviceNames()).network());
+    assertFalse(LinkTarget.of("a.png", folder).network());
+  }
+
+  /** The automounter rule reads a Linux or macOS path, so it runs where paths have that form. */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  void aPathUnderNetIsNetworkOnLinuxAndMacOs() {
+    assertTrue(
+        LinkTarget.of("/net/host/a.png", folder, OsTraits.of("Mac OS X").deviceNames()).network());
+    assertTrue(
+        LinkTarget.of("file:///net/host/a.png", null, OsTraits.of("Linux").deviceNames())
+            .network());
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void aUncPathOffTheDocumentsShareIsNetwork() {
+    assertTrue(LinkTarget.of("\\\\host\\share\\a.png", folder).network());
+    assertTrue(LinkTarget.of("file://host/share/b.png", folder).network());
+    Path share = Path.of("\\\\srv\\docs\\");
+    assertFalse(LinkTarget.of("img/a.png", share).network());
+    assertTrue(LinkTarget.of("\\\\srv\\other\\a.png", share).network());
   }
 }

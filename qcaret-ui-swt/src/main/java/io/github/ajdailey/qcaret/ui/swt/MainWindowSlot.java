@@ -599,6 +599,11 @@ public final class MainWindowSlot implements MainView {
   }
 
   @Override
+  public void askOpenNetworkFile(String path, Runnable open) {
+    view.askOpenNetworkFile(path, open);
+  }
+
+  @Override
   public void cycleFocus(boolean forward) {
     view.cycleFocus(forward);
   }

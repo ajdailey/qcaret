@@ -79,4 +79,9 @@ final class WindowsTraits implements OsTraits {
     Path name = file.getFileName();
     return name != null && RunnableTypes.windows(name.toString(), System.getenv("PATHEXT"));
   }
+
+  @Override
+  public RegularOpen regularOpen() {
+    return WindowsRegularOpen.INSTANCE;
+  }
 }

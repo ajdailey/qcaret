@@ -75,4 +75,9 @@ final class MacTraits implements OsTraits {
     Path name = file.getFileName();
     return (name != null && RunnableTypes.mac(name.toString())) || Files.isExecutable(file);
   }
+
+  @Override
+  public RegularOpen regularOpen() {
+    return PosixRegularOpen.Mac.INSTANCE;
+  }
 }

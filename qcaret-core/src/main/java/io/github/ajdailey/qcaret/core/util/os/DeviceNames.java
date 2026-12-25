@@ -37,4 +37,16 @@ public interface DeviceNames {
    * @throws IOException naming the reason
    */
   void checkShare(String folder, String name) throws IOException;
+
+  /**
+   * Reports whether reading a path connects to another computer: on Windows, a UNC path ({@code
+   * \\server\share\...}) not on the folder's share, since opening it sends the user's credentials
+   * to its host; on Linux and macOS, {@code /net} or a path under it, where the automounter mounts
+   * each host's exports on first access.
+   *
+   * @param folder the folder the path was named from, as text; null for none
+   * @param path the path text
+   * @return true when a read would reach the network
+   */
+  boolean onNetwork(String folder, String path);
 }

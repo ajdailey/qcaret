@@ -57,6 +57,22 @@ class TokenizerTest {
     assertEquals(1, list.count());
   }
 
+  /**
+   * Regression: each start position had its own read allowance, so a line of repeated {@code $} in
+   * C# read O(rules x length^2) chars and took seconds per line.
+   */
+  @Test
+  void aLineThatRetriesEveryPositionStopsAtTheLineBudget() {
+    for (String[] crafted : new String[][] {{"csharp", "$"}, {"css", "["}, {"markdown", "["}}) {
+      Tokenizer t =
+          Tokens.BUILT_IN.syntax(crafted[0]).tokenizer(SyntaxEngine.DEFAULT_MAX_LINE_CHARS);
+      TokenList list = new TokenList();
+      String line = crafted[1].repeat(SyntaxEngine.DEFAULT_MAX_LINE_CHARS / crafted[1].length());
+      t.tokenize(line, Tokenizer.INITIAL, list, new CancellationToken());
+      assertTrue(t.failed(), crafted[0]);
+    }
+  }
+
   @Test
   void aStackOverflowInTheRegexEngineLeavesTheLinePlain() throws Exception {
     Syntax syntax =

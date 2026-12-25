@@ -86,6 +86,23 @@ class OsTraitsTest {
   }
 
   @Test
+  void onNetworkIsAnotherShareOnWindowsAndTheAutomounterElsewhere() {
+    DeviceNames windows = OsTraits.of("Windows 11").deviceNames();
+    assertTrue(windows.onNetwork("C:\\docs", "\\\\host\\share\\a.png"));
+    assertTrue(windows.onNetwork(null, "//host/share/a.png"));
+    assertTrue(windows.onNetwork("\\\\srv\\docs", "\\\\srv\\other\\a.png"));
+    assertFalse(windows.onNetwork("\\\\SRV\\docs\\sub", "\\\\srv\\DOCS\\img\\a.png"));
+    assertFalse(windows.onNetwork("C:\\docs", "C:\\docs\\a.png"));
+    for (String system : List.of("Linux", "Mac OS X")) {
+      DeviceNames posix = OsTraits.of(system).deviceNames();
+      assertTrue(posix.onNetwork(null, "/net"));
+      assertTrue(posix.onNetwork("/home/u", "/net/host/a.png"));
+      assertFalse(posix.onNetwork(null, "/network/a.png"));
+      assertFalse(posix.onNetwork(null, "/home/net/a.png"));
+    }
+  }
+
+  @Test
   void eachSystemAnswersItsQuestions() {
     assertEquals(
         "ignoresCase=true lock=CHANNEL names=WindowsDeviceNames"

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewContent;
 import io.github.ajdailey.qcaret.app.view.MarkdownViewMode;
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,10 +19,14 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * A preview link to a web address asks before it opens, through {@code MainView.askOpenUrl}: Open
- * launches the address, Cancel launches nothing. A link to a local file opens it without asking.
+ * launches the address, Cancel launches nothing. A link to a local file opens it without asking; a
+ * link to a file on another computer asks through {@code MainView.askOpenNetworkFile}.
  */
 class PreviewLinkAskTest {
   private static final String URL = "https://example.invalid/mock";
+
+  private static final String NETWORK =
+      File.separatorChar == '\\' ? "file://mockhost/share/x.md" : "/net/mockhost/x.md";
 
   @TempDir Path temp;
 
@@ -44,7 +49,7 @@ class PreviewLinkAskTest {
     Path file =
         Files.writeString(
             temp.resolve("notes.md"),
-            "# Mock\n\n[web](" + URL + ") and [local](other.md)\n",
+            "# Mock\n\n[web](" + URL + ") and [local](other.md) and [far](" + NETWORK + ")\n",
             StandardCharsets.UTF_8);
     harness.open(file);
     harness.await(
@@ -108,6 +113,16 @@ class PreviewLinkAskTest {
           }
         },
         "other.md opened");
+    assertTrue(harness.view.urlsAsked.isEmpty());
+  }
+
+  @Test
+  void aNetworkFileLinkAsksAndCancelOpensNothing() {
+    harness.view.openNetworkFiles = false;
+    int before = harness.application.documents().count();
+    click("far");
+    assertEquals(1, harness.view.networkFilesAsked.size());
+    assertEquals(before, harness.application.documents().count());
     assertTrue(harness.view.urlsAsked.isEmpty());
   }
 }

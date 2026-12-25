@@ -19,6 +19,12 @@ public final class MarkdownTree {
   public static final Class<? extends Node> TOC = GitLabBlocks.Toc.class;
 
   /**
+   * The most entries all TOCs of a document list together, or the heading count when larger. A TOC
+   * that would pass it lists nothing, so the output stays linear in the input.
+   */
+  public static final int TOC_ENTRY_LIMIT = 10_000;
+
+  /**
    * A heading in document order.
    *
    * @param level 1 to 6

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.io.Digests;
@@ -14,12 +15,20 @@ import io.github.ajdailey.qcaret.core.text.DetectionReason;
 import io.github.ajdailey.qcaret.core.text.LineEnding;
 import io.github.ajdailey.qcaret.core.text.TextEncoding;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
@@ -245,5 +254,53 @@ class DocumentFilesTest {
     LoadedFile loaded = DocumentFiles.load(file, LoadOptions.DEFAULTS, new CancellationToken());
     assertEquals(64 * 40_000, loaded.document().text().length());
     assertEquals(40_001, loaded.document().text().lineCount());
+  }
+
+  /**
+   * Regression: the load opened a validated path with a plain open, so a FIFO swapped in after the
+   * check blocked the worker until a writer opened it. Windows has no FIFO in the file namespace,
+   * so the test runs where the file system has POSIX attributes.
+   */
+  @Test
+  void aFifoIsRefusedWithoutBlocking() throws Exception {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no FIFO");
+    final Path fifo = temp.resolve("pipe.txt");
+    Process mkfifo;
+    try {
+      mkfifo = new ProcessBuilder("mkfifo", fifo.toString()).start();
+    } catch (IOException e) {
+      assumeTrue(false, "no mkfifo");
+      return;
+    }
+    assumeTrue(mkfifo.waitFor() == 0, "mkfifo failed");
+    ExecutorService worker = Executors.newSingleThreadExecutor();
+    try {
+      Future<Throwable> opened =
+          worker.submit(
+              new Callable<Throwable>() {
+                @Override
+                public Throwable call() {
+                  try {
+                    DocumentFiles.estimate(fifo, UndoLimits.DEFAULTS);
+                    load(fifo, LoadOptions.DEFAULTS);
+                    return null;
+                  } catch (Exception e) {
+                    return e;
+                  }
+                }
+              });
+      Throwable refused;
+      try {
+        refused = opened.get(30, TimeUnit.SECONDS);
+      } catch (TimeoutException e) {
+        try (OutputStream release = Files.newOutputStream(fifo)) {
+          release.flush();
+        }
+        throw new AssertionError("the load blocked on the FIFO", e);
+      }
+      assertEquals(fifo + " is not a regular file", refused.getMessage());
+    } finally {
+      worker.shutdownNow();
+    }
   }
 }

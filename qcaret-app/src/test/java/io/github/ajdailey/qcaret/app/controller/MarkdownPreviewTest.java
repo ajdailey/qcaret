@@ -33,6 +33,7 @@ import io.github.ajdailey.qcaret.core.syntax.TokenType;
 import io.github.ajdailey.qcaret.core.testkit.Poll;
 import io.github.ajdailey.qcaret.core.text.LineEnding;
 import io.github.ajdailey.qcaret.core.text.TextEncoding;
+import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -103,6 +104,7 @@ class MarkdownPreviewTest {
     final List<Path> files = new ArrayList<Path>();
     final List<String> headings = new ArrayList<String>();
     final List<String> urls = new ArrayList<String>();
+    final List<Path> networkFiles = new ArrayList<Path>();
     final List<String> notices = new ArrayList<String>();
     int lastTop = Integer.MAX_VALUE;
     boolean syncScroll = true;
@@ -162,6 +164,11 @@ class MarkdownPreviewTest {
     @Override
     public void openUrl(String url) {
       urls.add(url);
+    }
+
+    @Override
+    public void openNetworkFile(Path path, String heading) {
+      networkFiles.add(path);
     }
 
     @Override
@@ -864,7 +871,8 @@ class MarkdownPreviewTest {
         preview(
             document(
                 "[a](javascript:alert(1)) [b](smb://host/share) [c](//host/x)"
-                    + " [d](FTP://example.invalid/f) [e](mailto:someone@example.invalid)\n"),
+                    + " [d](FTP://example.invalid/f) [e](mailto:someone@example.invalid)"
+                    + " [f](<https://a.invalid/ https://b.invalid>)\n"),
             1000);
     p.setMode(MarkdownViewMode.PREVIEW);
     awaitShown(1);
@@ -872,9 +880,24 @@ class MarkdownPreviewTest {
     for (int i = 0; i < r.links().size(); i++) {
       p.clicked(r.links().get(i).start());
     }
-    assertEquals(5, r.links().size());
+    assertEquals(6, r.links().size());
     assertEquals(List.of("FTP://example.invalid/f", "mailto:someone@example.invalid"), tab.urls);
     assertEquals(List.of(), tab.files);
+    p.dispose();
+  }
+
+  /** Regression: a link to a file on another computer opened, and connected, without asking. */
+  @Test
+  void aNetworkFileLinkAsksFirst() throws InterruptedException {
+    String destination =
+        File.separatorChar == '\\' ? "file://mockhost/share/x.md" : "/net/mockhost/x.md";
+    MarkdownPreview p = preview(document("[n](" + destination + ")\n"), 1000);
+    p.setMode(MarkdownViewMode.PREVIEW);
+    awaitShown(1);
+    RenderedMarkdown r = pane.shown.get(0).rendered();
+    p.clicked(r.links().get(0).start());
+    assertEquals(List.of(), tab.files);
+    assertEquals(1, tab.networkFiles.size());
     p.dispose();
   }
 

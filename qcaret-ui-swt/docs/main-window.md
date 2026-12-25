@@ -458,7 +458,8 @@ implementation reaches SWT internals by reflection and the product compiles
 against every platform's SWT jar. `ArchitectureTest.reflectionOnlyInExceptionClasses`
 allows reflection only in the `ui.swt.platform` classes the
 [module README](../README.md) names, `core.io.Flock`, and the foreign-function
-callers `Win32MenuThemes` and `core.util.os.WindowsForegroundRights`.
+callers `Win32MenuThemes`, `core.util.os.WindowsForegroundRights` and
+`core.util.os.PosixRegularOpen`.
 
 | Platform | Class | Call | Verified |
 |---|---|---|---|

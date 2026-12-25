@@ -22,10 +22,11 @@ import org.slf4j.LoggerFactory;
  * The {@link MarkdownPreview} of each tab of one {@link DocumentController}, created on first use
  * with its tab's pane attached. A tab is a Markdown tab while its grammar is {@code markdown}. In
  * Split with scroll sync on, the tab's focused editor reports its top line through {@link
- * #sourceScrolled}. A web link asks before it opens ({@link MainView#askOpenUrl}). The user guide
- * tab ({@link GuideTab}) renders Basic whatever {@code markdown.previewRenderer} says, and reads
- * its images from the jar. The first render of another tab that shows Basic for a saved Browser
- * choice queues the window's {@link BrowserFallbackNotice}. Confined to the UI thread.
+ * #sourceScrolled}. A web link and a link to a file on another computer ask before they open
+ * ({@link MainView#askOpenUrl}, {@link MainView#askOpenNetworkFile}). The user guide tab ({@link
+ * GuideTab}) renders Basic whatever {@code markdown.previewRenderer} says, and reads its images
+ * from the jar. The first render of another tab that shows Basic for a saved Browser choice queues
+ * the window's {@link BrowserFallbackNotice}. Confined to the UI thread.
  */
 final class MarkdownPreviews {
   private static final Logger LOG = LoggerFactory.getLogger(MarkdownPreviews.class);
@@ -152,6 +153,18 @@ final class MarkdownPreviews {
                   } else {
                     openFile.accept(path, heading);
                   }
+                }
+
+                @Override
+                public void openNetworkFile(final Path path, final String heading) {
+                  view.askOpenNetworkFile(
+                      path.toString(),
+                      new Runnable() {
+                        @Override
+                        public void run() {
+                          openFile(path, heading);
+                        }
+                      });
                 }
 
                 @Override

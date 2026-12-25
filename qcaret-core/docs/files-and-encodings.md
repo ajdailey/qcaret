@@ -16,8 +16,10 @@ Every path from outside the process goes through `SafePaths`.
 | `holdLock`, `releaseLock` | Name and forget a lock file the process holds, compared by real path and file key, so a hard link matches; `userFile` and `SafeSave.save` refuse it under any name |
 
 A regular file is required because a FIFO blocks the reader and a device never
-ends. A held lock file is refused because a save replaces the file: the lock
-stays on the old one, and the next process to try the lock takes the new one.
+ends. `DocumentFiles.estimate` and `load` open through `OsTraits.regularOpen`,
+so a FIFO swapped in after the check is refused without blocking. A held lock
+file is refused because a save replaces the file: the lock stays on the old one,
+and the next process to try the lock takes the new one.
 
 An editor opens whatever file its user names, so a user file path is
 canonicalized and type-checked, not contained.
@@ -272,18 +274,19 @@ and LF.
 
 `OsTraits` answers each question whose answer differs by operating system, one
 class per system. A value is a method; behavior that differs is the
-`DeviceNames`, `FileConfinement` and `ForegroundRights` seams that
-`deviceNames`, `fileConfinement` and `foregroundRights` return. `OsTraits.current()` is chosen once from `os.name`: a
-name starting `Windows` or `Mac`, ignoring case, picks that system, and any
-other name picks Linux. Only `core.util.os` reads `os.name` in core, app and
-the launcher (`ArchitectureTest.osNameOnlyInTheOsSeam`); tests take another
-system's answers from `OsTraits.of(name)`.
+`DeviceNames`, `FileConfinement`, `ForegroundRights` and `RegularOpen` seams
+that `deviceNames`, `fileConfinement`, `foregroundRights` and `regularOpen`
+return. `OsTraits.current()` is chosen once from `os.name`: a name starting
+`Windows` or `Mac`, ignoring case, picks that system, and any other name picks
+Linux. Only `core.util.os` reads `os.name` in core, app and the launcher
+(`ArchitectureTest.osNameOnlyInTheOsSeam`); tests take another system's answers
+from `OsTraits.of(name)`.
 
 | Method | Caller | Windows | macOS | Linux |
 |---|---|---|---|---|
 | `fileNamesIgnoreCase` | `NameFilter.PLATFORM_IGNORES_CASE` | true | true | false |
 | `fileLock` | `ProcessLock`, `Flock.Constants` | `CHANNEL` | `FLOCK_MACOS` | `FLOCK_LINUX` |
-| `deviceNames` | `SafePaths`, `ChecksumCheck.file` | `WindowsDeviceNames`: refuses device paths, a new name ending in a dot or space, a UNC entry off the list's share | `FileNames`: refuses nothing | `FileNames` |
+| `deviceNames` | `SafePaths`, `ChecksumCheck.file`, `LinkTarget`, `LinkHops` | `WindowsDeviceNames`: refuses device paths, a new name ending in a dot or space, a UNC entry off the list's share; `onNetwork` for a UNC path off the folder's share | `FileNames`: refuses nothing; `onNetwork` for `/net` and below | `FileNames` |
 | `userSettings` | `SettingsLocation` per-user mode | `%APPDATA%\QCaret` | `~/Library/Application Support/QCaret` | `$XDG_CONFIG_HOME/qcaret`, else `~/.config/qcaret` |
 | `launcherDirectory` | `SettingsLocation` portable marker beside `bin/qcaret` | null | null | `<qcaret.home>/bin` |
 | `fileConfinement` | `PlatformSetup` | `WindowsFileConfinement`: WebView2's data in `<settings>\cache\webview2`, granted to the user ([below](#browser-data-folder)) | `MacFileConfinement`: nothing moves | `LinuxFileConfinement`: in explicit and portable mode, `user.home` in the settings directory |
@@ -292,6 +295,22 @@ system's answers from `OsTraits.of(name)`.
 | `hidden` | `HiddenFiles` | the entry's own DOS hidden attribute, not a junction's or link's target's | `Files.isHidden` | `Files.isHidden` |
 | `runsInsteadOfOpening` | `WorkspaceController` Open in Default Application | `RunnableTypes.windows` with `PATHEXT` | `RunnableTypes.mac`, or the execute bit | the execute bit |
 | `watchServiceByDefault` | `ExternalChanges`, for the `FileMonitor` it creates | true | false: the JDK 21 `WatchService` scans each directory every 2 s | true |
+| `regularOpen` | `DocumentFiles`, `LocalFiles` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace) | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>` | as macOS, through `/proc/self/fd/<n>` |
+
+`PosixRegularOpen` links libc `open` and `close` through `java.lang.foreign` by
+reflection, once per process. The open returns at once for a FIFO; a regular
+file is then opened as a `FileChannel` through its descriptor entry, so the
+channel reads the file the type check saw. The calls stay unlinked, and the
+type is checked before and after a plain open (a FIFO swapped in between can
+block it), when linking fails, the descriptor folder is missing, or
+`sun.jnu.encoding` is not UTF-8, US-ASCII or ISO-8859-1: `core.util` cannot
+reach `Charsets`, the only class that looks up a charset by name.
+
+`LocalFiles` reads a file named by content, such as a Markdown image:
+`LinkHops.check` walks the path one name at a time and refuses a device or
+network name, at the start or after any symbolic link (40 hops at most), before
+examining it; then `read` opens through `regularOpen` and stops at its limit
+whatever the size said (`LimitExceededException`).
 
 #### Browser data folder
 

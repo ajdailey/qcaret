@@ -9,7 +9,6 @@ import io.github.ajdailey.qcaret.core.markdown.MarkdownTree;
 import io.github.ajdailey.qcaret.core.syntax.GrammarSet;
 import io.github.ajdailey.qcaret.core.text.ControlChars;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -59,7 +58,7 @@ import org.commonmark.renderer.html.HtmlWriter;
  *   <li>Fenced code and front matter are colored by QCaret's grammars: {@code <span
  *       class="tk-<role>">}, the role a lower-case {@link TokenRole} name.
  *   <li>{@code >>>} is a {@code blockquote}; {@code [[_TOC_]]} a nested {@code ul} of links to the
- *       headings.
+ *       headings, empty once the TOCs would pass {@link MarkdownTree#TOC_ENTRY_LIMIT}.
  *   <li>A local image of a known type up to {@link MarkdownImages#MAX_FILE_BYTES} is embedded as a
  *       {@code data:} URI while the embedded total stays within {@link #EMBED_BYTES}; a remote
  *       image is a link with its alt text; any other image is its alt text.
@@ -85,6 +84,8 @@ final class MarkdownHtmlWriter {
   private final List<String> ids = new ArrayList<String>();
   private int lastLine = -1;
   private long embeddedBytes;
+  private int tocEntries;
+  private List<MarkdownTree.Entry> headings;
 
   private MarkdownHtmlWriter(
       MarkdownTree tree, Path folder, boolean export, CancellationToken cancel) {
@@ -208,7 +209,7 @@ final class MarkdownHtmlWriter {
   /** Reads a local image as a {@code data:} URI, or returns null. */
   @WorkerThread
   private String embed(LinkTarget target) {
-    if (target.kind() != LinkTarget.Kind.FILE || target.path() == null) {
+    if (target.kind() != LinkTarget.Kind.FILE || target.path() == null || target.network()) {
       return null;
     }
     String type = mediaType(target.path());
@@ -216,11 +217,10 @@ final class MarkdownHtmlWriter {
       return null;
     }
     try {
-      long size = Files.size(target.path());
-      if (size > MarkdownImages.MAX_FILE_BYTES || embeddedBytes + size > EMBED_BYTES) {
+      byte[] bytes = MarkdownImageFiles.DISK.read(target.path());
+      if (embeddedBytes + bytes.length > EMBED_BYTES) {
         return null;
       }
-      byte[] bytes = Files.readAllBytes(target.path());
       embeddedBytes += bytes.length;
       return "data:" + type + ";base64," + Base64.getEncoder().encodeToString(bytes);
     } catch (IOException | SecurityException e) {
@@ -446,10 +446,15 @@ final class MarkdownHtmlWriter {
     }
 
     private void toc(Node node) {
-      List<MarkdownTree.Entry> headings = tree.headings();
-      if (headings.isEmpty()) {
+      if (headings == null) {
+        headings = tree.headings();
+      }
+      int count = headings.size();
+      if (headings.isEmpty()
+          || (long) tocEntries + count > Math.max(count, MarkdownTree.TOC_ENTRY_LIMIT)) {
         return;
       }
+      tocEntries += count;
       int top = 6;
       for (MarkdownTree.Entry e : headings) {
         top = Math.min(top, e.level());

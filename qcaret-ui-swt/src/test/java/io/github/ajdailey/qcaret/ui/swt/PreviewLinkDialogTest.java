@@ -66,6 +66,25 @@ class PreviewLinkDialogTest {
   }
 
   @Test
+  void aNetworkFileAsksWithItsOwnTitleAndBidiControlsShowAsText() {
+    final AtomicInteger opened = new AtomicInteger();
+    w.window.askOpenNetworkFile(
+        "/net/mockhost/a\u202Efdp.md",
+        new Runnable() {
+          @Override
+          public void run() {
+            opened.incrementAndGet();
+          }
+        });
+    OpenLinkDialog dialog = w.window.openLinkDialog();
+    assertEquals(UiText.OPEN_NETWORK_FILE_TITLE.text(), dialog.shell().getText());
+    assertEquals("/net/mockhost/a<U+202E>fdp.md", dialog.address().getText());
+    assertSame(dialog.cancel(), dialog.shell().getDefaultButton());
+    dialog.openButton().notifyListeners(SWT.Selection, new Event());
+    assertEquals(1, opened.get());
+  }
+
+  @Test
   void aClickOnAWebLinkAsksAndALocalLinkDoesNot() throws Exception {
     w.openSplit("guide.md", "# Mock guide\n\n[web](" + URL + ") and [local](#mock-guide)\n", "web");
     String text = w.window.activePreview().text().getText();

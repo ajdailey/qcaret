@@ -439,12 +439,17 @@ replaced palette or zoom shows only after its page is rebuilt.
 
 `MarkdownImages` decodes the shown render's local images on a `qcaret-io-`
 worker, one after another, each posted as it arrives; the next render, a switch
-to Source and a close cancel the rest. The size comes from the image
-attributes (`120`, `120px`, `50%` of the pane's width); an SVG, a file over
-16 MiB and an unreadable one post a placeholder. Decoded images stay cached per
-window up to 64 MiB, keyed by path, size, modification time, requested size and
-pane width, so a live render decodes nothing again. `paneWidened` decodes the
-shown images again 300 ms after the last report, at the pane's new width.
+to Source and a close cancel the rest. The size comes from the image attributes
+(`120`, `120px`, `50%` of the pane's width); an SVG, a file over 16 MiB and an
+unreadable one post a placeholder. `MarkdownImageFiles.DISK` reads through
+`core.io.LocalFiles`: `LinkHops` walks the path and every symbolic link on it,
+refusing a device or network hop before touching it, then a regular file opens
+through `RegularOpen` (a device or FIFO is refused without blocking) and the
+read stops at 16 MiB whatever the size said. A `LinkTarget.network` image is not
+drawable and is never read. Decoded images stay cached per window up to 64 MiB,
+keyed by path, size, modification time, requested size and pane width, so a live
+render decodes nothing again. `paneWidened` decodes the shown images again 300
+ms after the last report, at the pane's new width.
 
 In Split, the focused editor's viewport report calls `sourceScrolled`;
 `sourceScrolled` and `previewScrolled` map the top line through the shown
@@ -462,7 +467,8 @@ the requests.
 |---|---|---|
 | Anchor | Scrolls to its heading | `about:` with a fragment: `scrollToAnchor` |
 | Local file | Opens in the window at its fragment's heading (`HeadingJumps.openLink`) | `file:` or `qcaret-file:` URL: the same |
-| `http`, `https`, `mailto`, `ftp` | `MainView.askOpenUrl`; Open runs `MainView.launchUrl` | The same |
+| `LinkTarget.network` file | `Tab.openNetworkFile`: `MainView.askOpenNetworkFile`; Open opens it as a local file | The same; judged without the document's folder, so any UNC path asks |
+| `http`, `https`, `mailto`, `ftp`, no whitespace or control char | `MainView.askOpenUrl`; Open runs `MainView.launchUrl` | The same |
 | Footnote reference | Scrolls to its footnote | - |
 | Anything else (`javascript:`, `smb:`) | Dropped | Dropped |
 
@@ -498,8 +504,8 @@ char.
 | Heading | `id` is the GitLab anchor from `MarkdownTree.anchor` |
 | Other block, first on a later source line | `id="qcaret-line-<line>"`; `MarkdownHtml.idAt` maps a source line to the id for scrolling |
 | Fenced code, front matter | `<pre><code>` with `<span class="tk-<role>">` from `MarkdownCodeTokens.ofText`; front matter as `pre.front-matter` |
-| `>>>`, `[[_TOC_]]` | `blockquote`; nested `ul.section-nav` of links to the headings |
-| Local image | `data:` URI when its type is known, it is at most 16 MiB and the document's embedded total stays within 64 MiB; else its alt text |
+| `>>>`, `[[_TOC_]]` | `blockquote`; nested `ul.section-nav` of links to the headings, empty past `MarkdownTree.TOC_ENTRY_LIMIT` as in the Basic render |
+| Local image | `data:` URI when its type is known, `MarkdownImageFiles.DISK` reads it (at most 16 MiB, not `network`) and the document's embedded total stays within 64 MiB; else its alt text |
 | Remote image | A link with its alt text |
 | Link to a local file | Preview: a `qcaret-file:` URL with the fragment kept (`MarkdownLinks.previewFileUrl`, [Browser pane](../../qcaret-ui-swt/docs/markdown-preview.md#browser-pane)); export: as written |
 
@@ -687,9 +693,10 @@ rendering: the selection and a Selection scope do not apply; a page range does.
 `MarkdownPrintJob` runs on the job's thread. It renders as the preview does
 (`MarkdownRenderer`, `MarkdownCodeTokens`, `MarkdownSpans`), calls
 `PrintTarget.startMarkdown`, hands each local image's bytes to the returned
-`MarkdownPrintSheet` (an SVG, a file over 16 MiB or an unreadable one goes as
-empty bytes and prints as a placeholder), then lays out with
-`MarkdownPageLayout`. The sheet is the toolkit seam for measuring and drawing.
+`MarkdownPrintSheet` through `MarkdownImageFiles.DISK` (an SVG, a file over 16
+MiB or an unreadable one goes as empty bytes and prints as a placeholder), then
+lays out with `MarkdownPageLayout`. The sheet is the toolkit seam for measuring
+and drawing.
 
 `MarkdownPageLayout` (`app.print`) measures table columns through
 `MarkdownTableLayout` with the sheet as `TextMeasurer`, narrows the columns of a

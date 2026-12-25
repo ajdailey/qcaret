@@ -42,6 +42,10 @@ these:
 - The project link in **Help > About QCaret**
 - A web link in a Markdown preview, after a prompt that shows the full address
 
+A Markdown preview link to a file on another computer connects to it only
+after the **Open Network File** prompt. Images on another computer do not
+load.
+
 A second launch of QCaret passes its files to the running QCaret over a
 connection that stays on your computer (see
 [Launch QCaret again while it runs](#launch-qcaret-again-while-it-runs)). The
@@ -1088,6 +1092,10 @@ show or hide the browser as you last left it.
 - Press `Enter` or double-click a file to open it, or drag it onto any QCaret
   window. A drag to another program copies the file.
 - Hover over a row for its full path, size and modified date and time.
+- A name with a bidirectional control character, which can reverse how the
+  rest of the name reads, shows each one as its code, such as `<U+202E>`. Tab
+  titles, the window title, Quick Open, menus and the link prompts show names
+  the same way.
 - Click a column header to sort by name, size or modified time, and again to
   reverse.
 - `Ctrl`+click (macOS: `Cmd`+click) adds or removes a row, and `Shift`+click
@@ -1162,7 +1170,7 @@ notice:
 
 | System | Refused |
 |---|---|
-| Windows | Programs, scripts, shortcuts, installers and other types Windows runs, such as `.exe`, `.bat`, `.ps1`, `.jar`, `.lnk` and `.url`, and any extension listed in `PATHEXT` |
+| Windows | Programs, scripts, shortcuts, installers, app packages, disk images, themes and other types Windows runs, installs, mounts or applies, such as `.exe`, `.bat`, `.ps1`, `.jar`, `.lnk`, `.url`, `.msix`, `.iso` and `.theme`, and any extension listed in `PATHEXT` |
 | Linux | A file with the execute permission |
 | macOS | `.command`, `.terminal`, `.tool`, `.jar`, `.webloc`, `.inetloc` and `.fileloc` files, and a file with the execute permission |
 
@@ -1312,6 +1320,15 @@ name in the status bar. The choice applies to every window.
 
 - In a preview too narrow for one character per column, a table shows
   `Table too wide for this pane` until the preview is widened.
+- An image on another computer does not load, and shows as its alt text: on
+  Windows, a `\\server\share` path on a share other than the document's; on
+  Linux and macOS, a path under `/net`. An image that is not a regular file,
+  such as a device or a pipe, also shows as its alt text.
+- A paragraph, heading or table cell with more than 1,000 `[` and `{`
+  characters shows as written, without links or formatting.
+- When a document has many tables of contents (`[TOC]` or `[[_TOC_]]`), they
+  list at most 10,000 entries together, or one full list when the document
+  has more headings; a table of contents past that limit is empty.
 - With Browser in Split, the preview follows the editor, but scrolling the
   preview does not move the editor. On Windows and macOS, the Browser preview
   does not follow the editor, the Outline or a find match.
@@ -1330,9 +1347,14 @@ Click a link in the preview:
 - A link to a heading or footnote scrolls there.
 - A local file, as a path relative to the document or a `file:` address, opens
   in QCaret; with `#heading`, at that heading.
+- A file on another computer, as described for images above, opens after the
+  **Open Network File** prompt, which shows the full path. Opening it connects
+  to that computer with your sign-in. **Cancel** is the default for `Enter`
+  and `Esc`. On Windows, a link to a device name such as `CON` does nothing.
 - An `http`, `https`, `mailto` or `ftp` address opens in the system browser
   after a prompt that shows the full address. **Cancel** is the default for
-  `Enter` and `Esc`.
+  `Enter` and `Esc`. An address that contains a space or a control character
+  does nothing.
 - A link with any other scheme does nothing. Nothing loads without a click.
 
 ### Navigate with the Outline
@@ -1366,8 +1388,10 @@ selected Markdown tab, unsaved edits included, as one HTML file in the Light
 theme that opens without QCaret or a network.
 
 - Local PNG, JPEG, GIF, BMP, WebP, SVG and TIFF images are embedded. An image
-  over 16 MiB, or one that would take the embedded images past 64 MiB, shows as
-  its alt text.
+  over 16 MiB, one that would take the embedded images past 64 MiB, or one the
+  preview does not load (see
+  [Choose the preview renderer](#choose-the-preview-renderer)) shows as its alt
+  text.
 - Remote images become links, and links stay as written.
 - Choosing the document's own file writes nothing and says so.
 

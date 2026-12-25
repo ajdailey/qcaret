@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import org.junit.jupiter.api.Test;
 
 /**
- * Literal text for mnemonic-reading widgets: every {@code &} doubled, nothing else changed; {@code
- * plain} reverses it.
+ * Literal text for mnemonic-reading widgets: every {@code &} doubled and each bidirectional control
+ * written out, nothing else changed; {@code plain} reverses the doubling.
  */
 class MnemonicsTest {
   @Test
@@ -15,6 +15,12 @@ class MnemonicsTest {
     assertEquals("&&&&a&&", Mnemonics.literal("&&a&"));
     assertEquals("plain", Mnemonics.literal("plain"));
     assertEquals("", Mnemonics.literal(""));
+  }
+
+  /** Regression: a right-to-left override in a file name reordered the tab title after it. */
+  @Test
+  void writesOutBidirectionalControls() {
+    assertEquals("a<U+202E>fdp.exe && b", Mnemonics.literal("a\u202Efdp.exe & b"));
   }
 
   @Test

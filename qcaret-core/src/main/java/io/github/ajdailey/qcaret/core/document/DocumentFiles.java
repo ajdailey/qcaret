@@ -17,6 +17,7 @@ import io.github.ajdailey.qcaret.core.text.DetectionReason;
 import io.github.ajdailey.qcaret.core.text.EncodingDetection;
 import io.github.ajdailey.qcaret.core.text.EncodingDetector;
 import io.github.ajdailey.qcaret.core.text.TextEncoding;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -29,7 +30,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -86,7 +86,7 @@ public final class DocumentFiles {
    */
   @WorkerThread
   public static LoadCost estimate(Path file, UndoLimits limits) throws IOException {
-    try (FileChannel channel = FileChannel.open(file, StandardOpenOption.READ)) {
+    try (FileChannel channel = OsTraits.current().regularOpen().open(file)) {
       long size = channel.size();
       ByteBuffer sample = ByteBuffer.allocate((int) Math.min(SAMPLE_BYTES, size));
       while (sample.hasRemaining() && channel.read(sample) >= 0) {
@@ -333,7 +333,7 @@ public final class DocumentFiles {
       throws IOException {
     long recorded = System.currentTimeMillis();
     FileStamp stamp = FileStamp.read(file);
-    try (FileChannel channel = FileChannel.open(file, StandardOpenOption.READ)) {
+    try (FileChannel channel = OsTraits.current().regularOpen().open(file)) {
       long size = channel.size();
       if (size > MAX_BYTES) {
         throw new IOException("File too large: " + size + " bytes");

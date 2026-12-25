@@ -61,6 +61,7 @@ import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.app.view.WorkspaceInput;
 import io.github.ajdailey.qcaret.app.view.WorkspaceNode;
 import io.github.ajdailey.qcaret.core.document.SelectionModel;
+import io.github.ajdailey.qcaret.core.text.BidiControls;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import io.github.ajdailey.qcaret.ui.swt.editor.EditorPane;
 import io.github.ajdailey.qcaret.ui.swt.editor.SwtKeys;
@@ -970,7 +971,24 @@ public final class MainWindow implements MainView {
     if (shell.isDisposed()) {
       return;
     }
-    openLinkDialog = new OpenLinkDialog(shell, url, open);
+    openLinkDialog =
+        new OpenLinkDialog(
+            shell, UiText.OPEN_LINK_TITLE.text(), UiText.OPEN_LINK_MESSAGE.text(), url, open);
+    openLinkDialog.open();
+  }
+
+  @Override
+  public void askOpenNetworkFile(String path, Runnable open) {
+    if (shell.isDisposed()) {
+      return;
+    }
+    openLinkDialog =
+        new OpenLinkDialog(
+            shell,
+            UiText.OPEN_NETWORK_FILE_TITLE.text(),
+            UiText.OPEN_NETWORK_FILE_MESSAGE.text(),
+            path,
+            open);
     openLinkDialog.open();
   }
 
@@ -1192,7 +1210,7 @@ public final class MainWindow implements MainView {
   }
 
   private void showTitle() {
-    String title = menuBar.states().windowTitle();
+    String title = BidiControls.visible(menuBar.states().windowTitle());
     if (!title.equals(shell.getText())) {
       shell.setText(title);
     }

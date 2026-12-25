@@ -53,6 +53,8 @@ final class BlockWriter {
   /** The source line of a separator line the next block line writes first, or -1. */
   private int separator = -1;
 
+  private int tocEntries;
+
   BlockWriter(String source, HeadingAnchors anchors, Path folder, CancellationToken cancel) {
     this.source = source;
     this.cancel = cancel;
@@ -305,8 +307,16 @@ final class BlockWriter {
     out.alerts.add(new MarkdownAlert(first, out.lineCount() - first, kind));
   }
 
-  /** Writes the headings as a nested bullet list of links to their anchors. */
+  /**
+   * Writes the headings as a nested bullet list of links to their anchors; nothing once the TOCs
+   * would pass {@link MarkdownTree#TOC_ENTRY_LIMIT}.
+   */
   private void toc(int sourceLine) {
+    int count = anchors.entries().size();
+    if ((long) tocEntries + count > Math.max(count, MarkdownTree.TOC_ENTRY_LIMIT)) {
+      return;
+    }
+    tocEntries += count;
     int top = 6;
     for (HeadingAnchors.Entry e : anchors.entries()) {
       top = Math.min(top, e.heading().getLevel());

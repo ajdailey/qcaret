@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.i18n.UiText;
+import io.github.ajdailey.qcaret.core.text.BidiControls;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Button;
@@ -9,9 +10,10 @@ import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Text;
 
 /**
- * Asks before a Markdown preview link opens a web address in the system browser; modal, opened
- * without a nested event loop. The full address shows in a read-only field. Cancel is the default
- * and has the focus, so Enter and Esc both open nothing.
+ * Asks before a Markdown preview link opens a web address in the system browser or a file on
+ * another computer; modal, opened without a nested event loop. The full address shows in a
+ * read-only field, bidirectional controls made visible ({@link BidiControls#visible}). Cancel is
+ * the default and has the focus, so Enter and Esc both open nothing.
  */
 final class OpenLinkDialog {
   private final Shell shell;
@@ -19,11 +21,11 @@ final class OpenLinkDialog {
   private final Button open;
   private final Button cancel;
 
-  OpenLinkDialog(Shell parent, String url, final Runnable confirmed) {
-    shell = Dialogs.shell(parent, UiText.OPEN_LINK_TITLE.text(), true);
-    Dialogs.label(shell, UiText.OPEN_LINK_MESSAGE.text());
+  OpenLinkDialog(Shell parent, String title, String message, String url, final Runnable confirmed) {
+    shell = Dialogs.shell(parent, title, true);
+    Dialogs.label(shell, message);
     address = new Text(shell, SWT.READ_ONLY | SWT.WRAP | SWT.MULTI);
-    address.setText(url);
+    address.setText(BidiControls.visible(url));
     GridData data = new GridData(SWT.FILL, SWT.CENTER, true, false);
     data.widthHint = 460;
     address.setLayoutData(data);

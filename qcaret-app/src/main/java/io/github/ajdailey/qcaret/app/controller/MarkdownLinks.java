@@ -63,9 +63,9 @@ final class MarkdownLinks {
 
   /**
    * Follows a click on Basic text: a footnote reference scrolls to its footnote, an anchor to its
-   * heading, a local file opens in QCaret at the heading its fragment names, an {@code http},
-   * {@code https}, {@code mailto} or {@code ftp} URL opens in the system browser; anything else is
-   * dropped.
+   * heading, a local file opens in QCaret at the heading its fragment names (a {@link
+   * LinkTarget#network} file after the user confirms), a web URL ({@link #webScheme}) opens in the
+   * system browser; anything else is dropped.
    *
    * @param r the shown render
    * @param offset the rendered offset clicked
@@ -95,11 +95,7 @@ final class MarkdownLinks {
           scroller.toLine(line);
         }
       }
-      case FILE -> {
-        if (target.path() != null) {
-          tab.openFile(target.path(), target.anchor());
-        }
-      }
+      case FILE -> openFile(target, tab);
       default -> {
         if (webScheme(target.destination())) {
           tab.openUrl(target.destination());
@@ -110,9 +106,9 @@ final class MarkdownLinks {
 
   /**
    * Follows a Browser navigation: {@code about:} with a fragment scrolls to that id, a {@code
-   * file:} or {@link #PREVIEW_FILE_SCHEME} URL opens in QCaret at its fragment's heading, an {@code
-   * http}, {@code https}, {@code mailto} or {@code ftp} URL opens in the system browser; anything
-   * else is dropped.
+   * file:} or {@link #PREVIEW_FILE_SCHEME} URL opens in QCaret at its fragment's heading (a {@link
+   * LinkTarget#network} file after the user confirms, judged without a document folder), a web URL
+   * ({@link #webScheme}) opens in the system browser; anything else is dropped.
    *
    * @param location the location the browser was about to load
    * @param tab opens files and URLs
@@ -133,15 +129,35 @@ final class MarkdownLinks {
             : location;
     LinkTarget target = LinkTarget.of(url, null);
     if (target.kind() == LinkTarget.Kind.FILE) {
-      if (target.path() != null) {
-        tab.openFile(target.path(), target.anchor());
-      }
+      openFile(target, tab);
     } else if (target.kind() == LinkTarget.Kind.URL && webScheme(location)) {
       tab.openUrl(location);
     }
   }
 
+  /** Opens a file target that has a path; one on the network asks first. */
+  private static void openFile(LinkTarget target, MarkdownPreview.Tab tab) {
+    if (target.path() == null) {
+      return;
+    } else if (target.network()) {
+      tab.openNetworkFile(target.path(), target.anchor());
+    } else {
+      tab.openFile(target.path(), target.anchor());
+    }
+  }
+
+  /**
+   * Reports whether a URL opens in the system browser: an {@code http}, {@code https}, {@code
+   * mailto} or {@code ftp} scheme and no whitespace or control char, so a destination written
+   * {@code <https://a/ https://b>} is not passed on as one address.
+   */
   private static boolean webScheme(String url) {
+    for (int i = 0; i < url.length(); i++) {
+      char c = url.charAt(i);
+      if (Character.isWhitespace(c) || Character.isISOControl(c) || Character.isSpaceChar(c)) {
+        return false;
+      }
+    }
     for (String scheme : new String[] {"http:", "https:", "mailto:", "ftp:"}) {
       if (url.regionMatches(true, 0, scheme, 0, scheme.length())) {
         return true;

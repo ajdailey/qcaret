@@ -11,9 +11,22 @@ commonmark-java and its table, strikethrough, task list, autolink, footnote,
 alert, YAML front matter and image attribute extensions, plus two QCaret block
 parsers (`GitLabBlocks`): a `>>>` line pair is a block quote, and
 `[[_TOC_]]` or `[TOC]` alone on a line is a table of contents. Parsing keeps
-block source spans; LF, CR LF and CR breaks give the same render. The token is
-checked before and after the parse and before every block; the parse itself
-cannot be canceled. Rendering reads no file.
+block source spans; LF, CR LF and CR breaks give the same render. Rendering
+reads no file.
+
+Inline parsing goes through `GuardedInlineParser`, a subclass of commonmark's
+`InlineParserImpl` that `parse` installs with the token:
+
+- The token is checked before each block's inline parse (paragraph, heading,
+  table cell), and before and after the parse and before every rendered block.
+- A block with more than `MAX_BLOCK_OPENERS` (1,000) `[` and `{` chars is not
+  parsed for inlines: each line becomes a `Text` node, soft breaks between, so
+  it renders as written. commonmark's bracket and image-attribute processing is
+  superlinear in such a block (`[[a](b)` 16,000 times in one paragraph: 12.9 s,
+  measured).
+- `InlineParserImpl` is in `org.commonmark.internal`, which commonmark's
+  `module-info` does not export. QCaret runs on the class path, where it links;
+  a commonmark upgrade that changes the class fails the compile.
 
 `parse(text, cancel)` returns the parse alone as a `MarkdownTree` (the
 commonmark tree, its source and each heading's GitLab anchor), and
@@ -47,10 +60,10 @@ and image range spans the widened text. Heading text and anchors keep the char.
 | Rule | An empty line with `rule` |
 | Fenced or indented code, front matter | One shaded line per source line; `CodeBlock.language` from the info string's first word, `yaml` for front matter |
 | Table | One line per row, cells separated by a tab; tabs and breaks inside a cell become spaces |
-| Image | U+FFFC for a local file with a path; else the alt text and the destination in parentheses |
+| Image | U+FFFC for a local file with a path that is not `network`; else the alt text and the destination in parentheses |
 | Footnote reference | Its number under a `SUP` run |
 | Footnote definitions | After the last block, below a rule, as numbered items in reference order; unreferenced ones left out |
-| `[[_TOC_]]` | A nested bullet list of the headings, each a link to its anchor |
+| `[[_TOC_]]` | A nested bullet list of the headings, each a link to its anchor; empty once the document's TOCs would list more than `MarkdownTree.TOC_ENTRY_LIMIT` (10,000) entries together, or the heading count when larger, so output stays linear in the input |
 
 ## Records
 
@@ -79,6 +92,17 @@ percent-decoded and resolved against the document's folder. A relative path in
 an untitled document, and a path the file system rejects, has a null path. A
 local file's fragment, decoded once, is its `anchor`: the heading the file
 opens at.
+
+The system's `DeviceNames` (from `OsTraits`, or passed to
+`of(destination, folder, names)`) classify the path further:
+
+| Check | Windows | Linux, macOS | Result |
+|---|---|---|---|
+| `opensDevice` | `CON`, `NUL`, `COM1`, `\\.\` and the other device forms | Never | Null path: nothing reads or opens it |
+| `onNetwork(folder, path)` | A UNC path not on the document folder's share; `file://host/...` gives one | `/net` and below, the automounter | `network` true: no image read; a click asks first |
+
+On Linux and macOS a `file:` URI with a host has a null path, as `Path.of`
+rejects it.
 
 `HeadingPath` splits `name#id` at the file name's last `#` (`split`, no file
 read). `resolve` splits only when the whole path names no file and the part

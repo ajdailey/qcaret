@@ -51,9 +51,10 @@ import java.util.concurrent.RejectedExecutionException;
  *   <li>A restored mode follows {@link MarkdownRestore}.
  *   <li>A reload of the grammars renders again, so code blocks take the new grammars.
  *   <li>A click on a link follows it: an anchor scrolls the preview to its heading, a local file
- *       opens in QCaret, a web address opens in the system browser after the confirmation dialog
- *       ({@code MainView.askOpenUrl}). A click on a footnote reference scrolls to the footnote. The
- *       Browser preview reports its links through {@link #linkFollowed}.
+ *       opens in QCaret (a file on another computer after {@code MainView.askOpenNetworkFile}), a
+ *       web address opens in the system browser after the confirmation dialog ({@code
+ *       MainView.askOpenUrl}). A click on a footnote reference scrolls to the footnote. The Browser
+ *       preview reports its links through {@link #linkFollowed}.
  * </ul>
  */
 final class MarkdownPreview implements MarkdownPreviewInput {
@@ -104,6 +105,14 @@ final class MarkdownPreview implements MarkdownPreviewInput {
      * @param heading the id of the heading the caret goes to, or null
      */
     void openFile(Path path, String heading);
+
+    /**
+     * Asks, then opens a file whose read connects to another computer.
+     *
+     * @param path the file
+     * @param heading the id of the heading the caret goes to, or null
+     */
+    void openNetworkFile(Path path, String heading);
 
     /** Opens a URL in the system browser. */
     void openUrl(String url);

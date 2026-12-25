@@ -1,6 +1,6 @@
 package io.github.ajdailey.qcaret.core.util.os;
 
-/** File names on Linux and macOS: every form names a file. */
+/** File names on Linux and macOS: every form names a file, and {@code /net} is the automounter. */
 final class FileNames implements DeviceNames {
   static final FileNames INSTANCE = new FileNames();
 
@@ -16,4 +16,9 @@ final class FileNames implements DeviceNames {
 
   @Override
   public void checkShare(String folder, String name) {}
+
+  @Override
+  public boolean onNetwork(String folder, String path) {
+    return path.equals("/net") || path.startsWith("/net/");
+  }
 }
