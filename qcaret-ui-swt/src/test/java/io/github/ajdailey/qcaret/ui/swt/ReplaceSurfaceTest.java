@@ -39,8 +39,6 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StyleRange;
 import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.graphics.Color;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
@@ -192,7 +190,7 @@ class ReplaceSurfaceTest {
   private void assertBoxes(ReplaceDialog preview) {
     StyledText view = preview.previewWidget();
     drain();
-    ImageData printed = printed(view);
+    ImageData printed = ControlPrint.of(display, view);
     int boxes = 0;
     for (int row = 0; row < view.getLineCount(); row++) {
       String shown = view.getContent().getLine(row);
@@ -237,24 +235,6 @@ class ReplaceSurfaceTest {
       assertEquals(ground, TextPaint.at(printed, view.getClientArea().width - 4, top + 2));
     }
     assertEquals(2, boxes);
-  }
-
-  /** Returns the control's printed pixels, or null where {@code Control.print} draws nothing. */
-  private ImageData printed(StyledText control) {
-    Point size = control.getSize();
-    Image image = new Image(display, size.x, size.y);
-    try {
-      GC gc = new GC(image);
-      boolean done;
-      try {
-        done = control.print(gc);
-      } finally {
-        gc.dispose();
-      }
-      return done ? Pixels.read(image, control) : null;
-    } finally {
-      image.dispose();
-    }
   }
 
   private static RGB rgb(Rgb rgb) {
