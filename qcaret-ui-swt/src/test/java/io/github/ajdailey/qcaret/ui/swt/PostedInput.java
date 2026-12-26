@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import io.github.ajdailey.qcaret.ui.swt.platform.RunningPlatform;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,17 +15,16 @@ import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
 
 /**
- * Posts pointer clicks and key chords as a user's input on GTK: through {@link Display#post} on GTK
- * 3, and through XTest from {@code python3} with {@code libXtst} on GTK 4, where {@code
+ * Posts pointer clicks and key chords as a user's input: through {@link Display#post} on GTK 3 and
+ * win32, and through XTest from {@code python3} with {@code libXtst} on GTK 4, where {@code
  * Display.post} fails. {@link #xtestClick} clicks through XTest on GTK 3 too, since a posted mouse
  * event does not reach a {@code CTabFolder} under Xvfb. Skips the test where neither reaches the
- * display. Posted pointer events end the test JVM on cocoa and miss native geometry on win32, so
- * callers run on GTK only. A key chord first dispatches every pending event: GTK 3 rebuilds a
- * window's accelerator table in an idle callback after a menu item's accelerator is added, as when
- * the item enables, and a key that arrives first misses the accelerator and reaches the focused
- * control. A posted click waits for the window system to deliver the pointer motion before the
- * press (see {@link #move}); every other posted event is followed by a drain, and the caller waits
- * for the input's effect.
+ * display. Posted pointer events end the test JVM on cocoa, so no caller clicks there. A key chord
+ * first dispatches every pending event: GTK 3 rebuilds a window's accelerator table in an idle
+ * callback after a menu item's accelerator is added, as when the item enables, and a key that
+ * arrives first misses the accelerator and reaches the focused control. A posted click waits for
+ * the window system to deliver the pointer motion before the press (see {@link #move}); every other
+ * posted event is followed by a drain, and the caller waits for the input's effect.
  */
 final class PostedInput {
   private static final String XTEST =
@@ -167,12 +165,10 @@ final class PostedInput {
   }
 
   /**
-   * Posts a pointer motion and waits until the window system has delivered it. On GTK the wait ends
-   * at the next SWT MouseMove, not a MouseEnter: X sends every crossing event of a move before its
-   * motion, and a GtkButton takes a click only after its own enter event, so a press that comes
-   * first is lost. Elsewhere the wait ends when the cursor location reaches the target: the
-   * windows-aarch64 runner sent no MouseMove for a move onto a ToolBar item. Returns at once when
-   * the pointer is already there.
+   * Posts a pointer motion and waits until the window system has delivered it, at the next SWT
+   * MouseMove, not a MouseEnter: X sends every crossing event of a move before its motion, and a
+   * GtkButton takes a click only after its own enter event, so a press that comes first is lost.
+   * Returns at once when the pointer is already there.
    *
    * @param display the Display
    * @param at the point in display coordinates
@@ -180,10 +176,6 @@ final class PostedInput {
   static void move(Display display, final Point at) {
     drain(display);
     if (at.equals(display.getCursorLocation())) {
-      return;
-    }
-    if (!RunningPlatform.GTK) {
-      hover(display, at);
       return;
     }
     final boolean[] moved = new boolean[1];

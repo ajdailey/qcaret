@@ -53,6 +53,17 @@ test-ibus                                     no job needs it
   `DisablePrivacyExperience` policy, stops the `wwahost.exe` that draws the
   screen and presses Esc on the Start menu that opens next; it fails when
   either stays up. `windows-2025` shows no such screen.
+- `test` on `windows-11-arm` then runs
+  `.github/scripts/hide-terminal-windows.ps1`, which leaves a hidden
+  PowerShell that hides each Windows Terminal window, console window and the
+  image's "System Properties" dialog within 50 ms of its showing. The
+  runner's provisioning agent (`provjobd.exe`) starts `wsl.exe` about every
+  90 seconds, and Windows 11 opens it in a Windows Terminal window that takes
+  the foreground and covers the test windows for about a minute; a covered
+  window prints black and reads as the terminal. The agent's console and the
+  dialog come up in its place once it is hidden. The hidden terminal keeps
+  the foreground until a test window takes it, so a test that needs its
+  window active throughout can still fail when the terminal opens during it.
 - `test-gtk4`: a test that hits a known SWT GTK 4 defect is skipped there,
   with the issue named.
 - `coverage-badge`: `coverage.svg` holds the line coverage of

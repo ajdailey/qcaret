@@ -401,7 +401,7 @@ class LiveSwitchTest {
           }
         });
     settle();
-    final double page = luminance(page());
+    final double page = settledPage(dark);
     final String side = dark ? "dark" : "light";
     assertAll(
         new Executable() {
@@ -626,6 +626,28 @@ class LiveSwitchTest {
     int right = Math.min(origin.x + size.x - size.y, work.x + work.width) - INSET;
     assertTrue(right > left, "Hex Viewer track shown right of the thumb");
     return modeAt(bar, new Rectangle(left, origin.y + size.y / 2, right - left, 1));
+  }
+
+  /**
+   * Reads the Preferences page's luminance until it reads on the theme's side or {@link #BOUND}
+   * passes, and returns the last read. Windows 11 draws the replacement blended with the window
+   * under it while its opening animation runs, as the sibling log viewer measured on {@code
+   * windows-11-arm}.
+   */
+  private double settledPage(final boolean dark) {
+    final double[] read = new double[1];
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            display.update();
+            read[0] = luminance(page());
+            return dark ? read[0] < DARK : read[0] > LIGHT;
+          }
+        },
+        BOUND);
+    return read[0];
   }
 
   /** Returns the mode of the shown Preferences page inside its edges and the work area. */

@@ -299,9 +299,6 @@ class BrowserPreviewSurfaceTest {
     assumeTrue(
         ("gtk".equals(platform) && !RunningPlatform.GTK4) || "win32".equals(platform),
         "keys posted through Display.post: GTK 3 and win32 only");
-    assumeTrue(
-        !"win32".equals(platform) || !"aarch64".equals(System.getProperty("os.arch")),
-        "the windows-aarch64 runner delivers no posted key");
     BrowserHosts.assumeBrowser(window.shell());
     openMarkdown("# Mock guide\n");
     controller.execute(CommandId.PREVIEW_BROWSER);

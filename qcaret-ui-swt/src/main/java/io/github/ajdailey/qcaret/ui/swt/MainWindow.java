@@ -232,6 +232,10 @@ public final class MainWindow implements MainView {
   private int rightMargin;
   private boolean indentGuides;
   private boolean lineChangesShown;
+
+  /** True from the shell's Dispose event on. */
+  private boolean released;
+
   private StatisticsDialog statisticsDialog;
   private HashTextDialog hashTextDialog;
   private ChecksumDialog checksumDialog;
@@ -494,6 +498,7 @@ public final class MainWindow implements MainView {
         new Listener() {
           @Override
           public void handleEvent(Event event) {
+            released = true;
             if (controller != null) {
               controller.theme().removeListener(paletteListener);
             }
@@ -592,6 +597,11 @@ public final class MainWindow implements MainView {
         new Listener() {
           @Override
           public void handleEvent(Event event) {
+            // Windows activates the shell while its disposal destroys a focused child, after
+            // the toolbar's items are released.
+            if (released) {
+              return;
+            }
             syncCommands();
             controller.windowActivated();
           }

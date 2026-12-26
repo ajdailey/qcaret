@@ -85,6 +85,12 @@ jobs:
         if: matrix.runner == 'windows-11-arm'
         shell: powershell
         run: .github/scripts/clear-privacy-screen.ps1
+      # The runner's agent opens wsl.exe in a Windows Terminal window over the
+      # test windows about every 90 seconds.
+      - name: Hide covering windows
+        if: matrix.runner == 'windows-11-arm'
+        shell: powershell
+        run: .github/scripts/hide-terminal-windows.ps1
       # The WebKitGTK SWT's Browser loads on GTK 3, so the Browser preview tests run.
       - name: WebKitGTK
         if: runner.os == 'Linux'

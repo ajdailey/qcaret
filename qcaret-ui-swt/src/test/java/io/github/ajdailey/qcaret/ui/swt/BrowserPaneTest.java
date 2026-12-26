@@ -363,9 +363,6 @@ class BrowserPaneTest {
     assumeTrue(
         "gtk".equals(platform) || "win32".equals(platform),
         "clicks posted through Display.post on GTK 3 and win32 only");
-    assumeTrue(
-        !"win32".equals(platform) || !"aarch64".equals(System.getProperty("os.arch")),
-        "a click posted on windows-aarch64 does not reach the WebView2 page");
     BrowserPane pane = pane();
     final List<String> allowed = new ArrayList<String>();
     pane.browser()

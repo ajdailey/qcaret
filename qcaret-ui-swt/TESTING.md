@@ -50,9 +50,9 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   composes it, then cancels it: the input context's focus reaches the IBus
   daemon over D-Bus with no completion signal, and an earlier key is inserted
   as typed.
-- `PostedInput.move` waits on GTK for the next SWT MouseMove, which follows
+- `PostedInput.move` waits for the next SWT MouseMove, which on GTK follows
   X's crossing events (a GtkButton drops a press that comes before its enter
-  event), and elsewhere for the cursor location to reach the target.
+  event).
   `PostedInput.hover` waits only for the cursor location, for a move onto a
   WebKit view, which can take the motion with no SWT MouseMove.
   `BrowserPreviewSurfaceTest` hovers, then clicks a link once WebKit reports the
@@ -96,9 +96,10 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   active window's shadow down to about 80 px below it. A screen read of a
   new shell repeats until it shows the expected state: `DialogGridLinesTest`
   reads until every rule shows, since waiting for two matching reads still
-  read no row rule in 2 of 10 runs. An area read from the screen lies outside
-  the active window's shadow: `LiveSwitchTest` opens the Hex Viewer last, in
-  the bottom row.
+  read no row rule in 2 of 10 runs, and `LiveSwitchTest` reads the replaced
+  Preferences page until it shows the theme's side. An area read from the
+  screen lies outside the active window's shadow: `LiveSwitchTest` opens the
+  Hex Viewer last, in the bottom row.
 - A test that reads screen pixels calls `ScreenProbe.assumeShows` first: a
   probe child filled with a known color must read back through `GC.copyArea`,
   or the test aborts with the platform, the color read, the shell's bounds and
@@ -346,7 +347,7 @@ guards; the test methods hold the cases.
 | `MarkdownZoomSurfaceTest` | Zoom acting on the focused pane, the find bar keeping the target, Ctrl+wheel, a later preview taking the zoom |
 | `OutlineSurfaceTest` | The Outline dock following tabs, caret and edits, navigation, theme, sliced fill, placement |
 | `PreviewLinkDialogTest` | The web link prompt; the network file prompt with its title and bidirectional controls written out; local links not prompting |
-| `ToolbarOverflowSurfaceTest` | Hidden buttons listed under More at any width, no cut button, the menu running and mirroring button state |
+| `ToolbarOverflowSurfaceTest` | Hidden buttons listed under More at any width, no cut button, the menu running and mirroring button state, an Activate during the shell's disposal leaving the released buttons alone |
 
 ### Hex view
 

@@ -29,6 +29,7 @@ import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.MenuItem;
+import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.ToolItem;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,7 +63,9 @@ class ToolbarOverflowSurfaceTest {
 
   @AfterEach
   void close() {
-    w.close();
+    if (!w.display.isDisposed()) {
+      w.close();
+    }
   }
 
   /**
@@ -372,6 +375,29 @@ class ToolbarOverflowSurfaceTest {
     Rectangle bounds = more.getBounds();
     return row.row()
         .toDisplay(button.x + bounds.x + bounds.width / 2, button.y + bounds.y + bounds.height / 2);
+  }
+
+  /**
+   * Windows activates a shell while its disposal destroys a focused child, after the toolbar's
+   * buttons are released. Regression: the Activate handler synced the released buttons and threw
+   * {@code Widget is disposed} from the disposal (windows-11-arm).
+   */
+  @Test
+  void anActivateDuringTheShellsDisposalLeavesTheReleasedButtonsAlone() throws Exception {
+    w.open("notes.txt", "plain\n", false);
+    final Shell shell = w.window.shell();
+    row.bar()
+        .getItem(row.bar().getItemCount() - 1)
+        .addListener(
+            SWT.Dispose,
+            new Listener() {
+              @Override
+              public void handleEvent(Event event) {
+                shell.notifyListeners(SWT.Activate, new Event());
+              }
+            });
+    w.close();
+    assertTrue(shell.isDisposed());
   }
 
   @Test
