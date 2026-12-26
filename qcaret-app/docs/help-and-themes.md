@@ -110,7 +110,8 @@ launcher's `RecentHandler`. `appended()` counts every line appended, dropped
 lines included; `linesSince(mark)` returns the held lines appended after that
 count. `LogFiles` is the debug log file's contract.
 `EventLoopWatchdog` reports UI-thread stalls at `-d 2` and above, or with the
-debug log file attached at start.
+debug log file attached at start. `LOGGING` logs a stall at WARN, or at INFO
+when its bound passed before `windowOpened`.
 
 ## User guide build
 
