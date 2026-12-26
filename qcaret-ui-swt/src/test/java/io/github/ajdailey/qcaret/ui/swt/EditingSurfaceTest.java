@@ -287,14 +287,34 @@ class EditingSurfaceTest {
     }
     Point at = text.getLocationAtOffset(150);
     assertTrue(at.x + 60 < width, "column 150 at " + at.x + " of " + width);
-    ImageData data = print(text);
     Rgb back = Palette.LIGHT.selection();
-    RGB selection = new RGB(back.red(), back.green(), back.blue());
+    final RGB selection = new RGB(back.red(), back.green(), back.blue());
     ColumnMetrics metrics = pane.metrics();
     // One pixel below a row's top, above the glyphs.
-    int longRow = text.getLocationAtOffset(editor().projection().lineStart(2)).y + 1;
+    final int longRow = text.getLocationAtOffset(editor().projection().lineStart(2)).y + 1;
     int shortRow = text.getLocationAtOffset(editor().projection().lineStart(3)).y + 1;
-    int expected = at.x;
+    final int expected = at.x;
+    // Under a covering window a win32 print can return an earlier frame of the window: no block,
+    // the size before the resize, black past it (9 of 1,000 runs on windows-11-arm runners, whose
+    // first-run screen covers the shell). Print again until the block shows.
+    final StyledText painted = text;
+    final ImageData[] printed = new ImageData[1];
+    final PrintPacing paced = new PrintPacing();
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            if (!paced.due()) {
+              return false;
+            }
+            printed[0] = print(painted);
+            int edge = firstSelected(printed[0], selection, longRow, expected - 6, expected + 6);
+            return Math.abs(edge - expected) <= 1;
+          }
+        },
+        BOUND);
+    ImageData data = printed[0];
     int longEdge = firstSelected(data, selection, longRow, expected - 6, expected + 6);
     int shortEdge = firstSelected(data, selection, shortRow, expected - 6, expected + 6);
     assertTrue(Math.abs(longEdge - expected) <= 1, "long row edge " + longEdge + " at " + expected);

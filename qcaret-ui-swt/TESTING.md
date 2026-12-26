@@ -74,6 +74,10 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   a redraw is queued. It also retries an all-black print, which win32 can
   return for a new shell's first print. A pixel check skips when no print
   succeeds.
+- Under a covering window (the `windows-11-arm` runner's first-run screen) a
+  win32 print can return an earlier frame of the window, with no recent
+  change painted. A check that needs a new state, such as
+  `EditingSurfaceTest`'s block at column 150, prints again until it shows.
 - A test that reads screen pixels calls `ScreenProbe.assumeShows` first: a
   probe child filled with a known color must read back through `GC.copyArea`,
   or the test aborts with the platform, the color read, the shell's bounds and
