@@ -6,9 +6,12 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
 [GUI tests](../docs/building.md#gui-tests).
 
 - `HangWatchdog`, registered through `META-INF/services`, runs around every
-  test class: a test still running after 120 s (`qcaret.test.hangSeconds`)
-  prints every thread's stack and halts the test JVM 5 s later, so a native
-  call that blocks the main thread ends the CI job with a stack.
+  test class: a test that goes 120 s (`qcaret.test.hangSeconds`) without
+  entering `EventLoop.runUntil` or `drain` prints every thread's stack and
+  halts the test JVM 5 s later, so a native call that blocks the main thread
+  ends the CI job with a stack. The bound restarts at each entry, so a long
+  test is not halted for its total time (regression: `PseudoLocaleSurfaceTest`
+  halted at 120 s while still progressing on a loaded local host).
 - SWT GTK caches window trim in `~/.swt/trims.prefs` (under surefire,
   `target/test-home`, or `target/test-home-gtk4` with `SWT_GTK4=1`). Each
   new `Display` reads it and each dispose writes it, so a trim one test
