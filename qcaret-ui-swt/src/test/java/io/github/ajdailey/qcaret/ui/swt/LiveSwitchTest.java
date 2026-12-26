@@ -183,7 +183,7 @@ class LiveSwitchTest {
    * Opens one main window through a {@link WindowSet} whose rebuild waits for a dialog, with a
    * Markdown document, so the toolbar shows the Markdown switch with Source checked, and the
    * Workspace Browser listing a folder of 80 files, then Preferences below the window and Keyboard
-   * Shortcuts beside Preferences, inside the work area.
+   * Shortcuts to its right, inside the work area.
    */
   private void open(boolean dark) throws IOException {
     ThemeMode mode = dark ? ThemeMode.DARK : ThemeMode.LIGHT;
@@ -310,21 +310,19 @@ class LiveSwitchTest {
               }
             }),
         "Keyboard Shortcuts open");
-    int left = bounds.x + 650;
+    int left = bounds.x + bounds.width + 10;
     window
         .shortcutsWindow()
         .shell()
-        .setBounds(
-            left,
-            top,
-            Math.min(360, work.x + work.width - left - 10),
-            Math.min(400, work.y + work.height - top - 10));
+        .setBounds(left, bounds.y, Math.min(360, work.x + work.width - left - 10), bounds.height);
     settle();
   }
 
   /**
-   * Opens a Hex Viewer on one workspace file to the right of the main window, narrower than a row,
-   * so its horizontal scroll bar shows.
+   * Opens a Hex Viewer on one workspace file below Keyboard Shortcuts and beside Preferences,
+   * narrower than a row, so its horizontal scroll bar shows. The Hex Viewer opens last and stays
+   * the active window, so it sits in the bottom row: Windows 11 draws the active window's shadow
+   * down to about 80 px below it, and a title bar there read luminance 0.67 under light.
    */
   private void openHexViewer() throws IOException {
     Path file = temp.resolve("mock-files").toRealPath().resolve("mock-00.txt");
@@ -342,10 +340,15 @@ class LiveSwitchTest {
         "Hex Viewer open");
     Rectangle bounds = window.shell().getBounds();
     Rectangle work = window.shell().getMonitor().getClientArea();
-    int left = bounds.x + bounds.width + 10;
+    int left = bounds.x + 650;
+    int top = bounds.y + bounds.height + 10;
     hexWindow()
         .shell()
-        .setBounds(left, bounds.y, Math.max(200, work.x + work.width - left), bounds.height);
+        .setBounds(
+            left,
+            top,
+            Math.min(360, work.x + work.width - left - 10),
+            Math.min(400, work.y + work.height - top - 10));
     assertTrue(
         runUntil(
             new BooleanSupplier() {

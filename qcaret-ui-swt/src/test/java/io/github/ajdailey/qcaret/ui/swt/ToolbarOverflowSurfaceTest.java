@@ -10,11 +10,17 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.view.MarkdownViewMode;
 import io.github.ajdailey.qcaret.ui.swt.platform.RunningPlatform;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.SWTException;
+import org.eclipse.swt.graphics.ImageData;
+import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Composite;
@@ -248,8 +254,8 @@ class ToolbarOverflowSurfaceTest {
    * the button's Selection on cocoa, where posted pointer events end the test JVM. The click waits
    * until More has its place: GTK 4 reports a newly shown toolbar at {0, 0, 0, 0} for a while, and
    * a click at its mapped center landed on the main toolbar. It skips where no control lies under
-   * the posted pointer, as on the windows-aarch64 runner at every point measured. The menu closes
-   * from its Show event.
+   * the posted pointer, as under a covering window. The menu closes from its Show event. A click
+   * that shows no menu saves the screen ({@link #saveScreen}).
    */
   @Test
   void aClickOnMoreShowsTheHiddenButtons() throws Exception {
@@ -316,17 +322,39 @@ class ToolbarOverflowSurfaceTest {
               + w.window.shell().getMonitor().getBounds()
               + " zoom "
               + w.window.shell().getMonitor().getZoom();
-      w.await(
-          new BooleanSupplier() {
-            @Override
-            public boolean getAsBoolean() {
-              return !shown.isEmpty();
-            }
-          },
-          "More menu shown; selected " + selected + ", " + diagnosis);
+      try {
+        w.await(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return !shown.isEmpty();
+              }
+            },
+            "More menu shown; selected " + selected + ", " + diagnosis);
+      } catch (AssertionError e) {
+        saveScreen(diagnosis, e);
+        throw e;
+      }
       assertEquals(List.of(hidden), shown, diagnosis);
     } finally {
       w.display.removeFilter(SWT.Show, show);
+    }
+  }
+
+  /**
+   * Saves the primary monitor and a diagnosis to {@code target/diagnostics/toolbar-overflow/}, for
+   * a More click that showed no menu; a failed save is added to the failure as suppressed.
+   */
+  private void saveScreen(String diagnosis, AssertionError failure) {
+    try {
+      Path dir = Files.createDirectories(Path.of("target", "diagnostics", "toolbar-overflow"));
+      ImageLoader loader = new ImageLoader();
+      loader.data =
+          new ImageData[] {Pixels.screen(w.display, w.display.getPrimaryMonitor().getBounds())};
+      loader.save(dir.resolve("more-click.png").toString(), SWT.IMAGE_PNG);
+      Files.writeString(dir.resolve("more-click.txt"), diagnosis, StandardCharsets.UTF_8);
+    } catch (IOException | SWTException e) {
+      failure.addSuppressed(e);
     }
   }
 
