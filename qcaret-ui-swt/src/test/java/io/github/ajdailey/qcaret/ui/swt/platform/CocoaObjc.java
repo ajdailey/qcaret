@@ -9,16 +9,18 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.eclipse.swt.accessibility.Accessible;
+import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Scrollable;
 import org.eclipse.swt.widgets.Widget;
 
 /**
- * Cocoa calls for the macOS accessibility and menu tests, through SWT's internal {@code
+ * Cocoa calls for the macOS accessibility, menu and print tests, through SWT's internal {@code
  * org.eclipse.swt.internal.cocoa} classes by reflection: views, {@code objc_msgSend}, strings,
- * window frames in display coordinates, and the SWT fields the diagnostics read. Call on the UI
- * thread of a cocoa Display.
+ * window frames in display coordinates, a scroll view's print, and the SWT fields the diagnostics
+ * read. Call on the UI thread of a cocoa Display.
  */
 public final class CocoaObjc {
   private static final String COCOA = "org.eclipse.swt.internal.cocoa.";
@@ -31,6 +33,29 @@ public final class CocoaObjc {
       Field view = Control.class.getDeclaredField("view");
       view.setAccessible(true);
       return id(view.get(control));
+    } catch (ReflectiveOperationException e) {
+      throw new AssertionError(e);
+    }
+  }
+
+  /**
+   * Draws a scrollable control's {@code NSScrollView} into a GC, as {@code Control.print} draws the
+   * control's own view, so a table's or tree's header and the scroll position show.
+   *
+   * @param control a control with a scroll view
+   * @param gc the GC to draw into
+   */
+  public static void printFrame(Scrollable control, GC gc) {
+    try {
+      Field field = Scrollable.class.getDeclaredField("scrollView");
+      field.setAccessible(true);
+      Object scrollView = field.get(control);
+      Object bounds = scrollView.getClass().getMethod("bounds").invoke(scrollView);
+      Object context = GC.class.getField("handle").get(gc);
+      scrollView
+          .getClass()
+          .getMethod("displayRectIgnoringOpacity", bounds.getClass(), context.getClass())
+          .invoke(scrollView, bounds, context);
     } catch (ReflectiveOperationException e) {
       throw new AssertionError(e);
     }

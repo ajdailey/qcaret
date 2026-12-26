@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import io.github.ajdailey.qcaret.ui.swt.platform.CocoaObjc;
 import io.github.ajdailey.qcaret.ui.swt.platform.RunningPlatform;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -18,6 +19,8 @@ import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.Tree;
 
 /**
  * Paints a control into an image through {@code Control.print}. GTK 4 prints the render node of the
@@ -30,7 +33,10 @@ import org.eclipse.swt.widgets.Shell;
  * background, drawn at the child's bounds: SWT 3.135 cocoa {@code Shell.print} never undoes the
  * offset it applies to the GC for each child, so each later child draws shifted by the earlier
  * offsets, and it paints no shell background. The image is the shell's client area, as the print
- * holds no title bar; elsewhere it is the control's size.
+ * holds no title bar; elsewhere it is the control's size. Cocoa {@code Control.print} draws only a
+ * table's or tree's {@code NSTableView}, rows from the first at the top and no header, so a child
+ * table or tree with a visible header prints its scroll view instead ({@link
+ * CocoaObjc#printFrame}).
  */
 public final class ControlPrint {
   private static final Duration BOUND = Duration.ofSeconds(5);
@@ -169,7 +175,7 @@ public final class ControlPrint {
         try {
           partGc.setBackground(shell.getBackground());
           partGc.fillRectangle(0, 0, bounds.width, bounds.height);
-          child.print(partGc);
+          printChild(child, partGc);
         } finally {
           partGc.dispose();
         }
@@ -179,6 +185,16 @@ public final class ControlPrint {
       }
     }
     return true;
+  }
+
+  private static void printChild(Control child, GC gc) {
+    if (child instanceof Table table && table.getHeaderVisible()) {
+      CocoaObjc.printFrame(table, gc);
+    } else if (child instanceof Tree tree && tree.getHeaderVisible()) {
+      CocoaObjc.printFrame(tree, gc);
+    } else {
+      child.print(gc);
+    }
   }
 
   /** Reports whether every pixel is black. */

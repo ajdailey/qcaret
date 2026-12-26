@@ -81,6 +81,9 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   filled with the shell background: SWT 3.135 cocoa `Shell.print` never undoes
   the offset it applies for each child, so each later child draws shifted.
   The image is the shell's client area, as the print holds no title bar.
+  A child table or tree with a visible header prints its scroll view through
+  `CocoaObjc.printFrame`: cocoa `Control.print` draws only the rows, from the
+  first, with no header.
 - Under a covering window (the `windows-11-arm` runner's first-run screen) a
   win32 print can return an earlier frame of the window, with no recent
   change painted. A check that needs a new state, such as
@@ -377,7 +380,7 @@ show the window or list.
 | `ToolIconsTest` | A browser icon alone on a flat tool bar, Tab reaching each tool bar, a palette ink |
 | `LinkContrastTest` | `SwtThemeService.readable` adjusting an unreadable link and keeping a readable one |
 | `DialogColorsTest` | Native dialog colors off win32, the win32 colors per control class under dark, and the `HINT` painted in empty single-line fields at 4.5:1 |
-| `CocoaChromeTest` | `CocoaChrome`'s sweep with `SWT.Skin` held, as cocoa holds it while a menu tracks: fields created during and after menus, a stale field at `SWT.Show`, read-only and editable `Combo` colors |
+| `CocoaChromeTest` | `CocoaChrome`'s sweep with `SWT.Skin` held, as cocoa holds it while a menu tracks: fields created during and after menus, a stale field at `SWT.Show`, read-only and editable `Combo` colors, on cocoa a table's first row below its header and its top index kept through a side change. Regression: the header covered the first row |
 | `CocoaComboListTest` | cocoa only: a read-only `Combo` pinned against `CocoaChrome`'s side showing title and menu items at 4.5:1 each way, except the highlighted row, whose colors macOS draws (4.44:1 dark, 2.76:1 light at 200 %, measured). Regression: items drawn `#656565` on `#323232` under a dark pin |
 | `DialogGridLinesTest` | `DialogColors.gridLines`: native lines outside a dark dialog; on win32 `#404040` rules and header dividers from the screen (fails if SWT stops honoring the header line key); `Win32GridLines` rule placement. Regression: rules at multiples of the item height drifted into the text by row 12 at 150 % |
 | `DialogTabsTest` | Each platform's `DialogTabs` class and folder, `CocoaDialogTabs` Ctrl+PageDown and Ctrl+PageUp traversal, and on win32 the same keys and mnemonics on both folders (written to `target/diagnostics/dialog-tabs/keys.txt`) |

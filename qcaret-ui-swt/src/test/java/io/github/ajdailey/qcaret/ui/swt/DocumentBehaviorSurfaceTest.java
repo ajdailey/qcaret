@@ -631,6 +631,7 @@ class DocumentBehaviorSurfaceTest {
   void unfinishedCopiesScreenshotsWhenAsked() throws Exception {
     String dir = System.getProperty("qcaret.screenshots");
     assumeTrue(dir != null, "qcaret.screenshots not set");
+    Files.createDirectories(Path.of(dir));
     AtomicInteger answers = new AtomicInteger();
     Runnable close = ask(answers, answers);
     capture(unfinishedCopies(), Path.of(dir, "unfinished-copies-light.png"));

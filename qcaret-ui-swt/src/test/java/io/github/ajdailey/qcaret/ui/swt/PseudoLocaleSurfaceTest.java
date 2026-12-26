@@ -22,6 +22,7 @@ import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.hex.HexPane;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
+import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -328,7 +329,7 @@ class PseudoLocaleSurfaceTest {
   }
 
   /** Runs a command, checks each window it opens, and closes them. */
-  private void dialog(CommandId command) {
+  private void dialog(CommandId command) throws IOException {
     final Set<Shell> before = new HashSet<Shell>(Arrays.asList(display.getShells()));
     controller.execute(command);
     final List<Shell> opened = new ArrayList<Shell>();
@@ -361,11 +362,12 @@ class PseudoLocaleSurfaceTest {
    * Saves a window's pixels as {@code <name>.png} in the folder the {@code qcaret.pseudo.shots}
    * property names; without it, does nothing.
    */
-  private void shot(String name, Shell shell) {
+  private void shot(String name, Shell shell) throws IOException {
     String folder = System.getProperty("qcaret.pseudo.shots");
     if (folder == null) {
       return;
     }
+    Files.createDirectories(Path.of(folder));
     ImageData data = ControlPrint.of(display, shell);
     if (data != null) {
       ImageLoader loader = new ImageLoader();

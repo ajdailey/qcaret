@@ -196,7 +196,7 @@ class EditingSurfaceTest {
   }
 
   /** Saves the window to {@code <qcaret.screenshots>/<name>.png} when the property is set. */
-  private void screenshot(String name) {
+  private void screenshot(String name) throws IOException {
     String dir = System.getProperty("qcaret.screenshots");
     if (dir == null) {
       return;
@@ -206,15 +206,16 @@ class EditingSurfaceTest {
   }
 
   /** Saves the window without waiting when {@code qcaret.screenshots} is set. */
-  private void capture(String name) {
+  private void capture(String name) throws IOException {
     String dir = System.getProperty("qcaret.screenshots");
     if (dir == null) {
       return;
     }
+    Path folder = Files.createDirectories(Path.of(dir));
     Rectangle bounds = window.shell().getBounds();
     ImageLoader loader = new ImageLoader();
     loader.data = new ImageData[] {Pixels.screen(display, bounds)};
-    loader.save(Path.of(dir, name + ".png").toString(), SWT.IMAGE_PNG);
+    loader.save(folder.resolve(name + ".png").toString(), SWT.IMAGE_PNG);
   }
 
   @Test
