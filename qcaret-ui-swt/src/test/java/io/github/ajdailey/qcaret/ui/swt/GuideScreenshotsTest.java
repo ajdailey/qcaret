@@ -60,9 +60,9 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Writes the user guide's images to {@code -Dqcaret.guide.shots=<dir>} ({@code
  * tools/screenshots.sh}) from generated mock files, each painted through {@code Shell.print} except
- * the browser's, which is copied from the screen so its pop-up menu shows. The files are written to
- * {@code -Dqcaret.screenshots.files=<dir>} when given, so the status bar and the dialogs show that
- * path.
+ * the browser's, which is copied from the screen so its pop-up menu shows and is not written on
+ * cocoa. The files are written to {@code -Dqcaret.screenshots.files=<dir>} when given, so the
+ * status bar and the dialogs show that path.
  */
 @Tag("swt")
 @EnabledIfSystemProperty(named = "qcaret.guide.shots", matches = ".+")
@@ -143,9 +143,6 @@ class GuideScreenshotsTest {
 
   @Test
   void guideScreenshots() throws Exception {
-    assumeFalse(
-        RunningPlatform.COCOA,
-        "AppKit tracks an open menu, which blocks the wait until the menu closes");
     out = Files.createDirectories(Path.of(System.getProperty("qcaret.guide.shots")));
     String files = System.getProperty("qcaret.screenshots.files", "");
     Path dir = files.isEmpty() ? temp : Files.createDirectories(Path.of(files));
@@ -182,6 +179,9 @@ class GuideScreenshotsTest {
       display.dispose();
     }
     assertNull(failure.get());
+    assumeFalse(
+        RunningPlatform.COCOA,
+        "AppKit tracks an open menu, which blocks the wait until the menu closes");
   }
 
   private void shoot(Path project) throws Exception {
@@ -323,7 +323,9 @@ class GuideScreenshotsTest {
     window.preferencesDialog().folder().select(PreferencesForm.Group.EDITOR.ordinal());
     saveDialog("preferences.png");
 
-    shootBrowser(project);
+    if (!RunningPlatform.COCOA) {
+      shootBrowser(project);
+    }
   }
 
   /** Saves the browser with a filter, both columns and the row menu open on a file. */
@@ -533,7 +535,7 @@ class GuideScreenshotsTest {
     Image image = new Image(display, size.x, size.y);
     GC gc = new GC(image);
     try {
-      shell.print(gc);
+      print(shell, gc);
       ImageData data = Pixels.read(image, shell);
       int width = contentWidth(data);
       int height = contentHeight(data);
@@ -551,6 +553,42 @@ class GuideScreenshotsTest {
     } finally {
       gc.dispose();
       image.dispose();
+    }
+  }
+
+  /**
+   * Prints a shell's client area. On cocoa each child prints into its own image filled with the
+   * shell's background, drawn at its bounds: SWT 3.135 cocoa {@code Shell.print} never undoes the
+   * offset it applies to the GC for each child, so each later child draws shifted by the sum of the
+   * earlier offsets, mostly past the image.
+   */
+  private void print(Shell shell, GC gc) {
+    if (!RunningPlatform.COCOA) {
+      shell.print(gc);
+      return;
+    }
+    Point size = shell.getSize();
+    gc.setBackground(shell.getBackground());
+    gc.fillRectangle(0, 0, size.x, size.y);
+    for (Control child : shell.getChildren()) {
+      Rectangle bounds = child.getBounds();
+      if (!child.getVisible() || bounds.width <= 0 || bounds.height <= 0) {
+        continue;
+      }
+      Image part = new Image(display, bounds.width, bounds.height);
+      GC partGc = new GC(part);
+      try {
+        partGc.setBackground(shell.getBackground());
+        partGc.fillRectangle(0, 0, bounds.width, bounds.height);
+        child.print(partGc);
+      } finally {
+        partGc.dispose();
+      }
+      try {
+        gc.drawImage(part, bounds.x, bounds.y);
+      } finally {
+        part.dispose();
+      }
     }
   }
 

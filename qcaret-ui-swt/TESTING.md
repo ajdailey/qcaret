@@ -404,14 +404,18 @@ scheme.
 
 These cases skip on cocoa:
 
-- `GuideScreenshotsTest`, `MarkdownGuideShotsTest`,
-  `TabStripButtonsTest.screenshotsWithTheMenuOpen` and the
-  `screenshotsWhenAsked` cases of `WorkspaceFilesSurfaceTest` and
+- `GuideScreenshotsTest` after its last dialog (it writes no `browser.png`),
+  `MarkdownGuideShotsTest`, `TabStripButtonsTest.screenshotsWithTheMenuOpen`
+  and the `screenshotsWhenAsked` cases of `WorkspaceFilesSurfaceTest` and
   `WorkspaceMultiSelectTest` open a menu. AppKit tracks an open menu inside
   `readAndDispatch`, so `EventLoop.runUntil` checks neither its condition nor
   its bound until the menu closes, and `HangWatchdog` halts the JVM.
 - `EditorSchemeShotsTest.listShot`: cocoa's `Combo.setListVisible` does not
   open the list.
+
+On cocoa `GuideScreenshotsTest` prints each child of a window separately: SWT
+3.135 cocoa `Shell.print` never undoes the offset it applies for each child, so
+the Compare window printed only its first row's label.
 
 All but `MacroShotsTest` poll `ShotStates.highlighted` before capturing an
 editor: the grammars are loaded and a visible row carries a token role color. A
