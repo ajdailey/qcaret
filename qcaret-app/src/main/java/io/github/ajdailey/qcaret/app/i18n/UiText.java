@@ -427,6 +427,8 @@ public enum UiText {
   ERROR_EXIT_BOX,
   /** Message box after a quit for UI-thread failures with no crash file; error line. */
   ERROR_EXIT_BOX_NO_FILE,
+  /** Message box when the per-user settings folder is refused at start; the reason. */
+  SETTINGS_FOLDER_REFUSED,
   /** Note on a restored search set. */
   SEARCH_RESTORED,
   /** Recovery dialog title. */

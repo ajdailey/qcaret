@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.launcher;
 
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
+import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.core.util.os.FolderTrust;
@@ -14,7 +15,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Checks the settings folder at launch through {@link SafePaths#settingsDirectory}. A refused
- * per-user folder ends the launch with {@code qcaret: <reason>}. A refused portable or {@code
+ * per-user folder ends the launch with {@code qcaret: <reason>} and {@link
+ * UiText#SETTINGS_FOLDER_REFUSED} in a {@link StartNotice}. A refused portable or {@code
  * --settings} folder stays in use with one WARN through {@link SafePaths#acceptUntrusted}, which
  * exempts it and every folder under it; links in it are still not followed.
  */
@@ -66,9 +68,10 @@ final class SettingsFolderCheck {
    *
    * @param location the settings location
    * @param err receives {@code qcaret: <reason>} for a refused per-user folder
+   * @param notice shows {@link UiText#SETTINGS_FOLDER_REFUSED} for a refused per-user folder
    * @return false when the launch must exit 1
    */
-  static boolean check(SettingsLocation location, PrintStream err) {
+  static boolean check(SettingsLocation location, PrintStream err, StartNotice notice) {
     Path folder = location.directory();
     if (location.mode() == SettingsMode.EXPLICIT || !Files.isDirectory(folder)) {
       return true;
@@ -78,7 +81,9 @@ final class SettingsFolderCheck {
       return true;
     } catch (IOException e) {
       if (location.mode() != SettingsMode.PORTABLE) {
-        err.println("qcaret: " + LogText.oneLine(LogText.message(e)));
+        String reason = LogText.oneLine(LogText.message(e));
+        err.println("qcaret: " + reason);
+        notice.show(UiText.SETTINGS_FOLDER_REFUSED.format(reason));
         return false;
       }
       accept(folder, "Portable folder", e);

@@ -63,7 +63,9 @@
 @set "QCARET_CMDLINE=!rest!"
 @rem /b gives Java this console's output, so -v, -h and errors print there
 @rem when it is redirected or piped. QCaret closes it once its window opens.
-@start "" /b "!javaw!" --enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Dqcaret.launcher=cmd -jar "!jar!"
+@rem qcaret.terminal=false: javaw prints nothing to an interactive console,
+@rem so QCaret also shows a refused settings folder in a message box.
+@start "" /b "!javaw!" --enable-native-access=ALL-UNNAMED -XX:MaxRAMPercentage=50 -Dqcaret.launcher=cmd -Dqcaret.terminal=false -jar "!jar!"
 @%quit% 0
 
 :nojava

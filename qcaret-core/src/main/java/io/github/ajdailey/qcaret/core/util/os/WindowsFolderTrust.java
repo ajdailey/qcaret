@@ -105,11 +105,11 @@ final class WindowsFolderTrust implements FolderTrust {
     if (!resolved) {
       writers.add(owner);
     } else if (!trusted.contains(owner)) {
-      return path + " belongs to another account, " + owner.getName();
+      return path + " belongs to another account, " + AclTrust.accountName(owner);
     }
     for (AclEntry entry : acl) {
       if (AclTrust.writes(entry) && !writers.contains(entry.principal())) {
-        return entry.principal().getName() + " can write " + path;
+        return AclTrust.accountName(entry.principal()) + " can write " + path;
       }
     }
     return null;

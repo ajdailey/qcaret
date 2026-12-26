@@ -95,7 +95,11 @@ itself (its own extraction runs `chmod` through `Runtime.exec`).
 Every start checks the SHA-256 of every library against the jar's digest.
 
 A `--settings` directory the launch creates is owner-only (POSIX `rwx------`); an
-existing one keeps its permissions.
+existing one keeps its permissions. A `--settings` value that cannot be a
+folder exits 1 before any natives are prepared, with the launcher's line:
+`qcaret: --settings is not a valid path` and `Try 'qcaret --help'.` for an
+empty value or one that is not a path, else `qcaret: --settings: <reason>`,
+such as `<path> is not a folder`.
 
 Extraction creates the directory owner-only (POSIX `rwx------`), writes to a
 temp file in it, checks the digest, then moves it into place with
@@ -111,7 +115,8 @@ SWT on macOS must create its Display on the process main thread, which needs
 `-XstartOnFirstThread`. The JDK launcher sets
 `JAVA_STARTED_ON_FIRST_THREAD_<pid>=1` with the flag. Without it, the
 bootstrap runs this JVM's own binary again with `-XstartOnFirstThread
---enable-native-access=ALL-UNNAMED -Dqcaret.relaunched=true -jar <qcaret.jar>`
+--enable-native-access=ALL-UNNAMED -Dqcaret.relaunched=true
+-Dqcaret.terminal=<true|false> -jar <qcaret.jar>`
 and the original arguments as separate list elements, without a shell, and exits with the
 child's status. A relaunched process that is still off the main thread prints
 `QCaret could not start on the macOS main thread.` and exits 2. JVM options of
@@ -124,8 +129,10 @@ The child ends with the parent:
 | SIGTERM or SIGINT | The parent's shutdown hook sends the child SIGTERM and waits up to 5 s for it. A signal during the child's start stops the child once it has started; a signal before the start means no child starts |
 | SIGKILL or a crash | The child's standard input, a pipe the parent holds and never writes, reaches end of file; a daemon thread in the child then exits 143, running the shutdown hooks |
 
-The child's standard input is therefore never the terminal. Standard output and
-error are inherited.
+The child's standard input is therefore never the terminal, so the parent
+passes its own answer in `qcaret.terminal`: the property when set, else whether
+`System.console()` is present. The launcher reads it to decide whether a start
+failure also shows a message box. Standard output and error are inherited.
 
 ## Testing
 
@@ -135,7 +142,7 @@ error are inherited.
 | `SystemRequirementsTest` | One class chosen per target; the Windows and macOS classes pass and report nothing |
 | `LinuxSystemRequirementsTest` | `getconf` output parsed or refused, the comparison with 2.34, the message, the dialog order and the display condition against recorded commands; on Linux, the real `getconf` and a missing program |
 | `TargetTest` | Supported `os.name` and `os.arch` pairs, other pairs refused with both properties named, `current` matching this JVM |
-| `BootTest` | `--settings` found before `--`, `qcaret.home` as the parent of `lib/`, a created settings directory owner-only and an existing one keeping its permissions, the natives location precedence (either portable marker, a Linux marker beside `bin/qcaret`, the installation directory's winning), `LocalAppData` matched ignoring case, a relative `XDG_CACHE_HOME` ignored, the macOS relaunch decision and its command keeping each argument |
+| `BootTest` | `--settings` found before `--`, `qcaret.home` as the parent of `lib/`, a created settings directory owner-only and an existing one keeping its permissions, a file or empty `--settings` value printing the launcher's line, the natives location precedence (either portable marker, a Linux marker beside `bin/qcaret`, the installation directory's winning), `LocalAppData` matched ignoring case, a relative `XDG_CACHE_HOME` ignored, the macOS relaunch decision and its command keeping each argument and passing `qcaret.terminal` |
 | `CmdArgumentsTest` | Microsoft's examples of the C runtime rules, empty quoted arguments, wildcards and CJK passed unchanged, the variable read only under `qcaret.cmd` with no arguments |
 | `NativesTest` | Extraction into an owner-only directory, a tampered library extracted again, a failed move over a matching library succeeding and over a mismatched one failing, a bundle directory verified and never written, names outside the directory refused |
 | `NestedJarClassLoaderTest` | Classes and resources loaded from nested jars |

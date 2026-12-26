@@ -2026,7 +2026,9 @@ QCaret expects a settings folder that your account owns and no other account
 can write to. Otherwise:
 
 - The per-user folder: QCaret does not start, and prints `qcaret: <reason>`
-  naming the account that owns the folder or who can write to it.
+  naming the account that owns the folder or who can write to it. Started
+  from a shortcut, the app menu or a file manager, QCaret also shows the
+  reason in a message.
 - A portable copy's folder or a `--settings` folder: QCaret starts and logs a
   warning with the same reason.
 

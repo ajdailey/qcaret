@@ -245,6 +245,21 @@ class SafePathsTest {
     assertEquals("rwx------", PosixFilePermissions.toString(Files.getPosixFilePermissions(dir)));
   }
 
+  @Test
+  void aSettingsPathThatIsAFileIsNotAFolder() throws Exception {
+    final Path file = Files.writeString(temp.resolve("file.txt"), "mock");
+    IOException refused =
+        assertThrows(
+            IOException.class,
+            new Executable() {
+              @Override
+              public void execute() throws Throwable {
+                SafePaths.settingsDirectory(file);
+              }
+            });
+    assertEquals(file.toRealPath() + " is not a folder", refused.getMessage());
+  }
+
   /**
    * An existing settings folder other accounts in its group, or every account, can write is
    * refused.

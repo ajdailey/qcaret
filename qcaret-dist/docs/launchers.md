@@ -86,7 +86,8 @@ zip and setup. `qcaret.rc` adds the icon, the version resource and
   also hands Java the caller's pipe handles that cmd saved, which QCaret
   cannot close, so the pipe ends only when QCaret exits. A caller that needs
   the end while QCaret runs drops the redirect. A double-clicked `qcaret.cmd`
-  leaves no console open.
+  leaves no console open. The script passes `-Dqcaret.terminal=false`, so a
+  refused per-user settings folder also shows in a message box.
 
 ## JVM options file
 

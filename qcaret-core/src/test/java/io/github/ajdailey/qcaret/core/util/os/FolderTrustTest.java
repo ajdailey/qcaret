@@ -115,6 +115,24 @@ class FolderTrustTest {
         "an inherit-only entry");
   }
 
+  /** Windows names a well-known group with an empty domain {@code \Everyone}. */
+  @Test
+  void windowsNamesAWellKnownGroupWithoutTheBackslash() {
+    UserPrincipal everyone = principal("\\Everyone");
+    assertEquals(
+        "Everyone can write mock-settings",
+        WindowsFolderTrust.refusal(
+            FOLDER,
+            USER,
+            List.of(entry(everyone, EnumSet.of(AclEntryPermission.WRITE_DATA))),
+            Set.of(USER),
+            true));
+    assertEquals(
+        "mock-settings belongs to another account, Everyone",
+        WindowsFolderTrust.refusal(FOLDER, everyone, List.of(), Set.of(USER), true));
+    assertEquals("MOCK\\mock-user", AclTrust.accountName(principal("MOCK\\mock-user")));
+  }
+
   /**
    * A user name that does not resolve skips the owner part; who else can write is still checked.
    */
