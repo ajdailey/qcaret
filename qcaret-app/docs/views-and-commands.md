@@ -39,6 +39,10 @@ and a session lock held elsewhere, and `restoresWindows` applies
 `session.restore`
 ([Session restore preference](sessions-and-recovery.md#session-restore-preference)).
 `Version.get` reads `Implementation-Version` from this module's jar manifest.
+`LaunchTerminal` reports whether a launch came from a terminal (the
+`qcaret.terminal` property when set, else `System.console()`) or runs under CI
+(a non-empty `CI` variable); the launcher shows a start failure in a message
+box only when neither holds.
 
 ## UI thread
 

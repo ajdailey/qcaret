@@ -244,6 +244,7 @@ after the change.
 ### Other classes
 
 `CommandLineParserTest`, `HeadingFilesTest`, `WildcardExpansionTest`,
+`LaunchTerminalTest`,
 `StartupRequestTest` (session ownership), `SettingsLocationTest`,
 `WindowGeometryTest`, `ThemeControllerTest`, `PaletteTest`,
 `ThemeColorsTest`, `FontFilesTest`, `AboutInfoTest`, `UiTextTest`,

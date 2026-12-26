@@ -2029,7 +2029,9 @@ you create there are writable by it. QCaret trusts the group by its name and
 does not check who belongs to it. Otherwise:
 
 - The per-user folder: QCaret does not start, and prints `qcaret: <reason>`
-  naming the account that owns the folder or who can write to it.
+  naming the account that owns the folder or who can write to it. Started
+  from a shortcut, the app menu or a file manager, QCaret also shows the
+  reason in a message.
 - A portable copy's folder or a `--settings` folder: QCaret starts and logs a
   warning with the same reason.
 
