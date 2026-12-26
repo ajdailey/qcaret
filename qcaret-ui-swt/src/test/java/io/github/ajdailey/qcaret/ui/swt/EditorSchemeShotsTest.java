@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.app.command.CommandId;
@@ -21,6 +22,7 @@ import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
+import io.github.ajdailey.qcaret.ui.swt.platform.RunningPlatform;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,7 +47,7 @@ import org.junit.jupiter.api.io.TempDir;
  * Writes {@code <scheme>.png} for every editor color scheme to {@code -Dqcaret.scheme.shots=<dir>}:
  * the main window with a Java, a Markdown, an XML and a shell file, tiled two by two. With {@code
  * -Dqcaret.guide.shots=<dir>} it writes the guide's {@code editor-colors.png}, the Editor colors
- * list open, copied from the screen.
+ * list open, copied from the screen; not on cocoa.
  */
 @Tag("swt")
 class EditorSchemeShotsTest {
@@ -114,10 +116,38 @@ class EditorSchemeShotsTest {
   private ApplicationController controller;
 
   @Test
-  void schemeAndListShots() throws Exception {
-    String schemes = System.getProperty("qcaret.scheme.shots", "");
-    String guide = System.getProperty("qcaret.guide.shots", "");
-    assumeTrue(!schemes.isEmpty() || !guide.isEmpty(), "no shot directory set");
+  void schemeShots() throws Exception {
+    final String schemes = System.getProperty("qcaret.scheme.shots", "");
+    assumeTrue(!schemes.isEmpty(), "qcaret.scheme.shots not set");
+    withWindow(
+        new Shots() {
+          @Override
+          public void take() throws Exception {
+            shootSchemes(Files.createDirectories(Path.of(schemes)));
+          }
+        });
+  }
+
+  @Test
+  void listShot() throws Exception {
+    final String guide = System.getProperty("qcaret.guide.shots", "");
+    assumeTrue(!guide.isEmpty(), "qcaret.guide.shots not set");
+    assumeFalse(RunningPlatform.COCOA, "Combo.setListVisible on cocoa does not open the list");
+    withWindow(
+        new Shots() {
+          @Override
+          public void take() throws Exception {
+            shootList(Files.createDirectories(Path.of(guide)));
+          }
+        });
+  }
+
+  /** Images taken with the main window open and its grammars loaded. */
+  private interface Shots {
+    void take() throws Exception;
+  }
+
+  private void withWindow(Shots shots) throws Exception {
     display = new Display();
     try (Workers workers =
         new Workers(
@@ -153,12 +183,7 @@ class EditorSchemeShotsTest {
               return controller.grammars().set() != null;
             }
           });
-      if (!schemes.isEmpty()) {
-        shootSchemes(Files.createDirectories(Path.of(schemes)));
-      }
-      if (!guide.isEmpty()) {
-        shootList(Files.createDirectories(Path.of(guide)));
-      }
+      shots.take();
       controller.documents().dispose();
     } finally {
       display.dispose();

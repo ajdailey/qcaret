@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.app.command.CommandId;
@@ -22,6 +23,7 @@ import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
+import io.github.ajdailey.qcaret.ui.swt.platform.RunningPlatform;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -670,6 +672,9 @@ class TabStripButtonsTest {
   void screenshotsWithTheMenuOpen() {
     String folder = System.getProperty("qcaret.shots");
     assumeTrue(folder != null && !GTK4, "qcaret.shots unset, or GTK 4");
+    assumeFalse(
+        RunningPlatform.COCOA,
+        "AppKit tracks an open menu, which blocks the wait until the menu closes");
     for (ThemeMode mode : new ThemeMode[] {ThemeMode.LIGHT, ThemeMode.DARK}) {
       controller.setTheme(mode);
       for (TabStripButtons.ListGlyph glyph : TabStripButtons.ListGlyph.values()) {

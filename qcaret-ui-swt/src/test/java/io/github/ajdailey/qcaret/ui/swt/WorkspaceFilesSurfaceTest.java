@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.app.command.CommandId;
@@ -21,6 +22,7 @@ import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
+import io.github.ajdailey.qcaret.ui.swt.platform.RunningPlatform;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -329,6 +331,9 @@ class WorkspaceFilesSurfaceTest {
   void screenshotsWhenAsked() {
     String dir = System.getProperty("qcaret.screenshots");
     assumeTrue(dir != null, "qcaret.screenshots not set");
+    assumeFalse(
+        RunningPlatform.COCOA,
+        "AppKit tracks an open menu, which blocks the wait until the menu closes");
     final WorkspaceDock dock = browser(List.of("docs/", "README.txt"));
     for (final Palette palette : new Palette[] {Palette.LIGHT, Palette.DARK}) {
       controller.execute(palette.dark() ? CommandId.THEME_DARK : CommandId.THEME_LIGHT);

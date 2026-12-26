@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.command.Keymap;
@@ -18,6 +19,7 @@ import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.markdown.MarkdownPane;
 import io.github.ajdailey.qcaret.ui.swt.markdown.MarkdownPaneTableTest;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
+import io.github.ajdailey.qcaret.ui.swt.platform.RunningPlatform;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -88,6 +90,9 @@ class MarkdownGuideShotsTest {
 
   @Test
   void markdownShots() throws Exception {
+    assumeFalse(
+        RunningPlatform.COCOA,
+        "AppKit tracks an open menu, which blocks the wait until the menu closes");
     Path guide = Files.createDirectories(Path.of(System.getProperty("qcaret.guide.shots")));
     String review = System.getProperty("qcaret.rm.out", "");
     String files = System.getProperty("qcaret.screenshots.files", "");

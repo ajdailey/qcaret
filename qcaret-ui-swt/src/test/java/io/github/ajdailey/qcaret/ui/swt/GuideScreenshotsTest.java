@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.command.Keymap;
@@ -24,6 +25,7 @@ import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.document.Selection;
 import io.github.ajdailey.qcaret.core.document.SelectionSet;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
+import io.github.ajdailey.qcaret.ui.swt.platform.RunningPlatform;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -141,6 +143,9 @@ class GuideScreenshotsTest {
 
   @Test
   void guideScreenshots() throws Exception {
+    assumeFalse(
+        RunningPlatform.COCOA,
+        "AppKit tracks an open menu, which blocks the wait until the menu closes");
     out = Files.createDirectories(Path.of(System.getProperty("qcaret.guide.shots")));
     String files = System.getProperty("qcaret.screenshots.files", "");
     Path dir = files.isEmpty() ? temp : Files.createDirectories(Path.of(files));

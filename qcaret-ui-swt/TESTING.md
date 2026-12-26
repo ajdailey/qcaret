@@ -402,6 +402,17 @@ renderer cannot run. `EditorSchemeShotsTest` writes `editor-colors.png` to the
 guide folder, and with `-Dqcaret.scheme.shots=<dir>` one PNG per editor color
 scheme.
 
+These cases skip on cocoa:
+
+- `GuideScreenshotsTest`, `MarkdownGuideShotsTest`,
+  `TabStripButtonsTest.screenshotsWithTheMenuOpen` and the
+  `screenshotsWhenAsked` cases of `WorkspaceFilesSurfaceTest` and
+  `WorkspaceMultiSelectTest` open a menu. AppKit tracks an open menu inside
+  `readAndDispatch`, so `EventLoop.runUntil` checks neither its condition nor
+  its bound until the menu closes, and `HangWatchdog` halts the JVM.
+- `EditorSchemeShotsTest.listShot`: cocoa's `Combo.setListVisible` does not
+  open the list.
+
 All but `MacroShotsTest` poll `ShotStates.highlighted` before capturing an
 editor: the grammars are loaded and a visible row carries a token role color. A
 fixed delay captured a Java file as Plain Text on a loaded host.

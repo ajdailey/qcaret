@@ -187,8 +187,12 @@ class HexShotsTest {
 
   private void shoot(Path pane, Path viewer, Shell viewerShell) {
     await(ShotStates.highlighted(controller, window));
+    // Cocoa keeps an owned shell above its owner, so raising the main window leaves the viewer
+    // over it.
+    viewerShell.setVisible(false);
     raise(window.shell());
     capture(window.shell(), pane);
+    viewerShell.setVisible(true);
     raise(viewerShell);
     capture(viewerShell, viewer);
   }
