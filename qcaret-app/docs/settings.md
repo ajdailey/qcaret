@@ -112,6 +112,7 @@ text. Lists use indexed keys read from 0 until the first gap.
 | Malformed since the last load | As above: the save keeps it as `qcaret.conf.invalid` |
 | Per-user directory missing | Created owner-only by the first save |
 | Settings directory another account owns or can write | Per-user: the launch exits 1 with `qcaret: <reason>`. Portable and explicit: one WARN (launcher `SettingsFolderCheck`, `SafePaths.acceptUntrusted`), and the folder and its subfolders stay in use; links in them are still not followed |
+| A folder or link above the settings directory that another account can rename or replace | Every mode: one WARN, and the folder is accepted as a refused portable one is; a missing per-user folder is created |
 
 Reads go through `SettingsLinks.open` and writes through `SettingsLinks.resolve`
 and `AtomicFiles.writeReplacingLink`, so a `qcaret.conf` that is a symbolic link

@@ -2030,6 +2030,15 @@ can write to. Otherwise:
 - A portable copy's folder or a `--settings` folder: QCaret starts and logs a
   warning with the same reason.
 
+QCaret also checks the folders above the settings folder. When another account
+can rename or replace one of them, QCaret starts with any kind of settings
+folder and logs a warning naming that folder and the account. Folders and links
+that your account or the administrator (root on Linux and macOS; `SYSTEM`,
+`Administrators` or `TrustedInstaller` on Windows) owns pass, as does a shared
+folder such as `/tmp` with the sticky bit set. To clear the warning, have the
+folder's owner remove write permission for other accounts, or move the
+settings folder to a folder of your own.
+
 In the per-user folder, a folder inside it, such as `macros` or `recovery`,
 that another account owns or can write to is not used, and QCaret logs a
 warning or shows a message naming the reason. A portable or `--settings`

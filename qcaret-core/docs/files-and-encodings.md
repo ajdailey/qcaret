@@ -11,7 +11,8 @@ Every path from outside the process goes through `SafePaths`.
 | Method | Rule |
 |---|---|
 | `userFile` | Refuses empty, NUL and, on Windows, device forms (`\\.\`, `\\?\`, `CON`, `COM1`...) with a `PathFormException` naming the `reason()`. An existing path resolves to its real path and must be a regular file; a missing one needs an existing parent directory |
-| `settingsDirectory` | Absolute, normalized, created with POSIX `rwx------` where supported, resolved to its real path, must be a directory that `FolderTrust.refusal` accepts, or one named to `acceptUntrusted` or under it ([Settings folder trust](#settings-folder-trust)) |
+| `settingsDirectory` | Absolute, normalized, created with POSIX `rwx------` where supported, resolved to its real path, must be a directory that `FolderTrust.refusal` accepts under parents that `FolderTrust.ancestorRefusal` accepts (`ParentFolderException` otherwise), or one named to `acceptUntrusted` or under it ([Settings folder trust](#settings-folder-trust)) |
+| `parentRefusal` | The parent check alone, for a settings folder that need not exist yet |
 | `child` | A fixed name matching `[A-Za-z0-9._-]+`, resolved inside the directory |
 | `holdLock`, `releaseLock` | Name and forget a lock file the process holds, compared by real path and file key, so a hard link matches; `userFile` and `SafeSave.save` refuse it under any name |
 
@@ -27,17 +28,28 @@ canonicalized and type-checked, not contained.
 ### Settings folder trust
 
 Another account that can write the settings folder can plant a symbolic link
-there, and a save through it overwrites any file the user can write. Two checks
-close that, both through `OsTraits.folderTrust()`:
+there, and a save through it overwrites any file the user can write. An
+account that can rename an entry in a folder above it can swap the whole
+settings folder for its own. The checks go through `OsTraits.folderTrust()`:
 
 - `SafePaths.settingsDirectory` refuses a folder another account owns or can
   write, with an `IOException` naming the owner or the writer. Every settings
   folder and subfolder QCaret writes goes through it: the launch (an existing
-  per-user folder exits 1; a portable or `--settings` folder logs a WARN and is named to `SafePaths.acceptUntrusted`, which skips
-  the check for that folder and every folder under it, since on Windows a
-  subfolder inherits the folder's ACL),
-  `macros`, `recovery` and each instance folder, `logs`, `cache`,
-  `replace-backups`.
+  per-user folder exits 1; a portable or `--settings` folder logs a WARN and
+  is named to `SafePaths.acceptUntrusted`, which skips the checks for that
+  folder and every folder under it, since on Windows a subfolder inherits the
+  folder's ACL), `macros`, `recovery` and each instance folder, `logs`,
+  `cache`, `replace-backups`.
+- A folder that passes then has its parents walked by
+  `FolderTrust.ancestorRefusal`, on the path as given and on its real path:
+  one name at a time from the root, following each link (40 at most), each
+  folder checked as the parent of the next entry and each link by its owner.
+  A refusal throws `ParentFolderException`. At launch, `SettingsFolderCheck`
+  logs one WARN and accepts the folder through `acceptUntrusted` for every
+  folder kind, per-user included, since a parent's permissions are often
+  outside the user's control; a missing per-user folder is then created. A
+  path whose parents passed is not walked again in the process. Link targets
+  in `SettingsLinks.resolve` get no parent walk.
 - `SettingsLinks.resolve` runs before each read or write of a settings file:
   `qcaret.conf`, the session, macros, the error marker, themes and grammars. It
   follows a link only when `linkRefusal` accepts the link and `refusal`
@@ -59,10 +71,10 @@ The guide copy goes through `AtomicFiles.writeReplacingLink`, and the log file
 replaces a link at its name, so neither ever follows one. `SafeSave` follows
 links: a document save writes the file the user opened.
 
-| System | Folder accepted | Link accepted |
-|---|---|---|
-| Linux, macOS (`PosixFolderTrust`) | Owner is `user.name`; no `GROUP_WRITE` or `OTHERS_WRITE` | Owner is `user.name` |
-| Windows (`WindowsFolderTrust`) | Owner and each allow entry holding a right in `AclTrust.WRITE` that is not inherit-only name the user or a `AclTrust.profileAccounts` account (the owner and writers of `USERPROFILE`: `SYSTEM`, `Administrators`); a file store without ACLs is accepted | Owner as for a folder |
+| System | Folder accepted | Parent folder accepted | Link accepted |
+|---|---|---|---|
+| Linux, macOS (`PosixFolderTrust`) | Owner is `user.name`; no `GROUP_WRITE` or `OTHERS_WRITE` | Owner is `user.name` or uid 0; group or other write only with the sticky bit and the next entry owned by `user.name` or uid 0 (`unix:mode`) | Owner is `user.name`; above the settings folder, also uid 0 |
+| Windows (`WindowsFolderTrust`) | Owner and each allow entry holding a right in `AclTrust.WRITE` that is not inherit-only name the user or a `AclTrust.profileAccounts` account (the owner and writers of `USERPROFILE`: `SYSTEM`, `Administrators`); a file store without ACLs is accepted | Owner and each applicable allow entry holding `DELETE_CHILD`, `WRITE_ACL` or `WRITE_OWNER` (`WindowsFolderTrust.RENAME`), and each holding `DELETE` on the next entry, name those accounts or `NT SERVICE\TrustedInstaller`. `AclTrust.WRITE` would refuse every drive root, where Authenticated Users may create folders. Not yet run on a Windows host | Owner as for a folder; above the settings folder, also `TrustedInstaller` |
 
 ## Process lock
 

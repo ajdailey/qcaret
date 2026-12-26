@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.core.io;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -271,6 +272,32 @@ class SafePathsTest {
 
   /** The folder check's reason, such as another owner, ends the validation with that reason. */
   @Test
+  void aSettingsFolderUnderAParentOthersCanWriteFailsUntilAccepted() throws Exception {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    Path parent = Files.createDirectory(temp.resolve("parent"));
+    Files.setPosixFilePermissions(parent, PosixFilePermissions.fromString("rwxrwxrwx"));
+    final Path dir = parent.resolve("settings");
+    ParentFolderException refused =
+        assertThrows(
+            ParentFolderException.class,
+            new Executable() {
+              @Override
+              public void execute() throws Throwable {
+                SafePaths.settingsDirectory(dir);
+              }
+            });
+    assertEquals(
+        "every account can rename entries in the parent folder " + parent.toRealPath(),
+        refused.getMessage());
+    assertEquals(
+        "every account can rename entries in the parent folder " + parent.toRealPath(),
+        SafePaths.parentRefusal(dir));
+    SafePaths.acceptUntrusted(dir);
+    assertEquals(dir.toRealPath(), SafePaths.settingsDirectory(dir));
+    assertNull(SafePaths.parentRefusal(dir));
+  }
+
+  @Test
   void aRefusedSettingsFolderFailsWithTheReason() throws Exception {
     final Path dir = temp.resolve("settings");
     IOException refused =
@@ -285,6 +312,11 @@ class SafePathsTest {
                       @Override
                       public String refusal(Path folder) {
                         return folder + " belongs to another account, mock-other";
+                      }
+
+                      @Override
+                      public String ancestorRefusal(Path path) {
+                        return null;
                       }
 
                       @Override
@@ -312,6 +344,11 @@ class SafePathsTest {
           @Override
           public String refusal(Path folder) {
             return "mock-other can write " + folder;
+          }
+
+          @Override
+          public String ancestorRefusal(Path path) {
+            return null;
           }
 
           @Override

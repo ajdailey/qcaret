@@ -11,7 +11,7 @@ module except the bootstrap, so it holds the architecture rules.
 |---|---|
 | `Main` | Entry point; installs logging, calls `Launcher.run`, exits on a nonzero status |
 | `Launcher` | Settings directory, platform setup, single-instance handoff, debug log file |
-| `SettingsFolderCheck` | The settings folder check at launch: exit 1 for a refused per-user folder, one WARN and `SafePaths.acceptUntrusted` for a refused portable or `--settings` folder |
+| `SettingsFolderCheck` | The settings folder check at launch: exit 1 for a refused per-user folder, one WARN and `SafePaths.acceptUntrusted` for a refused portable or `--settings` folder or a refused parent folder (`ParentFolderException`) of any folder |
 | `PlatformSetup` | `user.home` and the WebView2 data folder, and whether the Browser preview may use the embedded browser |
 | `HandoffDocuments` | Files a launch that names none receives as open-document events |
 | `Gui` | Composition and the event loop on the UI thread |

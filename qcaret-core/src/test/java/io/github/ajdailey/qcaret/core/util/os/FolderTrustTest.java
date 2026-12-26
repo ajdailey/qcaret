@@ -182,4 +182,112 @@ class FolderTrustTest {
     assertNull(WindowsFolderTrust.INSTANCE.linkRefusal(link));
     assertNull(PosixFolderTrust.INSTANCE.linkRefusal(link));
   }
+
+  @Test
+  void posixParentRefusesAnotherOwnerAndRenameByOthersUnlessSticky() {
+    PosixFolderTrust.Owner user = new PosixFolderTrust.Owner(USER, 1000);
+    PosixFolderTrust.Owner root = new PosixFolderTrust.Owner(principal("root"), 0);
+    PosixFolderTrust.Owner other = new PosixFolderTrust.Owner(OTHER, 1001);
+    assertNull(PosixFolderTrust.parentRefusal(FOLDER, root, 0755, user, USER));
+    assertNull(PosixFolderTrust.parentRefusal(FOLDER, user, 0700, null, USER));
+    assertEquals(
+        "the parent folder mock-settings belongs to another account, mock-other",
+        PosixFolderTrust.parentRefusal(FOLDER, other, 0755, user, USER));
+    assertEquals(
+        "every account can rename entries in the parent folder mock-settings",
+        PosixFolderTrust.parentRefusal(FOLDER, root, 0777, user, USER));
+    assertEquals(
+        "other accounts in its group can rename entries in the parent folder mock-settings",
+        PosixFolderTrust.parentRefusal(FOLDER, user, 0770, null, USER));
+    assertNull(PosixFolderTrust.parentRefusal(FOLDER, root, 01777, user, USER));
+    assertNull(PosixFolderTrust.parentRefusal(FOLDER, root, 01777, root, USER));
+    assertNull(PosixFolderTrust.parentRefusal(FOLDER, root, 01777, null, USER));
+    assertEquals(
+        "every account can rename entries in the parent folder mock-settings",
+        PosixFolderTrust.parentRefusal(FOLDER, root, 01777, other, USER));
+    assertNull(PosixFolderTrust.parentRefusal(FOLDER, other, 0755, other, null));
+  }
+
+  @Test
+  void windowsParentRefusesOnlyRenameRightsAndAnUntrustedOwner() {
+    UserPrincipal everyone = principal("mock-authenticated");
+    Path child = Path.of("mock-settings", "child");
+    Set<UserPrincipal> trusted = Set.of(USER);
+    // A drive root: others may create folders, which replaces no entry.
+    List<AclEntry> root =
+        List.of(
+            entry(everyone, EnumSet.of(AclEntryPermission.APPEND_DATA)),
+            entry(everyone, EnumSet.allOf(AclEntryPermission.class), AclEntryFlag.INHERIT_ONLY));
+    assertNull(
+        WindowsFolderTrust.parentRefusal(FOLDER, USER, root, child, List.of(), trusted, true));
+    for (AclEntryPermission right : WindowsFolderTrust.RENAME) {
+      assertEquals(
+          "mock-authenticated can rename entries in the parent folder mock-settings",
+          WindowsFolderTrust.parentRefusal(
+              FOLDER,
+              USER,
+              List.of(entry(everyone, EnumSet.of(right))),
+              child,
+              List.of(),
+              trusted,
+              true));
+    }
+    assertEquals(
+        "mock-authenticated can rename " + child,
+        WindowsFolderTrust.parentRefusal(
+            FOLDER,
+            USER,
+            List.of(),
+            child,
+            List.of(entry(everyone, EnumSet.of(AclEntryPermission.DELETE))),
+            trusted,
+            true));
+    assertEquals(
+        "the parent folder mock-settings belongs to another account, mock-other",
+        WindowsFolderTrust.parentRefusal(
+            FOLDER, OTHER, List.of(), child, List.of(), trusted, true));
+    assertNull(
+        WindowsFolderTrust.parentRefusal(
+            FOLDER, OTHER, List.of(), child, List.of(), trusted, false));
+  }
+
+  /** Runs chmod, which sets the sticky bit that {@code setPosixFilePermissions} cannot. */
+  private static void chmod(String mode, Path path) throws Exception {
+    Process chmod = new ProcessBuilder("chmod", mode, path.toString()).inheritIO().start();
+    assumeTrue(chmod.waitFor() == 0, "chmod failed");
+  }
+
+  @Test
+  void posixWalksTheRealParentsAndLinksOfAPath() throws Exception {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    FolderTrust trust = OsTraits.current().folderTrust();
+    Path own = Files.createDirectory(temp.resolve("own"));
+    Files.setPosixFilePermissions(own, PosixFilePermissions.fromString("rwx------"));
+    assertNull(trust.ancestorRefusal(own.resolve("settings")));
+    assertNull(trust.ancestorRefusal(own.resolve("missing").resolve("settings")));
+
+    Path shared = Files.createDirectory(temp.resolve("shared"));
+    chmod("777", shared);
+    Path settings = Files.createDirectory(shared.resolve("settings"));
+    assertEquals(
+        "every account can rename entries in the parent folder " + shared.toRealPath(),
+        trust.ancestorRefusal(settings));
+    assertEquals(
+        "every account can rename entries in the parent folder " + shared.toRealPath(),
+        trust.ancestorRefusal(shared.resolve("missing")));
+
+    chmod("1777", shared);
+    assertNull(trust.ancestorRefusal(settings));
+
+    chmod("777", shared);
+    Path link = own.resolve("link");
+    try {
+      Files.createSymbolicLink(link, settings);
+    } catch (UnsupportedOperationException e) {
+      assumeTrue(false, "no symbolic links: " + e);
+    }
+    assertEquals(
+        "every account can rename entries in the parent folder " + shared.toRealPath(),
+        trust.ancestorRefusal(link.resolve("child")));
+  }
 }
