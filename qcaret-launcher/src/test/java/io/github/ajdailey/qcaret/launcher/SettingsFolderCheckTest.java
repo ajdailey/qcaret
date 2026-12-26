@@ -12,6 +12,7 @@ import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.io.SettingsLinks;
 import io.github.ajdailey.qcaret.core.util.os.FolderTrust;
+import io.github.ajdailey.qcaret.core.util.os.ForeignGroup;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -98,7 +99,7 @@ class SettingsFolderCheckTest {
   }
 
   @Test
-  void aPerUserFolderOthersCanWriteEndsTheLaunch() throws IOException {
+  void aPerUserFolderOthersCanWriteEndsTheLaunch() throws Exception {
     Path dir = shared("per-user");
     assertFalse(check(SettingsMode.PER_USER, dir));
     assertEquals(
@@ -106,6 +107,7 @@ class SettingsFolderCheckTest {
         err.toString(StandardCharsets.UTF_8));
     Path group = shared("group");
     Files.setPosixFilePermissions(group, PosixFilePermissions.fromString("rwxrwxr-x"));
+    ForeignGroup.apply(group);
     assertFalse(check(SettingsMode.PER_USER, group));
     assertTrue(
         err.toString(StandardCharsets.UTF_8)

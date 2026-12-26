@@ -12,9 +12,11 @@ import java.nio.file.Path;
  *   <caption>Implementation per system</caption>
  *   <tr><th>System</th><th>Class</th><th>Trusted folder</th><th>Trusted parent folder</th></tr>
  *   <tr><td>Linux, macOS</td><td>{@link PosixFolderTrust}</td>
- *       <td>Owned by the user, no group or other write permission</td>
- *       <td>Owned by the user or root; group or other write only with the sticky bit and the
- *       next entry owned by the user or root</td></tr>
+ *       <td>Owned by the user, no other write permission, no group write permission unless the
+ *       group has the user's name</td>
+ *       <td>Owned by the user or root; group write where the group has the user's name; otherwise
+ *       group or other write only with the sticky bit and the next entry owned by the user or
+ *       root</td></tr>
  *   <tr><td>Windows</td><td>{@link WindowsFolderTrust}</td>
  *       <td>Owner and every allow entry with a write right are trusted accounts ({@link
  *       AclTrust})</td>

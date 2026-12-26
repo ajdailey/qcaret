@@ -17,14 +17,18 @@ import java.util.Set;
  * other write permission; a link must be owned by the user. A parent folder ({@link
  * #ancestorRefusal}) and a link above the settings folder may also be owned by root (uid 0), and a
  * parent with group or other write passes when its sticky bit is set and the next entry is owned by
- * the user or root, since only that owner can then rename it. The user is {@code user.name}; when
- * it does not resolve, only the group and other write permissions are checked.
+ * the user or root, since only that owner can then rename it.
+ *
+ * <p>Group write is trusted where the folder's group has the user's name, as the private group
+ * Ubuntu and other Linux systems give each user, whose default umask 002 makes the user's folders
+ * group-writable. The group is trusted by name; its members are not checked. The user is {@code
+ * user.name}; when it does not resolve, the owner is not checked and group write is never trusted.
  */
 final class PosixFolderTrust implements FolderTrust {
   static final PosixFolderTrust INSTANCE = new PosixFolderTrust();
 
   /** The attributes {@link #ancestorRefusal} reads. */
-  private static final String UNIX = "unix:owner,uid,mode";
+  private static final String UNIX = "unix:owner,group,uid,mode";
 
   private static final int STICKY = 01000;
   private static final int GROUP_WRITE = 020;
@@ -47,7 +51,11 @@ final class PosixFolderTrust implements FolderTrust {
       return folder + " is not a folder";
     }
     return refusal(
-        folder, attributes.owner(), attributes.permissions(), user(folder.getFileSystem()));
+        folder,
+        attributes.owner(),
+        attributes.group(),
+        attributes.permissions(),
+        user(folder.getFileSystem()));
   }
 
   @Override
@@ -78,6 +86,7 @@ final class PosixFolderTrust implements FolderTrust {
             return PosixFolderTrust.parentRefusal(
                 parent,
                 Owner.of(folder),
+                (UserPrincipal) folder.get("group"),
                 (Integer) folder.get("mode"),
                 entry == null ? null : Owner.of(entry),
                 me);
@@ -126,12 +135,15 @@ final class PosixFolderTrust implements FolderTrust {
    *
    * @param parent the folder, for the reason
    * @param owner its owner
+   * @param group its group
    * @param mode its {@code st_mode}
    * @param child the owner of the next entry; null when it is missing
-   * @param me the current user; null when the name does not resolve, which accepts any owner
+   * @param me the current user; null when the name does not resolve, which accepts any owner and
+   *     trusts no group
    * @return null when trusted, else the reason
    */
-  static String parentRefusal(Path parent, Owner owner, int mode, Owner child, UserPrincipal me) {
+  static String parentRefusal(
+      Path parent, Owner owner, UserPrincipal group, int mode, Owner child, UserPrincipal me) {
     if (!owner.trusted(me)) {
       return "the parent folder "
           + parent
@@ -139,7 +151,7 @@ final class PosixFolderTrust implements FolderTrust {
           + owner.principal().getName();
     }
     boolean otherWrite = (mode & OTHER_WRITE) != 0;
-    if (!otherWrite && (mode & GROUP_WRITE) == 0) {
+    if (!otherWrite && ((mode & GROUP_WRITE) == 0 || ownGroup(group, me))) {
       return null;
     }
     if ((mode & STICKY) != 0 && (child == null || child.trusted(me))) {
@@ -178,22 +190,33 @@ final class PosixFolderTrust implements FolderTrust {
    *
    * @param folder the folder, for the reason
    * @param owner its owner
+   * @param group its group
    * @param permissions its permissions
    * @param me the current user; null when the name does not resolve, which skips the owner check
+   *     and trusts no group
    * @return null when trusted, else the reason
    */
   static String refusal(
-      Path folder, UserPrincipal owner, Set<PosixFilePermission> permissions, UserPrincipal me) {
+      Path folder,
+      UserPrincipal owner,
+      UserPrincipal group,
+      Set<PosixFilePermission> permissions,
+      UserPrincipal me) {
     if (me != null && !owner.equals(me)) {
       return ownedBy(folder, owner);
     }
     if (permissions.contains(PosixFilePermission.OTHERS_WRITE)) {
       return "every account can write " + folder;
     }
-    if (permissions.contains(PosixFilePermission.GROUP_WRITE)) {
+    if (permissions.contains(PosixFilePermission.GROUP_WRITE) && !ownGroup(group, me)) {
       return "other accounts in its group can write " + folder;
     }
     return null;
+  }
+
+  /** True when a group has the user's name; false when the user does not resolve. */
+  private static boolean ownGroup(UserPrincipal group, UserPrincipal me) {
+    return me != null && group != null && group.getName().equals(me.getName());
   }
 
   /**

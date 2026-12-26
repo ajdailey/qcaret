@@ -2023,7 +2023,10 @@ QCaret writes also go into the settings folder.
 ### Fix a settings folder that QCaret refuses
 
 QCaret expects a settings folder that your account owns and no other account
-can write to. Otherwise:
+can write to. On Linux and macOS, a group named like your account counts as
+yours: Ubuntu and other systems give each account such a group, and folders
+you create there are writable by it. QCaret trusts the group by its name and
+does not check who belongs to it. Otherwise:
 
 - The per-user folder: QCaret does not start, and prints `qcaret: <reason>`
   naming the account that owns the folder or who can write to it.
@@ -2035,9 +2038,11 @@ can rename or replace one of them, QCaret starts with any kind of settings
 folder and logs a warning naming that folder and the account. Folders and links
 that your account or the administrator (root on Linux and macOS; `SYSTEM`,
 `Administrators` or `TrustedInstaller` on Windows) owns pass, as does a shared
-folder such as `/tmp` with the sticky bit set. To clear the warning, have the
-folder's owner remove write permission for other accounts, or move the
-settings folder to a folder of your own.
+folder such as `/tmp` with the sticky bit set. The warning names only the
+first folder that fails, counting from the top, so fixing it can bring up a
+warning for the next one. To clear the warning, have the folder's owner remove
+write permission for other accounts, or move the settings folder to a folder of
+your own.
 
 In the per-user folder, a folder inside it, such as `macros` or `recovery`,
 that another account owns or can write to is not used, and QCaret logs a
