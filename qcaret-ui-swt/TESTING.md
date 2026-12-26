@@ -270,7 +270,7 @@ guards; the test methods hold the cases.
 | `PaintWaitSurfaceTest` | A paint wait's task running after a paint, or after the timeout for a hidden control |
 | `RedrawHoldSurfaceTest` | A held pane leaving the widget caret until release, which moves it to the model's caret |
 | `FormatErrorMarkSurfaceTest` | The Pretty Print error underline and overview row, cleared by an edit |
-| `EditorColorsSurfaceTest` | Editor color schemes applied live in printed pixels, mixed with either theme, native controls left alone |
+| `EditorColorsSurfaceTest` | Editor color schemes applied live in printed pixels and the editor's own background color, mixed with either theme, native controls left alone. Regression rationale: `EditorPane.setPalette` compared each color with the widget getter, which reads the theme default when no color is set, so the Light background (white, equal to the light default) was never set and GTK 4 drew the editor dark after a switch to the Dark theme |
 
 ### Docks and dialogs
 

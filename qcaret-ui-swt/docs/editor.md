@@ -294,7 +294,10 @@ wrap. `setFont` replaces the font in place and measures the advance again.
 Setting the font, tabs, margins or the text and background colors makes the
 widget reset its per-line cache, O(rows) through a `TreeSet` (about 1 s at 1M
 rows). The pane sets them before `setContent`, and a palette change sets only
-the colors that differ. A theme switch still costs about 1 s per view of a
+the colors that differ from the previous palette. The first palette sets all
+four `StyledText` colors: a color never set reads the native theme's default,
+which GTK 4 changes on a theme switch, so the Light palette's white background
+would follow the Dark theme. A theme switch still costs about 1 s per view of a
 1M-line document.
 
 ## Completion list

@@ -364,6 +364,8 @@ class EditorColorsSurfaceTest {
     // A print on a covered desktop (windows-11-arm) reads black: require the editor's own
     // background first, so a missing palette call still fails the assertion below. Both read one
     // print: GTK 4 prints the last drawn frame, so two prints can show different frames.
+    // A background never set reads the native theme's default, which GTK 4 changes on a switch.
+    assertNear(palette.background(), text.getBackground().getRGB(), "editor background");
     ImageData editor = printed(text);
     ScreenProbe.assumeDrawn(editor, ex, ey, text.getBackground().getRGB(), "the editor's print");
     assertNear(palette.background(), editor.palette.getRGB(editor.getPixel(ex, ey)), "editor");

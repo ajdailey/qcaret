@@ -707,27 +707,27 @@ public final class EditorPane implements EditorView {
 
   /**
    * Applies a palette. Each changed text, background or selection color costs O(rows) in the
-   * widget.
+   * widget. The first palette sets all four on the widget, so none follows the native theme.
    *
    * @param palette the colors
    */
   public void setPalette(Palette palette) {
+    // Compare with the last palette, not the widget getters: a getter with no color set returns
+    // the theme default, so a palette color equal to it would never be set and would follow a
+    // later theme switch.
+    Palette previous = this.palette;
     this.palette = palette;
-    Color foreground = color(palette.text());
-    Color background = color(palette.background());
-    if (!foreground.equals(text.getForeground())) {
-      text.setForeground(foreground);
+    if (previous == null || !palette.text().equals(previous.text())) {
+      text.setForeground(color(palette.text()));
     }
-    if (!background.equals(text.getBackground())) {
-      text.setBackground(background);
+    if (previous == null || !palette.background().equals(previous.background())) {
+      text.setBackground(color(palette.background()));
     }
-    Color selection = color(palette.selection());
-    if (!selection.equals(text.getSelectionBackground())) {
-      text.setSelectionBackground(selection);
+    if (previous == null || !palette.selection().equals(previous.selection())) {
+      text.setSelectionBackground(color(palette.selection()));
     }
-    Color selectionText = color(palette.selectionText());
-    if (!selectionText.equals(text.getSelectionForeground())) {
-      text.setSelectionForeground(selectionText);
+    if (previous == null || !palette.selectionText().equals(previous.selectionText())) {
+      text.setSelectionForeground(color(palette.selectionText()));
     }
     currentLine = color(palette.currentLine());
     highlights.setPalette(palette);
