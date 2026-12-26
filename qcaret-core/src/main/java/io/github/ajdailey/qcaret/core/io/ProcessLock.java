@@ -58,12 +58,13 @@ public final class ProcessLock implements AutoCloseable {
   }
 
   /**
-   * Takes the lock without waiting, creating the file when it is missing.
+   * Takes the lock without waiting, creating the file when it is missing. A symbolic link at the
+   * path is not followed, so the lock never creates or locks the file a planted link names.
    *
    * @param file the lock file
    * @return the lock, or null when it is held
-   * @throws IOException when the file cannot be opened or locked, or {@code flock} is unavailable
-   *     on this JDK
+   * @throws IOException when the file cannot be opened or locked, is a symbolic link, or {@code
+   *     flock} is unavailable on this JDK
    */
   public static ProcessLock tryAcquire(Path file) throws IOException {
     if (KIND == OsTraits.LockKind.CHANNEL) {

@@ -14,7 +14,6 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -275,8 +274,7 @@ public final class MacroStore {
   @WorkerThread
   private static String read(Path file) throws IOException {
     byte[] bytes;
-    try (InputStream in =
-        Files.newInputStream(SettingsLinks.resolve(file), LinkOption.NOFOLLOW_LINKS)) {
+    try (InputStream in = SettingsLinks.open(file)) {
       bytes = in.readNBytes(MAX_BYTES + 1);
     }
     if (bytes.length > MAX_BYTES) {
@@ -312,7 +310,7 @@ public final class MacroStore {
       throw new IOException("macro not writable: " + e.getMessage(), e);
     }
     SafePaths.settingsDirectory(directory);
-    AtomicFiles.write(
+    AtomicFiles.writeReplacingLink(
         SettingsLinks.resolve(SafePaths.child(directory, macro.name() + SUFFIX)), content);
     warned.remove(macro.name() + SUFFIX);
   }

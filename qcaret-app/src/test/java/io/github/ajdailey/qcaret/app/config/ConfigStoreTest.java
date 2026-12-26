@@ -15,6 +15,7 @@ import io.github.ajdailey.qcaret.app.theme.EditorSchemes;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.core.edit.NumberSequence;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -24,6 +25,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -625,6 +632,48 @@ class ConfigStoreTest {
     assertEquals("version=9\n", Files.readString(target, StandardCharsets.US_ASCII));
     assertTrue(Files.isSymbolicLink(conf()));
     assertFalse(Files.exists(invalid()));
+  }
+
+  /**
+   * A FIFO named {@code qcaret.conf} is refused without blocking the load, which would otherwise
+   * wait for a writer forever; the save leaves it in place.
+   */
+  @Test
+  void aFifoAsTheSettingsFileDoesNotBlockTheLoad() throws Exception {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    Process mkfifo;
+    try {
+      mkfifo = new ProcessBuilder("mkfifo", conf().toString()).inheritIO().start();
+    } catch (IOException e) {
+      assumeTrue(false, "no mkfifo: " + e);
+      return;
+    }
+    assumeTrue(mkfifo.waitFor() == 0 && Files.exists(conf()), "mkfifo failed");
+    final ConfigStore store = store(temp);
+    ExecutorService worker = Executors.newSingleThreadExecutor();
+    try {
+      Future<Preferences> load =
+          worker.submit(
+              new Callable<Preferences>() {
+                @Override
+                public Preferences call() {
+                  return store.load();
+                }
+              });
+      Preferences loaded;
+      try {
+        loaded = load.get(30, TimeUnit.SECONDS);
+      } catch (TimeoutException e) {
+        try (OutputStream release = Files.newOutputStream(conf())) {
+          release.flush();
+        }
+        throw new AssertionError("the load blocked on the FIFO", e);
+      }
+      assertFalse(store.save(loaded, loaded.withTheme(ThemeMode.DARK)));
+      assertFalse(Files.isRegularFile(conf()));
+    } finally {
+      worker.shutdownNow();
+    }
   }
 
   /** A linked {@code qcaret.conf}, as in a dotfiles repository, stays a link through a save. */

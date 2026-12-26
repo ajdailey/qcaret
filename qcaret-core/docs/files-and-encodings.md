@@ -43,7 +43,11 @@ close that, both through `OsTraits.folderTrust()`:
   follows a link only when `linkRefusal` accepts the link and `refusal`
   accepts the folder of each hop and of the final target; folders further up
   are not checked. A refused link throws, so the caller's read or save fails
-  with a WARN. Read the result with `NOFOLLOW_LINKS`.
+  with a WARN. Read through `SettingsLinks.open`, which opens the result
+  with `RegularOpen.openNoFollow`, and write the result with
+  `AtomicFiles.writeReplacingLink`. A link swapped in at the result after
+  the check is then refused on read and replaced on write, and a FIFO or
+  device there is refused without blocking.
 
 When the user name, or on Windows the `USERPROFILE` accounts, do not resolve
 (a container user without a passwd entry, a domain controller out of reach),
@@ -69,8 +73,11 @@ the lock held.
 
 | System | Call | Detail |
 |---|---|---|
-| Linux, macOS | `flock(2)` through `Flock` | `open` with `O_RDWR`, `O_CREAT`, `O_CLOEXEC`, mode 0600. `java.lang.foreign` by reflection, linked once per process; the API is a preview in Java 21 |
-| Windows | `FileChannel.tryLock` | A lock belongs to its handle; no `java.lang.foreign` class loads |
+| Linux, macOS | `flock(2)` through `Flock` | `open` with `O_RDWR`, `O_CREAT`, `O_CLOEXEC`, `O_NOFOLLOW`, mode 0600; Linux arm64 has its own `O_NOFOLLOW` value (`FLOCK_LINUX_ARM64`). `java.lang.foreign` by reflection, linked once per process; the API is a preview in Java 21 |
+| Windows | `FileChannel.tryLock` | Opened with `NOFOLLOW_LINKS`, which the JDK refuses for a link. A lock belongs to its handle; no `java.lang.foreign` class loads |
+
+A symbolic link at the lock path throws `IOException` on every system, so a
+planted link never makes the lock create or lock the file it names.
 
 The launchers pass `--enable-native-access=ALL-UNNAMED`. Plain `java -jar` on
 Linux and macOS prints the JDK's three `WARNING:` lines on stderr; an
@@ -321,7 +328,7 @@ take another system's answers from `OsTraits.of(name)`.
 | Method | Caller | Windows | macOS | Linux |
 |---|---|---|---|---|
 | `fileNamesIgnoreCase` | `NameFilter.PLATFORM_IGNORES_CASE` | true | true | false |
-| `fileLock` | `ProcessLock`, `Flock.Constants` | `CHANNEL` | `FLOCK_MACOS` | `FLOCK_LINUX` |
+| `fileLock` | `ProcessLock`, `Flock.Constants` | `CHANNEL` | `FLOCK_MACOS` | `FLOCK_LINUX`; `FLOCK_LINUX_ARM64` where `os.arch` is `aarch64` or `arm64` |
 | `deviceNames` | `SafePaths`, `ChecksumCheck.file`, `LinkTarget`, `LinkHops` | `WindowsDeviceNames`: refuses device paths, a new name ending in a dot or space, a UNC entry off the list's share; `onNetwork` for a UNC path off the folder's share | `FileNames`: refuses nothing; `onNetwork` for `/net` and below | `FileNames` |
 | `userSettings` | `SettingsLocation` per-user mode | `%APPDATA%\QCaret` | `~/Library/Application Support/QCaret` | `$XDG_CONFIG_HOME/qcaret`, else `~/.config/qcaret` |
 | `launcherDirectory` | `SettingsLocation` portable marker beside `bin/qcaret` | null | null | `<qcaret.home>/bin` |
@@ -332,7 +339,7 @@ take another system's answers from `OsTraits.of(name)`.
 | `hidden` | `HiddenFiles` | the entry's own DOS hidden attribute, not a junction's or link's target's | `Files.isHidden` | `Files.isHidden` |
 | `runsInsteadOfOpening` | `WorkspaceController` Open in Default Application | `RunnableTypes.windows` with `PATHEXT` | `RunnableTypes.mac`, or the execute bit | the execute bit |
 | `watchServiceByDefault` | `ExternalChanges`, for the `FileMonitor` it creates | true | false: the JDK 21 `WatchService` scans each directory every 2 s | true |
-| `regularOpen` | `DocumentFiles`, `LocalFiles` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace) | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>` | as macOS, through `/proc/self/fd/<n>` |
+| `regularOpen` | `DocumentFiles`, `LocalFiles`; `openNoFollow` for `SettingsLinks.open` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace); `openNoFollow` refuses a link, then opens with `NOFOLLOW_LINKS`, which the JDK refuses for a link swapped in | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>`; `openNoFollow` adds `O_NOFOLLOW` | as macOS, through `/proc/self/fd/<n>` |
 
 `PosixRegularOpen` links libc `open` and `close` through `java.lang.foreign` by
 reflection, once per process. The open returns at once for a FIFO; a regular

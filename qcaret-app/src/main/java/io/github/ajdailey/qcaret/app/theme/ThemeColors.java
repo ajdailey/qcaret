@@ -9,7 +9,6 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -151,8 +150,7 @@ public final class ThemeColors {
       if (!Files.isRegularFile(file)) {
         throw new IOException("no such file");
       }
-      try (InputStream in =
-          Files.newInputStream(SettingsLinks.resolve(file), LinkOption.NOFOLLOW_LINKS)) {
+      try (InputStream in = SettingsLinks.open(file)) {
         byte[] bytes = Streams.readLimited(in, MAX_FILE_BYTES);
         return parse(new String(bytes, StandardCharsets.UTF_8), name);
       }

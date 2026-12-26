@@ -11,10 +11,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -207,14 +205,12 @@ public final class ConfigStore {
       }
       if (keepInvalid && Files.exists(file)) {
         Path invalid = SafePaths.child(dir, SettingsLocation.SETTINGS_FILE + INVALID_SUFFIX);
-        Files.copy(
-            SettingsLinks.resolve(file),
-            invalid,
-            StandardCopyOption.REPLACE_EXISTING,
-            LinkOption.NOFOLLOW_LINKS);
+        try (InputStream in = SettingsLinks.open(file)) {
+          AtomicFiles.writeReplacingLink(invalid, in);
+        }
       }
       keepInvalid = false;
-      AtomicFiles.write(SettingsLinks.resolve(file), bytes);
+      AtomicFiles.writeReplacingLink(SettingsLinks.resolve(file), bytes);
       return true;
     } catch (IOException e) {
       saveFailed(e);
@@ -250,7 +246,7 @@ public final class ConfigStore {
     }
     rewritten.setProperty(VERSION_KEY, VERSION);
     try {
-      AtomicFiles.write(SettingsLinks.resolve(file), format(rewritten));
+      AtomicFiles.writeReplacingLink(SettingsLinks.resolve(file), format(rewritten));
       LOG.info(
           "Path keys under the installation rewritten relative in {}",
           SettingsLocation.SETTINGS_FILE);
@@ -324,8 +320,7 @@ public final class ConfigStore {
    */
   private Properties read(Path file) {
     byte[] bytes;
-    try (InputStream in =
-        Files.newInputStream(SettingsLinks.resolve(file), LinkOption.NOFOLLOW_LINKS)) {
+    try (InputStream in = SettingsLinks.open(file)) {
       bytes = Streams.readLimited(in, MAX_BYTES);
     } catch (NoSuchFileException e) {
       keepInvalid = false;
