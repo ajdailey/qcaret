@@ -74,19 +74,19 @@ import org.slf4j.LoggerFactory;
  * it, and for a launch whose handoff failed while a primary runs, the start reads Recent Files from
  * the file, and restores and saves no session. A lock file that cannot be created or locked leaves
  * the start restoring, with a WARN. At {@code -d 2} and above an {@link EventLoopWatchdog} logs
- * UI-thread stalls. A JVM shutdown hook ({@link ShutdownHook}) runs the quit when the process is
- * ended without it. On the primary instance with the debug log file attached, other processes' old
- * log files are deleted on a lifecycle worker ({@link FileLog#prune}). A primary's {@link
- * InstanceServer} accepts handoffs from the start of {@link #run} and, once the first window is
- * open and the session started, delivers handed launches to {@link WindowSet#receiveHandoff}; quit
- * closes it before the workers, and so does a run that ends before the first window. {@link
- * UiFailures} handles a failure of a UI-thread task and passes a browser failure to the Browser
- * preview panes ({@link PreviewFailures}); its quit writes the crash file and the {@link
- * ErrorExitMarker}, which the next start reads before the Display ({@link ErrorExitStart}). The
- * loop ends when every main window is disposed or that quit threw. After that quit, unless it
- * threw, the {@link ExitNotice} shows the error and the crash file. Then {@link
- * BrowserPreview#awaitClosedBrowsers} lets closed browsers finish their first page, the Display is
- * disposed and {@link #run} returns.
+ * UI-thread stalls, at INFO until the "Main window open" line and at WARN after it. A JVM shutdown
+ * hook ({@link ShutdownHook}) runs the quit when the process is ended without it. On the primary
+ * instance with the debug log file attached, other processes' old log files are deleted on a
+ * lifecycle worker ({@link FileLog#prune}). A primary's {@link InstanceServer} accepts handoffs
+ * from the start of {@link #run} and, once the first window is open and the session started,
+ * delivers handed launches to {@link WindowSet#receiveHandoff}; quit closes it before the workers,
+ * and so does a run that ends before the first window. {@link UiFailures} handles a failure of a
+ * UI-thread task and passes a browser failure to the Browser preview panes ({@link
+ * PreviewFailures}); its quit writes the crash file and the {@link ErrorExitMarker}, which the next
+ * start reads before the Display ({@link ErrorExitStart}). The loop ends when every main window is
+ * disposed or that quit threw. After that quit, unless it threw, the {@link ExitNotice} shows the
+ * error and the crash file. Then {@link BrowserPreview#awaitClosedBrowsers} lets closed browsers
+ * finish their first page, the Display is disposed and {@link #run} returns.
  */
 final class Gui {
   private static final Logger LOG = LoggerFactory.getLogger(Gui.class);
@@ -426,11 +426,25 @@ final class Gui {
       window.shell().setMaximized(true);
     }
     window.open();
+    final EventLoopWatchdog watchdog =
+        EventLoopWatchdog.enabled()
+            ? new EventLoopWatchdog(
+                workers,
+                ui,
+                display.getThread(),
+                EventLoopWatchdog.INTERVAL_MILLIS,
+                EventLoopWatchdog.BOUND_MILLIS,
+                EventLoopWatchdog.LOGGING)
+            : null;
+    // Runs after the loop's first dispatch, which paints the window.
     ui.asyncExec(
         new Runnable() {
           @Override
           public void run() {
             logGeometry(window.shell());
+            if (watchdog != null) {
+              watchdog.windowOpened();
+            }
           }
         });
     if (errorExit.notice()) {
@@ -442,15 +456,8 @@ final class Gui {
     }
     CmdStreams.closeAfterWindow();
     window.showStatusNow();
-    if (EventLoopWatchdog.enabled()) {
-      new EventLoopWatchdog(
-              workers,
-              ui,
-              display.getThread(),
-              EventLoopWatchdog.INTERVAL_MILLIS,
-              EventLoopWatchdog.BOUND_MILLIS,
-              EventLoopWatchdog.LOGGING)
-          .start();
+    if (watchdog != null) {
+      watchdog.start();
     }
     Thread hook = registerHook(set, ui, workers);
     try {

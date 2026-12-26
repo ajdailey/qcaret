@@ -274,9 +274,15 @@ may not run after an `Error`.
 When QCaret's loggers take DEBUG at start (`-d 2` and above, or the debug log
 file attached by `-l` or `log.debugFile`), `Gui` starts an `EventLoopWatchdog`
 (`qcaret-app`) on a `qcaret-watchdog-` thread. Turning on Help > Debug Log File
-later does not start it. It posts a probe through the dispatcher every 250 ms
-and logs a WARN with the UI thread's stack when one waits over 100 ms, then an
-INFO with the whole delay. It never interrupts the UI thread.
+later does not start it. It posts a probe through the dispatcher every 250 ms.
+
+- A probe waiting over 100 ms logs a WARN with the UI thread's stack, then an
+  INFO with the whole delay.
+- Before the "Main window open" line, the stall logs at INFO ("before the main
+  window opened"): the first paint passes 100 ms on slow machines. `Gui` calls
+  `EventLoopWatchdog.windowOpened` from the task that logs that line, which
+  runs after the loop's first dispatch.
+- It never interrupts the UI thread.
 
 ## Logging
 
