@@ -59,9 +59,11 @@ final class DesktopStartNotice implements StartNotice {
       display = new Display();
       box.show(display, text);
     } catch (LinkageError | SWTError | Exception e) {
-      LOG.debug(
-          "Start failure not shown in a message box: {}",
-          LogText.oneLine(e.getClass().getSimpleName() + ": " + e.getMessage()));
+      if (LOG.isDebugEnabled()) {
+        LOG.debug(
+            "Start failure not shown in a message box: {}",
+            LogText.oneLine(e.getClass().getSimpleName() + ": " + e.getMessage()));
+      }
     } finally {
       if (display != null) {
         display.dispose();

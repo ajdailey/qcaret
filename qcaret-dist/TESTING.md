@@ -75,8 +75,8 @@ writes `marker.txt` when run, never running:
 - In the bundle, over `LauncherProbe`, from folders named `with space` and
   `amp & pct 100%`: the folder's `runtime` and `lib\qcaret.jar`,
   `--enable-native-access=ALL-UNNAMED`, `-XX:MaxRAMPercentage=50`,
-  `-Dqcaret.launcher=cmd` and 11 quoted arguments holding a space, `&`, `^`,
-  `%`, `!`, `(`, `)`, `'` or nothing.
+  `-Dqcaret.launcher=cmd`, `-Dqcaret.terminal=false` and 11 quoted arguments
+  holding a space, `&`, `^`, `%`, `!`, `(`, `)`, `'` or nothing.
 - Through ShellExecute, as Explorer drops them: unquoted `<folder>\a&mark`,
   `c^d.txt`, `e!f.txt`, `g%h%.txt` with `h` defined, `(p).txt`, a name
   holding U+00E9, and a quoted `"x y&mark.txt"`.
