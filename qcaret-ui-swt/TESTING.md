@@ -78,6 +78,14 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   win32 print can return an earlier frame of the window, with no recent
   change painted. A check that needs a new state, such as
   `EditingSurfaceTest`'s block at column 150, prints again until it shows.
+- Windows 11 (`windows-11-arm`; `windows-2025` draws neither) shows a new
+  shell scaled and blended while its opening animation runs, and draws the
+  active window's shadow down to about 80 px below it. A screen read of a
+  new shell repeats until it shows the expected state: `DialogGridLinesTest`
+  reads until every rule shows, since waiting for two matching reads still
+  read no row rule in 2 of 10 runs. An area read from the screen lies outside
+  the active window's shadow: `LiveSwitchTest` opens the Hex Viewer last, in
+  the bottom row.
 - A test that reads screen pixels calls `ScreenProbe.assumeShows` first: a
   probe child filled with a known color must read back through `GC.copyArea`,
   or the test aborts with the platform, the color read, the shell's bounds and
