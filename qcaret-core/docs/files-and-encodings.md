@@ -73,8 +73,15 @@ links: a document save writes the file the user opened.
 
 | System | Folder accepted | Parent folder accepted | Link accepted |
 |---|---|---|---|
-| Linux, macOS (`PosixFolderTrust`) | Owner is `user.name`; no `GROUP_WRITE` or `OTHERS_WRITE` | Owner is `user.name` or uid 0; group or other write only with the sticky bit and the next entry owned by `user.name` or uid 0 (`unix:mode`) | Owner is `user.name`; above the settings folder, also uid 0 |
+| Linux, macOS (`PosixFolderTrust`) | Owner is `user.name`; no `OTHERS_WRITE`; no `GROUP_WRITE` unless the group is named `user.name` | Owner is `user.name` or uid 0; group write when the group is named `user.name`; otherwise group or other write only with the sticky bit and the next entry owned by `user.name` or uid 0 (`unix:mode`) | Owner is `user.name`; above the settings folder, also uid 0 |
 | Windows (`WindowsFolderTrust`) | Owner and each allow entry holding a right in `AclTrust.WRITE` that is not inherit-only name the user or a `AclTrust.profileAccounts` account (the owner and writers of `USERPROFILE`: `SYSTEM`, `Administrators`); a file store without ACLs is accepted | Owner and each applicable allow entry holding `DELETE_CHILD`, `WRITE_ACL` or `WRITE_OWNER` (`WindowsFolderTrust.RENAME`), and each holding `DELETE` on the next entry, name those accounts or `NT SERVICE\TrustedInstaller`. `AclTrust.WRITE` would refuse every drive root, where Authenticated Users may create folders. Not yet run on a Windows host | Owner as for a folder; above the settings folder, also `TrustedInstaller` |
+
+A group named like the user is the per-user private group that Ubuntu and
+other Linux systems create, under a default umask of 002. `PosixFolderTrust`
+trusts it by name and does not check its members; when `user.name` does not
+resolve, no group is trusted. `ancestorRefusal` returns the first refusal from
+the root, so a WARN names the outermost refused folder and fixing it can
+surface the next.
 
 ## Process lock
 
@@ -346,7 +353,7 @@ take another system's answers from `OsTraits.of(name)`.
 | `launcherDirectory` | `SettingsLocation` portable marker beside `bin/qcaret` | null | null | `<qcaret.home>/bin` |
 | `fileConfinement` | `PlatformSetup` | `WindowsFileConfinement`: WebView2's data in `<settings>\cache\webview2`, granted to the user ([below](#browser-data-folder)) | `MacFileConfinement`: nothing moves | `LinuxFileConfinement`: in explicit and portable mode, `user.home` in the settings directory |
 | `foregroundRights` | `Launcher.handOff` | `WindowsForegroundRights`: user32 `AllowSetForegroundWindow(ASFW_ANY)` | `NoForegroundRights` | `NoForegroundRights` |
-| `folderTrust` | `SafePaths.settingsDirectory`, `SettingsLinks` | `WindowsFolderTrust`: the owner and every allow entry with a write right ([`AclTrust.WRITE`](#settings-folder-trust)) are the user or a `AclTrust.profileAccounts` account | `PosixFolderTrust`: owned by the user, no group or other write | `PosixFolderTrust` |
+| `folderTrust` | `SafePaths.settingsDirectory`, `SettingsLinks` | `WindowsFolderTrust`: the owner and every allow entry with a write right ([`AclTrust.WRITE`](#settings-folder-trust)) are the user or a `AclTrust.profileAccounts` account | `PosixFolderTrust`: owned by the user, no other write, no group write unless the group has the user's name | `PosixFolderTrust` |
 | `fontDirectories` | `FontFiles.installedFamilies` | `%WINDIR%\Fonts`, `%LOCALAPPDATA%\Microsoft\Windows\Fonts` | `/System/Library/Fonts`, `/Library/Fonts`, `~/Library/Fonts` | `~/.fonts`, the XDG data `fonts` folders |
 | `hidden` | `HiddenFiles` | the entry's own DOS hidden attribute, not a junction's or link's target's | `Files.isHidden` | `Files.isHidden` |
 | `runsInsteadOfOpening` | `WorkspaceController` Open in Default Application | `RunnableTypes.windows` with `PATHEXT` | `RunnableTypes.mac`, or the execute bit | the execute bit |

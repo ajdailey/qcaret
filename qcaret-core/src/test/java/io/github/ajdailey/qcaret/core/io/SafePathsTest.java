@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.core.util.os.FolderTrust;
+import io.github.ajdailey.qcaret.core.util.os.ForeignGroup;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.File;
 import java.io.IOException;
@@ -256,6 +257,7 @@ class SafePathsTest {
       final Path dir = Files.createDirectories(temp.resolve(mode.replace('-', 'x')));
       assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
       Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString(mode));
+      ForeignGroup.apply(dir);
       IOException refused =
           assertThrows(
               IOException.class,
