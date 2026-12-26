@@ -38,7 +38,7 @@ import java.util.Set;
  * SafeSave} does: the link stays a link, the temporary file goes in the directory of the file it
  * names, and that file is replaced. {@link #writeOwnerOnly} and {@link #writeReplacingLink} replace
  * the link itself, so the content is never written where a link points. A settings file goes
- * through {@link SettingsLinks#resolve} first.
+ * through {@link SettingsLinks#resolve} first, then {@link #writeReplacingLink}.
  */
 public final class AtomicFiles {
   private static final Set<PosixFilePermission> OWNER_FILE =

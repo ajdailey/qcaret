@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import org.slf4j.Logger;
@@ -90,7 +89,7 @@ public final class ErrorExitMarker {
       if (location.mode() == SettingsMode.PER_USER && !Files.isDirectory(dir)) {
         SafePaths.settingsDirectory(dir);
       }
-      AtomicFiles.write(SettingsLinks.resolve(SafePaths.child(dir, FILE)), content);
+      AtomicFiles.writeReplacingLink(SettingsLinks.resolve(SafePaths.child(dir, FILE)), content);
       return true;
     } catch (IOException e) {
       LOG.warn(
@@ -127,10 +126,7 @@ public final class ErrorExitMarker {
 
   /** Returns the file's first {@link #MAX_BYTES} bytes, stripped, or null when it is absent. */
   private String content() {
-    try (InputStream in =
-        Files.newInputStream(
-            SettingsLinks.resolve(SafePaths.child(location.directory(), FILE)),
-            LinkOption.NOFOLLOW_LINKS)) {
+    try (InputStream in = SettingsLinks.open(SafePaths.child(location.directory(), FILE))) {
       return new String(in.readNBytes(MAX_BYTES), StandardCharsets.UTF_8).strip();
     } catch (NoSuchFileException e) {
       return null;

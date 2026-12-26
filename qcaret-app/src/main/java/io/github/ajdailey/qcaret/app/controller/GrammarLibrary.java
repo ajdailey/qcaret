@@ -18,7 +18,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -189,8 +188,7 @@ public final class GrammarLibrary {
     files.sort(null);
     for (Path file : files) {
       final String name = String.valueOf(file.getFileName());
-      try (InputStream in =
-          Files.newInputStream(SettingsLinks.resolve(file), LinkOption.NOFOLLOW_LINKS)) {
+      try (InputStream in = SettingsLinks.open(file)) {
         final byte[] bytes = Streams.readLimited(in, MAX_FILE_BYTES);
         final InvalidGrammarException[] invalid = new InvalidGrammarException[1];
         Grammar grammar =

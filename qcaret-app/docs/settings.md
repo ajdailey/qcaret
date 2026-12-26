@@ -113,11 +113,13 @@ text. Lists use indexed keys read from 0 until the first gap.
 | Per-user directory missing | Created owner-only by the first save |
 | Settings directory another account owns or can write | Per-user: the launch exits 1 with `qcaret: <reason>`. Portable and explicit: one WARN (launcher `SettingsFolderCheck`, `SafePaths.acceptUntrusted`), and the folder and its subfolders stay in use; links in them are still not followed |
 
-Reads and writes go through `SettingsLinks.resolve` and `AtomicFiles`, so a
-`qcaret.conf` that is a symbolic link the user owns, into a folder only the user
-can write, stays one and the file it names is replaced. Any other link is
-neither read nor written: the load reports the file unreadable and the save
-fails with a WARN ([Settings folder
+Reads go through `SettingsLinks.open` and writes through `SettingsLinks.resolve`
+and `AtomicFiles.writeReplacingLink`, so a `qcaret.conf` that is a symbolic link
+the user owns, into a folder only the user can write, stays one and the file it
+names is replaced. Any other link is neither read nor written: the load reports
+the file unreadable and the save fails with a WARN. A FIFO, device or folder
+named `qcaret.conf` is refused the same way, without blocking the launch
+([Settings folder
 trust](../../qcaret-core/docs/files-and-encodings.md#settings-folder-trust),
 which covers the folder of each hop and of the final target). Only file names and keys are logged, never
 values. No file lock is held: two processes saving within one read and write

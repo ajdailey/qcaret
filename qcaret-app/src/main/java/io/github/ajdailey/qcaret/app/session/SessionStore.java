@@ -15,10 +15,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.locks.ReentrantLock;
@@ -193,14 +191,12 @@ public final class SessionStore {
       Path file = SafePaths.child(dir, FILE);
       if (keepInvalid && Files.exists(file)) {
         Path invalid = SafePaths.child(dir, FILE + INVALID_SUFFIX);
-        Files.copy(
-            SettingsLinks.resolve(file),
-            invalid,
-            StandardCopyOption.REPLACE_EXISTING,
-            LinkOption.NOFOLLOW_LINKS);
+        try (InputStream in = SettingsLinks.open(file)) {
+          AtomicFiles.writeReplacingLink(invalid, in);
+        }
       }
       keepInvalid = false;
-      AtomicFiles.write(SettingsLinks.resolve(file), bytes);
+      AtomicFiles.writeReplacingLink(SettingsLinks.resolve(file), bytes);
       failing = false;
       return Write.WRITTEN;
     } catch (IOException e) {
@@ -234,8 +230,7 @@ public final class SessionStore {
   /** Returns the file's properties, or null when it is missing or malformed. */
   private Properties read(Path file) {
     byte[] bytes;
-    try (InputStream in =
-        Files.newInputStream(SettingsLinks.resolve(file), LinkOption.NOFOLLOW_LINKS)) {
+    try (InputStream in = SettingsLinks.open(file)) {
       bytes = Streams.readLimited(in, MAX_BYTES);
     } catch (NoSuchFileException e) {
       keepInvalid = false;

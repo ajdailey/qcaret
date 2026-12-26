@@ -113,9 +113,18 @@ class OsTraitsTest {
             + " watch=false",
         answers(MAC));
     assertEquals(
-        "ignoresCase=false lock=FLOCK_LINUX names=FileNames confinement=LinuxFileConfinement"
-            + " watch=true",
+        "ignoresCase=false lock="
+            + (LinuxTraits.ARM64 ? "FLOCK_LINUX_ARM64" : "FLOCK_LINUX")
+            + " names=FileNames confinement=LinuxFileConfinement watch=true",
         answers(LINUX));
+  }
+
+  @Test
+  void arm64IsNamedByEitherJdkSpelling() {
+    assertTrue(LinuxTraits.arm64("aarch64"));
+    assertTrue(LinuxTraits.arm64("arm64"));
+    assertFalse(LinuxTraits.arm64("amd64"));
+    assertFalse(LinuxTraits.arm64(null));
   }
 
   @Test
