@@ -6,6 +6,7 @@ import io.github.ajdailey.qcaret.ui.swt.platform.RunningPlatform;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
@@ -28,7 +29,8 @@ import org.eclipse.swt.widgets.Shell;
  * <p>On cocoa a shell prints each visible child into its own image filled with the shell's
  * background, drawn at the child's bounds: SWT 3.135 cocoa {@code Shell.print} never undoes the
  * offset it applies to the GC for each child, so each later child draws shifted by the earlier
- * offsets, and it paints no shell background.
+ * offsets, and it paints no shell background. The image is the shell's client area, as the print
+ * holds no title bar; elsewhere it is the control's size.
  */
 public final class ControlPrint {
   private static final Duration BOUND = Duration.ofSeconds(5);
@@ -57,6 +59,36 @@ public final class ControlPrint {
    */
   public static ImageData atZoom(final Display display, final Control control) {
     return retried(display, control, true);
+  }
+
+  /**
+   * Prints a control as {@link #of} does until a print shows a new state, at most every 250 ms
+   * ({@link PrintPacing}), for up to {@link EventLoop#BOUND}. Under a covering window a win32 print
+   * can return an earlier frame of the window, without the change the caller just made.
+   *
+   * @param display the Display, on the calling thread
+   * @param control the control to print
+   * @param shows true for a print that shows the state
+   * @return the last print, for the caller's assertions; null when a print failed for 5 s
+   */
+  public static ImageData until(
+      final Display display, final Control control, final Predicate<ImageData> shows) {
+    final ImageData[] printed = new ImageData[1];
+    final PrintPacing paced = new PrintPacing();
+    EventLoop.runUntil(
+        display,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            if (!paced.due()) {
+              return false;
+            }
+            printed[0] = of(display, control);
+            return printed[0] == null || shows.test(printed[0]);
+          }
+        },
+        EventLoop.BOUND);
+    return printed[0];
   }
 
   /**
@@ -92,7 +124,8 @@ public final class ControlPrint {
   }
 
   private static ImageData once(Display display, Control control, boolean device) {
-    Image image = new Image(display, control.getSize().x, control.getSize().y);
+    Point size = size(control);
+    Image image = new Image(display, size.x, size.y);
     try {
       GC gc = new GC(image);
       try {
@@ -110,11 +143,19 @@ public final class ControlPrint {
     }
   }
 
+  private static Point size(Control control) {
+    if (RunningPlatform.COCOA && control instanceof Shell shell) {
+      Rectangle client = shell.getClientArea();
+      return new Point(client.width, client.height);
+    }
+    return control.getSize();
+  }
+
   private static boolean print(Display display, Control control, GC gc) {
     if (!RunningPlatform.COCOA || !(control instanceof Shell shell)) {
       return control.print(gc);
     }
-    Point size = shell.getSize();
+    Point size = size(shell);
     gc.setBackground(shell.getBackground());
     gc.fillRectangle(0, 0, size.x, size.y);
     for (Control child : shell.getChildren()) {

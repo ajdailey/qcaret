@@ -140,6 +140,15 @@ final class ChecksumDialog implements ChecksumDisplay {
   }
 
   /**
+   * Returns the lines field, for tests.
+   *
+   * @return the read-only field
+   */
+  Text field() {
+    return lines;
+  }
+
+  /**
    * Returns the status line, for tests.
    *
    * @return the totals or a message
@@ -176,7 +185,14 @@ final class ChecksumDialog implements ChecksumDisplay {
     for (String line : added) {
       text.append(line).append(Text.DELIMITER);
     }
-    lines.append(text.toString());
+    // Cocoa (SWT 3.136) gives text appended to an empty field neither the field's font nor its
+    // color; text appended after existing text takes the attributes of the text before it.
+    if (lines.getCharCount() == 0) {
+      lines.setText(text.toString());
+      lines.setSelection(lines.getCharCount());
+    } else {
+      lines.append(text.toString());
+    }
   }
 
   @Override

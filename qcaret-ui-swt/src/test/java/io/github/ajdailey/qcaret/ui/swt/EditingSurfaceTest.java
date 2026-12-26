@@ -43,6 +43,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.graphics.GC;
@@ -297,24 +298,20 @@ class EditingSurfaceTest {
     // Under a covering window a win32 print can return an earlier frame of the window: no block,
     // the size before the resize, black past it (9 of 1,000 runs on windows-11-arm runners, whose
     // first-run screen covers the shell). Print again until the block shows.
-    final StyledText painted = text;
-    final ImageData[] printed = new ImageData[1];
-    final PrintPacing paced = new PrintPacing();
-    EventLoop.runUntil(
-        display,
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            if (!paced.due()) {
-              return false;
-            }
-            printed[0] = print(painted);
-            int edge = firstSelected(printed[0], selection, longRow, expected - 6, expected + 6);
-            return Math.abs(edge - expected) <= 1;
-          }
-        },
-        BOUND);
-    ImageData data = printed[0];
+    ImageData data =
+        ControlPrint.until(
+            display,
+            text,
+            new Predicate<ImageData>() {
+              @Override
+              public boolean test(ImageData printed) {
+                int edge = firstSelected(printed, selection, longRow, expected - 6, expected + 6);
+                return Math.abs(edge - expected) <= 1;
+              }
+            });
+    if (data == null) {
+      data = print(text);
+    }
     int longEdge = firstSelected(data, selection, longRow, expected - 6, expected + 6);
     int shortEdge = firstSelected(data, selection, shortRow, expected - 6, expected + 6);
     assertTrue(Math.abs(longEdge - expected) <= 1, "long row edge " + longEdge + " at " + expected);

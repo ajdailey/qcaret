@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,6 +19,7 @@ import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
+import io.github.ajdailey.qcaret.ui.swt.platform.Contrast;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -27,7 +29,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.ImageData;
+import org.eclipse.swt.graphics.RGB;
+import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.MenuItem;
@@ -211,6 +217,105 @@ class ChecksumSurfaceTest {
         dialog.lines());
     assertEquals("1 OK, 1 FAILED, 1 MISSING, 0 unreadable, 0 lines not parsed.", dialog.status());
     assertFalse(dialog.progress().shown());
+  }
+
+  /**
+   * Lines added to the empty field, then after existing lines, keep its monospace font and a
+   * readable color in both themes. On cocoa (SWT 3.136) {@code Text.append} on an empty field drew
+   * Helvetica in black, unreadable on the dark field.
+   */
+  @Test
+  void addedLinesKeepTheMonospaceFontAndAReadableColor() throws Exception {
+    openList();
+    for (String theme : new String[] {"light", "dark"}) {
+      if (theme.equals("dark")) {
+        controller.execute(CommandId.THEME_DARK);
+      }
+      ChecksumDialog dialog = verified();
+      dialog.clear("mock");
+      // Blank lines keep the two text lines and the caret apart in the print.
+      dialog.addLines(List.of("MMMMMMMMMMMM", ""));
+      dialog.addLines(List.of("iiiiiiiiiiii", ""));
+      Text field = dialog.field();
+      // The client area, which starts inside the border, less one pixel on each side.
+      int border = field.getBorderWidth();
+      Rectangle client = field.getClientArea();
+      final Rectangle area =
+          new Rectangle(border + 1, border + 1, client.width - 2, client.height - 2);
+      assertTrue(EventLoop.awaitPaint(display, field, BOUND), "painted " + theme);
+      ImageData data =
+          ControlPrint.until(
+              display,
+              field,
+              new Predicate<ImageData>() {
+                @Override
+                public boolean test(ImageData printed) {
+                  return inkBands(printed, area, Pixels.mode(printed, area)).size() >= 2;
+                }
+              });
+      assertNotNull(data, "printed " + theme);
+      List<int[]> bands = inkBands(data, area, Pixels.mode(data, area));
+      StringBuilder found = new StringBuilder();
+      for (int[] band : bands) {
+        found.append(" row ").append(band[0]).append(" x ").append(band[1]);
+        found.append('-').append(band[2]);
+      }
+      assertTrue(
+          bands.size() >= 2,
+          theme
+              + " lines drawn in "
+              + area
+              + " of "
+              + data.width
+              + "x"
+              + data.height
+              + ":"
+              + found);
+      int[] wide = bands.get(0);
+      int[] narrow = bands.get(1);
+      assertTrue(wide[3] >= 3, theme + " first line contrast: " + wide[3]);
+      assertTrue(narrow[3] >= 3, theme + " second line contrast: " + narrow[3]);
+      int wideWidth = wide[2] - wide[1];
+      int narrowWidth = narrow[2] - narrow[1];
+      assertTrue(
+          narrowWidth * 10 >= wideWidth * 8,
+          theme + " monospace: i line " + narrowWidth + " px, M line " + wideWidth + " px");
+      dialog.shell().dispose();
+    }
+  }
+
+  /**
+   * Returns each run of rows holding ink inside an area, top to bottom, as {first row, leftmost ink
+   * x, rightmost ink x, highest contrast with the ground rounded down}.
+   */
+  private static List<int[]> inkBands(ImageData data, Rectangle area, RGB ground) {
+    List<int[]> bands = new ArrayList<int[]>();
+    int[] band = null;
+    for (int y = area.y; y < area.y + area.height; y++) {
+      int left = Integer.MAX_VALUE;
+      int right = -1;
+      double strongest = 1;
+      for (int x = area.x; x < area.x + area.width; x++) {
+        double ratio = Contrast.ratio(data.palette.getRGB(data.getPixel(x, y)), ground);
+        if (ratio > 1.1) {
+          left = Math.min(left, x);
+          right = Math.max(right, x);
+          strongest = Math.max(strongest, ratio);
+        }
+      }
+      if (right < 0) {
+        band = null;
+        continue;
+      }
+      if (band == null) {
+        band = new int[] {y, left, right, 0};
+        bands.add(band);
+      }
+      band[1] = Math.min(band[1], left);
+      band[2] = Math.max(band[2], right);
+      band[3] = Math.max(band[3], (int) strongest);
+    }
+    return bands;
   }
 
   @Test

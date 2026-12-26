@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -222,18 +223,24 @@ class EditorSchemeShotsTest {
 
   /** Prints the main window once per tab into a two-column grid and writes a PNG. */
   private void tile(Path file, int tabs) {
-    Point size = window.shell().getSize();
-    Image grid = new Image(display, size.x * 2, size.y * ((tabs + 1) / 2));
+    List<ImageData> prints = new ArrayList<ImageData>();
+    for (int tab = 0; tab < tabs; tab++) {
+      controller.documents().select(tab);
+      await(ShotStates.highlighted(controller, window));
+      assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "tab " + tab + " painted");
+      ImageData printed = ControlPrint.of(display, window.shell());
+      assertNotNull(printed, "tab " + tab + " printed");
+      prints.add(printed);
+    }
+    // A cell is one print, which on cocoa is the client area, not the shell's size.
+    int width = prints.get(0).width;
+    int height = prints.get(0).height;
+    Image grid = new Image(display, width * 2, height * ((tabs + 1) / 2));
     GC gridGc = new GC(grid);
     try {
       for (int tab = 0; tab < tabs; tab++) {
-        controller.documents().select(tab);
-        await(ShotStates.highlighted(controller, window));
-        assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "tab " + tab + " painted");
-        ImageData printed = ControlPrint.of(display, window.shell());
-        assertNotNull(printed, "tab " + tab + " printed");
-        Image one = new Image(display, printed);
-        gridGc.drawImage(one, (tab % 2) * size.x, (tab / 2) * size.y);
+        Image one = new Image(display, prints.get(tab));
+        gridGc.drawImage(one, (tab % 2) * width, (tab / 2) * height);
         one.dispose();
       }
       write(grid.getImageData(), file);

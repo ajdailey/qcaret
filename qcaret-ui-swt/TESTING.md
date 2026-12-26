@@ -80,10 +80,14 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   cocoa `ControlPrint` prints a shell's children one at a time into images
   filled with the shell background: SWT 3.135 cocoa `Shell.print` never undoes
   the offset it applies for each child, so each later child draws shifted.
+  The image is the shell's client area, as the print holds no title bar.
 - Under a covering window (the `windows-11-arm` runner's first-run screen) a
   win32 print can return an earlier frame of the window, with no recent
   change painted. A check that needs a new state, such as
-  `EditingSurfaceTest`'s block at column 150, prints again until it shows.
+  `EditingSurfaceTest`'s block at column 150, prints again until it shows
+  through `ControlPrint.until`, which prints at most every 250 ms
+  (`PrintPacing`) for up to `EventLoop.BOUND` and returns at once on a failed
+  print, so a GTK 4 skip stays quick.
 - Windows 11 (`windows-11-arm`; `windows-2025` draws neither) shows a new
   shell scaled and blended while its opening animation runs, and draws the
   active window's shadow down to about 80 px below it. A screen read of a
@@ -257,7 +261,7 @@ guards; the test methods hold the cases.
 | `BrowserKeysTest` | Delete everywhere and Backspace only on macOS, F2 renaming, a modifier running nothing |
 | `DocumentEventLoopTest` | Open-document events queued in order with bad names skipped; `await`'s 200 ms quiet and 1 s limits under a fake clock |
 | `PdfPrinterTest` | The GTK 4 PDF dialog's proposed name and the print job name |
-| `ChecksumSurfaceTest` | The Tools menu's cascades, Generate and Verify Checksums |
+| `ChecksumSurfaceTest` | The Tools menu's cascades, Generate and Verify Checksums, and lines added to the empty field keeping its monospace font and a readable color in both themes. Regression: cocoa `Text.append` on an empty field drew Helvetica in black |
 
 ### Editor
 

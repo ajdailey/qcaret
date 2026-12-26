@@ -26,12 +26,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
-import org.eclipse.swt.graphics.Point;
-import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 import org.junit.jupiter.api.AfterEach;
@@ -107,27 +103,13 @@ class ChromeShotsTest {
 
   private void save(Shell shell, String name, String rowName) {
     assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + name);
-    Point size = shell.getSize();
     ImageData data = ControlPrint.of(display, shell);
     assertNotNull(data, "printed " + name);
-    Image image = new Image(display, data);
-    try {
-      write(data, name);
-      // The print holds the menu bar above the client area.
-      Rectangle row = window.toolbarRow().row().getBounds();
-      row.y += size.y - shell.getClientArea().height;
-      Image crop = new Image(display, row.width, row.height);
-      GC cropGc = new GC(crop);
-      try {
-        cropGc.drawImage(image, row.x, row.y, row.width, row.height, 0, 0, row.width, row.height);
-        write(crop.getImageData(), rowName);
-      } finally {
-        cropGc.dispose();
-        crop.dispose();
-      }
-    } finally {
-      image.dispose();
-    }
+    write(data, name);
+    // A crop of the shell print would need the menu bar's height, which no API returns.
+    ImageData row = ControlPrint.of(display, window.toolbarRow().row());
+    assertNotNull(row, "printed " + rowName);
+    write(row, rowName);
   }
 
   private void write(ImageData data, String name) {
