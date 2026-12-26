@@ -59,6 +59,12 @@ public final class Launcher {
 
   private static final long SUCCESSOR_POLL_MILLIS = 50;
 
+  private static final Runnable NOTHING =
+      new Runnable() {
+        @Override
+        public void run() {}
+      };
+
   private static final Logger LOG = LoggerFactory.getLogger(Launcher.class);
 
   private final PrintStream out;
@@ -229,6 +235,8 @@ public final class Launcher {
 
   private Duration successorWait = InstanceClient.SUCCESSOR_WAIT;
 
+  private Runnable betweenEndpointReads = NOTHING;
+
   /** Returns the listener after {@link #handOff} answered {@link Handoff#PRIMARY}. */
   InstanceServer primary() {
     return primary;
@@ -256,6 +264,18 @@ public final class Launcher {
   Launcher withSuccessorWait(Duration published, Duration successor) {
     publishedWait = published;
     successorWait = successor;
+    return this;
+  }
+
+  /**
+   * Sets a step {@link #awaitSuccessor} runs in each poll between reading the endpoint and checking
+   * whether an endpoint file is present.
+   *
+   * @param step the step; does nothing by default
+   * @return this launcher
+   */
+  Launcher withBetweenEndpointReads(Runnable step) {
+    betweenEndpointReads = step;
     return this;
   }
 
@@ -327,13 +347,16 @@ public final class Launcher {
    * or one {@code EndpointCheck} refuses, and after {@code successorWait} while none is: a
    * successor that has taken the lock but not yet written its endpoint gets the longer bound. A
    * primary that dies releases the lock to the next poll's claim, so neither bound delays that
-   * takeover.
+   * takeover. A poll ends the wait only when its reading, the endpoint and whether a file is
+   * present, matches the previous poll's: a successor can delete the failed endpoint and write its
+   * own between the two reads of one poll, which reads as no endpoint with a file present.
    *
    * @param tried the endpoint the failed handoff read, or null
    * @return false when neither happened within the bounds
    */
   private boolean awaitSuccessor(Path directory, String tried) {
     long start = System.nanoTime();
+    String previous = null;
     try {
       while (true) {
         try {
@@ -350,9 +373,14 @@ public final class Launcher {
         if (now != null && !now.equals(tried)) {
           return true;
         }
+        betweenEndpointReads.run();
         long waited = System.nanoTime() - start;
-        Duration bound = InstanceClient.endpointMissing(directory) ? successorWait : publishedWait;
-        if (waited >= bound.toNanos()) {
+        boolean missing = InstanceClient.endpointMissing(directory);
+        String reading = missing + " " + now;
+        boolean steady = reading.equals(previous);
+        previous = reading;
+        Duration bound = missing ? successorWait : publishedWait;
+        if (steady && waited >= bound.toNanos()) {
           return false;
         }
         Thread.sleep(SUCCESSOR_POLL_MILLIS);

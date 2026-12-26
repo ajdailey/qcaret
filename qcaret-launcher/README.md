@@ -105,8 +105,13 @@ it. It compares against the endpoint the failed handoff used
 | `InstanceServer.claim` succeeds | Primary: restores and saves as any primary |
 | `claim` throws | Logged at debug, tried again at the next poll: on Windows another launch's read can hold the endpoint file the claim deletes |
 | A different endpoint appears | Hands off again, at most 3 attempts in all |
-| Neither, with an endpoint file present, for 2 s (`ENDPOINT_WAIT`) | One WARN, then `Handoff.BESIDE` |
-| Neither, with no endpoint file, for 10 s (`SUCCESSOR_WAIT`) | The same; the longer bound covers a successor that holds the lock but has not written its endpoint |
+| Neither, with an endpoint file present, for 2 s (`ENDPOINT_WAIT`), and the poll reads as the one before | One WARN, then `Handoff.BESIDE` |
+| Neither, with no endpoint file, for 10 s (`SUCCESSOR_WAIT`), and the poll reads as the one before | The same; the longer bound covers a successor that holds the lock but has not written its endpoint |
+
+A poll reads the endpoint, then checks whether a file is present. A successor
+can delete the failed endpoint and write its own between the two, which reads as
+no endpoint with a file present; requiring two polls that read the same keeps
+that poll from ending the wait on the 2 s bound.
 
 A `HandoffConfigurationException` (user name, `USERPROFILE` or profile ACL
 check), or a launch naming more than 256 files, skips the poll: one WARN, then
