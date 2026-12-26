@@ -225,8 +225,8 @@ folder:
   `qcaret.conf` is there.
 - The folder given with `--settings <dir>`.
 
-QCaret does not start when another account owns a per-user or `--settings`
-folder or can write to it; a portable folder in that state starts with a
+QCaret does not start when another account owns the per-user folder or can
+write to it. A portable or `--settings` folder in that state starts with a
 warning.
 
 **Help > Open Settings Folder** opens it. The user guide's

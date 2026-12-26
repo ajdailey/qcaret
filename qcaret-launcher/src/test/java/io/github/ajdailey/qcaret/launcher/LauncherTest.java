@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.app.cli.FileRequest;
 import io.github.ajdailey.qcaret.app.cli.StartupRequest;
@@ -14,7 +13,6 @@ import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.ipc.InstanceClient;
 import io.github.ajdailey.qcaret.app.ipc.InstanceServer;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
-import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.util.os.FileConfinement;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import io.github.ajdailey.qcaret.core.workspace.HomeFolder;
@@ -23,7 +21,6 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -142,57 +139,6 @@ class LauncherTest {
   void settingsThatIsAFileExits1() throws Exception {
     Path file = Files.createFile(temp.resolve("file"));
     assertEquals(1, run("--settings", file.toString()));
-  }
-
-  /** A settings folder other accounts can write ends the launch as a folder that is a file does. */
-  @Test
-  void settingsOthersCanWriteExits1() throws Exception {
-    Path settings = Files.createDirectory(temp.resolve("settings"));
-    assumeTrue(settings.getFileSystem().supportedFileAttributeViews().contains("posix"));
-    Files.setPosixFilePermissions(settings, PosixFilePermissions.fromString("rwxrwxrwx"));
-    assertEquals(1, run("--settings", settings.toString()));
-    assertTrue(
-        err.toString(StandardCharsets.UTF_8)
-            .contains("qcaret: --settings: every account can write " + settings.toRealPath()),
-        err.toString(StandardCharsets.UTF_8));
-  }
-
-  /**
-   * An existing per-user folder other accounts can write ends the launch; a portable one stays in
-   * use with one WARN, and the later checks of that folder accept it.
-   */
-  @Test
-  void anUntrustedPerUserFolderExits1AndAPortableOneWarns() throws Exception {
-    final Path folder = Files.createDirectory(temp.resolve("settings"));
-    assumeTrue(folder.getFileSystem().supportedFileAttributeViews().contains("posix"));
-    Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwxrwxr-x"));
-    String reason = "other accounts in its group can write " + folder.toRealPath();
-    assertFalse(launcher().checkSettings(new SettingsLocation(SettingsMode.PER_USER, folder)));
-    assertTrue(err.toString(StandardCharsets.UTF_8).contains("qcaret: " + reason));
-    final List<String> warnings = new ArrayList<String>();
-    Handler capture =
-        new Handler() {
-          @Override
-          public void publish(LogRecord record) {
-            warnings.add(record.getMessage());
-          }
-
-          @Override
-          public void flush() {}
-
-          @Override
-          public void close() {}
-        };
-    Logger logger = Logger.getLogger(Launcher.class.getName());
-    logger.addHandler(capture);
-    try {
-      assertTrue(launcher().checkSettings(new SettingsLocation(SettingsMode.PORTABLE, folder)));
-    } finally {
-      logger.removeHandler(capture);
-    }
-    assertEquals(1, warnings.size(), warnings.toString());
-    assertTrue(warnings.get(0).contains(reason), warnings.toString());
-    assertEquals(folder.toRealPath(), SafePaths.settingsDirectory(folder));
   }
 
   @Test

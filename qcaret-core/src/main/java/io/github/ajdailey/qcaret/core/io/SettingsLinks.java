@@ -12,8 +12,8 @@ import java.nio.file.Path;
  * only when the user owns it and no other account can change the folder that holds it or the folder
  * of its final target ({@link FolderTrust}); folders further up are not checked. A link another
  * account planted, or one into a folder another account can write, is refused, so a settings save
- * never overwrites a file through it. A settings folder another account can write is itself refused
- * by {@link SafePaths#settingsDirectory}.
+ * never overwrites a file through it. This check holds in a folder named to {@link
+ * SafePaths#acceptUntrusted}.
  *
  * <p>Read the resolved path with {@code LinkOption.NOFOLLOW_LINKS} and write it with {@link
  * AtomicFiles#write}.

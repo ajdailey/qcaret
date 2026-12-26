@@ -173,9 +173,9 @@ public final class SafePaths {
 
   /**
    * Makes {@link #settingsDirectory} skip the folder check for an existing folder and every folder
-   * under it: a portable installation folder runs with a WARN where other accounts can write it,
-   * and the subfolders it creates inherit that access on Windows. {@link SettingsLinks} still
-   * checks each folder a link passes through.
+   * under it: a portable or {@code --settings} folder runs with a WARN where other accounts can
+   * write it, and the subfolders it creates inherit that access on Windows. {@link SettingsLinks}
+   * still checks each folder a link passes through.
    *
    * @param folder the folder
    * @throws IOException when it does not resolve to a real path

@@ -32,9 +32,8 @@ close that, both through `OsTraits.folderTrust()`:
 
 - `SafePaths.settingsDirectory` refuses a folder another account owns or can
   write, with an `IOException` naming the owner or the writer. Every settings
-  folder and subfolder QCaret writes goes through it: the launch (the
-  `--settings` folder and an existing per-user folder exit 1; a portable
-  folder logs a WARN and is named to `SafePaths.acceptUntrusted`, which skips
+  folder and subfolder QCaret writes goes through it: the launch (an existing
+  per-user folder exits 1; a portable or `--settings` folder logs a WARN and is named to `SafePaths.acceptUntrusted`, which skips
   the check for that folder and every folder under it, since on Windows a
   subfolder inherits the folder's ACL),
   `macros`, `recovery` and each instance folder, `logs`, `cache`,

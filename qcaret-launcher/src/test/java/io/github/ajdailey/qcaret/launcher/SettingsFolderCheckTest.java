@@ -1,0 +1,224 @@
+package io.github.ajdailey.qcaret.launcher;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import io.github.ajdailey.qcaret.app.config.SettingsLocation;
+import io.github.ajdailey.qcaret.app.config.SettingsMode;
+import io.github.ajdailey.qcaret.core.io.SafePaths;
+import io.github.ajdailey.qcaret.core.io.SettingsLinks;
+import io.github.ajdailey.qcaret.core.util.os.FolderTrust;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.api.io.TempDir;
+
+class SettingsFolderCheckTest {
+  @TempDir Path temp;
+
+  private final ByteArrayOutputStream err = new ByteArrayOutputStream();
+
+  private final PrintStream errStream = new PrintStream(err, true, StandardCharsets.UTF_8);
+
+  private final List<String> records = new ArrayList<String>();
+
+  private final Handler capture =
+      new Handler() {
+        @Override
+        public void publish(LogRecord record) {
+          records.add(record.getLevel().getName() + " " + record.getMessage());
+        }
+
+        @Override
+        public void flush() {}
+
+        @Override
+        public void close() {}
+      };
+
+  private final Logger logger = Logger.getLogger(SettingsFolderCheck.class.getName());
+
+  private Level savedLevel;
+
+  /**
+   * Sets the logger's own level: the surefire run plants a configuration with the root at SEVERE,
+   * which drops WARNING records until another test installs {@link LogConfigurator}.
+   */
+  @BeforeEach
+  void listen() {
+    savedLevel = logger.getLevel();
+    logger.setLevel(Level.INFO);
+    logger.addHandler(capture);
+  }
+
+  @AfterEach
+  void stopListening() {
+    logger.removeHandler(capture);
+    logger.setLevel(savedLevel);
+  }
+
+  private boolean check(SettingsMode mode, Path dir) {
+    return SettingsFolderCheck.check(new SettingsLocation(mode, dir), errStream);
+  }
+
+  private Path shared(String name) throws IOException {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    Path dir = Files.createDirectory(temp.resolve(name));
+    Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwxrwxrwx"));
+    return dir;
+  }
+
+  private static void assertRefused(final Path dir) {
+    assertThrows(
+        IOException.class,
+        new Executable() {
+          @Override
+          public void execute() throws IOException {
+            SafePaths.settingsDirectory(dir);
+          }
+        });
+  }
+
+  @Test
+  void aPerUserFolderOthersCanWriteEndsTheLaunch() throws IOException {
+    Path dir = shared("per-user");
+    assertFalse(check(SettingsMode.PER_USER, dir));
+    assertEquals(
+        "qcaret: every account can write " + dir.toRealPath() + System.lineSeparator(),
+        err.toString(StandardCharsets.UTF_8));
+    Path group = shared("group");
+    Files.setPosixFilePermissions(group, PosixFilePermissions.fromString("rwxrwxr-x"));
+    assertFalse(check(SettingsMode.PER_USER, group));
+    assertTrue(
+        err.toString(StandardCharsets.UTF_8)
+            .contains("qcaret: other accounts in its group can write " + group.toRealPath()));
+    assertEquals(List.of(), records);
+  }
+
+  @Test
+  void aPortableFolderOthersCanWriteStartsWithOneWarnAndItsTreeIsAccepted() throws IOException {
+    Path dir = shared("portable");
+    assertTrue(check(SettingsMode.PORTABLE, dir));
+    assertEquals(
+        List.of(
+            "WARNING Portable folder in use although every account can write "
+                + dir.toRealPath()
+                + "; symbolic links in it are not followed"),
+        records);
+    assertEquals(dir.toRealPath(), SafePaths.settingsDirectory(dir));
+    Path cache = shared("portable/cache");
+    assertEquals(cache.toRealPath(), SafePaths.settingsDirectory(cache));
+    assertRefused(shared("other"));
+  }
+
+  /**
+   * A --settings folder others can write is accepted as a portable folder is, and a link in it is
+   * still refused.
+   */
+  @Test
+  void aSettingsFolderOthersCanWriteStartsWithOneWarn() throws IOException {
+    Path dir = shared("explicit");
+    assertEquals(dir.toRealPath(), SettingsFolderCheck.explicit(dir, errStream));
+    assertEquals("", err.toString(StandardCharsets.UTF_8));
+    assertEquals(
+        List.of(
+            "WARNING --settings folder in use although every account can write "
+                + dir.toRealPath()
+                + "; symbolic links in it are not followed"),
+        records);
+    Path logs = shared("explicit/logs");
+    assertEquals(logs.toRealPath(), SafePaths.settingsDirectory(logs));
+    assertRefused(shared("elsewhere"));
+    Path target = Files.createDirectory(temp.resolve("dotfiles")).resolve("qcaret.conf");
+    final Path link = dir.resolve("qcaret.conf");
+    try {
+      Files.createSymbolicLink(link, target);
+    } catch (IOException | UnsupportedOperationException e) {
+      assumeTrue(false, "no symbolic links: " + e);
+    }
+    IOException refused =
+        assertThrows(
+            IOException.class,
+            new Executable() {
+              @Override
+              public void execute() throws IOException {
+                SettingsLinks.resolve(link);
+              }
+            });
+    assertTrue(
+        refused.getMessage().contains("can write " + dir.toRealPath()), refused.getMessage());
+  }
+
+  @Test
+  void aMissingSettingsFolderIsCreatedOwnerOnlyWithoutAWarn() throws IOException {
+    Path dir = temp.resolve("new-settings");
+    Path created = SettingsFolderCheck.explicit(dir, errStream);
+    assertEquals(dir.toRealPath(), created);
+    assertEquals(List.of(), records);
+    assertEquals("", err.toString(StandardCharsets.UTF_8));
+    if (dir.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+      assertEquals(
+          PosixFilePermissions.fromString("rwx------"), Files.getPosixFilePermissions(dir));
+    }
+  }
+
+  @Test
+  void aSettingsPathThatIsAFileEndsTheLaunch() throws IOException {
+    Path file = Files.createFile(temp.resolve("file"));
+    assertNull(SettingsFolderCheck.explicit(file, errStream));
+    assertTrue(err.toString(StandardCharsets.UTF_8).startsWith("qcaret: --settings: "));
+    assertEquals(List.of(), records);
+  }
+
+  @Test
+  void aTrustedOrMissingFolderPasses() {
+    assertTrue(check(SettingsMode.PER_USER, temp));
+    assertTrue(check(SettingsMode.PER_USER, temp.resolve("missing")));
+    assertEquals(List.of(), records);
+  }
+
+  @Test
+  void aUserLookupFailureLogsOneWarn() {
+    FolderTrust failing =
+        new FolderTrust() {
+          @Override
+          public String refusal(Path folder) {
+            return null;
+          }
+
+          @Override
+          public String linkRefusal(Path link) {
+            return null;
+          }
+
+          @Override
+          public String userLookupFailure() {
+            return "the user name mock does not resolve";
+          }
+        };
+    SettingsFolderCheck.warnOnLookupFailure(failing);
+    assertEquals(
+        List.of(
+            "WARNING Settings folder owners not checked: the user name mock does not resolve;"
+                + " only other accounts' write access is"),
+        records);
+  }
+}

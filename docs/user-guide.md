@@ -2025,15 +2025,15 @@ QCaret writes also go into the settings folder.
 QCaret expects a settings folder that your account owns and no other account
 can write to. Otherwise:
 
-- A per-user folder or a `--settings` folder: QCaret does not start, and
-  prints `qcaret: <reason>` naming the account that owns the folder or who
-  can write to it.
-- A portable copy's folder: QCaret starts and logs a warning with the same
-  reason.
- In a per-user or `--settings` folder, a folder inside it, such as `macros`
-or `recovery`, that another account owns or can write to is not used, and
-QCaret logs a warning or shows a message naming the reason. A portable copy
-uses its folders either way.
+- The per-user folder: QCaret does not start, and prints `qcaret: <reason>`
+  naming the account that owns the folder or who can write to it.
+- A portable copy's folder or a `--settings` folder: QCaret starts and logs a
+  warning with the same reason.
+
+In the per-user folder, a folder inside it, such as `macros` or `recovery`,
+that another account owns or can write to is not used, and QCaret logs a
+warning or shows a message naming the reason. A portable or `--settings`
+folder uses its folders either way.
 
 To fix the folder:
 
@@ -2096,7 +2096,7 @@ Windows launchers and the JVM options file format are in
 | `--diff <a> <b>` | Open the read-only comparison of two files |
 | `--window-width <px>`, `--window-height <px>` | Window size in pixels, without the frame, for this run, not saved; without them, the remembered size, else 1024 x 768 |
 | `--window-x <px>`, `--window-y <px>` | Window position for this run; ignored on Wayland and under GTK 4 |
-| `--settings <dir>` | Use this [settings folder](#settings-folder), created for your account only when missing. QCaret exits with status 1 when another account owns the folder or can write to it |
+| `--settings <dir>` | Use this [settings folder](#settings-folder), created for your account only when missing. When another account owns the folder or can write to it, QCaret starts and logs a warning |
 | `--gtk4` | Linux, `bin/qcaret` only: start with the experimental GTK 4 toolkit (linux-x86_64). Without the GTK 4 libraries QCaret starts on GTK 3 and logs a warning. `java -jar`, `qcaret.exe` and `qcaret.cmd` reject it; after `--` it is a file name |
 | `--` | End of options; the remaining arguments are files, a `+<line>` too |
 | `file` | Opened in a tab. A missing file opens an empty document that saves to that path. Without a file, an untitled document opens |

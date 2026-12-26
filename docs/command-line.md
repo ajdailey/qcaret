@@ -14,7 +14,7 @@ java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
 | Exit status | Meaning |
 |---|---|
 | `0` | Normal exit, `-h` or `-v`, or the files went to the running QCaret |
-| `1` | Command-line error: unknown option, bad value, `-n` with `-m`, `+<line>` without a file, a `--settings` path that cannot be a folder, a `--settings` or per-user settings folder that another account owns or can write to; or the window or log could not be set up, with `qcaret: <reason>` on standard error |
+| `1` | Command-line error: unknown option, bad value, `-n` with `-m`, `+<line>` without a file, a `--settings` path that cannot be a folder, a per-user settings folder that another account owns or can write to; or the window or log could not be set up, with `qcaret: <reason>` on standard error |
 | `2` | Java older than 21, an unsupported platform, not started from `qcaret.jar`, or the macOS main-thread restart failed |
 | `3` | The display could not start, for example without the GTK libraries, or QCaret's native libraries could not be prepared |
 | `4` | QCaret closed after an internal error. Unsaved text is kept for the recovery list, and the error is written to a crash file in `logs` ([After an internal error](user-guide.md#after-an-internal-error)) |

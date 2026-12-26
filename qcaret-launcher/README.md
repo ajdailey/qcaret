@@ -11,6 +11,7 @@ module except the bootstrap, so it holds the architecture rules.
 |---|---|
 | `Main` | Entry point; installs logging, calls `Launcher.run`, exits on a nonzero status |
 | `Launcher` | Settings directory, platform setup, single-instance handoff, debug log file |
+| `SettingsFolderCheck` | The settings folder check at launch: exit 1 for a refused per-user folder, one WARN and `SafePaths.acceptUntrusted` for a refused portable or `--settings` folder |
 | `PlatformSetup` | `user.home` and the WebView2 data folder, and whether the Browser preview may use the embedded browser |
 | `HandoffDocuments` | Files a launch that names none receives as open-document events |
 | `Gui` | Composition and the event loop on the UI thread |
@@ -29,7 +30,7 @@ statuses, is [Exit status](../docs/command-line.md#exit-status).
 | Status | Cause |
 |---|---|
 | 0 | Help, version, a launch handed to the running instance, or the last window closed |
-| 1 | Bad command line, a `--settings` path that cannot be a directory, a `--settings` or per-user settings directory another account owns or can write (`SafePaths.settingsDirectory`; a portable one logs a WARN instead), or an `IOException` out of the log or GUI setup |
+| 1 | Bad command line, a `--settings` path that cannot be a directory, a per-user settings directory another account owns or can write (`SettingsFolderCheck`; a portable or `--settings` one logs one WARN and starts), or an `IOException` out of the log or GUI setup |
 | 3 | SWT failed to start: its natives failed to load (`LinkageError`) or `SWTError`, from `Display` class initialization or `new Display()`; typically no loadable GTK |
 | 4 | `UiFailures` quit the application ([UI-thread failures](#ui-thread-failures)) |
 
@@ -39,8 +40,8 @@ and the JVM exits on its own.
 
 ## Before the Display
 
-`Launcher` resolves the settings directory (`SettingsLocation.fromSystem`) and
-loads `qcaret.conf`. Before the load, `PlatformSetup` sets, from
+`Launcher` resolves the settings directory (`SettingsLocation.fromSystem`),
+checks it (`SettingsFolderCheck`) and loads `qcaret.conf`. Before the load, `PlatformSetup` sets, from
 `OsTraits.current()`:
 
 | Property | When | Value | Why |
