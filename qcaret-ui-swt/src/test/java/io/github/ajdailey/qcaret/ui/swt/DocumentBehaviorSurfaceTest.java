@@ -47,8 +47,6 @@ import org.eclipse.swt.dnd.DND;
 import org.eclipse.swt.dnd.DropTarget;
 import org.eclipse.swt.dnd.FileTransfer;
 import org.eclipse.swt.dnd.Transfer;
-import org.eclipse.swt.graphics.ImageData;
-import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.widgets.Button;
@@ -646,10 +644,6 @@ class DocumentBehaviorSurfaceTest {
 
   private void capture(Shell shell, Path file) {
     assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + file);
-    ImageData data = ControlPrint.of(display, shell);
-    assertNotNull(data, "printed");
-    ImageLoader loader = new ImageLoader();
-    loader.data = new ImageData[] {data};
-    loader.save(file.toString(), SWT.IMAGE_PNG);
+    ControlPrint.save(display, shell, file);
   }
 }

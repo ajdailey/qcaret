@@ -98,21 +98,21 @@ public final class Pixels {
   }
 
   /**
-   * Returns the top-left part of an image.
+   * Returns an image's top left corner.
    *
    * @param data the image
-   * @param width the width to keep, at most {@code data.width}
-   * @param height the height to keep, at most {@code data.height}
-   * @return a new image of that size
+   * @param width the corner's width, at most the image's
+   * @param height the corner's height, at most the image's
+   * @return a copy of the corner
    */
-  static ImageData crop(ImageData data, int width, int height) {
-    ImageData part = new ImageData(width, height, data.depth, data.palette);
+  static ImageData corner(ImageData data, int width, int height) {
+    ImageData corner = new ImageData(width, height, data.depth, data.palette);
     int[] row = new int[width];
     for (int y = 0; y < height; y++) {
       data.getPixels(0, y, width, row, 0);
-      part.setPixels(0, y, width, row, 0);
+      corner.setPixels(0, y, width, row, 0);
     }
-    return part;
+    return corner;
   }
 
   /** Returns the most frequent color. */

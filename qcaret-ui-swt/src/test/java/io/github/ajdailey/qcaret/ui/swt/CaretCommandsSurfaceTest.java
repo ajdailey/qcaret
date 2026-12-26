@@ -2,7 +2,6 @@ package io.github.ajdailey.qcaret.ui.swt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,8 +31,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.ImageData;
-import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.MenuItem;
 import org.eclipse.swt.widgets.Shell;
@@ -229,10 +226,6 @@ class CaretCommandsSurfaceTest {
 
   private void save(Shell shell, Path file) {
     assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + file);
-    ImageData data = ControlPrint.of(display, shell);
-    assertNotNull(data, "printed");
-    ImageLoader loader = new ImageLoader();
-    loader.data = new ImageData[] {data};
-    loader.save(file.toString(), SWT.IMAGE_PNG);
+    ControlPrint.save(display, shell, file);
   }
 }

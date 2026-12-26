@@ -37,8 +37,6 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
@@ -408,7 +406,7 @@ class GuideScreenshotsTest {
     int height = contentHeight(data);
     int width = contentWidth(data);
     ImageLoader loader = new ImageLoader();
-    loader.data = new ImageData[] {Pixels.crop(data, width, height)};
+    loader.data = new ImageData[] {Pixels.corner(data, width, height)};
     loader.save(out.resolve(name).toString(), SWT.IMAGE_PNG);
   }
 
@@ -522,87 +520,20 @@ class GuideScreenshotsTest {
   }
 
   /**
-   * Paints a shell into an image through the public print API and writes a PNG, without the blank
-   * rows and columns the shell's estimated trim leaves below and right of its content. The main
-   * window waits for its editor's highlighting first.
+   * Prints a shell through {@link ControlPrint#of} and writes a PNG, without the blank rows and
+   * columns the shell's estimated trim leaves below and right of its content. The main window waits
+   * for its editor's highlighting first.
    */
   private void save(Shell shell, String name) {
     if (shell == window.shell()) {
       await(ShotStates.highlighted(controller, window));
     }
     assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + name);
-    ImageData data = printed(shell);
+    ImageData data = ControlPrint.of(display, shell);
     assertNotNull(data, "printed " + name);
-    Image image = new Image(display, data);
-    try {
-      int width = contentWidth(data);
-      int height = contentHeight(data);
-      Image cut = new Image(display, width, height);
-      GC cutGc = new GC(cut);
-      try {
-        cutGc.drawImage(image, 0, 0, width, height, 0, 0, width, height);
-        ImageLoader loader = new ImageLoader();
-        loader.data = new ImageData[] {cut.getImageData()};
-        loader.save(out.resolve(name).toString(), SWT.IMAGE_PNG);
-      } finally {
-        cutGc.dispose();
-        cut.dispose();
-      }
-    } finally {
-      image.dispose();
-    }
-  }
-
-  /**
-   * Returns a shell's pixels: through {@link #print} on cocoa, otherwise through {@link
-   * ControlPrint#of}, which retries a failed or all-black print.
-   */
-  private ImageData printed(Shell shell) {
-    if (!RunningPlatform.COCOA) {
-      return ControlPrint.of(display, shell);
-    }
-    Point size = shell.getSize();
-    Image image = new Image(display, size.x, size.y);
-    GC gc = new GC(image);
-    try {
-      print(shell, gc);
-      return Pixels.read(image, shell);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
-  }
-
-  /**
-   * Prints a shell's client area on cocoa: each child prints into its own image filled with the
-   * shell's background, drawn at its bounds: SWT 3.135 cocoa {@code Shell.print} never undoes the
-   * offset it applies to the GC for each child, so each later child draws shifted by the sum of the
-   * earlier offsets, mostly past the image.
-   */
-  private void print(Shell shell, GC gc) {
-    Point size = shell.getSize();
-    gc.setBackground(shell.getBackground());
-    gc.fillRectangle(0, 0, size.x, size.y);
-    for (Control child : shell.getChildren()) {
-      Rectangle bounds = child.getBounds();
-      if (!child.getVisible() || bounds.width <= 0 || bounds.height <= 0) {
-        continue;
-      }
-      Image part = new Image(display, bounds.width, bounds.height);
-      GC partGc = new GC(part);
-      try {
-        partGc.setBackground(shell.getBackground());
-        partGc.fillRectangle(0, 0, bounds.width, bounds.height);
-        child.print(partGc);
-      } finally {
-        partGc.dispose();
-      }
-      try {
-        gc.drawImage(part, bounds.x, bounds.y);
-      } finally {
-        part.dispose();
-      }
-    }
+    ImageLoader loader = new ImageLoader();
+    loader.data = new ImageData[] {Pixels.corner(data, contentWidth(data), contentHeight(data))};
+    loader.save(out.resolve(name).toString(), SWT.IMAGE_PNG);
   }
 
   /** Returns the image's height without the rows at its bottom that match its last row. */
