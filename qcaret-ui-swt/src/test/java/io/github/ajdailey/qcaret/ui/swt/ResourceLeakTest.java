@@ -124,17 +124,19 @@ class ResourceLeakTest {
   void close() {
     try {
       controller.quit();
-      runUntil(
-          new BooleanSupplier() {
-            @Override
-            public boolean getAsBoolean() {
-              return window.shell().isDisposed();
-            }
-          });
+      // The quit's lifecycle thread closes the workers and stays live until its task returns.
+      assertTrue(
+          runUntil(
+              new BooleanSupplier() {
+                @Override
+                public boolean getAsBoolean() {
+                  return window.shell().isDisposed() && workers.liveThreads() == 0;
+                }
+              }),
+          workers.liveThreadNames());
     } finally {
       display.dispose();
     }
-    assertEquals(0, workers.liveThreads());
     assertTrue(failures.isEmpty(), failures.toString());
   }
 

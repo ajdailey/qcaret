@@ -24,9 +24,11 @@ The launcher creates one instance and closes it at shutdown.
 - `close(bound)` rejects new tasks, waits up to the bound for running ones,
   then interrupts what is left (`shutdownNow` for a pool). A virtual thread
   that calls `close` does not wait for itself. `liveThreads()` counts what has
-  not ended and reads 0 once `close` returns true; `liveThreadNames()` names it
-  for a log line, each pool as one `qcaret-cpu-*` or `qcaret-bulk-*` entry with
-  its count.
+  not ended and reads 0 once `close` returns true on a thread `Workers` did not
+  start; a worker that calls `close` stays counted until its task returns, so
+  a test waits for 0 after a quit. `liveThreadNames()` names what is left for a
+  log line, each pool as one `qcaret-cpu-*` or `qcaret-bulk-*` entry with its
+  count.
 - `shutdownHook(task)` creates the JVM shutdown hook's platform thread,
   `qcaret-shutdown`, unstarted and outside the live set, so `close` neither
   waits for nor interrupts it.

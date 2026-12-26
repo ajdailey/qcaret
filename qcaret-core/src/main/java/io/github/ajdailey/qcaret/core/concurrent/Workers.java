@@ -254,7 +254,7 @@ public final class Workers implements AutoCloseable {
    * by iterating the live set, as {@link #close} reads it: {@code ConcurrentHashMap.size} lags a
    * removal that iteration already shows.
    *
-   * @return the count; 0 after {@link #close} returns true
+   * @return the count; 0 after {@link #close} returns true on a thread this instance did not start
    */
   public int liveThreads() {
     int count = 0;
