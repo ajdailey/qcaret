@@ -367,21 +367,23 @@ class EditingSurfaceTest {
    * listeners on the image instead.
    */
   private ImageData print(StyledText text) {
+    ImageData printed = ControlPrint.of(display, text);
+    if (printed != null) {
+      return printed;
+    }
     Point size = text.getSize();
     Image image = new Image(display, size.x, size.y);
     try {
       GC gc = new GC(image);
       try {
-        if (!text.print(gc)) {
-          Rectangle area = text.getClientArea();
-          Event paint = new Event();
-          paint.gc = gc;
-          paint.x = area.x;
-          paint.y = area.y;
-          paint.width = area.width;
-          paint.height = area.height;
-          text.notifyListeners(SWT.Paint, paint);
-        }
+        Rectangle area = text.getClientArea();
+        Event paint = new Event();
+        paint.gc = gc;
+        paint.x = area.x;
+        paint.y = area.y;
+        paint.width = area.width;
+        paint.height = area.height;
+        text.notifyListeners(SWT.Paint, paint);
       } finally {
         gc.dispose();
       }

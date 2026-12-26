@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -452,16 +453,9 @@ class TabColorsGuiTest {
 
   /** Reads a covered folder's pixels on win32, where they equal the screen's (measured). */
   private ImageData print(CTabFolder tabs) {
-    Rectangle size = tabs.getBounds();
-    Image image = new Image(display, size.width, size.height);
-    GC gc = new GC(image);
-    try {
-      assertTrue(tabs.print(gc), "print");
-      return Pixels.read(image, tabs);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, tabs);
+    assertNotNull(data, "print");
+    return data;
   }
 
   /** Reads pixels from the screen: on GTK {@code Control.print} draws what the screen does not. */

@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -107,11 +108,10 @@ class ChromeShotsTest {
   private void save(Shell shell, String name, String rowName) {
     assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + name);
     Point size = shell.getSize();
-    Image image = new Image(display, size.x, size.y);
-    GC gc = new GC(image);
+    ImageData data = ControlPrint.of(display, shell);
+    assertNotNull(data, "printed " + name);
+    Image image = new Image(display, data);
     try {
-      shell.print(gc);
-      ImageData data = image.getImageData();
       write(data, name);
       // The print holds the menu bar above the client area.
       Rectangle row = window.toolbarRow().row().getBounds();
@@ -126,7 +126,6 @@ class ChromeShotsTest {
         crop.dispose();
       }
     } finally {
-      gc.dispose();
       image.dispose();
     }
   }

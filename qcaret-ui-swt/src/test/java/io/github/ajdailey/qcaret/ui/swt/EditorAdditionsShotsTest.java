@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,11 +34,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StyledText;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
-import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 import org.junit.jupiter.api.AfterEach;
@@ -134,18 +132,11 @@ class EditorAdditionsShotsTest {
 
   private void save(Shell shell, String name) {
     assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + name);
-    Point size = shell.getSize();
-    Image image = new Image(display, size.x, size.y);
-    GC gc = new GC(image);
-    try {
-      shell.print(gc);
-      ImageLoader loader = new ImageLoader();
-      loader.data = new ImageData[] {image.getImageData()};
-      loader.save(out.resolve(name).toString(), SWT.IMAGE_PNG);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, shell);
+    assertNotNull(data, "printed");
+    ImageLoader loader = new ImageLoader();
+    loader.data = new ImageData[] {data};
+    loader.save(out.resolve(name).toString(), SWT.IMAGE_PNG);
   }
 
   @Test

@@ -16,7 +16,7 @@ import org.eclipse.swt.widgets.Display;
  * first print of a new shell can return true with every pixel black (19 of 1,000 runs of a {@code
  * MarkdownPaneBlocksTest} case on {@code windows-2025}); such a print is retried too.
  */
-final class ControlPrint {
+public final class ControlPrint {
   private static final Duration BOUND = Duration.ofSeconds(5);
 
   private ControlPrint() {}
@@ -28,7 +28,7 @@ final class ControlPrint {
    * @param control the control to print
    * @return the control's pixels, or null when no print succeeded within 5 s (SWT issue 2819)
    */
-  static ImageData of(final Display display, final Control control) {
+  public static ImageData of(final Display display, final Control control) {
     final ImageData[] printed = new ImageData[1];
     EventLoop.runUntil(
         display,
@@ -51,7 +51,7 @@ final class ControlPrint {
    * @param control the control to print
    * @return the pixels, or null when no print succeeded within 5 s
    */
-  static ImageData atZoom(final Display display, final Control control) {
+  public static ImageData atZoom(final Display display, final Control control) {
     final ImageData[] printed = new ImageData[1];
     EventLoop.runUntil(
         display,

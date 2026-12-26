@@ -39,8 +39,6 @@ import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.dnd.Clipboard;
 import org.eclipse.swt.dnd.DND;
 import org.eclipse.swt.dnd.TextTransfer;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
@@ -219,19 +217,13 @@ class ControlBoxSurfaceTest {
    */
   private void assertBox(Palette palette, String name) {
     StyledText text = window.activeText();
-    Image image = printedImage(text);
-    assumeTrue(image != null, "Control.print not supported here");
-    ImageData data;
-    try {
-      data = Pixels.read(image, text);
-      String dir = System.getProperty("qcaret.screenshots");
-      if (dir != null) {
-        ImageLoader loader = new ImageLoader();
-        loader.data = new ImageData[] {image.getImageData()};
-        loader.save(Path.of(dir, name + ".png").toString(), SWT.IMAGE_PNG);
-      }
-    } finally {
-      image.dispose();
+    ImageData data = printed(text);
+    assumeTrue(data != null, "Control.print not supported here");
+    String dir = System.getProperty("qcaret.screenshots");
+    if (dir != null) {
+      ImageLoader loader = new ImageLoader();
+      loader.data = new ImageData[] {data};
+      loader.save(Path.of(dir, name + ".png").toString(), SWT.IMAGE_PNG);
     }
     Rgb ink = ControlBoxes.ink(palette.text(), palette.background());
     RGB background = rgb(palette.background());
@@ -375,34 +367,8 @@ class ControlBoxSurfaceTest {
 
   /** Returns the control's printed pixels, or null where {@code Control.print} draws nothing. */
   private ImageData printed(Control control) {
-    Image image = printedImage(control);
-    if (image == null) {
-      return null;
-    }
-    try {
-      return Pixels.read(image, control);
-    } finally {
-      image.dispose();
-    }
-  }
-
-  /** Returns the control printed to an image the caller disposes, or null. */
-  private Image printedImage(Control control) {
     drain();
-    Point size = control.getSize();
-    Image image = new Image(display, size.x, size.y);
-    GC gc = new GC(image);
-    boolean done;
-    try {
-      done = control.print(gc);
-    } finally {
-      gc.dispose();
-    }
-    if (!done) {
-      image.dispose();
-      return null;
-    }
-    return image;
+    return ControlPrint.of(display, control);
   }
 
   private static RGB rgb(Rgb rgb) {

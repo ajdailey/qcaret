@@ -25,6 +25,7 @@ import io.github.ajdailey.qcaret.core.markdown.CodeBlock;
 import io.github.ajdailey.qcaret.core.markdown.MarkdownImage;
 import io.github.ajdailey.qcaret.core.markdown.MarkdownRenderer;
 import io.github.ajdailey.qcaret.core.markdown.RenderedMarkdown;
+import io.github.ajdailey.qcaret.ui.swt.ControlPrint;
 import io.github.ajdailey.qcaret.ui.swt.EventLoop;
 import io.github.ajdailey.qcaret.ui.swt.SwtUiDispatcher;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
@@ -46,8 +47,6 @@ import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.custom.TextChangeListener;
 import org.eclipse.swt.custom.TextChangedEvent;
 import org.eclipse.swt.custom.TextChangingEvent;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.PaletteData;
@@ -500,19 +499,9 @@ class MarkdownPaneTest {
 
   /** Draws a control into an image and reads it at the control's zoom. */
   private ImageData shot(StyledText text) {
-    Point size = text.getSize();
-    Image image = new Image(display, size.x, size.y);
-    GC gc = new GC(image);
-    try {
-      text.print(gc);
-    } finally {
-      gc.dispose();
-    }
-    try {
-      return image.getImageData(text.getMonitor().getZoom());
-    } finally {
-      image.dispose();
-    }
+    ImageData data = ControlPrint.atZoom(display, text);
+    assertNotNull(data, "printed");
+    return data;
   }
 
   /** Reads the device pixel at a logical point. */

@@ -391,19 +391,9 @@ class EditorSurfaceTest {
     while (display.readAndDispatch()) {
       // Paint.
     }
-    Point size = text.getSize();
-    Image image = new Image(display, size.x, size.y);
-    GC gc = new GC(image);
-    boolean printed;
-    try {
-      printed = text.print(gc);
-    } finally {
-      gc.dispose();
-    }
-    // Control.print returns false under GTK 4 (SWT issue 2819: no offscreen draw of a control).
-    assumeTrue(printed, "Control.print not supported here");
-    ImageData data = Pixels.read(image, text);
-    image.dispose();
+    ImageData data = ControlPrint.of(display, text);
+    // Null where Control.print draws nothing (SWT issue 2819).
+    assumeTrue(data != null, "Control.print not supported here");
     RGB ink =
         new RGB(
             Palette.LIGHT.caret().red(),

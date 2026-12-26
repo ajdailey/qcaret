@@ -531,12 +531,10 @@ class GuideScreenshotsTest {
       await(ShotStates.highlighted(controller, window));
     }
     assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + name);
-    Point size = shell.getSize();
-    Image image = new Image(display, size.x, size.y);
-    GC gc = new GC(image);
+    ImageData data = printed(shell);
+    assertNotNull(data, "printed " + name);
+    Image image = new Image(display, data);
     try {
-      print(shell, gc);
-      ImageData data = Pixels.read(image, shell);
       int width = contentWidth(data);
       int height = contentHeight(data);
       Image cut = new Image(display, width, height);
@@ -551,22 +549,37 @@ class GuideScreenshotsTest {
         cut.dispose();
       }
     } finally {
+      image.dispose();
+    }
+  }
+
+  /**
+   * Returns a shell's pixels: through {@link #print} on cocoa, otherwise through {@link
+   * ControlPrint#of}, which retries a failed or all-black print.
+   */
+  private ImageData printed(Shell shell) {
+    if (!RunningPlatform.COCOA) {
+      return ControlPrint.of(display, shell);
+    }
+    Point size = shell.getSize();
+    Image image = new Image(display, size.x, size.y);
+    GC gc = new GC(image);
+    try {
+      print(shell, gc);
+      return Pixels.read(image, shell);
+    } finally {
       gc.dispose();
       image.dispose();
     }
   }
 
   /**
-   * Prints a shell's client area. On cocoa each child prints into its own image filled with the
+   * Prints a shell's client area on cocoa: each child prints into its own image filled with the
    * shell's background, drawn at its bounds: SWT 3.135 cocoa {@code Shell.print} never undoes the
    * offset it applies to the GC for each child, so each later child draws shifted by the sum of the
    * earlier offsets, mostly past the image.
    */
   private void print(Shell shell, GC gc) {
-    if (!RunningPlatform.COCOA) {
-      shell.print(gc);
-      return;
-    }
     Point size = shell.getSize();
     gc.setBackground(shell.getBackground());
     gc.fillRectangle(0, 0, size.x, size.y);

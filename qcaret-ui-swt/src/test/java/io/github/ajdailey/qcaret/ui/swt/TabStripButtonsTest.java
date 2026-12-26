@@ -36,8 +36,6 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.custom.StyledText;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
@@ -578,16 +576,7 @@ class TabStripButtonsTest {
 
   /** Returns the list button's pixels through {@code Control.print}, or null where it fails. */
   private ImageData printed() {
-    Canvas list = buttons.buttons().get(1);
-    Point size = list.getSize();
-    Image image = new Image(display, size.x, size.y);
-    GC gc = new GC(image);
-    try {
-      return list.print(gc) ? Pixels.read(image, list) : null;
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    return ControlPrint.of(display, buttons.buttons().get(1));
   }
 
   /** Returns the luminance of the background pixel and of the pixel farthest from it. */

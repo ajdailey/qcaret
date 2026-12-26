@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.ui.swt.markdown;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -16,6 +17,7 @@ import io.github.ajdailey.qcaret.app.view.MarkdownPreviewView;
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.markdown.MarkdownRenderer;
 import io.github.ajdailey.qcaret.core.markdown.RenderedMarkdown;
+import io.github.ajdailey.qcaret.ui.swt.ControlPrint;
 import io.github.ajdailey.qcaret.ui.swt.EventLoop;
 import io.github.ajdailey.qcaret.ui.swt.ScaleSlack;
 import io.github.ajdailey.qcaret.ui.swt.SwtUiDispatcher;
@@ -26,8 +28,6 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StyledText;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.RGB;
@@ -289,44 +289,6 @@ class MarkdownPaneBlocksTest {
   }
 
   /**
-   * Prints the widget at a zoom. GTK 4 prints the last drawn frame and {@code print} returns false
-   * while a redraw is queued, so a failed print dispatches events and retries. On win32 the first
-   * print of a new shell can return true with every pixel black (2.5 percent on {@code
-   * windows-2025}): a print whose corner is black is retried too.
-   */
-  private ImageData print(final StyledText text, final int zoom) {
-    final ImageData[] shot = new ImageData[1];
-    await(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            Point size = text.getSize();
-            Image image = new Image(display, size.x, size.y);
-            try {
-              GC gc = new GC(image);
-              try {
-                if (!text.print(gc)) {
-                  return false;
-                }
-              } finally {
-                gc.dispose();
-              }
-              ImageData data = image.getImageData(zoom);
-              if (data.palette.getRGB(data.getPixel(0, 0)).equals(new RGB(0, 0, 0))) {
-                return false;
-              }
-              shot[0] = data;
-              return true;
-            } finally {
-              image.dispose();
-            }
-          }
-        },
-        "printed");
-    return shot[0];
-  }
-
-  /**
    * Shows a document and returns the pixels from its code line's top to the box's bottom border.
    */
   private int gapBelowCode(String markdown) {
@@ -340,7 +302,8 @@ class MarkdownPaneBlocksTest {
     int line = pane.map().displayLine(r.codeBlocks().get(0).firstLine());
     int top = text.getLinePixel(line);
     int zoom = text.getMonitor().getZoom();
-    ImageData shot = print(text, zoom);
+    ImageData shot = ControlPrint.atZoom(display, text);
+    assertNotNull(shot, "printed");
     RGB ink = rgb(Palette.LIGHT.lineNumbers());
     RGB[] others = {rgb(Palette.LIGHT.gutter()), rgb(Palette.LIGHT.background())};
     int x = column * zoom / 100;

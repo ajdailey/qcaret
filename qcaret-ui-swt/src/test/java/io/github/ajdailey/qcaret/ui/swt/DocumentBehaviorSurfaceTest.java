@@ -47,8 +47,6 @@ import org.eclipse.swt.dnd.DND;
 import org.eclipse.swt.dnd.DropTarget;
 import org.eclipse.swt.dnd.FileTransfer;
 import org.eclipse.swt.dnd.Transfer;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
@@ -648,17 +646,10 @@ class DocumentBehaviorSurfaceTest {
 
   private void capture(Shell shell, Path file) {
     assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + file);
-    Point size = shell.getSize();
-    Image image = new Image(display, size.x, size.y);
-    GC gc = new GC(image);
-    try {
-      shell.print(gc);
-      ImageLoader loader = new ImageLoader();
-      loader.data = new ImageData[] {image.getImageData()};
-      loader.save(file.toString(), SWT.IMAGE_PNG);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, shell);
+    assertNotNull(data, "printed");
+    ImageLoader loader = new ImageLoader();
+    loader.data = new ImageData[] {data};
+    loader.save(file.toString(), SWT.IMAGE_PNG);
   }
 }

@@ -230,13 +230,9 @@ class EditorSchemeShotsTest {
         controller.documents().select(tab);
         await(ShotStates.highlighted(controller, window));
         assertTrue(EventLoop.awaitPaint(display, window.shell(), BOUND), "tab " + tab + " painted");
-        Image one = new Image(display, size.x, size.y);
-        GC gc = new GC(one);
-        try {
-          window.shell().print(gc);
-        } finally {
-          gc.dispose();
-        }
+        ImageData printed = ControlPrint.of(display, window.shell());
+        assertNotNull(printed, "tab " + tab + " printed");
+        Image one = new Image(display, printed);
         gridGc.drawImage(one, (tab % 2) * size.x, (tab / 2) * size.y);
         one.dispose();
       }

@@ -33,8 +33,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StyledText;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
@@ -204,21 +202,9 @@ class BookmarksSurfaceTest {
   private ImageData print() {
     StyledText text = pane().text();
     drain();
-    Point size = text.getSize();
-    Image image = new Image(display, size.x, size.y);
-    GC gc = new GC(image);
-    boolean printed;
-    try {
-      printed = text.print(gc);
-    } finally {
-      gc.dispose();
-    }
-    try {
-      assumeTrue(printed, "Control.print not supported here");
-      return Pixels.read(image, text);
-    } finally {
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(display, text);
+    assumeTrue(data != null, "Control.print not supported here");
+    return data;
   }
 
   @Test

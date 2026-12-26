@@ -35,8 +35,6 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.custom.StyledText;
-import org.eclipse.swt.graphics.GC;
-import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.RGB;
@@ -364,10 +362,11 @@ class EditorColorsSurfaceTest {
     int ex = area.width - 4;
     int ey = area.height - 4;
     // A print on a covered desktop (windows-11-arm) reads black: require the editor's own
-    // background first, so a missing palette call still fails the assertion below.
-    ScreenProbe.assumeDrawn(
-        printed(text), ex, ey, text.getBackground().getRGB(), "the editor's print");
-    assertNear(palette.background(), pixel(text, ex, ey), "editor");
+    // background first, so a missing palette call still fails the assertion below. Both read one
+    // print: GTK 4 prints the last drawn frame, so two prints can show different frames.
+    ImageData editor = printed(text);
+    ScreenProbe.assumeDrawn(editor, ex, ey, text.getBackground().getRGB(), "the editor's print");
+    assertNear(palette.background(), editor.palette.getRGB(editor.getPixel(ex, ey)), "editor");
     CTabFolder tabs = window.tabs();
     CTabItem last = tabs.getItem(tabs.getItemCount() - 1);
     Rectangle tab = last.getBounds();
@@ -377,28 +376,14 @@ class EditorColorsSurfaceTest {
   }
 
   private static ImageData printed(Control control) {
-    Image image = new Image(control.getDisplay(), control.getSize().x, control.getSize().y);
-    GC gc = new GC(image);
-    try {
-      assumeTrue(control.print(gc), "Control.print not supported here");
-      return Pixels.read(image, control);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(control.getDisplay(), control);
+    assumeTrue(data != null, "Control.print not supported here");
+    return data;
   }
 
   private static RGB pixel(Control control, int x, int y) {
-    Image image = new Image(control.getDisplay(), control.getSize().x, control.getSize().y);
-    GC gc = new GC(image);
-    try {
-      assumeTrue(control.print(gc), "Control.print not supported here");
-      ImageData data = Pixels.read(image, control);
-      return data.palette.getRGB(data.getPixel(x, y));
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = printed(control);
+    return data.palette.getRGB(data.getPixel(x, y));
   }
 
   private static void assertNear(Rgb wanted, RGB seen, String what) {

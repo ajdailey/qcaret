@@ -36,7 +36,6 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.CTabFolder;
 import org.eclipse.swt.custom.CTabItem;
 import org.eclipse.swt.graphics.Color;
-import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.RGB;
@@ -216,15 +215,9 @@ class ThemeAndDialogsTest {
   }
 
   private static ImageData printed(CTabFolder tabs) {
-    Image image = new Image(tabs.getDisplay(), tabs.getSize().x, tabs.getSize().y);
-    GC gc = new GC(image);
-    try {
-      assumeTrue(tabs.print(gc), "Control.print not supported here");
-      return Pixels.read(image, tabs);
-    } finally {
-      gc.dispose();
-      image.dispose();
-    }
+    ImageData data = ControlPrint.of(tabs.getDisplay(), tabs);
+    assumeTrue(data != null, "Control.print not supported here");
+    return data;
   }
 
   /** Checks a tab's background, its label's contrast and, on the selected tab, the close button. */
