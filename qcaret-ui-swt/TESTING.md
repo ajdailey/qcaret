@@ -72,8 +72,11 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
 - `ControlPrint.of` retries a failed `Control.print` for up to 5 s while
   dispatching events, since GTK 4 prints the last drawn frame and fails while
   a redraw is queued. It also retries an all-black print, which win32 can
-  return for a new shell's first print. A pixel check skips when no print
-  succeeds.
+  return for a new shell's first print. When no print succeeds, a pixel check
+  skips and `ControlPrint.save`, which writes the print as a PNG, fails. On
+  cocoa `ControlPrint` prints a shell's children one at a time into images
+  filled with the shell background: SWT 3.135 cocoa `Shell.print` never undoes
+  the offset it applies for each child, so each later child draws shifted.
 - Under a covering window (the `windows-11-arm` runner's first-run screen) a
   win32 print can return an earlier frame of the window, with no recent
   change painted. A check that needs a new state, such as
@@ -417,9 +420,9 @@ These cases skip on cocoa:
 - `EditorSchemeShotsTest.listShot`: cocoa's `Combo.setListVisible` does not
   open the list.
 
-On cocoa `GuideScreenshotsTest` prints each child of a window separately: SWT
-3.135 cocoa `Shell.print` never undoes the offset it applies for each child, so
-the Compare window printed only its first row's label.
+A shot that prints a shell goes through `ControlPrint`, which prints a cocoa
+shell child by child; a single cocoa `Shell.print` of the Compare window showed
+only its first row's label.
 
 All but `MacroShotsTest` poll `ShotStates.highlighted` before capturing an
 editor: the grammars are loaded and a visible row carries a token role color. A

@@ -1,6 +1,5 @@
 package io.github.ajdailey.qcaret.ui.swt.markdown;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -141,11 +140,7 @@ class MarkdownPreviewShotsTest {
         },
         "tables laid out");
     assertTrue(EventLoop.awaitPaint(display, shell, BOUND), "painted " + name);
-    ImageData data = ControlPrint.of(display, shell);
-    assertNotNull(data, "printed");
-    ImageLoader loader = new ImageLoader();
-    loader.data = new ImageData[] {data};
-    loader.save(out.resolve(name).toString(), SWT.IMAGE_PNG);
+    ControlPrint.save(display, shell, out.resolve(name));
   }
 
   @Test

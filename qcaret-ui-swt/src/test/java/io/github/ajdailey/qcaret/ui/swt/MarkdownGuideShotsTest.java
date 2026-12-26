@@ -253,7 +253,7 @@ class MarkdownGuideShotsTest {
     int width = GuideScreenshotsTest.contentWidth(data);
     int height = GuideScreenshotsTest.contentHeight(data);
     ImageLoader loader = new ImageLoader();
-    loader.data = new ImageData[] {Pixels.crop(data, width, height)};
+    loader.data = new ImageData[] {Pixels.corner(data, width, height)};
     loader.save(file.toString(), SWT.IMAGE_PNG);
   }
 
