@@ -167,6 +167,42 @@ class SettingsFolderCheckTest {
         refused.getMessage().contains("can write " + dir.toRealPath()), refused.getMessage());
   }
 
+  /**
+   * A per-user folder whose parent others can rename entries in starts with one WARN naming the
+   * parent, since its permissions are often outside the user's control, and its tree is accepted as
+   * a portable folder's is.
+   */
+  @Test
+  void aPerUserFolderUnderAParentOthersCanWriteStartsWithOneWarn() throws IOException {
+    Path parent = shared("parent");
+    Path dir = Files.createDirectory(parent.resolve("qcaret"));
+    Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
+    assertTrue(check(SettingsMode.PER_USER, dir));
+    assertEquals("", err.toString(StandardCharsets.UTF_8));
+    assertEquals(
+        List.of(
+            "WARNING Settings folder in use although every account can rename entries in the"
+                + " parent folder "
+                + parent.toRealPath()
+                + "; symbolic links in it are not followed"),
+        records);
+    assertEquals(dir.toRealPath(), SafePaths.settingsDirectory(dir));
+    assertEquals(1, records.size());
+  }
+
+  /** A missing per-user folder under such a parent is created and accepted with one WARN. */
+  @Test
+  void aMissingPerUserFolderUnderAParentOthersCanWriteIsCreatedWithOneWarn() throws IOException {
+    Path parent = shared("parent");
+    Path dir = parent.resolve("qcaret");
+    assertTrue(check(SettingsMode.PER_USER, dir));
+    assertEquals(1, records.size());
+    assertTrue(
+        records.get(0).startsWith("WARNING Settings folder in use although"), records.get(0));
+    assertTrue(Files.isDirectory(dir));
+    assertEquals(dir.toRealPath(), SafePaths.settingsDirectory(dir.resolve("macros")).getParent());
+  }
+
   @Test
   void aMissingSettingsFolderIsCreatedOwnerOnlyWithoutAWarn() throws IOException {
     Path dir = temp.resolve("new-settings");
@@ -201,6 +237,11 @@ class SettingsFolderCheckTest {
         new FolderTrust() {
           @Override
           public String refusal(Path folder) {
+            return null;
+          }
+
+          @Override
+          public String ancestorRefusal(Path path) {
             return null;
           }
 

@@ -9,15 +9,26 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.UserPrincipal;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * {@link FolderTrust} on Linux and macOS: a folder must be owned by the user and have no group or
- * other write permission; a link must be owned by the user. The user is {@code user.name}; when it
- * does not resolve, only the group and other write permissions are checked.
+ * other write permission; a link must be owned by the user. A parent folder ({@link
+ * #ancestorRefusal}) and a link above the settings folder may also be owned by root (uid 0), and a
+ * parent with group or other write passes when its sticky bit is set and the next entry is owned by
+ * the user or root, since only that owner can then rename it. The user is {@code user.name}; when
+ * it does not resolve, only the group and other write permissions are checked.
  */
 final class PosixFolderTrust implements FolderTrust {
   static final PosixFolderTrust INSTANCE = new PosixFolderTrust();
+
+  /** The attributes {@link #ancestorRefusal} reads. */
+  private static final String UNIX = "unix:owner,uid,mode";
+
+  private static final int STICKY = 01000;
+  private static final int GROUP_WRITE = 020;
+  private static final int OTHER_WRITE = 02;
 
   private PosixFolderTrust() {}
 
@@ -37,6 +48,106 @@ final class PosixFolderTrust implements FolderTrust {
     }
     return refusal(
         folder, attributes.owner(), attributes.permissions(), user(folder.getFileSystem()));
+  }
+
+  @Override
+  public String ancestorRefusal(Path path) {
+    final UserPrincipal me = user(path.getFileSystem());
+    return AncestorWalk.refusal(
+        path,
+        new AncestorWalk.Checks() {
+          @Override
+          public String parentRefusal(Path parent, Path child, boolean childExists) {
+            Map<String, Object> folder;
+            Map<String, Object> entry = null;
+            Path reading = parent;
+            try {
+              folder = Files.readAttributes(parent, UNIX, LinkOption.NOFOLLOW_LINKS);
+              if (childExists) {
+                reading = child;
+                entry = Files.readAttributes(child, UNIX, LinkOption.NOFOLLOW_LINKS);
+              }
+            } catch (IOException e) {
+              return "the owner and permissions of "
+                  + reading
+                  + " cannot be read: "
+                  + e.getMessage();
+            } catch (UnsupportedOperationException | IllegalArgumentException e) {
+              return null;
+            }
+            return PosixFolderTrust.parentRefusal(
+                parent,
+                Owner.of(folder),
+                (Integer) folder.get("mode"),
+                entry == null ? null : Owner.of(entry),
+                me);
+          }
+
+          @Override
+          public String linkRefusal(Path link) {
+            Map<String, Object> attributes;
+            try {
+              attributes = Files.readAttributes(link, UNIX, LinkOption.NOFOLLOW_LINKS);
+            } catch (IOException e) {
+              return "the owner of the link " + link + " cannot be read: " + e.getMessage();
+            } catch (UnsupportedOperationException | IllegalArgumentException e) {
+              return null;
+            }
+            Owner owner = Owner.of(attributes);
+            return owner.trusted(me)
+                ? null
+                : "the link "
+                    + link
+                    + " belongs to another account, "
+                    + owner.principal().getName();
+          }
+        });
+  }
+
+  /**
+   * An owner as the {@code unix} attribute view gives it.
+   *
+   * @param principal the owner
+   * @param uid its user id
+   */
+  record Owner(UserPrincipal principal, int uid) {
+    static Owner of(Map<String, Object> attributes) {
+      return new Owner((UserPrincipal) attributes.get("owner"), (Integer) attributes.get("uid"));
+    }
+
+    /** True for root or the user; any owner when the user does not resolve. */
+    boolean trusted(UserPrincipal me) {
+      return uid == 0 || me == null || principal.equals(me);
+    }
+  }
+
+  /**
+   * Checks a parent folder's attributes.
+   *
+   * @param parent the folder, for the reason
+   * @param owner its owner
+   * @param mode its {@code st_mode}
+   * @param child the owner of the next entry; null when it is missing
+   * @param me the current user; null when the name does not resolve, which accepts any owner
+   * @return null when trusted, else the reason
+   */
+  static String parentRefusal(Path parent, Owner owner, int mode, Owner child, UserPrincipal me) {
+    if (!owner.trusted(me)) {
+      return "the parent folder "
+          + parent
+          + " belongs to another account, "
+          + owner.principal().getName();
+    }
+    boolean otherWrite = (mode & OTHER_WRITE) != 0;
+    if (!otherWrite && (mode & GROUP_WRITE) == 0) {
+      return null;
+    }
+    if ((mode & STICKY) != 0 && (child == null || child.trusted(me))) {
+      return null;
+    }
+    return (otherWrite ? "every account" : "other accounts in its group")
+        + " can rename entries in the parent folder "
+        + parent;
   }
 
   @Override

@@ -33,6 +33,11 @@ class SettingsLinksTest {
         }
 
         @Override
+        public String ancestorRefusal(Path path) {
+          return null;
+        }
+
+        @Override
         public String linkRefusal(Path link) {
           return null;
         }
@@ -130,6 +135,11 @@ class SettingsLinksTest {
         new FolderTrust() {
           @Override
           public String refusal(Path folder) {
+            return null;
+          }
+
+          @Override
+          public String ancestorRefusal(Path path) {
             return null;
           }
 
