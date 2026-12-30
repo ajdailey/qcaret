@@ -12,6 +12,7 @@ rem   container.bat shell           a shell in the build image
 rem   container.bat --rebuild       rebuild the build image first
 rem   container.bat ./mvnw -B ...   any other command, verbatim in the image
 rem
+rem QCARET_IMAGE names the build image (default qcaret-build:local).
 rem QCARET_CONTAINER_DRYRUN=1 prints the output directory and the docker compose
 rem run line, and runs nothing.
 
@@ -19,6 +20,7 @@ setlocal DisableDelayedExpansion
 cd /d "%~dp0.."
 
 set "IMAGE=qcaret-build:local"
+if defined QCARET_IMAGE set "IMAGE=%QCARET_IMAGE%"
 set "REBUILD="
 set "OUT="
 
