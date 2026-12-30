@@ -2026,7 +2026,12 @@ QCaret expects a settings folder that your account owns and no other account
 can write to. On Linux and macOS, a group named like your account counts as
 yours: Ubuntu and other systems give each account such a group, and folders
 you create there are writable by it. QCaret trusts the group by its name and
-does not check who belongs to it. Otherwise:
+does not check who belongs to it. On Linux and macOS, the check reads the
+folder's owner and permission bits, not its access control lists (ACLs), so it
+can miss an account that an ACL lets write to the folder. To see them, run
+`getfacl <folder>` on Linux or `ls -led <folder>` on macOS.
+
+When the check refuses the folder:
 
 - The per-user folder: QCaret does not start, and prints `qcaret: <reason>`
   naming the account that owns the folder or who can write to it. Started
@@ -2045,6 +2050,11 @@ first folder that fails, counting from the top, so fixing it can bring up a
 warning for the next one. To clear the warning, have the folder's owner remove
 write permission for other accounts, or move the settings folder to a folder of
 your own.
+
+QCaret started from the universal zip or the macOS app unpacks system libraries
+at the first start. When the check refuses a portable or `--settings` folder, or
+a folder above it, they go to your account's cache folder instead of `cache` in
+the settings folder.
 
 In the per-user folder, a folder inside it, such as `macros` or `recovery`,
 that another account owns or can write to is not used, and QCaret logs a

@@ -31,11 +31,13 @@ then:
    - No command runs through a shell.
 3. A class path without `qcaret.jar` prints one line and exits 2.
 4. On macOS without `-XstartOnFirstThread`, relaunches (`MacRelaunch`).
-5. Reads `META-INF/qcaret/index.properties` and prepares the natives
-   (`Natives`).
-6. Sets `swt.library.path` and `qcaret.home`, builds a `NestedJarClassLoader`
-   over the target's SWT fragment and the application jars, makes it the
-   context class loader, and runs `io.github.ajdailey.qcaret.launcher.Main`.
+5. Reads `META-INF/qcaret/index.properties` and builds a
+   `NestedJarClassLoader` over the target's SWT fragment and the application
+   jars.
+6. Prepares the natives (`Natives`), checking a `--settings` or portable folder
+   through the loader (`FolderCheck`).
+7. Sets `swt.library.path` and `qcaret.home`, makes the loader the context
+   class loader, and runs `io.github.ajdailey.qcaret.launcher.Main`.
 
 `Boot` locates `qcaret.jar` through its own code source and never reads
 `java.class.path`, so it runs under any class loader over the jar: the
@@ -92,6 +94,12 @@ itself (its own extraction runs `chmod` through `Runtime.exec`).
 | Windows | `%LOCALAPPDATA%\QCaret\cache\swt\<swt version>-<target>\`, the variable's name matched ignoring case | Verify; extract |
 | macOS | `~/Library/Caches/io.github.ajdailey.qcaret/swt/<swt version>-<target>/` | Verify; extract |
 
+A `--settings` or portable folder that `SafePaths.settingsDirectory` in
+`qcaret-core` refuses is passed over for the per-user cache in the last three
+rows: an account that can change the folder could replace a library between its
+check and its load. `FolderCheck.Core` calls that method by reflection, so the
+launcher and the bootstrap run one check.
+
 Every start checks the SHA-256 of every library against the jar's digest.
 
 A `--settings` directory the launch creates is owner-only (POSIX `rwx------`); an
@@ -142,7 +150,7 @@ failure also shows a message box. Standard output and error are inherited.
 | `SystemRequirementsTest` | One class chosen per target; the Windows and macOS classes pass and report nothing |
 | `LinuxSystemRequirementsTest` | `getconf` output parsed or refused, the comparison with 2.34, the message, the dialog order and the display condition against recorded commands; on Linux, the real `getconf` and a missing program |
 | `TargetTest` | Supported `os.name` and `os.arch` pairs, other pairs refused with both properties named, `current` matching this JVM |
-| `BootTest` | `--settings` found before `--`, `qcaret.home` as the parent of `lib/`, a created settings directory owner-only and an existing one keeping its permissions, a file or empty `--settings` value printing the launcher's line, the natives location precedence (either portable marker, a Linux marker beside `bin/qcaret`, the installation directory's winning), `LocalAppData` matched ignoring case, a relative `XDG_CACHE_HOME` ignored, the macOS relaunch decision and its command keeping each argument and passing `qcaret.terminal` |
+| `BootTest` | `--settings` found before `--`, `qcaret.home` as the parent of `lib/`, a created settings directory owner-only and an existing one keeping its permissions, a file or empty `--settings` value printing the launcher's line, the natives location precedence (either portable marker, a Linux marker beside `bin/qcaret`, the installation directory's winning), `LocalAppData` matched ignoring case, a relative `XDG_CACHE_HOME` ignored, a refused `--settings` or portable folder passed over for the per-user cache, the macOS relaunch decision and its command keeping each argument and passing `qcaret.terminal` |
 | `CmdArgumentsTest` | Microsoft's examples of the C runtime rules, empty quoted arguments, wildcards and CJK passed unchanged, the variable read only under `qcaret.cmd` with no arguments |
 | `NativesTest` | Extraction into an owner-only directory, a tampered library extracted again, a failed move over a matching library succeeding and over a mismatched one failing, a bundle directory verified and never written, names outside the directory refused |
 | `NestedJarClassLoaderTest` | Classes and resources loaded from nested jars |

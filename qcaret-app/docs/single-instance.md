@@ -124,31 +124,43 @@ endpoint and the launcher does not wait for a successor.
 `AtomicFiles.writeOwnerOnly` sets the file's owner to the user, since an
 elevated process creates files owned by `Administrators`.
 
-The settings directory's owner and permissions are not checked. An account
-that can write the directory, such as `Authenticated Users: Modify` inherited
-by a portable installation under `C:\`, can delete or rename the endpoint but
-cannot create a file the user owns. Deleting the endpoint or holding
-`instance.lock` makes a launch open its own window: `BESIDE` while a primary
-holds the lock, as after a refused endpoint, and `ALONE` when the claim fails.
+`Launcher.handOff` checks the settings directory through
+`SafePaths.settingsDirectory`; a refused one turns the handoff off with a WARN
+(`ALONE`). A portable or `--settings` folder accepted although another account
+can write it (`SafePaths.acceptUntrusted`), such as a portable installation
+under `C:\` that inherits `Authenticated Users: Modify`, passes. That account
+can delete or rename the endpoint but cannot create a file the user owns.
+Deleting the endpoint, or holding `instance.lock`, makes a launch open its own
+window: `BESIDE` while a primary holds the lock, as after a refused endpoint,
+and `ALONE` when the claim fails.
 A launch that takes the lock replaces a refused endpoint. The file type is
 checked before `open`, so an account that swaps a FIFO into place between the
 two blocks the launch in `open`.
 
 ## Queued launches
 
-Simultaneous launches queue. `InstanceServer` serves `MAX_CONNECTIONS` (4)
-connections at once; further launches wait in the socket backlog (`BACKLOG`,
-128). A connection reads authentication and the request within 20 s of its
-accept (`InstanceServer.EXCHANGE_BOUND`), long enough for a launch or primary
-stalled by paging. A launch queued behind 4 connections that stall waits up to
-20 s for a slot; behind 8 or more, its 35 s deadline can end first. `start`
-runs before the first window and `deliverTo` names the `Receiver` after it, so
-until then each authenticated request stays on its connection, at most 4
-requests of 256 files. `deliverTo` does not block; the first released thread
-delivers the queue in arrival order under a lock the UI thread never takes.
-Past the backlog a connect fails and the launch opens its own window. An
-interrupt of the accept thread ends it; an interrupt during a held wait answers
-that request `ERR`. Either leaves the interrupt flag set.
+Simultaneous launches queue. `ConnectionLimits` counts the connections:
+
+| Connection | Limit | When full |
+|---|---|---|
+| Authenticated, in a slot | `MAX_CONNECTIONS` (4) | The next one waits for a slot in arrival order, up to `WINDOW_BOUND` (30 s) from its accept, then gets `ERR` |
+| Authenticating, or waiting for a slot | `MAX_UNPROVEN` (32) | Further launches wait in the socket backlog |
+| Not accepted | `BACKLOG` (128) | A connect fails and the launch opens its own window |
+
+- A connection that does not prove the token never takes a slot.
+- A connection reads authentication and the request within 20 s
+  (`InstanceServer.EXCHANGE_BOUND`), the wait for a slot not counted, long
+  enough for a launch or primary stalled by paging.
+- `RefusalLog` writes at most one WARN a minute for failed proofs, with the
+  count since the last one; the rest are DEBUG.
+- `start` runs before the first window and `deliverTo` names the `Receiver`
+  after it, so until then each request in a slot stays on its connection, at
+  most 4 requests of 256 files.
+- `deliverTo` does not block; the first released thread delivers the queue in
+  arrival order under a lock the UI thread never takes.
+- An interrupt of the accept thread ends it, during a held wait answers that
+  request `ERR`, and during the wait for a slot closes the connection. Each
+  leaves the interrupt flag set.
 
 | Event | Held request | Client |
 |---|---|---|

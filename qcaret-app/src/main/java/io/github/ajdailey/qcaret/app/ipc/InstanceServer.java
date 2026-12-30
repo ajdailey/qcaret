@@ -28,7 +28,6 @@ import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
@@ -43,12 +42,14 @@ import org.slf4j.LoggerFactory;
  * {@link #close}, {@link SafePaths#holdLock} keeps the lock file out of every open and save: a save
  * replaces the file and leaves the lock on the old one.
  *
- * <p>{@link #start} accepts on a {@code qcaret-ipc-} thread and serves each connection on its own,
- * at most {@link #MAX_CONNECTIONS} at once; further launches wait in the socket backlog of {@link
- * #BACKLOG}. Authentication and the request run within {@link #EXCHANGE_BOUND}. A peer that fails
- * authentication gets no reply and no file is opened. Each path must be absolute; the {@link
- * Receiver} opens it like a command-line path. A malformed request gets {@code ERR} once the rest
- * of it is read, up to {@code END}. A request is taken only once its {@code END} is read.
+ * <p>{@link #start} accepts on a {@code qcaret-ipc-} thread and serves each connection on its own.
+ * A connection takes one of {@link #MAX_CONNECTIONS} slots once it authenticates; at most {@link
+ * #MAX_UNPROVEN} more authenticate or wait for a slot, and further launches wait in the socket
+ * backlog of {@link #BACKLOG}. Authentication and the request run within {@link #EXCHANGE_BOUND},
+ * the wait for a slot not counted. A peer that fails authentication gets no reply and no file is
+ * opened. Each path must be absolute; the {@link Receiver} opens it like a command-line path. A
+ * malformed request gets {@code ERR} once the rest of it is read, up to {@code END}. A request is
+ * taken only once its {@code END} is read.
  *
  * <p>Until {@link #deliverTo} names the {@link Receiver}, each authenticated request stays on its
  * open connection, so at most {@link #MAX_CONNECTIONS} requests of {@link Protocol#MAX_OPEN} files
@@ -73,15 +74,19 @@ public final class InstanceServer implements AutoCloseable {
     boolean deliver(StartupRequest request);
   }
 
-  /** Most connections served at once. */
+  /** Most authenticated connections served at once. */
   public static final int MAX_CONNECTIONS = 4;
 
-  /** Connections the socket backlog keeps waiting for a slot. */
+  /** Most connections authenticating or waiting for a slot at once. */
+  public static final int MAX_UNPROVEN = 32;
+
+  /** Connections the socket backlog keeps waiting to be accepted. */
   public static final int BACKLOG = 128;
 
   /**
-   * Longest read of one client's authentication and request, from accept; shorter than {@link
-   * InstanceClient#EXCHANGE_BOUND}. It covers a launch or primary stalled for seconds by paging.
+   * Longest read of one client's authentication and request, from accept and without the wait for a
+   * slot; shorter than {@link InstanceClient#EXCHANGE_BOUND}. It covers a launch or primary stalled
+   * for seconds by paging.
    */
   public static final Duration EXCHANGE_BOUND = Duration.ofSeconds(20);
 
@@ -111,7 +116,8 @@ public final class InstanceServer implements AutoCloseable {
   private final byte[] token;
   private final long windowDeadline;
   private final AtomicBoolean closed = new AtomicBoolean();
-  private final Semaphore slots = new Semaphore(MAX_CONNECTIONS);
+  private final ConnectionLimits limits = new ConnectionLimits();
+  private final RefusalLog refusals = new RefusalLog();
   private final CountDownLatch released = new CountDownLatch(1);
   private final Queue<Held> held = new ConcurrentLinkedQueue<Held>();
   private final ReentrantLock delivering = new ReentrantLock();
@@ -216,14 +222,24 @@ public final class InstanceServer implements AutoCloseable {
   }
 
   /**
+   * Returns the connection limits.
+   *
+   * @return the limits
+   */
+  ConnectionLimits limits() {
+    return limits;
+  }
+
+  /**
    * Accepts connections until {@link #close}, an accept failure or an interrupt, which stays set.
    *
    * @param workers starts a {@code qcaret-ipc-} thread per connection
    */
   void accept(Workers workers) {
     while (true) {
+      final ConnectionLimits.Place place;
       try {
-        slots.acquire();
+        place = limits.admit();
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         LOG.debug("Handoff listener interrupted");
@@ -248,38 +264,47 @@ public final class InstanceServer implements AutoCloseable {
                 @Override
                 public void run() {
                   try {
-                    serve(connection);
+                    serve(connection, place);
                   } finally {
-                    slots.release();
+                    place.close();
                   }
                 }
               });
       if (!started) {
-        slots.release();
+        place.close();
         closeQuietly(connection);
       }
     }
   }
 
-  private void serve(SocketChannel connection) {
-    long deadline = System.nanoTime() + EXCHANGE_BOUND.toNanos();
+  private void serve(SocketChannel connection, ConnectionLimits.Place place) {
+    long accepted = System.nanoTime();
+    long deadline = accepted + EXCHANGE_BOUND.toNanos();
     try (LineChannel line = LineChannel.accepted(connection, deadline)) {
       if (!authenticate(line)) {
-        LOG.warn("Handoff refused: the peer did not prove the token");
+        refusals.refused(System.nanoTime());
         return;
       }
-      StartupRequest request = readRequest(line);
+      long proven = System.nanoTime();
+      boolean served = place.takeSlot(accepted + WINDOW_BOUND.toNanos()) && !closed.get();
+      line.extendDeadline(deadline + System.nanoTime() - proven);
+      StartupRequest request = served ? readRequest(line) : null;
       if (request == null) {
         skipToEnd(line);
       }
       boolean taken = request != null && hand(request);
       line.extendDeadline(System.nanoTime() + EXCHANGE_BOUND.toNanos());
       line.writeLine(taken ? Protocol.OK : Protocol.ERR);
-      if (request == null) {
+      if (!served) {
+        LOG.info("Handoff refused: no free slot, or the instance is quitting");
+      } else if (request == null) {
         LOG.warn("Handoff refused: malformed request");
       } else if (LOG.isInfoEnabled()) {
         LOG.info("Handoff of {} files {}", request.files().size(), taken ? "taken" : "refused");
       }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      LOG.debug("Handoff interrupted while waiting for a slot");
     } catch (IOException e) {
       LOG.debug("Handoff connection ended: {}", LogText.oneLine(e.getMessage()));
     }
@@ -505,7 +530,7 @@ public final class InstanceServer implements AutoCloseable {
       return;
     }
     released.countDown();
-    slots.release();
+    limits.stop();
     closeQuietly(server);
     try {
       Endpoint.delete(directory);

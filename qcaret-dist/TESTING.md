@@ -18,6 +18,7 @@ reads its merged output on a thread:
 |---|---|
 | `java -jar qcaret.jar -v` | Prints the manifest version as its first line |
 | `-v` through `ExeLoaderProbe` | Started as `qcaret.exe` starts it, through a `URLClassLoader` over a copy of the jar in a folder with a CJK name, prints the same line; skipped where file names cannot hold CJK |
+| `java -jar qcaret.jar --settings <dir> -v`, every account able to write `<dir>` | Leaves no `cache` in `<dir>`; on Linux the natives are under `XDG_CACHE_HOME`. Covers `FolderCheck.Core` against the real `qcaret-core`; skipped without POSIX permissions |
 | Jar content | Digests hold no CR and each `natives.` list is in name order, so a Windows build writes the same jar |
 | Jar notices | `META-INF/` holds `LICENSE`, `NOTICE` and `THIRD-PARTY.txt` |
 | `java -jar qcaret.jar` | Opens a 900 x 600 window at 50,40 (within one point at a fractional zoom, the location clamped into the work area as placement clamps it, and not checked under GTK 4, which cannot move a window) and writes no `logs` folder |

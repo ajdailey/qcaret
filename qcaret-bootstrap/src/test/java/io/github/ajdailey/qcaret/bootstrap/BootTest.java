@@ -22,7 +22,18 @@ import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 class BootTest {
+  private static final FolderCheck ACCEPT = answering(true);
+
   @TempDir Path temp;
+
+  private static FolderCheck answering(final boolean accepted) {
+    return new FolderCheck() {
+      @Override
+      public boolean accepts(Path folder) {
+        return accepted;
+      }
+    };
+  }
 
   @Test
   void findsSettingsBeforeDoubleDash() {
@@ -104,7 +115,7 @@ class BootTest {
     Path home = Files.createDirectory(temp.resolve("home"));
     Map<String, String> env = Map.of("XDG_CACHE_HOME", temp.resolve("xdg").toString());
     NativesLocation user =
-        NativesLocation.resolve(home, null, Target.LINUX_X86_64, "3.135.0", env, "/u");
+        NativesLocation.resolve(home, null, Target.LINUX_X86_64, "3.135.0", env, "/u", ACCEPT);
     assertEquals(
         temp.resolve("xdg").resolve("qcaret").resolve("swt").resolve("3.135.0-linux-x86_64"),
         user.dir());
@@ -113,21 +124,25 @@ class BootTest {
     Path settings = temp.resolve("settings");
     assertEquals(
         settings.resolve("cache").resolve("swt").resolve("3.135.0-linux-x86_64"),
-        NativesLocation.resolve(home, settings, Target.LINUX_X86_64, "3.135.0", env, "/u").dir());
+        NativesLocation.resolve(home, settings, Target.LINUX_X86_64, "3.135.0", env, "/u", ACCEPT)
+            .dir());
 
     // On Linux, a marker beside bin/qcaret; the installation directory's wins.
     Path bin = Files.createDirectory(home.resolve("bin"));
     Files.createFile(bin.resolve("qcaret.conf"));
     assertEquals(
         bin.resolve("cache").resolve("swt").resolve("3.135.0-linux-x86_64"),
-        NativesLocation.resolve(home, null, Target.LINUX_X86_64, "3.135.0", env, "/u").dir());
+        NativesLocation.resolve(home, null, Target.LINUX_X86_64, "3.135.0", env, "/u", ACCEPT)
+            .dir());
     assertEquals(
         Path.of(
             "/u", "Library", "Caches", "io.github.ajdailey.qcaret", "swt", "3.135.0-macos-aarch64"),
-        NativesLocation.resolve(home, null, Target.MACOS_AARCH64, "3.135.0", env, "/u").dir());
+        NativesLocation.resolve(home, null, Target.MACOS_AARCH64, "3.135.0", env, "/u", ACCEPT)
+            .dir());
     assertEquals(
         Path.of("/u", "AppData", "Local", "QCaret", "cache", "swt", "3.135.0-windows-x86_64"),
-        NativesLocation.resolve(home, null, Target.WINDOWS_X86_64, "3.135.0", Map.of(), "/u")
+        NativesLocation.resolve(
+                home, null, Target.WINDOWS_X86_64, "3.135.0", Map.of(), "/u", ACCEPT)
             .dir());
     Path local = temp.resolve("local");
     assertEquals(
@@ -138,31 +153,54 @@ class BootTest {
                 Target.WINDOWS_X86_64,
                 "3.135.0",
                 Map.of("LocalAppData", local.toString()),
-                "/u")
+                "/u",
+                ACCEPT)
             .dir());
 
     Files.createFile(home.resolve("portable.txt"));
     assertEquals(
         home.resolve("cache").resolve("swt").resolve("3.135.0-windows-x86_64"),
-        NativesLocation.resolve(home, null, Target.WINDOWS_X86_64, "3.135.0", env, "/u").dir());
+        NativesLocation.resolve(home, null, Target.WINDOWS_X86_64, "3.135.0", env, "/u", ACCEPT)
+            .dir());
     Files.delete(home.resolve("portable.txt"));
     Files.createFile(home.resolve("qcaret.conf"));
     assertEquals(
         home.resolve("cache").resolve("swt").resolve("3.135.0-linux-x86_64"),
-        NativesLocation.resolve(home, null, Target.LINUX_X86_64, "3.135.0", env, "/u").dir());
+        NativesLocation.resolve(home, null, Target.LINUX_X86_64, "3.135.0", env, "/u", ACCEPT)
+            .dir());
 
     Path bundled = Files.createDirectories(home.resolve("lib").resolve("swt"));
     NativesLocation bundle =
-        NativesLocation.resolve(home, settings, Target.LINUX_X86_64, "3.135.0", env, "/u");
+        NativesLocation.resolve(home, settings, Target.LINUX_X86_64, "3.135.0", env, "/u", ACCEPT);
     assertEquals(bundled, bundle.dir());
     assertFalse(bundle.writable());
   }
 
+  /** Another account could replace a library under a folder the check refuses. */
   @Test
-  void relativeXdgCacheHomeIsIgnored() {
+  void aRefusedSettingsOrPortableFolderTakesThePerUserCache() throws Exception {
+    Path home = Files.createDirectory(temp.resolve("home"));
+    Map<String, String> env = Map.of("XDG_CACHE_HOME", temp.resolve("xdg").toString());
+    Path cache =
+        temp.resolve("xdg").resolve("qcaret").resolve("swt").resolve("3.135.0-linux-x86_64");
+    FolderCheck refuse = answering(false);
+    Path settings = temp.resolve("settings");
+    assertEquals(
+        cache,
+        NativesLocation.resolve(home, settings, Target.LINUX_X86_64, "3.135.0", env, "/u", refuse)
+            .dir());
+    Files.createFile(home.resolve("portable.txt"));
+    assertEquals(
+        cache,
+        NativesLocation.resolve(home, null, Target.LINUX_X86_64, "3.135.0", env, "/u", refuse)
+            .dir());
+  }
+
+  @Test
+  void relativeXdgCacheHomeIsIgnored() throws Exception {
     Path dir =
         NativesLocation.resolve(
-                temp, null, Target.LINUX_X86_64, "3", Map.of("XDG_CACHE_HOME", "rel"), "/u")
+                temp, null, Target.LINUX_X86_64, "3", Map.of("XDG_CACHE_HOME", "rel"), "/u", ACCEPT)
             .dir();
     assertEquals(Path.of("/u", ".cache", "qcaret", "swt", "3-linux-x86_64"), dir);
   }
