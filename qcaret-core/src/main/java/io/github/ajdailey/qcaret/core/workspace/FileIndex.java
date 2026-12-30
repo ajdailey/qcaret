@@ -115,6 +115,7 @@ public final class FileIndex {
             }
 
             @Override
+            @WorkerThread
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
               token.check();
               boolean candidate = attrs.isRegularFile() || attrs.isSymbolicLink();
@@ -159,6 +160,7 @@ public final class FileIndex {
    * Reports whether a link is listed: not when it leads to a directory or to another computer. A
    * stat of a target on another computer connects to it, so the links are followed first.
    */
+  @WorkerThread
   private static boolean listsLink(Path link, DeviceNames names) {
     LinkHops.Kind reach;
     try {
