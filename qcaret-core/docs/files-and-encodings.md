@@ -379,7 +379,7 @@ the path at the first such name, which it does not examine. A file on the
 network is walked past its own share or `/net/<host>`. A Windows target such as
 `\dir` is taken from the link's drive. `LinkHops.check`
 refuses the last two. `LocalFiles` reads a file named by content, such as a
-Markdown image: after `check`, `read` opens through `regularOpen` and stops at
+Markdown image: `read` opens the path `check` returns through `regularOpen` and stops at
 its limit whatever the size said (`LimitExceededException`).
 
 #### Browser data folder

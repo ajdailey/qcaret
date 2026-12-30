@@ -121,6 +121,6 @@ class LocalFilesTest {
                 LocalFiles.read(zero, 10);
               }
             });
-    assertEquals(zero + " is not a regular file", e.getMessage());
+    assertEquals("/dev/zero is not a regular file", e.getMessage());
   }
 }

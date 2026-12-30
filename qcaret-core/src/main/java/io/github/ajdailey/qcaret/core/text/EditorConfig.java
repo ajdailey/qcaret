@@ -3,13 +3,17 @@ package io.github.ajdailey.qcaret.core.text;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.io.LinkHops;
 import io.github.ajdailey.qcaret.core.util.Streams;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -82,17 +86,13 @@ public final class EditorConfig {
     List<String> problems = new ArrayList<String>();
     for (Path dir = absolute.getParent(); dir != null; dir = dir.getParent()) {
       Path candidate = dir.resolve(FILE_NAME);
-      String refusal = linkRefusal(candidate);
-      if (refusal != null) {
-        problems.add(candidate + ": " + refusal);
-        continue;
-      }
-      if (!Files.isRegularFile(candidate)) {
-        continue;
-      }
       EditorConfigFile config;
       try {
-        config = EditorConfigFile.parse(read(candidate));
+        Path target = target(candidate);
+        if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
+          continue;
+        }
+        config = EditorConfigFile.parse(read(target));
       } catch (IOException | EditorConfigFile.MalformedException e) {
         problems.add(candidate + ": " + e.getMessage());
         continue;
@@ -146,24 +146,24 @@ public final class EditorConfig {
   }
 
   /**
-   * Returns why a symbolic link is not followed: it leads to another computer than its folder's, or
-   * {@link LinkHops#follow} fails. Checked before anything follows the link, since a stat of its
-   * target already connects.
+   * Returns the file to read for a {@code .editorconfig}: where its symbolic link leads, or the
+   * file itself. Found before anything follows the link, since a stat of a target on another
+   * computer already connects. Read the path returned without following a link: the file can be
+   * replaced after the check.
    *
-   * @return the reason, or null for a link that may be followed and for any other file
+   * @throws IOException when the link leads to another computer than its folder's, or {@link
+   *     LinkHops#follow} fails
    */
   @WorkerThread
-  private static String linkRefusal(Path file) {
+  private static Path target(Path file) throws IOException {
     if (!Files.isSymbolicLink(file)) {
-      return null;
+      return file;
     }
-    try {
-      return LinkHops.follow(file).kind() == LinkHops.Kind.NETWORK
-          ? "Links to another computer"
-          : null;
-    } catch (IOException e) {
-      return e.getMessage();
+    LinkHops.Reach reach = LinkHops.follow(file);
+    if (reach.kind() == LinkHops.Kind.NETWORK) {
+      throw new IOException("Links to another computer");
     }
+    return reach.path();
   }
 
   /**
@@ -211,7 +211,8 @@ public final class EditorConfig {
 
   private static String read(Path file) throws IOException {
     byte[] bytes;
-    try (InputStream in = Files.newInputStream(file)) {
+    try (FileChannel channel = OsTraits.current().regularOpen().openNoFollow(file);
+        InputStream in = Channels.newInputStream(channel)) {
       bytes = Streams.readLimited(in, MAX_BYTES);
     }
     String text;

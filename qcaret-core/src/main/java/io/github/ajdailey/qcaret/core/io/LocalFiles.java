@@ -29,8 +29,8 @@ public final class LocalFiles {
    */
   @WorkerThread
   public static BasicFileAttributes attributes(Path file) throws IOException {
-    LinkHops.check(file, OsTraits.current().deviceNames());
-    return Files.readAttributes(file, BasicFileAttributes.class);
+    Path checked = LinkHops.check(file, OsTraits.current().deviceNames());
+    return Files.readAttributes(checked, BasicFileAttributes.class);
   }
 
   /**
@@ -46,8 +46,8 @@ public final class LocalFiles {
    */
   @WorkerThread
   public static byte[] read(Path file, int limit) throws IOException {
-    LinkHops.check(file, OsTraits.current().deviceNames());
-    try (FileChannel channel = OsTraits.current().regularOpen().open(file)) {
+    Path checked = LinkHops.check(file, OsTraits.current().deviceNames());
+    try (FileChannel channel = OsTraits.current().regularOpen().open(checked)) {
       return Streams.readLimited(Channels.newInputStream(channel), limit);
     }
   }

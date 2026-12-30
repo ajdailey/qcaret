@@ -49,14 +49,18 @@ public final class LinkHops {
    *
    * @param file an absolute, normalized path
    * @param names the system's device names
+   * @return the path with its links followed; read this one, as a link can be replaced after the
+   *     check
    * @throws IOException {@code <file> reaches a device or the network}, or as {@link #follow(Path,
    *     DeviceNames)}
    */
   @WorkerThread
-  public static void check(Path file, DeviceNames names) throws IOException {
-    if (follow(file, names).kind() != Kind.LOCAL) {
+  public static Path check(Path file, DeviceNames names) throws IOException {
+    Reach reach = follow(file, names);
+    if (reach.kind() != Kind.LOCAL) {
       throw new IOException(file + " reaches a device or the network");
     }
+    return reach.path();
   }
 
   /**
