@@ -1,14 +1,12 @@
 package io.github.ajdailey.qcaret.launcher;
 
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.PosixFilePermissions;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 
@@ -18,7 +16,7 @@ import java.util.logging.LogRecord;
  * <name>.1}, replacing it, and starts a new one. A file it creates is {@code rw-------} on POSIX.
  * It writes nothing beside the file and its {@code .1}. A symbolic link at the file's name is
  * deleted and the file opened without following links, so a log line never goes where a link
- * points.
+ * points. Any other file that is not regular, such as a FIFO, fails the open without blocking.
  *
  * <p>A failed move reopens the file and keeps appending past {@code rollBytes}; the move is tried
  * again only when the file has grown another {@code rollBytes}, so a target held open (Windows)
@@ -79,18 +77,7 @@ final class LogFileHandler extends Handler {
     if (Files.isSymbolicLink(file)) {
       Files.delete(file);
     }
-    if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)
-        && file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
-      Files.createFile(
-          file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
-    }
-    out =
-        Files.newOutputStream(
-            file,
-            StandardOpenOption.CREATE,
-            StandardOpenOption.APPEND,
-            StandardOpenOption.WRITE,
-            LinkOption.NOFOLLOW_LINKS);
+    out = OsTraits.current().regularOpen().openAppend(file);
     size = Files.size(file);
   }
 

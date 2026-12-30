@@ -360,12 +360,13 @@ take another system's answers from `OsTraits.of(name)`.
 | `hidden` | `HiddenFiles` | the entry's own DOS hidden attribute, not a junction's or link's target's | `Files.isHidden` | `Files.isHidden` |
 | `runsInsteadOfOpening` | `WorkspaceController` Open in Default Application | `RunnableTypes.windows` with `PATHEXT` | `RunnableTypes.mac`, or the execute bit | the execute bit |
 | `watchServiceByDefault` | `ExternalChanges`, for the `FileMonitor` it creates | true | false: the JDK 21 `WatchService` scans each directory every 2 s | true |
-| `regularOpen` | `DocumentFiles`, `LocalFiles`; `openNoFollow` for `SettingsLinks.open` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace); `openNoFollow` refuses a link, then opens with `NOFOLLOW_LINKS`, which the JDK refuses for a link swapped in | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>`; `openNoFollow` adds `O_NOFOLLOW` | as macOS, through `/proc/self/fd/<n>` |
+| `regularOpen` | `DocumentFiles`, `LocalFiles`; `openNoFollow` for `SettingsLinks.open`; `openNoFollowHeld` for `EndpointCheck`; `openAppend` for `LogFileHandler` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace); `openNoFollow` refuses a link, then opens with `NOFOLLOW_LINKS`, which the JDK refuses for a link swapped in; `openNoFollowHeld` adds `NOSHARE_DELETE`; `openAppend` creates the file and refuses a link | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>`; `openNoFollow` adds `O_NOFOLLOW`, and `openNoFollowHeld` is the same open; `openAppend` creates a missing file `rw-------`, then opens with `O_WRONLY`, `O_APPEND` and `O_NOFOLLOW` | as macOS, through `/proc/self/fd/<n>` |
 
 `PosixRegularOpen` links libc `open` and `close` through `java.lang.foreign` by
 reflection, once per process. The open returns at once for a FIFO; a regular
-file is then opened as a `FileChannel` through its descriptor entry, so the
-channel reads the file the type check saw. The type is instead checked before
+file is then opened through its descriptor entry, so the channel or stream uses
+the file the type check saw. `openAppend` returns a stream and not a
+`FileChannel`, which an interrupt of the writing thread closes. The type is instead checked before
 and after a plain open, which a FIFO swapped in between can block:
 
 - when linking fails or the descriptor folder is missing;

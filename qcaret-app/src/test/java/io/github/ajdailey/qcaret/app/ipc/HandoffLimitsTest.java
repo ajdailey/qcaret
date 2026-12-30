@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qcaret.app.cli.FileRequest;
@@ -31,7 +30,6 @@ import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -201,6 +199,10 @@ class HandoffLimitsTest {
   }
 
   private void assertServesTheNextLaunch() throws IOException {
+    assertServesTheNextLaunch(InstanceClient.EXCHANGE_BOUND);
+  }
+
+  private void assertServesTheNextLaunch(Duration bound) throws IOException {
     StartupRequest next =
         StartupRequest.handoff(
             List.of(new FileRequest(temp.resolve("next.txt").toAbsolutePath())),
@@ -211,7 +213,7 @@ class HandoffLimitsTest {
             null,
             null,
             null);
-    InstanceClient.handOff(temp, next);
+    InstanceClient.handOff(temp, next, bound);
     assertEquals(List.of(next), received);
   }
 
@@ -377,37 +379,62 @@ class HandoffLimitsTest {
   }
 
   /**
-   * Unproven peers at {@link InstanceServer#MAX_UNPROVEN} keep a launch waiting until {@link
-   * InstanceServer#EXCHANGE_BOUND} drops them.
+   * With every unproven place taken, a launch takes the oldest unproven peer's place and is taken
+   * before {@link InstanceServer#EXCHANGE_BOUND} drops any peer. Another peer is still served, and
+   * the bound drops the rest.
    */
   @Test
-  void unprovenPeersAtTheirLimitAreDroppedAtTheExchangeBound() throws Exception {
+  void aLaunchTakesThePlaceOfTheOldestUnprovenPeer() throws Exception {
     List<Peer> peers = new ArrayList<Peer>();
     try {
       for (int i = 0; i < InstanceServer.MAX_UNPROVEN; i++) {
-        Peer peer = new Peer();
-        peers.add(peer);
-        peer.send(Protocol.HELLO + Protocol.encode(Protocol.secret()));
-        assertTrue(peer.readLine().startsWith(Protocol.PROOF));
+        peers.add(new Peer());
       }
-      IOException waited =
-          assertThrows(
-              IOException.class,
-              new Executable() {
-                @Override
-                public void execute() throws Throwable {
-                  InstanceClient.handOff(
-                      temp,
-                      StartupRequest.handoff(List.of(), false, null, null, null, null, null, null),
-                      Duration.ofSeconds(1));
-                }
-              });
-      assertEquals("Timed out", waited.getMessage());
-      for (Peer peer : peers) {
+      assertServesTheNextLaunch(InstanceServer.EXCHANGE_BOUND.minusSeconds(5));
+      assertNull(peers.get(0).readLine());
+      received.clear();
+      Peer kept = peers.get(1).authenticate();
+      kept.send(window());
+      kept.send(open("kept.txt"));
+      kept.send(Protocol.END);
+      assertEquals(Protocol.OK, kept.readLine());
+      assertEquals(1, received.size());
+      received.clear();
+      for (Peer peer : peers.subList(2, peers.size())) {
         assertNull(peer.readLine());
       }
       assertTrue(received.isEmpty(), received.toString());
       assertServesTheNextLaunch();
+    } finally {
+      closeAll(peers);
+    }
+  }
+
+  /** The oldest connection has proved the token and waits for a slot: it keeps its place. */
+  @Test
+  void anAuthenticatedPeerWaitingForASlotKeepsItsPlace() throws Exception {
+    List<Peer> peers = new ArrayList<Peer>();
+    try {
+      for (int i = 0; i < InstanceServer.MAX_CONNECTIONS; i++) {
+        peers.add(new Peer().authenticate());
+      }
+      awaitFreeSlots(0);
+      Peer waiting = new Peer().authenticate();
+      peers.add(waiting);
+      awaitWaiting(1);
+      List<Peer> silent = new ArrayList<Peer>();
+      for (int i = 0; i < InstanceServer.MAX_UNPROVEN; i++) {
+        Peer peer = new Peer();
+        peers.add(peer);
+        silent.add(peer);
+      }
+      assertNull(silent.get(0).readLine());
+      peers.get(0).close();
+      waiting.send(window());
+      waiting.send(open("waiting.txt"));
+      waiting.send(Protocol.END);
+      assertEquals(Protocol.OK, waiting.readLine());
+      assertEquals(1, received.size());
     } finally {
       closeAll(peers);
     }

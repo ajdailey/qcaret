@@ -105,7 +105,8 @@ be a regular file, not a link, opened with `NOFOLLOW_LINKS`. Beyond that:
 
 Java reads no owner or ACL through an open channel, so the checks run by path
 before `open` and again while the file is open, after the read, and both must
-name the file read. Windows opens it without delete sharing, so it cannot be
+name the file read. `RegularOpen.openNoFollowHeld` opens it, so a FIFO swapped
+in before `open` is refused without blocking, and on Windows the file cannot be
 renamed or deleted while open. On POSIX a changed file key, `ctime`, size or
 modification time refuses the file: a rename sets `ctime`, so a file renamed
 away and back while open is refused.
@@ -133,9 +134,7 @@ can delete or rename the endpoint but cannot create a file the user owns.
 Deleting the endpoint, or holding `instance.lock`, makes a launch open its own
 window: `BESIDE` while a primary holds the lock, as after a refused endpoint,
 and `ALONE` when the claim fails.
-A launch that takes the lock replaces a refused endpoint. The file type is
-checked before `open`, so an account that swaps a FIFO into place between the
-two blocks the launch in `open`.
+A launch that takes the lock replaces a refused endpoint.
 
 ## Queued launches
 
@@ -144,15 +143,21 @@ Simultaneous launches queue. `ConnectionLimits` counts the connections:
 | Connection | Limit | When full |
 |---|---|---|
 | Authenticated, in a slot | `MAX_CONNECTIONS` (4) | The next one waits for a slot in arrival order, up to `WINDOW_BOUND` (30 s) from its accept, then gets `ERR` |
-| Authenticating, or waiting for a slot | `MAX_UNPROVEN` (32) | Further launches wait in the socket backlog |
+| Authenticating, or waiting for a slot | `MAX_UNPROVEN` (32) | A new connection takes the place of the oldest one that has not proved the token, which is closed. When every one has proved it, the new one waits for a place |
 | Not accepted | `BACKLOG` (128) | A connect fails and the launch opens its own window |
 
 - A connection that does not prove the token never takes a slot.
 - A connection reads authentication and the request within 20 s
   (`InstanceServer.EXCHANGE_BOUND`), the wait for a slot not counted, long
   enough for a launch or primary stalled by paging.
-- `RefusalLog` writes at most one WARN a minute for failed proofs, with the
-  count since the last one; the rest are DEBUG.
+- `RefusalLog` writes at most one WARN a minute for failed proofs and closed
+  connections, with the count of each since the last one; the rest are DEBUG.
+- `ConnectionLimits.admit` does not wait for the closed connection's thread:
+  `LineChannel.abort` fails that thread's wait, and the thread closes the
+  socket.
+- After a failed accept, `AcceptRetry` pauses 250 ms and accepts again. `close`
+  or an interrupt ends the pause. It logs at most one WARN a minute, with the
+  count.
 - `start` runs before the first window and `deliverTo` names the `Receiver`
   after it, so until then each request in a slot stays on its connection, at
   most 4 requests of 256 files.

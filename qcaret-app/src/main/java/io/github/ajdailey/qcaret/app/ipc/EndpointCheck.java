@@ -1,24 +1,21 @@
 package io.github.ajdailey.qcaret.app.ipc;
 
-import com.sun.nio.file.ExtendedOpenOption;
 import io.github.ajdailey.qcaret.core.util.Streams;
 import io.github.ajdailey.qcaret.core.util.os.EnvPaths;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.channels.Channels;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
-import java.nio.file.OpenOption;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.UserPrincipal;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.Set;
 
 /**
@@ -28,10 +25,10 @@ import java.util.Set;
  * (Windows), {@link AclCheck} accepts its owner and ACL. A file system with neither is accepted.
  *
  * <p>Java reads no owner or ACL through an open channel, so the file is checked by path before it
- * is opened and again while it is open, after the read, and both checks must name the file read. On
- * Windows the file is opened without delete sharing, so it cannot be renamed or deleted while open.
- * On POSIX the file key and {@code ctime} must match: a rename sets {@code ctime}, so a file
- * renamed away and back while open is refused.
+ * is opened and again while it is open, after the read, and both checks must name the file read.
+ * {@code RegularOpen.openNoFollowHeld} opens it, so a FIFO is refused without blocking, and on
+ * Windows the file cannot be renamed or deleted while open. On POSIX the file key and {@code ctime}
+ * must match: a rename sets {@code ctime}, so a file renamed away and back while open is refused.
  */
 final class EndpointCheck {
   /** A refused endpoint file: the handoff treats it as missing. */
@@ -43,7 +40,7 @@ final class EndpointCheck {
     }
   }
 
-  /** A step run while the file is open. */
+  /** A step run between the checks. */
   interface Step {
     /**
      * Runs the step.
@@ -80,7 +77,7 @@ final class EndpointCheck {
    * @throws IOException when it cannot be read or is over the limit
    */
   static byte[] read(Path file, String user, int limit) throws IOException {
-    return read(file, user, limit, null);
+    return read(file, user, limit, null, null);
   }
 
   /**
@@ -89,14 +86,19 @@ final class EndpointCheck {
    * @param file the endpoint file
    * @param user the current user's name
    * @param limit the most bytes
+   * @param beforeOpen runs after the first check, before the open; null for none
    * @param whileOpen runs after the read, before the second check; null for none
    * @return the content
-   * @throws IOException as {@link #read(Path, String, int)}, or from {@code whileOpen}
+   * @throws IOException as {@link #read(Path, String, int)}, or from a step
    */
-  static byte[] read(Path file, String user, int limit, Step whileOpen) throws IOException {
+  static byte[] read(Path file, String user, int limit, Step beforeOpen, Step whileOpen)
+      throws IOException {
     Seen before = check(file, user);
+    if (beforeOpen != null) {
+      beforeOpen.run();
+    }
     byte[] bytes;
-    try (SeekableByteChannel channel = Files.newByteChannel(file, options(file))) {
+    try (SeekableByteChannel channel = open(file)) {
       bytes = Streams.readLimited(Channels.newInputStream(channel), limit);
       if (whileOpen != null) {
         whileOpen.run();
@@ -108,16 +110,14 @@ final class EndpointCheck {
     return bytes;
   }
 
-  /** Opens without following links; where there are ACLs and no POSIX, without delete sharing. */
-  private static Set<OpenOption> options(Path file) {
-    Set<OpenOption> options = new HashSet<OpenOption>();
-    options.add(StandardOpenOption.READ);
-    options.add(LinkOption.NOFOLLOW_LINKS);
-    Set<String> views = file.getFileSystem().supportedFileAttributeViews();
-    if (views.contains("acl") && !views.contains("posix")) {
-      options.add(ExtendedOpenOption.NOSHARE_DELETE);
+  private static SeekableByteChannel open(Path file) throws NoSuchFileException {
+    try {
+      return OsTraits.current().regularOpen().openNoFollowHeld(file);
+    } catch (NoSuchFileException e) {
+      throw e;
+    } catch (IOException e) {
+      throw new Refused(file, "instance.endpoint cannot be opened: " + e);
     }
-    return options;
   }
 
   /** Checks the file and returns what identifies it. */

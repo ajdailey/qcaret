@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.app.ipc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -15,6 +16,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.AclEntry;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
@@ -26,6 +28,10 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -140,7 +146,7 @@ class EndpointCheckTest {
         new Executable() {
           @Override
           public void execute() throws Throwable {
-            EndpointCheck.read(file, USER, 4096, swap);
+            EndpointCheck.read(file, USER, 4096, null, swap);
           }
         };
     if (posix()) {
@@ -149,6 +155,63 @@ class EndpointCheckTest {
     } else {
       assertThrows(IOException.class, read);
       assertFalse(renamed[0]);
+    }
+  }
+
+  /** The open does not wait for a writer when a FIFO replaces the file after the first check. */
+  @Test
+  void aFifoSwappedInBeforeTheOpenIsRefusedWithoutBlocking() throws Exception {
+    assumeTrue(posix(), "no POSIX");
+    final Path file = writeOwnerOnly();
+    final Path fifo = temp.resolve("pipe");
+    try {
+      assumeTrue(
+          new ProcessBuilder("mkfifo", "-m", "600", fifo.toString()).inheritIO().start().waitFor()
+              == 0,
+          "mkfifo failed");
+    } catch (IOException e) {
+      assumeTrue(false, "no mkfifo");
+    }
+    final EndpointCheck.Step swap =
+        new EndpointCheck.Step() {
+          @Override
+          public void run() throws IOException {
+            Files.move(fifo, file, StandardCopyOption.REPLACE_EXISTING);
+          }
+        };
+    final FutureTask<byte[]> read =
+        new FutureTask<byte[]>(
+            new Callable<byte[]>() {
+              @Override
+              public byte[] call() throws IOException {
+                return EndpointCheck.read(file, USER, 4096, swap, null);
+              }
+            });
+    Thread reader = new Thread(read, "mock-endpoint-reader");
+    reader.start();
+    try {
+      ExecutionException failed =
+          assertThrows(
+              ExecutionException.class,
+              new Executable() {
+                @Override
+                public void execute() throws Throwable {
+                  read.get(30, TimeUnit.SECONDS);
+                }
+              });
+      EndpointCheck.Refused refused =
+          assertInstanceOf(EndpointCheck.Refused.class, failed.getCause());
+      assertEquals(
+          "instance.endpoint cannot be opened: java.io.IOException: "
+              + file
+              + " is not a regular file",
+          refused.getReason());
+    } finally {
+      if (!read.isDone()) {
+        // Releases a reader blocked in the open, so the failure does not leave the thread.
+        Files.newOutputStream(file).close();
+      }
+      reader.join();
     }
   }
 

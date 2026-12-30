@@ -7,12 +7,11 @@ import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.io.ProcessLock;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.text.LogText;
+import java.io.Closeable;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
-import java.nio.channels.Channel;
-import java.nio.channels.ClosedChannelException;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 import java.nio.charset.CharacterCodingException;
@@ -44,12 +43,14 @@ import org.slf4j.LoggerFactory;
  *
  * <p>{@link #start} accepts on a {@code qcaret-ipc-} thread and serves each connection on its own.
  * A connection takes one of {@link #MAX_CONNECTIONS} slots once it authenticates; at most {@link
- * #MAX_UNPROVEN} more authenticate or wait for a slot, and further launches wait in the socket
- * backlog of {@link #BACKLOG}. Authentication and the request run within {@link #EXCHANGE_BOUND},
- * the wait for a slot not counted. A peer that fails authentication gets no reply and no file is
- * opened. Each path must be absolute; the {@link Receiver} opens it like a command-line path. A
- * malformed request gets {@code ERR} once the rest of it is read, up to {@code END}. A request is
- * taken only once its {@code END} is read.
+ * #MAX_UNPROVEN} more authenticate or wait for a slot. When those places are full, a new connection
+ * takes the place of the oldest one that has not proved the token ({@link ConnectionLimits}). A
+ * failed accept is tried again after a pause ({@link AcceptRetry}); launches not yet accepted wait
+ * in the socket backlog of {@link #BACKLOG}. Authentication and the request run within {@link
+ * #EXCHANGE_BOUND}, the wait for a slot not counted. A peer that fails authentication gets no reply
+ * and no file is opened. Each path must be absolute; the {@link Receiver} opens it like a
+ * command-line path. A malformed request gets {@code ERR} once the rest of it is read, up to {@code
+ * END}. A request is taken only once its {@code END} is read.
  *
  * <p>Until {@link #deliverTo} names the {@link Receiver}, each authenticated request stays on its
  * open connection, so at most {@link #MAX_CONNECTIONS} requests of {@link Protocol#MAX_OPEN} files
@@ -118,6 +119,7 @@ public final class InstanceServer implements AutoCloseable {
   private final AtomicBoolean closed = new AtomicBoolean();
   private final ConnectionLimits limits = new ConnectionLimits();
   private final RefusalLog refusals = new RefusalLog();
+  private final AcceptRetry retry = new AcceptRetry(AcceptRetry.PAUSE);
   private final CountDownLatch released = new CountDownLatch(1);
   private final Queue<Held> held = new ConcurrentLinkedQueue<Held>();
   private final ReentrantLock delivering = new ReentrantLock();
@@ -196,9 +198,23 @@ public final class InstanceServer implements AutoCloseable {
         new Runnable() {
           @Override
           public void run() {
-            accept(workers);
+            accept(workers, listener());
           }
         });
+  }
+
+  /**
+   * Returns the source of this server's connections.
+   *
+   * @return the acceptor over the server socket
+   */
+  AcceptRetry.Acceptor listener() {
+    return new AcceptRetry.Acceptor() {
+      @Override
+      public SocketChannel next() throws IOException {
+        return server.accept();
+      }
+    };
   }
 
   /**
@@ -231,30 +247,25 @@ public final class InstanceServer implements AutoCloseable {
   }
 
   /**
-   * Accepts connections until {@link #close}, an accept failure or an interrupt, which stays set.
+   * Accepts connections until {@link #close} or an interrupt, which stays set. After a failed
+   * accept it pauses and tries again.
    *
    * @param workers starts a {@code qcaret-ipc-} thread per connection
+   * @param acceptor the source of the connections
    */
-  void accept(Workers workers) {
+  void accept(Workers workers, AcceptRetry.Acceptor acceptor) {
     while (true) {
+      final LineChannel line;
       final ConnectionLimits.Place place;
       try {
-        place = limits.admit();
+        line = retry.next(acceptor);
+        if (line == null) {
+          return;
+        }
+        place = admit(line);
       } catch (InterruptedException e) {
         Thread.currentThread().interrupt();
         LOG.debug("Handoff listener interrupted");
-        return;
-      }
-      if (closed.get()) {
-        return;
-      }
-      final SocketChannel connection;
-      try {
-        connection = server.accept();
-      } catch (ClosedChannelException e) {
-        return;
-      } catch (IOException e) {
-        LOG.warn("Handoff listener stopped: {}", LogText.oneLine(e.getMessage()));
         return;
       }
       boolean started =
@@ -264,29 +275,49 @@ public final class InstanceServer implements AutoCloseable {
                 @Override
                 public void run() {
                   try {
-                    serve(connection, place);
+                    serve(line, place);
                   } finally {
+                    if (place.displaced()) {
+                      refusals.displaced(System.nanoTime());
+                    }
                     place.close();
                   }
                 }
               });
       if (!started) {
         place.close();
-        closeQuietly(connection);
+        closeQuietly(line);
       }
     }
   }
 
-  private void serve(SocketChannel connection, ConnectionLimits.Place place) {
-    long accepted = System.nanoTime();
-    long deadline = accepted + EXCHANGE_BOUND.toNanos();
-    try (LineChannel line = LineChannel.accepted(connection, deadline)) {
+  /** Gives a connection its place; an interrupt closes the connection. */
+  private ConnectionLimits.Place admit(LineChannel line) throws InterruptedException {
+    ConnectionLimits.Place place = null;
+    try {
+      place = limits.admit(line);
+      return place;
+    } finally {
+      if (place == null) {
+        closeQuietly(line);
+      }
+    }
+  }
+
+  private void serve(LineChannel accepted, ConnectionLimits.Place place) {
+    long start = System.nanoTime();
+    long deadline = start + EXCHANGE_BOUND.toNanos();
+    try (LineChannel line = accepted) {
+      line.extendDeadline(deadline);
       if (!authenticate(line)) {
         refusals.refused(System.nanoTime());
         return;
       }
+      if (!place.prove()) {
+        return;
+      }
       long proven = System.nanoTime();
-      boolean served = place.takeSlot(accepted + WINDOW_BOUND.toNanos()) && !closed.get();
+      boolean served = place.takeSlot(start + WINDOW_BOUND.toNanos()) && !closed.get();
       line.extendDeadline(deadline + System.nanoTime() - proven);
       StartupRequest request = served ? readRequest(line) : null;
       if (request == null) {
@@ -531,6 +562,7 @@ public final class InstanceServer implements AutoCloseable {
     }
     released.countDown();
     limits.stop();
+    retry.stop();
     closeQuietly(server);
     try {
       Endpoint.delete(directory);
@@ -545,7 +577,7 @@ public final class InstanceServer implements AutoCloseable {
     }
   }
 
-  private static void closeQuietly(Channel channel) {
+  private static void closeQuietly(Closeable channel) {
     try {
       channel.close();
     } catch (IOException e) {
