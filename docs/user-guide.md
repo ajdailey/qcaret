@@ -1360,9 +1360,10 @@ Click a link in the preview:
 - A file on another computer, as described for images above, opens after the
   **Open Network File** prompt, which shows the full path. A symbolic link that
   leads to another computer shows the same prompt, with the path on that
-  computer. Opening it connects
-  to that computer with your sign-in. **Cancel** is the default for `Enter`
-  and `Esc`. On Windows, a link to a device name such as `CON` does nothing.
+  computer. On Windows, the Browser preview also asks for a file on the
+  document's own share. Opening the file connects to that computer with your
+  sign-in. **Cancel** is the default for `Enter` and `Esc`.
+- On Windows, a link to a device name such as `CON` does nothing.
 - An `http`, `https`, `mailto` or `ftp` address opens in the system browser
   after a prompt that shows the full address. **Cancel** is the default for
   `Enter` and `Esc`. An address that contains a space or a control character
@@ -2044,8 +2045,8 @@ When the check refuses the folder:
 
 - The per-user folder: QCaret does not start, and prints `qcaret: <reason>`
   naming the account that owns the folder or who can write to it. Started
-  from a shortcut, the app menu or a file manager, QCaret also shows the
-  reason in a message.
+  from a shortcut, the app menu, a file manager or `qcaret.cmd`, QCaret also
+  shows the reason in a message, unless the `CI` environment variable is set.
 - A portable copy's folder or a `--settings` folder: QCaret starts and logs a
   warning with the same reason.
 
@@ -2080,9 +2081,9 @@ To fix the folder:
 
 A file in the settings folder can be a symbolic link, such as a `qcaret.conf`
 kept in a dotfiles folder. QCaret reads and saves through the link only when
-your account owns the link and no other account can write to the folder it
-points into. Otherwise QCaret logs a warning and does not read or save that
-file.
+your account owns the link and no other account can write to the folder that
+holds it or the folder it points into. Otherwise QCaret logs a warning and does
+not read or save that file.
 
 ### Move a portable installation
 
