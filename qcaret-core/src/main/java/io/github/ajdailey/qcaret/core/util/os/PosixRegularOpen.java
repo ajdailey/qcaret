@@ -6,7 +6,6 @@ import java.lang.reflect.Array;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
-import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessMode;
 import java.nio.file.Files;
@@ -25,9 +24,11 @@ import java.util.Optional;
  * <p>The calls go through {@code java.lang.foreign}, a preview in Java 21, so every name is
  * resolved by reflection. Where linking fails (a JDK without the names, native access denied) or
  * the descriptor folder is missing, the type is checked before a plain open and on the open file:
- * the race this class closes is then open again, and nothing else changes. A path encoding other
- * than UTF-8, US-ASCII or ISO-8859-1 also leaves the calls unlinked: {@code util} sits below {@code
- * core.text.Charsets}, the only class that looks up a charset by name.
+ * the race this class closes is then open again, and nothing else changes. The same applies to a
+ * path the C call cannot name: one with a non-ASCII char where {@code sun.jnu.encoding} is not
+ * UTF-8, or one whose bytes are not valid UTF-8, since its text names another file. Such a name
+ * loses {@code O_NONBLOCK}. A C {@code open} that fails on a file Java can then read means the file
+ * was replaced, and the open throws.
  */
 final class PosixRegularOpen implements RegularOpen {
   /** The package of the API on every JDK since 21. */
@@ -63,6 +64,7 @@ final class PosixRegularOpen implements RegularOpen {
 
   private final Constants constants;
   private final Calls calls;
+  private final boolean utf8Paths;
 
   /**
    * Links the calls.
@@ -73,6 +75,8 @@ final class PosixRegularOpen implements RegularOpen {
    */
   PosixRegularOpen(Constants constants, String foreign) {
     this.constants = constants;
+    String encoding = System.getProperty("sun.jnu.encoding", "UTF-8");
+    utf8Paths = encoding.equals("UTF-8") || encoding.equals("UTF8");
     Calls linked = null;
     if (Files.isDirectory(Path.of(constants.descriptors()))) {
       try {
@@ -107,7 +111,7 @@ final class PosixRegularOpen implements RegularOpen {
   }
 
   private FileChannel open(Path file, boolean noFollow) throws IOException {
-    if (calls == null) {
+    if (calls == null || !named(file)) {
       return checkedOpen(file, noFollow);
     }
     int descriptor = calls.open(file, noFollow ? constants.noFollow() : 0);
@@ -128,6 +132,21 @@ final class PosixRegularOpen implements RegularOpen {
     } finally {
       calls.close(descriptor);
     }
+  }
+
+  /** Reports whether the path's text in UTF-8, which the C call passes, is the path's own bytes. */
+  private boolean named(Path file) {
+    String text = file.toString();
+    return ascii(text) || (utf8Paths && file.getFileSystem().getPath(text).equals(file));
+  }
+
+  private static boolean ascii(String text) {
+    for (int i = 0; i < text.length(); i++) {
+      if (text.charAt(i) > 0x7F) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**
@@ -164,7 +183,6 @@ final class PosixRegularOpen implements RegularOpen {
 
   /** C {@code open} and {@code close}, linked by reflection. */
   private final class Calls {
-    private final Charset pathCharset;
     private final Method invoke;
     private final Object open;
     private final Object close;
@@ -174,7 +192,6 @@ final class PosixRegularOpen implements RegularOpen {
     private final Method asByteBuffer;
 
     Calls(String foreign) throws ReflectiveOperationException {
-      pathCharset = pathCharset(System.getProperty("sun.jnu.encoding", "UTF-8"));
       invoke = MethodHandle.class.getMethod("invokeWithArguments", Object[].class);
       Class<?> linkerClass = Class.forName(foreign + "Linker");
       Object linker = linkerClass.getMethod("nativeLinker").invoke(null);
@@ -214,7 +231,7 @@ final class PosixRegularOpen implements RegularOpen {
 
     /** Opens a file read-only and non-blocking with extra flags; returns the descriptor, or -1. */
     int open(Path file, int extra) throws IOException {
-      byte[] name = file.toString().getBytes(pathCharset);
+      byte[] name = file.toString().getBytes(StandardCharsets.UTF_8);
       try {
         Object arena = ofConfined.invoke(null);
         try {
@@ -241,22 +258,6 @@ final class PosixRegularOpen implements RegularOpen {
     private int call(Object handle, Object... arguments) throws ReflectiveOperationException {
       return (int) invoke.invoke(handle, (Object) arguments);
     }
-  }
-
-  /**
-   * The standard charset whose name or alias is exactly a path encoding name, as the JDK reports it
-   * ({@code UTF-8}, {@code ANSI_X3.4-1968}, {@code ISO-8859-1}).
-   */
-  private static Charset pathCharset(String name) {
-    for (Charset charset :
-        new Charset[] {
-          StandardCharsets.UTF_8, StandardCharsets.US_ASCII, StandardCharsets.ISO_8859_1
-        }) {
-      if (charset.name().equals(name) || charset.aliases().contains(name)) {
-        return charset;
-      }
-    }
-    throw new IllegalArgumentException("No standard charset " + name);
   }
 
   private static Object symbol(Method find, Object lookup, String name)

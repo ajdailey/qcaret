@@ -363,11 +363,13 @@ take another system's answers from `OsTraits.of(name)`.
 `PosixRegularOpen` links libc `open` and `close` through `java.lang.foreign` by
 reflection, once per process. The open returns at once for a FIFO; a regular
 file is then opened as a `FileChannel` through its descriptor entry, so the
-channel reads the file the type check saw. The calls stay unlinked, and the
-type is checked before and after a plain open (a FIFO swapped in between can
-block it), when linking fails, the descriptor folder is missing, or
-`sun.jnu.encoding` is not UTF-8, US-ASCII or ISO-8859-1: `core.util` cannot
-reach `Charsets`, the only class that looks up a charset by name.
+channel reads the file the type check saw. The type is instead checked before
+and after a plain open, which a FIFO swapped in between can block:
+
+- when linking fails or the descriptor folder is missing;
+- for a non-ASCII path where `sun.jnu.encoding` is not UTF-8;
+- for a path whose bytes are not valid UTF-8, since its text names another
+  file.
 
 `LocalFiles` reads a file named by content, such as a Markdown image:
 `LinkHops.check` walks the path one name at a time and refuses a device or
