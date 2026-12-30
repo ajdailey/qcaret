@@ -350,16 +350,20 @@ final class BrowserListings {
     restoredExpanded.addAll(expanded);
   }
 
-  /** Expands each restored directory whose parent is listed; the others wait. */
+  /**
+   * Expands each restored directory whose parent is listed; the others wait. A link to another
+   * computer stays collapsed, since listing it connects.
+   */
   private void expandRestored() {
     for (Path directory : new ArrayList<Path>(restoredExpanded)) {
       Listing parent = listings.get(directory.getParent());
       if (parent != null && parent.reading == null) {
         restoredExpanded.remove(directory);
+        String name = String.valueOf(directory.getFileName());
         int at =
-            parent.entries == null
+            parent.entries == null || parent.entries.networkLink(name)
                 ? -1
-                : indexOf(parent.entries.entries(), String.valueOf(directory.getFileName()));
+                : indexOf(parent.entries.entries(), name);
         if (at >= 0 && at < parent.shown) {
           view.expandWorkspace(parent.rows.get(at));
         }

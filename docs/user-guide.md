@@ -1132,6 +1132,14 @@ listed shows one row with the reason, such as `Access denied: My Documents`.
 On Windows, `My Documents`, `Application Data` and the other compatibility
 links in your profile cannot be listed, and show only with **Hidden** checked.
 
+A symbolic link to another computer (a Windows network share, or a path under
+`/net` on Linux and macOS) shows as a folder, even when it names a file. Listing
+the folder that holds the link does not connect to that computer; expanding the
+link does. If the link names a file or cannot be reached, it then shows one row
+with the reason. To open a file it names, use **File > Open...**. Quick Open
+does not list files behind such a link, and a restored session leaves the link
+collapsed.
+
 Hidden entries and the excluded folders (`.git`, `.svn`, `.hg`, `target`,
 `node_modules` and `build`) stay out of the browser, Quick Open and folder
 searches. **Excluded folders** on the **Search and Workspace** tab of

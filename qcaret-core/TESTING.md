@@ -147,6 +147,7 @@ read-only file skip where the user writes read-only files.
 | `FileReplaceTest` | Line endings, encodings, each skip, a 3 MiB file, a cancel leaving no backup, restore refusals, a damaged backup, pruning |
 | `FailedReplaceTest` | A replace and a restore under `ulimit -f`, where `bash` and the `unix` view exist: a failed in-place replace keeps a backup that restores (regression: the backup was deleted with the file cut). Direct `writeFailed` calls cover the same on every platform |
 | `LineDiffTest` | Seeded edits against a dynamic-programming longest common subsequence; hunks; the edit bound |
+| `NetworkLinkListingTest` | A link to `/net` (Linux, macOS) or a UNC share (Windows), direct or through a second link, listed as a directory with the link's own size and time (regression: its target was read); with a local folder standing in for the network, a network and a device target left unread, a link to it left out of `FileIndex`, and a folder reached through a network link following its own links; a broken link and a link loop as files |
 | `WorkspaceWalkTest` | Listing order, hidden and excluded entries, a link cycle, the index's charge, limit, refusal and cancel |
 | `ListingOptionsTest` | `NameFilter` globs and case, `HomeFolder`, hidden entries, sorting |
 | `FileOperationsTest` | Create, rename including case-only, a counted tree delete, a link deleted without its target, a failing delete, `FileIndex.withChange` |

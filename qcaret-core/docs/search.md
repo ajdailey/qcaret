@@ -171,13 +171,30 @@ directory always lists. The app parses it ignoring case where file names do
 (`NameFilter.PLATFORM_IGNORES_CASE`: Windows and macOS). With `hidden` on,
 hidden entries list and excluded directory names stay out
 (`WalkRules.excludes`). It reads at most 50,000 entries, in directory order,
-and reports the cut. A link to a directory lists
-as a directory unless its target contains the link (`CYCLE`, never listed
-further); a link to a file and a broken link list as files.
+and reports the cut.
+
+`LinkEntries` decides how a symbolic link lists. It finds where the link leads
+with `LinkHops.follow` before anything reads the target, since a stat of a
+target on another computer connects to it:
+
+| The link leads to | Lists as | Size and time |
+|---|---|---|
+| Another computer (`NETWORK`) | `DIRECTORY`, target unread | The link's own |
+| A device (`DEVICE`), nothing, or more than 40 links | `FILE` | The link's own |
+| A directory that contains the link | `CYCLE`, never listed further | The target's |
+| Any other directory | `DIRECTORY` | The target's |
+| A file | `FILE` | The target's |
+
+The walk starts at the listed directory's real path, so a directory reached
+through a link to another computer counts as on the network: its links on the same share or `/net` host are
+followed, and those to another list as `NETWORK` above. A
+network link that leads back to its own directory lists as `DIRECTORY`; listing
+that directory through the link finds the `CYCLE`.
 
 `FileIndex.build` walks a folder for Quick Open into paths relative to the
 root, joined with `/`. It follows no link to a directory, so a link cycle is
-never entered, and lists links to files. Each path reserves 64 bytes plus 2 per
+never entered. It lists links to files, and leaves out a link to another
+computer, found with `LinkHops.follow` and not read. Each path reserves 64 bytes plus 2 per
 char from the `MemoryBudget`; the walk stops at its file limit (`MAX_FILES`,
 200,000) or at a refused reservation and reports which (`Cut`). A cancel throws
 `CancellationException` with nothing left charged; the owner returns

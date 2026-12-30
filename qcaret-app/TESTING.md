@@ -232,7 +232,7 @@ after the change.
 | `WorkspaceControllerTest` | Listing on expand, Refresh, paging at 500 rows, Reveal Active File, the index's memory charge, Open in Default Application refusing runnable files |
 | `BrowserActivationTest` | Listing changes on window activation, and no read while the browser is hidden |
 | `WorkspaceIndexTest` | Index listeners, and a Refresh during a build |
-| `BrowserListingsTest` | Hidden, empty and unreadable listings, Reveal past the first page, restored expansion |
+| `BrowserListingsTest` | Hidden, empty and unreadable listings, a link to a file or to nothing expanded to one error row, Reveal past the first page, restored expansion, a restored link to `/net` left collapsed (Linux, macOS) |
 | `WorkspaceBrowseTest` | Browsing outside the workspace folder, filters, favorites, columns and sort, the session round trip, renames and deletes |
 | `WorkspaceSelectionTest` | The row menu over several rows |
 | `QuickOpenTest`, `SymbolCacheTest`, `GoToSymbolTest` | Quick Open parsing and ranking; the symbol scan cache; Go to Symbol and `file@symbol` |

@@ -2,6 +2,8 @@ package io.github.ajdailey.qcaret.core.workspace;
 
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
+import io.github.ajdailey.qcaret.core.util.os.DeviceNames;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
@@ -12,15 +14,18 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * One directory's entries as the workspace browser lists them: directories first, then files, each
  * in {@link ListingOptions#order()}, without the entries {@link WalkRules} leaves out. A link to a
  * directory lists as a directory unless its target contains the link ({@link Kind#CYCLE}); a link
  * to a file, or a broken link, lists as a file, with its target's size and time where it resolves.
- * At most {@value #MAX_ENTRIES} entries are read. Immutable.
+ * A link to another computer lists as a directory with the link's own size and time, its target
+ * unread ({@link LinkEntries}). At most {@value #MAX_ENTRIES} entries are read. Immutable.
  */
 public final class DirectoryListing {
   /** Most entries read from one directory. */
@@ -28,7 +33,7 @@ public final class DirectoryListing {
 
   /** What an entry is. */
   public enum Kind {
-    /** A directory, or a link to one. */
+    /** A directory, a link to one, or a link to another computer. */
     DIRECTORY,
     /** Anything else. */
     FILE,
@@ -76,10 +81,12 @@ public final class DirectoryListing {
   }
 
   private final List<Entry> entries;
+  private final Set<String> networkLinks;
   private final boolean truncated;
 
-  private DirectoryListing(List<Entry> entries, boolean truncated) {
+  private DirectoryListing(List<Entry> entries, Set<String> networkLinks, boolean truncated) {
     this.entries = entries;
+    this.networkLinks = networkLinks;
     this.truncated = truncated;
   }
 
@@ -114,9 +121,22 @@ public final class DirectoryListing {
   public static DirectoryListing read(
       Path directory, WalkRules rules, ListingOptions options, CancellationToken token)
       throws IOException {
+    return read(directory, rules, options, OsTraits.current().deviceNames(), token);
+  }
+
+  /** Reads a directory as {@link #read(Path, WalkRules, ListingOptions, CancellationToken)}. */
+  @WorkerThread
+  static DirectoryListing read(
+      Path directory,
+      WalkRules rules,
+      ListingOptions options,
+      DeviceNames names,
+      CancellationToken token)
+      throws IOException {
+    LinkEntries links = new LinkEntries(directory, names);
     List<Entry> list = new ArrayList<Entry>();
+    Set<String> networkLinks = new HashSet<String>();
     boolean cut = false;
-    Path real = null;
     try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory)) {
       for (Path entry : stream) {
         token.check();
@@ -132,12 +152,11 @@ public final class DirectoryListing {
         }
         Kind kind = attrs.isDirectory() ? Kind.DIRECTORY : Kind.FILE;
         if (attrs.isSymbolicLink()) {
-          attrs = target(entry, attrs);
-          if (attrs.isDirectory()) {
-            if (real == null) {
-              real = directory.toRealPath();
-            }
-            kind = cycle(real, entry) ? Kind.CYCLE : Kind.DIRECTORY;
+          LinkEntries.Found found = links.find(entry, attrs);
+          kind = found.kind();
+          attrs = found.attributes();
+          if (found.network()) {
+            networkLinks.add(String.valueOf(entry.getFileName()));
           }
         }
         String name = String.valueOf(entry.getFileName());
@@ -154,25 +173,7 @@ public final class DirectoryListing {
       throw e.getCause();
     }
     Collections.sort(list, order(options));
-    return new DirectoryListing(Collections.unmodifiableList(list), cut);
-  }
-
-  /** Returns a link's target's attributes, or the link's own when it does not resolve. */
-  private static BasicFileAttributes target(Path link, BasicFileAttributes own) {
-    try {
-      return Files.readAttributes(link, BasicFileAttributes.class);
-    } catch (IOException e) {
-      return own;
-    }
-  }
-
-  /** Reports whether a link's target contains the directory that holds the link. */
-  private static boolean cycle(Path directoryReal, Path link) {
-    try {
-      return directoryReal.startsWith(link.toRealPath());
-    } catch (IOException e) {
-      return true;
-    }
+    return new DirectoryListing(Collections.unmodifiableList(list), networkLinks, cut);
   }
 
   /**
@@ -182,6 +183,16 @@ public final class DirectoryListing {
    */
   public List<Entry> entries() {
     return entries;
+  }
+
+  /**
+   * Reports whether an entry is a link to another computer, so that listing it connects.
+   *
+   * @param name the entry's file name
+   * @return true for such a link
+   */
+  public boolean networkLink(String name) {
+    return networkLinks.contains(name);
   }
 
   /**

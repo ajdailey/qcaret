@@ -3,6 +3,9 @@ package io.github.ajdailey.qcaret.core.workspace;
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
+import io.github.ajdailey.qcaret.core.io.LinkHops;
+import io.github.ajdailey.qcaret.core.util.os.DeviceNames;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
@@ -18,10 +21,11 @@ import java.util.concurrent.CancellationException;
 /**
  * The files under a folder for Quick Open: each file's path relative to the root, elements joined
  * with {@code /}. The walk follows no link to a directory, so a link cycle is never entered; a link
- * to a file is listed. {@link WalkRules} leaves out hidden entries and excluded directories. Each
- * path reserves {@value #ENTRY_BYTES} bytes plus 2 per char from the {@link MemoryBudget}; the walk
- * stops at the file limit or at a refused reservation, and the index reports which. Immutable; the
- * owner returns {@link #charged()} to the budget when it drops the index.
+ * to a file is listed, and one to another computer is left out, its target unread. {@link
+ * WalkRules} leaves out hidden entries and excluded directories. Each path reserves {@value
+ * #ENTRY_BYTES} bytes plus 2 per char from the {@link MemoryBudget}; the walk stops at the file
+ * limit or at a refused reservation, and the index reports which. Immutable; the owner returns
+ * {@link #charged()} to the budget when it drops the index.
  */
 public final class FileIndex {
   /** Files indexed at most when the caller gives no other limit. */
@@ -80,6 +84,18 @@ public final class FileIndex {
       final int limit,
       final MemoryBudget budget,
       final CancellationToken token) {
+    return build(root, rules, limit, budget, OsTraits.current().deviceNames(), token);
+  }
+
+  /** Walks a folder as {@link #build(Path, WalkRules, int, MemoryBudget, CancellationToken)}. */
+  @WorkerThread
+  static FileIndex build(
+      final Path root,
+      final WalkRules rules,
+      final int limit,
+      final MemoryBudget budget,
+      final DeviceNames names,
+      final CancellationToken token) {
     final List<String> found = new ArrayList<String>();
     final long[] reserved = new long[1];
     final Cut[] cut = {Cut.NONE};
@@ -101,9 +117,10 @@ public final class FileIndex {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
               token.check();
-              boolean listed =
-                  attrs.isRegularFile() || (attrs.isSymbolicLink() && !Files.isDirectory(file));
-              if (!listed || rules.skips(file, false)) {
+              boolean candidate = attrs.isRegularFile() || attrs.isSymbolicLink();
+              if (!candidate
+                  || rules.skips(file, false)
+                  || (attrs.isSymbolicLink() && !listsLink(file, names))) {
                 return FileVisitResult.CONTINUE;
               }
               if (found.size() >= limit) {
@@ -136,6 +153,24 @@ public final class FileIndex {
       }
     }
     return new FileIndex(root, found.toArray(new String[0]), cut[0], reserved[0]);
+  }
+
+  /**
+   * Reports whether a link is listed: not when it leads to a directory or to another computer. A
+   * stat of a target on another computer connects to it, so the links are followed first.
+   */
+  private static boolean listsLink(Path link, DeviceNames names) {
+    LinkHops.Kind reach;
+    try {
+      reach = LinkHops.follow(link, names).kind();
+    } catch (IOException e) {
+      return true;
+    }
+    return switch (reach) {
+      case NETWORK -> false;
+      case DEVICE -> true;
+      case LOCAL -> !Files.isDirectory(link);
+    };
   }
 
   /**

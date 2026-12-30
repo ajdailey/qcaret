@@ -3,6 +3,8 @@ package io.github.ajdailey.qcaret.app.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.view.WorkspaceNode;
@@ -21,6 +23,8 @@ import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -136,6 +140,29 @@ class BrowserListingsTest {
     assertEquals(1, rows.size());
     assertEquals(WorkspaceNode.Kind.ERROR, rows.get(0).kind());
     assertEquals("Cannot list: " + root.resolve("gone"), rows.get(0).name());
+  }
+
+  /** A link to another computer lists as a folder whatever it names, so its expand can fail. */
+  @Test
+  void aLinkToAFileOrToNothingExpandsToOneErrorRow() throws Exception {
+    Path file = root.resolve("file.link");
+    Path nothing = root.resolve("nothing.link");
+    try {
+      Files.createSymbolicLink(file, root.resolve("notes.txt"));
+      Files.createSymbolicLink(nothing, root.resolve("missing"));
+    } catch (UnsupportedOperationException | IOException e) {
+      assumeTrue(false, "no symbolic links: " + e);
+    }
+    setRoot();
+    harness.application.execute(CommandId.WORKSPACE_BROWSER);
+    listed(workspace().rootNode());
+    for (Path link : List.of(file, nothing)) {
+      workspace().expand(directory(link));
+      List<WorkspaceNode> rows = listed(directory(link));
+      assertEquals(1, rows.size());
+      assertEquals(WorkspaceNode.Kind.ERROR, rows.get(0).kind());
+      assertTrue(rows.get(0).name().startsWith("Cannot list: " + link), rows.get(0).name());
+    }
   }
 
   @Test
@@ -257,6 +284,27 @@ class BrowserListingsTest {
         },
         "deep expanded");
     assertEquals(deep, harness.view.expanded.get(1).path());
+  }
+
+  /** The link comes first, so its row is decided before the folder after it expands. */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  void aRestoredLinkToAnotherComputerStaysCollapsed() throws Exception {
+    Path link = root.resolve("net.link");
+    Files.createSymbolicLink(link, Path.of("/net/mockhost.invalid/x"));
+    Path src = root.resolve("src");
+    workspace().restored(root, null, true, List.of(link, src));
+    harness.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !harness.view.expanded.isEmpty()
+                && harness.view.expanded.get(harness.view.expanded.size() - 1).path().equals(src);
+          }
+        },
+        "src expanded");
+    assertEquals(1, harness.view.expanded.size());
+    assertTrue(names(workspace().children(workspace().rootNode())).contains("net.link"));
   }
 
   @Test

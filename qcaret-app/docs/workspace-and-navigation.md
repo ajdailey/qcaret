@@ -20,6 +20,12 @@ The index and the browser leave out hidden entries and
   A directory is listed on a `qcaret-io-` worker the first time it expands
   (`DirectoryListing`), 500 entries at a time behind a "Show N more of M" row.
   A link to a directory that contains it lists as a row that does not expand.
+- A link to another computer lists as a directory without its target being read
+  ([qcaret-core search](../../qcaret-core/docs/search.md#workspace-folder)); its
+  first expand connects, and a target that is a file or cannot be reached shows
+  the error row. A relist of an expanded link connects again. A restored session
+  leaves such a link collapsed (`BrowserListings.expandRestored`), and the index
+  leaves it out.
 - A directory that cannot be listed shows one error row
   (`BrowserListings.failure`): `Access denied: <folder>` for an
   `AccessDeniedException`, else `Cannot list:` and the exception's message. On Windows the legacy
