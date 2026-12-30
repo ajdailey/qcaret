@@ -1327,7 +1327,8 @@ name in the status bar. The choice applies to every window.
   `Table too wide for this pane` until the preview is widened.
 - An image on another computer does not load, and shows as its alt text: on
   Windows, a `\\server\share` path on a share other than the document's; on
-  Linux and macOS, a path under `/net`. An image that is not a regular file,
+  Linux and macOS, a path under `/net/<host>` for another host than the
+  document's. An image that is not a regular file,
   such as a device or a pipe, also shows as its alt text.
 - A paragraph, heading or table cell with more than 1,000 `[` and `{`
   characters shows as written, without links or formatting.
@@ -1360,8 +1361,8 @@ Click a link in the preview:
 - A file on another computer, as described for images above, opens after the
   **Open Network File** prompt, which shows the full path. A symbolic link that
   leads to another computer shows the same prompt, with the path on that
-  computer. On Windows, the Browser preview also asks for a file on the
-  document's own share. Opening the file connects to that computer with your
+  computer. The Browser preview also asks for a file on the document's own
+  share or `/net` host. Opening the file connects to that computer with your
   sign-in. **Cancel** is the default for `Enter` and `Esc`.
 - On Windows, a link to a device name such as `CON` does nothing.
 - An `http`, `https`, `mailto` or `ftp` address opens in the system browser

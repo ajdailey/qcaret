@@ -3,8 +3,6 @@ package io.github.ajdailey.qcaret.core.text;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.io.LinkHops;
 import io.github.ajdailey.qcaret.core.util.Streams;
-import io.github.ajdailey.qcaret.core.util.os.DeviceNames;
-import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -31,8 +29,8 @@ import java.util.Map;
  *
  * <p>The directories are the path's parents as named, so a link in the path is not resolved; the
  * caller passes a real path. A {@code .editorconfig} is read when it resolves to a regular file,
- * through a symbolic link too; a directory, FIFO or device is skipped unread. A link from a folder
- * on this computer to another computer ({@link LinkHops}) is not followed and is listed in {@link
+ * through a symbolic link too; a directory, FIFO or device is skipped unread. A link to another
+ * computer than the folder's ({@link LinkHops}) is not followed and is listed in {@link
  * Result#problems}. A file over {@value #MAX_BYTES} bytes or {@value #MAX_LINES} lines, not valid
  * UTF-8, unreadable or malformed ({@link EditorConfigFile#parse}) contributes nothing, its {@code
  * root} included, and is listed in {@link Result#problems}.
@@ -148,9 +146,9 @@ public final class EditorConfig {
   }
 
   /**
-   * Returns why a symbolic link is not followed: it leads from a folder on this computer to another
-   * computer, or {@link LinkHops#follow} fails. Checked before anything follows the link, since a
-   * stat of its target already connects.
+   * Returns why a symbolic link is not followed: it leads to another computer than its folder's, or
+   * {@link LinkHops#follow} fails. Checked before anything follows the link, since a stat of its
+   * target already connects.
    *
    * @return the reason, or null for a link that may be followed and for any other file
    */
@@ -159,13 +157,8 @@ public final class EditorConfig {
     if (!Files.isSymbolicLink(file)) {
       return null;
     }
-    DeviceNames names = OsTraits.current().deviceNames();
-    String folder = String.valueOf(file.getParent());
-    if (names.onNetwork(folder, folder)) {
-      return null;
-    }
     try {
-      return LinkHops.follow(file, names).kind() == LinkHops.Kind.NETWORK
+      return LinkHops.follow(file).kind() == LinkHops.Kind.NETWORK
           ? "Links to another computer"
           : null;
     } catch (IOException e) {

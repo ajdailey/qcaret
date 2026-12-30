@@ -106,7 +106,7 @@ The system's `DeviceNames` (from `OsTraits`, or passed to
 | Check | Windows | Linux, macOS | Result |
 |---|---|---|---|
 | `opensDevice` | `CON`, `NUL`, `COM1`, `\\.\` and the other device forms | Never | Null path: nothing reads or opens it |
-| `onNetwork(folder, path)` | A UNC path not on the document folder's share; `file://host/...` gives one | `/net` and below, the automounter | `network` true: no image read; a click asks first |
+| `onNetwork(folder, path)` | A UNC path not on the document folder's share; `file://host/...` gives one | `/net` itself, or `/net/<host>` of another host than the document folder's (the automounter); macOS ignores case and a leading `/System/Volumes/Data` | `network` true: no image read; a click asks first |
 
 On Linux and macOS a `file:` URI with a host has a null path, as `Path.of`
 rejects it.

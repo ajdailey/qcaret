@@ -109,7 +109,7 @@ class OsTraitsTest {
             + " confinement=WindowsFileConfinement watch=true",
         answers(WINDOWS));
     assertEquals(
-        "ignoresCase=true lock=FLOCK_MACOS names=FileNames confinement=MacFileConfinement"
+        "ignoresCase=true lock=FLOCK_MACOS names=MacDeviceNames confinement=MacFileConfinement"
             + " watch=false",
         answers(MAC));
     assertEquals(

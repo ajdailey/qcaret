@@ -19,10 +19,17 @@ class WindowsDeviceNamesTest {
             "C:\\logs\\COM1",
             "\\\\.\\PhysicalDrive0",
             "\\\\?\\GLOBALROOT\\x",
-            "lpt9.txt")) {
+            "lpt9.txt",
+            "COM\u00B9",
+            "com\u00B3.txt",
+            "LPT\u00B2.txt",
+            "CON .txt",
+            "C:\\logs\\com1  .txt")) {
       assertTrue(WindowsDeviceNames.device(path), path);
     }
-    for (String path : List.of("C:\\docs\\console.txt", "context", "COM10", "notes.txt")) {
+    for (String path :
+        List.of(
+            "C:\\docs\\console.txt", "context", "COM10", "COM\u2074", "con man.txt", "notes.txt")) {
       assertFalse(WindowsDeviceNames.device(path), path);
     }
   }

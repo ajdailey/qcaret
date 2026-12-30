@@ -27,7 +27,7 @@ final class MacTraits implements OsTraits {
 
   @Override
   public DeviceNames deviceNames() {
-    return FileNames.INSTANCE;
+    return MacDeviceNames.INSTANCE;
   }
 
   @Override
