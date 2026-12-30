@@ -163,9 +163,9 @@ the split gate, coverage, archives and the container build;
 | macos-aarch64 | `cocoa.macosx.aarch64` | `qcaret-<version>-macos-aarch64.zip` (`QCaret.app`) | `qcaret-<version>-macos-aarch64.dmg` |
 
 - `qcaret-<version>.zip` holds the universal `lib/qcaret.jar`, which runs on
-  all six targets under an installed Java 21, with the scripts `bin/qcaret`
-  and `qcaret.cmd`. On Windows the native installs are the setup and the
-  portable zip.
+  all six targets under an installed Java 21, their SWT libraries in `lib/swt`,
+  and the scripts `bin/qcaret` and `qcaret.cmd`. On Windows the native installs
+  are the setup and the portable zip.
 - Each bundle adds a Java runtime for its target, so it needs no installed
   Java. The Linux and Windows bundles hold `portable.txt` and run in
   [portable mode](#settings-folder); the universal zip and the macOS

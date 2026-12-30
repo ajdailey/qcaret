@@ -223,6 +223,79 @@ class SmokeTest {
     TempTrees.delete(settings, Duration.ofSeconds(BOUND_SECONDS));
   }
 
+  /** The jar alone unpacks its natives to the per-user cache, never into the settings folder. */
+  @Test
+  void theJarAloneUnpacksToThePerUserCache() throws Exception {
+    Path alone = Files.copy(jar(), Files.createDirectory(temp.resolve("alone")).resolve("q.jar"));
+    Path settings = Files.createDirectory(temp.resolve("settings"));
+    Path cache = temp.resolve("xdg");
+    assertPrintsTheVersion(alone, settings, cache);
+    assertFalse(Files.exists(settings.resolve("cache")), "natives in the settings folder");
+    if (System.getProperty("qcaret.target.name").startsWith("linux")) {
+      assertTrue(Files.isDirectory(cache.resolve("qcaret").resolve("swt")));
+    }
+  }
+
+  /**
+   * The universal zip runs from its own natives. The per-user cache is a file here, so a start that
+   * unpacks fails.
+   */
+  @Test
+  void theUniversalZipUnpacksNothing() throws Exception {
+    // Only a linux-x86_64 host builds the archives; the CI bundle check covers the other systems.
+    assumeTrue("linux-x86_64".equals(System.getProperty("qcaret.target.name")), "no archives");
+    assumeFalse(Boolean.getBoolean("qcaret.archives.skip"), "-Dqcaret.archives.skip=true");
+    Path archive =
+        Path.of(System.getProperty("qcaret.dist.dir"))
+            .resolve("qcaret-" + System.getProperty("qcaret.version") + ".zip");
+    assertTrue(Files.isRegularFile(archive), archive.toString());
+    Path unpacked = Files.createDirectory(temp.resolve("universal"));
+    try (ZipFile zip = new ZipFile(archive.toFile())) {
+      Enumeration<? extends ZipEntry> entries = zip.entries();
+      while (entries.hasMoreElements()) {
+        ZipEntry entry = entries.nextElement();
+        Path file = unpacked.resolve(entry.getName()).normalize();
+        assertTrue(file.startsWith(unpacked), entry.getName());
+        if (entry.isDirectory()) {
+          Files.createDirectories(file);
+        } else {
+          Files.createDirectories(file.getParent());
+          try (InputStream in = zip.getInputStream(entry)) {
+            Files.copy(in, file);
+          }
+        }
+      }
+    }
+    Path lib = unpacked.resolve("qcaret").resolve("lib");
+    for (String target :
+        List.of(
+            "linux-x86_64",
+            "linux-aarch64",
+            "windows-x86_64",
+            "windows-aarch64",
+            "macos-x86_64",
+            "macos-aarch64")) {
+      assertTrue(Files.isRegularFile(lib.resolve("swt").resolve(target).resolve("about.html")));
+    }
+    Path settings = Files.createDirectory(temp.resolve("settings"));
+    Path blocked = Files.createFile(temp.resolve("blocked"));
+    assertPrintsTheVersion(lib.resolve("qcaret.jar"), settings, blocked);
+    assertFalse(Files.exists(settings.resolve("cache")), "natives in the settings folder");
+  }
+
+  /** Runs {@code -v}, which prepares the natives first, with a settings folder and a cache. */
+  private static void assertPrintsTheVersion(Path jar, Path settings, Path cache) throws Exception {
+    List<String> command =
+        List.of(java(), "-jar", jar.toString(), "--settings", settings.toString(), "-v");
+    Map<String, String> env =
+        Map.of("XDG_CACHE_HOME", cache.toString(), "LOCALAPPDATA", cache.toString());
+    try (ChildRun run = new ChildRun(command, env, false)) {
+      assertNotNull(run.await(Pattern.compile("^qcaret ")), run.describe());
+      assertTrue(run.process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS), run.describe());
+      assertEquals(0, run.process.exitValue(), run.describe());
+    }
+  }
+
   /**
    * The Encoding menu's charsets. Windows and macOS keep the legacy ones in {@code jdk.charsets};
    * Linux's {@code java.base} carries most of them, so the module list is checked too.

@@ -104,7 +104,7 @@ class BootTest {
   }
 
   @Test
-  void nativesComeFromTheBundleElseThePerUserCache() throws Exception {
+  void nativesComeFromTheInstallationElseThePerUserCache() throws Exception {
     Path home = Files.createDirectory(temp.resolve("home"));
     Path xdg = temp.resolve("xdg");
     Map<String, String> env = Map.of("XDG_CACHE_HOME", xdg.toString());
@@ -134,6 +134,13 @@ class BootTest {
         NativesLocation.resolve(home, Target.LINUX_X86_64, "3.135.0", env, "/u");
     assertEquals(bundled, bundle.dir());
     assertFalse(bundle.writable());
+
+    // The universal zip: each target's folder, and no other target's.
+    Path windows = Files.createDirectory(bundled.resolve("windows-x86_64"));
+    assertEquals(
+        new NativesLocation(windows, false),
+        NativesLocation.resolve(home, Target.WINDOWS_X86_64, "3.135.0", env, "/u"));
+    assertEquals(linux, natives(home, Target.LINUX_X86_64, env));
   }
 
   @Test

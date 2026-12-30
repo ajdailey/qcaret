@@ -84,14 +84,17 @@ itself (its own extraction runs `chmod` through `Runtime.exec`).
 
 | Case | Directory | Action |
 |---|---|---|
-| Linux or Windows bundle: `<qcaret.home>/lib/swt/` exists | `<qcaret.home>/lib/swt/` | Verify; never write |
+| Universal zip: `<qcaret.home>/lib/swt/<target>/` exists | `<qcaret.home>/lib/swt/<target>/` | Verify; never write |
+| Linux or Windows bundle: `<qcaret.home>/lib/swt/` exists and holds no target's folder | `<qcaret.home>/lib/swt/` | Verify; never write |
 | Linux | `${XDG_CACHE_HOME:-~/.cache}/qcaret/swt/<swt version>-<target>/` | Verify; extract when missing or mismatched |
 | Windows | `%LOCALAPPDATA%\QCaret\cache\swt\<swt version>-<target>\`, the variable's name matched ignoring case | Verify; extract |
 | macOS | `~/Library/Caches/io.github.ajdailey.qcaret/swt/<swt version>-<target>/` | Verify; extract |
 
-No library goes under a `--settings` or portable folder: the settings folder
-check does not read access control lists, and code loads from here. A
-`cache/swt` an earlier version left in such a folder is not read.
+The per-user cache serves the jar without its `lib/swt` and the macOS app. It
+must allow executing files: on a file system mounted `noexec` the system refuses
+to load a library. `XDG_CACHE_HOME` moves it on Linux. Natives never go into the
+settings folder: another account may be able to write a `--settings` or portable
+folder, and could then replace a library between its check and its load.
 
 Every start checks the SHA-256 of every library against the jar's digest.
 
@@ -143,7 +146,7 @@ failure also shows a message box. Standard output and error are inherited.
 | `SystemRequirementsTest` | One class chosen per target; the Windows and macOS classes pass and report nothing |
 | `LinuxSystemRequirementsTest` | `getconf` output parsed or refused, the comparison with 2.34, the message, the dialog order and the display condition against recorded commands; on Linux, the real `getconf` and a missing program |
 | `TargetTest` | Supported `os.name` and `os.arch` pairs, other pairs refused with both properties named, `current` matching this JVM |
-| `BootTest` | `--settings` found before `--`, `qcaret.home` as the parent of `lib/`, a created settings directory owner-only and an existing one keeping its permissions, a file or empty `--settings` value printing the launcher's line, the natives from the bundle, else the per-user cache with or without a portable marker, `LocalAppData` matched ignoring case, a relative `XDG_CACHE_HOME` ignored, the macOS relaunch decision and its command keeping each argument and passing `qcaret.terminal` |
+| `BootTest` | `--settings` found before `--`, `qcaret.home` as the parent of `lib/`, a created settings directory owner-only and an existing one keeping its permissions, a file or empty `--settings` value printing the launcher's line, the natives location precedence (`lib/swt/<target>`, a flat `lib/swt`, the per-user cache), no natives in a portable folder, `LocalAppData` matched ignoring case, a relative `XDG_CACHE_HOME` ignored, the macOS relaunch decision and its command keeping each argument and passing `qcaret.terminal` |
 | `CmdArgumentsTest` | Microsoft's examples of the C runtime rules, empty quoted arguments, wildcards and CJK passed unchanged, the variable read only under `qcaret.cmd` with no arguments |
 | `NativesTest` | Extraction into an owner-only directory, a tampered library extracted again, a failed move over a matching library succeeding and over a mismatched one failing, a bundle directory verified and never written, names outside the directory refused |
 | `NestedJarClassLoaderTest` | Classes and resources loaded from nested jars |

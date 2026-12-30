@@ -215,6 +215,13 @@ The folder holds `portable.txt`, which keeps QCaret's files in the folder. To
 upgrade, extract the newer archive over the old folder: an archive holds no
 `qcaret.conf`, so the settings stay.
 
+Keep the `lib` folder together, in the universal zip too: `lib/swt` holds the
+system libraries, in the universal zip those of each platform. `qcaret.jar`
+without it, and the macOS app, unpack their libraries to your account's cache
+folder at the first start. That folder must allow running files: if it is on a
+file system mounted with `noexec`, QCaret does not start. On Linux,
+`XDG_CACHE_HOME` sets another folder.
+
 ### Upgrade QCaret
 
 | Install | Upgrade |
@@ -2069,11 +2076,6 @@ first folder that fails, counting from the top, so fixing it can bring up a
 warning for the next one. To clear the warning, have the folder's owner remove
 write permission for other accounts, or move the settings folder to a folder of
 your own.
-
-QCaret started from the universal zip or the macOS app unpacks system libraries
-into your account's cache folder at the first start, also as a portable copy or
-with `--settings`. The portable downloads for Windows and Linux hold these
-libraries and unpack nothing.
 
 In the per-user folder, a folder inside it, such as `macros` or `recovery`,
 that another account owns or can write to is not used, and QCaret logs a

@@ -18,6 +18,8 @@ reads its merged output on a thread:
 |---|---|
 | `java -jar qcaret.jar -v` | Prints the manifest version as its first line |
 | `-v` through `ExeLoaderProbe` | Started as `qcaret.exe` starts it, through a `URLClassLoader` over a copy of the jar in a folder with a CJK name, prints the same line; skipped where file names cannot hold CJK |
+| The jar alone in a folder, `--settings <dir> -v` | Leaves no `cache` in `<dir>`; on Linux the natives are under `XDG_CACHE_HOME` |
+| Universal zip on linux-x86_64, `--settings <dir> -v` with a file in place of the per-user cache | Holds `lib/swt/<target>` for all six targets and starts, so it unpacks nothing |
 | Jar content | Digests hold no CR and each `natives.` list is in name order, so a Windows build writes the same jar |
 | Jar notices | `META-INF/` holds `LICENSE`, `NOTICE` and `THIRD-PARTY.txt` |
 | `java -jar qcaret.jar` | Opens a 900 x 600 window at 50,40 (within one point at a fractional zoom, the location clamped into the work area as placement clamps it, and not checked under GTK 4, which cannot move a window), writes no `logs` folder and leaves no `cache/swt` in its settings folder; on Linux the natives are under `XDG_CACHE_HOME` |
@@ -52,7 +54,7 @@ The CI `bundle` job runs each archive on its own runner through
 (Windows). A Linux or Windows archive must hold `portable.txt` and no
 `qcaret.conf`. For the target's bundle and then the universal zip, which runs
 on setup-java's JDK (on Windows through `qcaret.cmd`, whose `javaw.exe` child
-must be that JDK's):
+must be that JDK's) and must unpack no SWT library into an empty per-user cache:
 
 | Check | Linux, macOS | Windows |
 |---|---|---|

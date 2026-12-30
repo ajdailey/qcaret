@@ -21,6 +21,7 @@ jars under `META-INF/qcaret/lib/`, the six SWT fragments unmodified under
 plugin cannot merge the fragments, which share class names.
 
 `qcaret-<version>.zip`, for an installed Java 21, holds `qcaret/lib/qcaret.jar`,
+the natives and notices of all six targets in `qcaret/lib/swt/<target>/`,
 `qcaret/bin/qcaret`, `qcaret/qcaret.cmd`, the Linux file-association set below,
 `LICENSE`, `NOTICE` and `THIRD-PARTY.txt`. It carries no `qcaret.exe` and no
 `register-associations.cmd`: on Windows the setup and the portable zip are the
@@ -37,8 +38,8 @@ every target runs the jar that was tested.
 | Windows | `-portable.zip` | `qcaret/qcaret.exe`, `qcaret/qcaret.cmd`, `qcaret/register-associations.cmd`, `qcaret/lib/qcaret.jar`, `qcaret/lib/swt/`, `qcaret/runtime/`, `qcaret/portable.txt` |
 | macOS | `.zip` | `QCaret.app/Contents/{Info.plist, MacOS/QCaret, app/QCaret.cfg, app/lib/qcaret.jar, runtime/, Resources/QCaret.icns, Resources/bin/qcaret, Resources/swt/}` |
 
-`lib/swt/` holds the target's natives, `about.html` and `about_files/`,
-unzipped from the same fragment the jar carries, so the bootstrap verifies
+A bundle's `lib/swt/` holds the target's natives, `about.html` and
+`about_files/`, unzipped from the same fragment the jar carries, so the bootstrap verifies
 them against the jar's digests and never writes there. The macOS bundle has no
 `lib/swt/`: rcodesign re-signs every Mach-O file in the bundle, which changes
 the jnilib bytes, so the bootstrap extracts the natives from the jar into the

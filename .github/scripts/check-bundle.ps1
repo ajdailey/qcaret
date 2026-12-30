@@ -980,4 +980,15 @@ Expand-Archive -Path $universal.FullName -DestinationPath $universalDir
 foreach ($name in @('qcaret.exe', 'register-associations.cmd')) {
   if (Test-Path (Join-Path $universalDir "qcaret\$name")) { throw "the universal zip holds $name" }
 }
-Test-CmdLauncher (Join-Path $universalDir 'qcaret\qcaret.cmd') (Join-Path $jdk 'bin\javaw.exe') 'universal-cmd'
+# The zip carries every target's SWT libraries, so its start unpacks none into
+# the per-user cache, moved here to an empty folder.
+$noCache = Join-Path $work 'no-cache'
+New-Item -ItemType Directory -Path $noCache | Out-Null
+$localAppData = $env:LOCALAPPDATA
+$env:LOCALAPPDATA = $noCache
+try {
+  Test-CmdLauncher (Join-Path $universalDir 'qcaret\qcaret.cmd') (Join-Path $jdk 'bin\javaw.exe') 'universal-cmd'
+} finally {
+  $env:LOCALAPPDATA = $localAppData
+}
+if (Get-ChildItem $noCache -Recurse -Filter 'swt*.dll') { throw 'the universal zip unpacked SWT libraries' }

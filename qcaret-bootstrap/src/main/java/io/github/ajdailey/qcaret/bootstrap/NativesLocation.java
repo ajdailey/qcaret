@@ -9,18 +9,20 @@ import java.util.Map;
  * The directory SWT's natives load from, in order of precedence:
  *
  * <ol>
- *   <li>a bundle's {@code <qcaret.home>/lib/swt}, verified and never written;
+ *   <li>{@code <qcaret.home>/lib/swt/<target>} of the universal zip, verified and never written;
+ *   <li>a bundle's {@code <qcaret.home>/lib/swt}, which holds no folder named for a target,
+ *       verified and never written;
  *   <li>the per-user cache: {@code ${XDG_CACHE_HOME:-~/.cache}/qcaret/swt} on Linux, {@code
  *       %LOCALAPPDATA%\QCaret\cache\swt} on Windows, {@code
  *       ~/Library/Caches/io.github.ajdailey.qcaret/swt} on macOS, each with a {@code <swt
  *       version>-<target>} child.
  * </ol>
  *
- * <p>No library goes under a {@code --settings} or portable folder: the settings folder check does
- * not read access control lists, and code loads from here.
+ * <p>The settings folder never holds natives: another account may be able to write a {@code
+ * --settings} or portable folder, and could then replace a library between its check and its load.
  *
  * @param dir the natives directory
- * @param writable false for a bundle directory
+ * @param writable false for a directory of the installation
  */
 record NativesLocation(Path dir, boolean writable) {
   /**
@@ -35,12 +37,25 @@ record NativesLocation(Path dir, boolean writable) {
    */
   static NativesLocation resolve(
       Path home, Target target, String swtVersion, Map<String, String> env, String userHome) {
-    Path bundled = home.resolve("lib").resolve("swt");
-    if (Files.isDirectory(bundled)) {
-      return new NativesLocation(bundled, false);
+    Path installed = home.resolve("lib").resolve("swt");
+    Path own = installed.resolve(target.id());
+    if (Files.isDirectory(own)) {
+      return new NativesLocation(own, false);
+    }
+    if (Files.isDirectory(installed) && !holdsTargets(installed)) {
+      return new NativesLocation(installed, false);
     }
     String leaf = swtVersion + "-" + target.id();
     return new NativesLocation(userCache(target, env, userHome).resolve(leaf), true);
+  }
+
+  private static boolean holdsTargets(Path installed) {
+    for (Target target : Target.values()) {
+      if (Files.isDirectory(installed.resolve(target.id()))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static Path userCache(Target target, Map<String, String> env, String userHome) {
