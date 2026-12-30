@@ -2071,9 +2071,9 @@ write permission for other accounts, or move the settings folder to a folder of
 your own.
 
 QCaret started from the universal zip or the macOS app unpacks system libraries
-at the first start. When the check refuses a portable or `--settings` folder, or
-a folder above it, they go to your account's cache folder instead of `cache` in
-the settings folder.
+into your account's cache folder at the first start, also as a portable copy or
+with `--settings`. The portable downloads for Windows and Linux hold these
+libraries and unpack nothing.
 
 In the per-user folder, a folder inside it, such as `macros` or `recovery`,
 that another account owns or can write to is not used, and QCaret logs a

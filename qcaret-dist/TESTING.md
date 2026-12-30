@@ -18,10 +18,9 @@ reads its merged output on a thread:
 |---|---|
 | `java -jar qcaret.jar -v` | Prints the manifest version as its first line |
 | `-v` through `ExeLoaderProbe` | Started as `qcaret.exe` starts it, through a `URLClassLoader` over a copy of the jar in a folder with a CJK name, prints the same line; skipped where file names cannot hold CJK |
-| `java -jar qcaret.jar --settings <dir> -v`, every account able to write `<dir>` | Leaves no `cache` in `<dir>`; on Linux the natives are under `XDG_CACHE_HOME`. Covers `FolderCheck.Core` against the real `qcaret-core`; skipped without POSIX permissions |
 | Jar content | Digests hold no CR and each `natives.` list is in name order, so a Windows build writes the same jar |
 | Jar notices | `META-INF/` holds `LICENSE`, `NOTICE` and `THIRD-PARTY.txt` |
-| `java -jar qcaret.jar` | Opens a 900 x 600 window at 50,40 (within one point at a fractional zoom, the location clamped into the work area as placement clamps it, and not checked under GTK 4, which cannot move a window) and writes no `logs` folder |
+| `java -jar qcaret.jar` | Opens a 900 x 600 window at 50,40 (within one point at a fractional zoom, the location clamped into the work area as placement clamps it, and not checked under GTK 4, which cannot move a window), writes no `logs` folder and leaves no `cache/swt` in its settings folder; on Linux the natives are under `XDG_CACHE_HOME` |
 | Linux bundle marker | A one-line `portable.txt` and no `qcaret.conf` |
 | Linux bundle with `-l`, `PATH` holding only `uname`, `readlink`, `mkdir` and, where installed, `bwrap` | Reports its own `runtime/` as `java.home`, opens the same window, logs `First paint of file text` (the line `qcaret-bench` times), and after SIGTERM leaves one `qcaret-<pid>.log` holding the shutdown hook's line and no other file in `logs` |
 | Linux bundle runtime | `runtime/release` lists `jdk.charsets`, `jdk.localedata` and `java.management`; `runtime/bin` holds no `keytool`; every charset the Encoding menu lists is supported (`CharsetProbe`) |

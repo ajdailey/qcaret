@@ -36,7 +36,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Runs the packaged artifacts as a user would. Needs a display; the window assertions need X11
- * (Xvfb). Each launch uses its own settings directory, so natives are cached inside it.
+ * (Xvfb). Each launch uses its own settings directory. The universal jar's natives go to the
+ * per-user cache, on Linux one inside the test's folder.
  */
 @Tag("swt")
 class SmokeTest {
@@ -51,6 +52,11 @@ class SmokeTest {
 
   private static Path jar() {
     return Path.of(System.getProperty("qcaret.jar"));
+  }
+
+  /** The environment that puts Linux's per-user cache in the test's folder. */
+  private Map<String, String> cache() {
+    return Map.of("XDG_CACHE_HOME", temp.resolve("xdg").toString());
   }
 
   private static String java() {
@@ -109,7 +115,7 @@ class SmokeTest {
   @Test
   void versionComesFromTheManifest() throws Exception {
     List<String> command = List.of(java(), "-jar", jar().toString(), "-v");
-    try (ChildRun run = new ChildRun(command, Map.of(), false)) {
+    try (ChildRun run = new ChildRun(command, cache(), false)) {
       assertNotNull(run.await(Pattern.compile("^qcaret ")), run.describe());
       // First line: LogManager prints an error first when it cannot load RetainingLogManager.
       assertEquals(
@@ -135,7 +141,9 @@ class SmokeTest {
         Path.of(ExeLoaderProbe.class.getProtectionDomain().getCodeSource().getLocation().toURI());
     List<String> command =
         List.of(java(), "-cp", classes.toString(), ExeLoaderProbe.class.getName(), "-v");
-    try (ChildRun run = new ChildRun(command, Map.of("QCARET_PROBE_JAR", copy.toString()), false)) {
+    Map<String, String> env = new HashMap<String, String>(cache());
+    env.put("QCARET_PROBE_JAR", copy.toString());
+    try (ChildRun run = new ChildRun(command, env, false)) {
       assertNotNull(run.await(Pattern.compile("^qcaret ")), run.describe());
       assertEquals(
           "qcaret " + System.getProperty("qcaret.version"), run.seen.get(0), run.describe());
@@ -203,36 +211,16 @@ class SmokeTest {
     command.add("-jar");
     command.add(jar().toString());
     command.addAll(windowArgs("1", temp.resolve("settings"), log));
-    try (ChildRun run = new ChildRun(command, Map.of(), false)) {
+    try (ChildRun run = new ChildRun(command, cache(), false)) {
       assertOpened(run);
     }
     Path settings = temp.resolve("settings");
-    assertTrue(Files.isDirectory(settings.resolve("cache").resolve("swt")));
+    assertFalse(Files.exists(settings.resolve("cache").resolve("swt")), "natives in settings");
+    if (System.getProperty("qcaret.target.name").startsWith("linux")) {
+      assertTrue(Files.isDirectory(temp.resolve("xdg").resolve("qcaret").resolve("swt")));
+    }
     assertFalse(Files.exists(settings.resolve("logs")), "a run without -l wrote a logs folder");
     TempTrees.delete(settings, Duration.ofSeconds(BOUND_SECONDS));
-  }
-
-  /**
-   * The natives go to the per-user cache when the settings folder check refuses the {@code
-   * --settings} folder, here one every account can write.
-   */
-  @Test
-  void aSharedSettingsFolderGetsNoNatives() throws Exception {
-    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
-    Path shared = Files.createDirectory(temp.resolve("shared"));
-    Files.setPosixFilePermissions(shared, PosixFilePermissions.fromString("rwxrwxrwx"));
-    Path cache = temp.resolve("xdg");
-    List<String> command =
-        List.of(java(), "-jar", jar().toString(), "--settings", shared.toString(), "-v");
-    try (ChildRun run = new ChildRun(command, Map.of("XDG_CACHE_HOME", cache.toString()), false)) {
-      assertNotNull(run.await(Pattern.compile("^qcaret ")), run.describe());
-      assertTrue(run.process.waitFor(BOUND_SECONDS, TimeUnit.SECONDS), run.describe());
-      assertEquals(0, run.process.exitValue(), run.describe());
-    }
-    assertFalse(Files.exists(shared.resolve("cache")), "natives under the shared folder");
-    if (System.getProperty("qcaret.target.name").startsWith("linux")) {
-      assertTrue(Files.isDirectory(cache.resolve("qcaret").resolve("swt")));
-    }
   }
 
   /**
