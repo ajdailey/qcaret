@@ -14,13 +14,14 @@ import org.slf4j.LoggerFactory;
  * application's own last input, after the user typed in another window.
  *
  * <p>The server time comes from a property change, as {@code gdk_x11_get_server_time} gets it; SWT
- * binds neither that call nor {@code XChangeProperty}. {@code Shell.setText} with the current title
- * writes {@code WM_NAME}; with the connection synchronous ({@code XSynchronize}) the resulting
- * {@code PropertyNotify} is queued when the call returns, and {@code XCheckIfEvent} takes it,
- * through a predicate made with SWT's {@code Callback}, and reads its time. The members are SWT's
- * {@code Shell.shellHandle}, {@code GTK3}, {@code GDK}, {@code OS}, {@code C} and {@code Callback}.
- * A member that does not resolve, or a call that fails, logs one WARN and leaves later raises to
- * {@code forceActive}.
+ * binds neither that call nor {@code XChangeProperty}. {@code Shell.setText} with a space added to
+ * the title, then with the title, writes {@code WM_NAME}: GTK 3.24.50 and later skip a title equal
+ * to the current one. With the connection synchronous ({@code XSynchronize}) the resulting {@code
+ * PropertyNotify} events are queued when the calls return, and {@code XCheckIfEvent} takes them
+ * all, through a predicate made with SWT's {@code Callback}; the last one gives the time. The
+ * members are SWT's {@code Shell.shellHandle}, {@code GTK3}, {@code GDK}, {@code OS}, {@code C} and
+ * {@code Callback}. A member that does not resolve, or a call that fails, logs one WARN and leaves
+ * later raises to {@code forceActive}.
  */
 final class GtkX11Raise implements WindowRaise {
   private static final Logger LOG = LoggerFactory.getLogger(GtkX11Raise.class);
@@ -172,17 +173,19 @@ final class GtkX11Raise implements WindowRaise {
       }
       Object previous = synchronize.invoke(null, display, true);
       try {
-        shell.setText(shell.getText());
+        String title = shell.getText();
+        shell.setText(title + ' ');
+        shell.setText(title);
       } finally {
         if ((Long) previous == 0) {
           synchronize.invoke(null, display, false);
         }
       }
-      if (!(Boolean) checkIfEvent.invoke(null, display, event, matcher, id)) {
-        return 0;
-      }
+      // Each title change queues one event: one left behind would give the next raise its old time.
       long[] words = new long[WORDS];
-      read.invoke(null, words, event, (long) WORDS * Long.BYTES);
+      while ((Boolean) checkIfEvent.invoke(null, display, event, matcher, id)) {
+        read.invoke(null, words, event, (long) WORDS * Long.BYTES);
+      }
       return (int) words[TIME_WORD];
     } finally {
       free.invoke(null, event);
