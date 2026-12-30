@@ -24,6 +24,13 @@ Inline parsing goes through `GuardedInlineParser`, a subclass of commonmark's
   it renders as written. commonmark's bracket and image-attribute processing is
   superlinear in such a block (`[[a](b)` 16,000 times in one paragraph: 12.9 s,
   measured).
+- A block whose `EmphasisCost` passes `MAX_EMPHASIS_COST` (50,000,000) is not
+  parsed for inlines either: the `*`, `_` and `~` chars that can close
+  emphasis, times the chars that can start a node. commonmark walks back from
+  each closer over the nodes before it, to the block's start when it finds no
+  opener (`a**b_c* ` 10,000 times in one paragraph: 11.4 s, measured). A block
+  just under the limit parses in about 0.5 s at the same rate. Opening markers
+  and the `_` in `snake_case` names are not closers.
 - `InlineParserImpl` is in `org.commonmark.internal`, which commonmark's
   `module-info` does not export. QCaret runs on the class path, where it links;
   a commonmark upgrade that changes the class fails the compile.
@@ -103,6 +110,10 @@ The system's `DeviceNames` (from `OsTraits`, or passed to
 
 On Linux and macOS a `file:` URI with a host has a null path, as `Path.of`
 rejects it.
+
+`network` judges the path as written. A symbolic link on the path is not
+followed here; a caller that opens or reads the file follows it with
+`LinkHops` ([Files and encodings](files-and-encodings.md)).
 
 `HeadingPath` splits `name#id` at the file name's last `#` (`split`, no file
 read). `resolve` splits only when the whole path names no file and the part

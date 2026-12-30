@@ -51,10 +51,10 @@ import java.util.concurrent.RejectedExecutionException;
  *   <li>A restored mode follows {@link MarkdownRestore}.
  *   <li>A reload of the grammars renders again, so code blocks take the new grammars.
  *   <li>A click on a link follows it: an anchor scrolls the preview to its heading, a local file
- *       opens in QCaret (a file on another computer after {@code MainView.askOpenNetworkFile}), a
- *       web address opens in the system browser after the confirmation dialog ({@code
- *       MainView.askOpenUrl}). A click on a footnote reference scrolls to the footnote. The Browser
- *       preview reports its links through {@link #linkFollowed}.
+ *       opens in QCaret through {@link MarkdownFileLinks} (a file on another computer after {@code
+ *       MainView.askOpenNetworkFile}), a web address opens in the system browser after the
+ *       confirmation dialog ({@code MainView.askOpenUrl}). A click on a footnote reference scrolls
+ *       to the footnote. The Browser preview reports its links through {@link #linkFollowed}.
  * </ul>
  */
 final class MarkdownPreview implements MarkdownPreviewInput {
@@ -140,6 +140,7 @@ final class MarkdownPreview implements MarkdownPreviewInput {
   private final MarkdownImages images;
   private final MarkdownRestore restore = new MarkdownRestore();
   private final MarkdownRepage repage;
+  private final MarkdownFileLinks files;
 
   private MarkdownPreviewView view;
   private MarkdownViewMode mode = MarkdownViewMode.SOURCE;
@@ -230,6 +231,7 @@ final class MarkdownPreview implements MarkdownPreviewInput {
     this.limit = limit;
     this.charge = new MarkdownCharge(budget, limit);
     this.images = images;
+    this.files = new MarkdownFileLinks(workers, ui, tab);
     this.repage =
         new MarkdownRepage(
             workers,
@@ -387,7 +389,8 @@ final class MarkdownPreview implements MarkdownPreviewInput {
   @Override
   public void linkFollowed(String location) {
     if (shown != null && mode != MarkdownViewMode.SOURCE && location != null) {
-      MarkdownLinks.followed(location, tab, scroller);
+      files.cancel();
+      MarkdownLinks.followed(location, tab, files, scroller);
     }
   }
 
@@ -492,7 +495,8 @@ final class MarkdownPreview implements MarkdownPreviewInput {
   @Override
   public void clicked(int offset) {
     if (shown != null && mode != MarkdownViewMode.SOURCE) {
-      MarkdownLinks.clicked(shown.rendered(), offset, tab, scroller);
+      files.cancel();
+      MarkdownLinks.clicked(shown.rendered(), offset, tab, files, scroller);
     }
   }
 
@@ -527,6 +531,7 @@ final class MarkdownPreview implements MarkdownPreviewInput {
     cancelRunning();
     ui.cancelTimer(timer);
     cancelDecode();
+    files.cancel();
   }
 
   private void cancelDecode() {

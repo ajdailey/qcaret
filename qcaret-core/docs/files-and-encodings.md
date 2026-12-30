@@ -276,7 +276,7 @@ removes a property. Then the EditorConfig core libraries' defaults apply
 | Case | Result |
 |---|---|
 | Path | The caller passes the real path; the walk uses its parents as named |
-| `.editorconfig` a symbolic link | Followed |
+| `.editorconfig` a symbolic link | Followed, unless it leads from a folder on this computer to another computer or `LinkHops.follow` fails: then it contributes nothing, unread, and is named in `Result.problems` |
 | `.editorconfig` a directory, FIFO or device | Skipped unread |
 | Over 256 KiB or 10,000 lines, not UTF-8, unreadable, a line that is not blank, a comment, a section or `key = value` | Contributes nothing, its `root` included; named in `Result.problems` |
 | A section whose expression does not compile, or whose match reads the path more than `BoundedChars.lineLimit` times | Matches nothing; the other sections apply; counted in `Result.problems` |
@@ -350,7 +350,7 @@ take another system's answers from `OsTraits.of(name)`.
 |---|---|---|---|---|
 | `fileNamesIgnoreCase` | `NameFilter.PLATFORM_IGNORES_CASE` | true | true | false |
 | `fileLock` | `ProcessLock`, `Flock.Constants` | `CHANNEL` | `FLOCK_MACOS` | `FLOCK_LINUX`; `FLOCK_LINUX_ARM64` where `os.arch` is `aarch64` or `arm64` |
-| `deviceNames` | `SafePaths`, `ChecksumCheck.file`, `LinkTarget`, `LinkHops` | `WindowsDeviceNames`: refuses device paths, a new name ending in a dot or space, a UNC entry off the list's share; `onNetwork` for a UNC path off the folder's share | `FileNames`: refuses nothing; `onNetwork` for `/net` and below | `FileNames` |
+| `deviceNames` | `SafePaths`, `ChecksumCheck.file`, `LinkTarget`, `LinkHops`, `EditorConfig` | `WindowsDeviceNames`: refuses device paths, a new name ending in a dot or space, a UNC entry off the list's share; `onNetwork` for a UNC path off the folder's share | `FileNames`: refuses nothing; `onNetwork` for `/net` and below | `FileNames` |
 | `userSettings` | `SettingsLocation` per-user mode | `%APPDATA%\QCaret` | `~/Library/Application Support/QCaret` | `$XDG_CONFIG_HOME/qcaret`, else `~/.config/qcaret` |
 | `launcherDirectory` | `SettingsLocation` portable marker beside `bin/qcaret` | null | null | `<qcaret.home>/bin` |
 | `fileConfinement` | `PlatformSetup` | `WindowsFileConfinement`: WebView2's data in `<settings>\cache\webview2`, granted to the user ([below](#browser-data-folder)) | `MacFileConfinement`: nothing moves | `LinuxFileConfinement`: in explicit and portable mode, `user.home` in the settings directory |
@@ -373,11 +373,12 @@ and after a plain open, which a FIFO swapped in between can block:
 - for a path whose bytes are not valid UTF-8, since its text names another
   file.
 
-`LocalFiles` reads a file named by content, such as a Markdown image:
-`LinkHops.check` walks the path one name at a time and refuses a device or
-network name, at the start or after any symbolic link (40 hops at most), before
-examining it; then `read` opens through `regularOpen` and stops at its limit
-whatever the size said (`LimitExceededException`).
+`LinkHops.follow` walks a path one name at a time through its symbolic links
+(40 at most) and returns where it leads: `LOCAL`, or `NETWORK` or `DEVICE` with
+the path at the first such name, which it does not examine. `LinkHops.check`
+refuses the last two. `LocalFiles` reads a file named by content, such as a
+Markdown image: after `check`, `read` opens through `regularOpen` and stops at
+its limit whatever the size said (`LimitExceededException`).
 
 #### Browser data folder
 

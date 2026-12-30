@@ -23,11 +23,13 @@ import io.github.ajdailey.qcaret.ui.swt.platform.RunningPlatform;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.SWTException;
@@ -277,10 +279,13 @@ class BrowserPaneTest {
           }
         });
     server.start();
-    try {
+    try (Accepts controlHint = new Accepts();
+        Accepts controlFrame = new Accepts();
+        Accepts paneHint = new Accepts();
+        Accepts paneFrame = new Accepts()) {
       String origin = "http://127.0.0.1:" + server.getAddress().getPort();
-      String control = remoteBody(origin + "/control");
-      String body = remoteBody(origin + "/pane");
+      String control = remoteBody(origin + "/control", controlHint, controlFrame);
+      String body = remoteBody(origin + "/pane", paneHint, paneFrame);
       // The control: the same resources without the policy reach the server, and its own
       // canceled meta refresh does not.
       Browser plain = new Browser(shell, SWT.NONE);
@@ -304,7 +309,13 @@ class BrowserPaneTest {
           },
           "the control page reached the server");
       settle();
-      System.out.println("Requests from the control page: " + hits);
+      System.out.println(
+          "Requests from the control page: "
+              + hits
+              + ", preconnects "
+              + controlHint.count()
+              + ", from a srcdoc frame "
+              + controlFrame.count());
       // Edge requests a meta refresh's target although the navigation is canceled (CI, win32).
       if (!"win32".equals(SWT.getPlatform())) {
         assertFalse(hits.contains("/control/refresh"), "a canceled navigation makes a request");
@@ -321,6 +332,8 @@ class BrowserPaneTest {
         }
       }
       assertEquals(List.of(), fromPane);
+      assertEquals(0, paneHint.count(), "preconnects from the pane");
+      assertEquals(0, paneFrame.count(), "preconnects from a srcdoc frame of the pane");
       assertEquals(List.of(), followed, "a meta refresh is no click");
       assertEquals(0, failures);
     } finally {
@@ -328,8 +341,82 @@ class BrowserPaneTest {
     }
   }
 
-  private static String remoteBody(String remote) {
-    return "<img src=\""
+  /**
+   * The page in a browser with no pane around it, as an exported page is opened: its frames load,
+   * and neither a hint in the body nor one in a {@code srcdoc} frame connects.
+   */
+  @Test
+  void thePageItselfConnectsNowhere() throws Exception {
+    try (Accepts control = new Accepts();
+        Accepts hint = new Accepts();
+        Accepts frame = new Accepts()) {
+      Browser browser = new Browser(shell, SWT.NONE);
+      browser.setJavascriptEnabled(false);
+      shell.open();
+      browser.setText("<html><body>" + hints(control, control) + "</body></html>", false);
+      awaitLoaded(browser);
+      settle();
+      System.out.println("Preconnects from the control page: " + control.count());
+      browser.setText(MarkdownPage.page("", hints(hint, frame), Palette.LIGHT), false);
+      awaitLoaded(browser);
+      settle();
+      assertEquals(0, hint.count(), "preconnects from the body");
+      assertEquals(0, frame.count(), "preconnects from a srcdoc frame");
+    }
+  }
+
+  /** Counts the connections to a loopback port; a preconnect sends no request to read. */
+  private static final class Accepts implements AutoCloseable {
+    private final ServerSocket socket = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+    private final AtomicInteger count = new AtomicInteger();
+
+    Accepts() throws IOException {
+      Thread thread =
+          new Thread("mock-accepts") {
+            @Override
+            public void run() {
+              try {
+                while (true) {
+                  socket.accept().close();
+                  count.incrementAndGet();
+                }
+              } catch (IOException e) {
+                // Closed.
+              }
+            }
+          };
+      thread.setDaemon(true);
+      thread.start();
+    }
+
+    int count() {
+      return count.get();
+    }
+
+    String origin() {
+      return "http://127.0.0.1:" + socket.getLocalPort();
+    }
+
+    @Override
+    public void close() throws IOException {
+      socket.close();
+    }
+  }
+
+  /** Connection hints to one listener, and one inside a {@code srcdoc} frame to another. */
+  private static String hints(Accepts hint, Accepts frame) {
+    return "<link rel=\"preconnect\" href=\""
+        + hint.origin()
+        + "\"><link rel=\"dns-prefetch\" href=\""
+        + hint.origin()
+        + "\"><iframe srcdoc=\"&lt;link rel=preconnect href="
+        + frame.origin()
+        + "&gt;\"></iframe>";
+  }
+
+  private static String remoteBody(String remote, Accepts hint, Accepts frame) {
+    return hints(hint, frame)
+        + "<img src=\""
         + remote
         + "/img.png\"><link rel=\"stylesheet\" href=\""
         + remote

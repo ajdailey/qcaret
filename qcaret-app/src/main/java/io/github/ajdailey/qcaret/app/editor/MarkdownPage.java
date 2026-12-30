@@ -32,7 +32,8 @@ public final class MarkdownPage {
    * Returns a page.
    *
    * @param title the page title, escaped here
-   * @param body the HTML fragment; its {@code <meta>} tags become inert ({@link InertMeta})
+   * @param body the HTML fragment; its {@code <meta>}, {@code <link>} and {@code <iframe>} tags
+   *     become inert ({@link InertTags})
    * @param palette the colors
    * @return the page
    */
@@ -44,7 +45,8 @@ public final class MarkdownPage {
    * Returns a page whose text is zoomed.
    *
    * @param title the page title, escaped here
-   * @param body the HTML fragment; its {@code <meta>} tags become inert ({@link InertMeta})
+   * @param body the HTML fragment; its {@code <meta>}, {@code <link>} and {@code <iframe>} tags
+   *     become inert ({@link InertTags})
    * @param palette the colors
    * @param zoom percent of the stylesheet's pixel lengths ({@link #stylesheet(Palette, int)})
    * @return the page
@@ -60,7 +62,7 @@ public final class MarkdownPage {
     out.append("</title>\n<style>\n")
         .append(css)
         .append("</style>\n</head>\n<body>\n<article class=\"markdown-body\">\n")
-        .append(InertMeta.apply(body))
+        .append(InertTags.apply(body))
         .append("</article>\n</body>\n</html>\n");
     return out.toString();
   }

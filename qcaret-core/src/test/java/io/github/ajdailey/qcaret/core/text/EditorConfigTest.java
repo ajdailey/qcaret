@@ -14,6 +14,8 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class EditorConfigTest {
@@ -118,6 +120,21 @@ class EditorConfigTest {
       assumeTrue(false, "no symbolic links");
     }
     assertEquals("5", EditorConfig.resolve(q.resolve("x.txt")).properties().get("indent_size"));
+  }
+
+  /**
+   * A link is judged before it is followed, so opening a file mounts nothing under {@code /net}.
+   */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  void aLinkToAnotherComputerIsNotFollowed() throws IOException {
+    Path p = project().resolve("p");
+    Files.createDirectories(p);
+    Path config = p.resolve(".editorconfig");
+    Files.createSymbolicLink(config, Path.of("/net/mockhost/mock.editorconfig"));
+    EditorConfig.Result r = EditorConfig.resolve(p.resolve("x.txt"));
+    assertEquals("8", r.properties().get("tab_width"));
+    assertEquals(List.of(config + ": Links to another computer"), r.problems());
   }
 
   /** A section that backtracks for seconds against a long name without its final {@code b}. */

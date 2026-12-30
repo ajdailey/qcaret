@@ -47,6 +47,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -607,6 +609,7 @@ class MarkdownPreviewTest {
     p.clicked(r.links().get(0).start());
     assertEquals(List.of(r.headingLine("part-two")), pane.scrolls);
     p.clicked(r.links().get(1).start());
+    awaitFiles(1);
     assertEquals(List.of(tab.folder.resolve("notes.md")), tab.files);
     assertEquals(List.of("set up"), tab.headings);
     p.clicked(r.links().get(2).start());
@@ -901,6 +904,75 @@ class MarkdownPreviewTest {
     p.dispose();
   }
 
+  /**
+   * Regression: a link to a local symbolic link that leads to another computer opened, and
+   * connected, without asking. The prompt gets the path on the other computer.
+   */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  void aLinkThroughASymbolicLinkToAnotherComputerAsksFirst(@TempDir Path temp) throws Exception {
+    Files.createSymbolicLink(temp.resolve("notes.md"), Path.of("/net/mockhost/x.md"));
+    Files.createSymbolicLink(temp.resolve("sub"), Path.of("/net/mockhost"));
+    tab.folder = temp;
+    MarkdownPreview p = preview(document("[a](notes.md) [b](sub/deep/y.md)\n"), 1000);
+    p.setMode(MarkdownViewMode.PREVIEW);
+    awaitShown(1);
+    RenderedMarkdown r = pane.shown.get(0).rendered();
+    p.clicked(r.links().get(0).start());
+    awaitFiles(1);
+    p.clicked(r.links().get(1).start());
+    awaitFiles(2);
+    p.linkFollowed(MarkdownLinks.previewFileUrl(temp.resolve("notes.md"), null));
+    awaitFiles(3);
+    assertEquals(List.of(), tab.files);
+    Path direct = Path.of("/net/mockhost/x.md");
+    assertEquals(List.of(direct, Path.of("/net/mockhost/deep/y.md"), direct), tab.networkFiles);
+    p.dispose();
+  }
+
+  /** A check overtaken by a later click, a switch to Source or a close opens nothing. */
+  @Test
+  void anOvertakenFileCheckOpensNothing() throws InterruptedException {
+    tab.folder = Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath();
+    MarkdownPreview p = preview(document("[a](a.md) [b](b.md) [top](#top)\n"), 1000);
+    p.setMode(MarkdownViewMode.PREVIEW);
+    awaitShown(1);
+    RenderedMarkdown r = pane.shown.get(0).rendered();
+    int first = r.links().get(0).start();
+    p.clicked(first);
+    awaitQueued(1);
+    p.clicked(r.links().get(2).start());
+    ui.runQueued();
+    p.clicked(first);
+    awaitQueued(1);
+    p.setMode(MarkdownViewMode.SOURCE);
+    ui.runQueued();
+    assertEquals(List.of(), tab.files);
+    p.setMode(MarkdownViewMode.PREVIEW);
+    awaitShown(2);
+    p.clicked(first);
+    awaitQueued(1);
+    p.clicked(r.links().get(1).start());
+    awaitFiles(1);
+    assertEquals(List.of(tab.folder.resolve("b.md")), tab.files);
+    p.clicked(first);
+    awaitQueued(1);
+    p.dispose();
+    ui.runQueued();
+    assertEquals(1, tab.files.size());
+  }
+
+  /** Waits for the checks of clicked file links to open or ask. */
+  private void awaitFiles(final int count) throws InterruptedException {
+    runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return tab.files.size() + tab.networkFiles.size() >= count;
+          }
+        });
+  }
+
   @Test
   void browserLinksScrollToAnchorsOpenFilesAndWebUrlsOnly() throws InterruptedException {
     tab.browser = true;
@@ -913,8 +985,10 @@ class MarkdownPreviewTest {
     p.linkFollowed("about:blank");
     Path file = Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath().resolve("a.md");
     p.linkFollowed(file.toUri().toString());
+    awaitFiles(1);
     Path spaced = file.resolveSibling("mock notes.txt");
     p.linkFollowed(MarkdownLinks.previewFileUrl(spaced, "mock part \u00e9"));
+    awaitFiles(2);
     p.linkFollowed("https://example.invalid/x");
     p.linkFollowed("MAILTO:someone@example.invalid");
     p.linkFollowed("javascript:alert(1)");

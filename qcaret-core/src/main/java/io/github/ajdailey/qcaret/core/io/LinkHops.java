@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.core.io;
 
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.util.os.DeviceNames;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,10 +12,10 @@ import java.util.Deque;
 import java.util.List;
 
 /**
- * Checks that reading a file stays on this computer through every symbolic link on its path. The
+ * Finds whether reading a file stays on this computer through every symbolic link on its path. The
  * path is walked one name at a time; each name is checked with {@link DeviceNames#opensDevice} and
- * {@link DeviceNames#onNetwork} before it is examined, so a link to a share or to {@code /net} is
- * refused before anything under it is touched.
+ * {@link DeviceNames#onNetwork} before it is examined, so the walk ends at a link to a share or to
+ * {@code /net} before anything under it is touched.
  */
 public final class LinkHops {
   /** The most links followed, as Linux allows. */
@@ -22,17 +23,64 @@ public final class LinkHops {
 
   private LinkHops() {}
 
+  /** Where a path leads. */
+  public enum Kind {
+    /** A path on this computer, or a UNC path on the file's own share. */
+    LOCAL,
+    /** A path whose read connects to another computer. */
+    NETWORK,
+    /** A path that opens a device. */
+    DEVICE
+  }
+
   /**
-   * Refuses a file whose path, links followed, names a device or reaches the network. A UNC path on
-   * the file's own share passes. Reads only link entries; blocking.
+   * The end of a walk.
+   *
+   * @param kind where the path leads
+   * @param path the path with its links followed; for {@link Kind#NETWORK} and {@link Kind#DEVICE},
+   *     followed up to the first such name, with the names after it as written
+   */
+  public record Reach(Kind kind, Path path) {}
+
+  /**
+   * Refuses a file whose path, links followed, names a device or reaches the network, as {@link
+   * #follow(Path, DeviceNames)} finds it.
    *
    * @param file an absolute, normalized path
    * @param names the system's device names
-   * @throws IOException {@code <file> reaches a device or the network}, or after {@value #MAX_HOPS}
-   *     links, or when a link cannot be read
+   * @throws IOException {@code <file> reaches a device or the network}, or as {@link #follow(Path,
+   *     DeviceNames)}
    */
   @WorkerThread
   public static void check(Path file, DeviceNames names) throws IOException {
+    if (follow(file, names).kind() != Kind.LOCAL) {
+      throw new IOException(file + " reaches a device or the network");
+    }
+  }
+
+  /**
+   * Follows a file's path as {@link #follow(Path, DeviceNames)}, with this system's device names.
+   *
+   * @param file an absolute, normalized path
+   * @return where it leads
+   * @throws IOException as {@link #follow(Path, DeviceNames)}
+   */
+  @WorkerThread
+  public static Reach follow(Path file) throws IOException {
+    return follow(file, OsTraits.current().deviceNames());
+  }
+
+  /**
+   * Follows a file's path to where it leads, stopping at the first name that is a device or on the
+   * network. Reads only link entries; blocking.
+   *
+   * @param file an absolute, normalized path
+   * @param names the system's device names
+   * @return where it leads; a path that names no file is {@link Kind#LOCAL}
+   * @throws IOException after {@value #MAX_HOPS} links, or when a link cannot be read
+   */
+  @WorkerThread
+  public static Reach follow(Path file, DeviceNames names) throws IOException {
     Path built = file.getRoot();
     if (built == null) {
       throw new IOException(file + " is not absolute");
@@ -52,8 +100,11 @@ public final class LinkHops {
       }
       Path next = built.resolve(name);
       String text = next.toString();
-      if (names.opensDevice(text) || names.onNetwork(origin, text)) {
-        throw new IOException(file + " reaches a device or the network");
+      if (names.opensDevice(text)) {
+        return new Reach(Kind.DEVICE, join(next, rest));
+      }
+      if (names.onNetwork(origin, text)) {
+        return new Reach(Kind.NETWORK, join(next, rest));
       }
       if (!Files.isSymbolicLink(next)) {
         built = next;
@@ -71,10 +122,19 @@ public final class LinkHops {
       if (root != null) {
         built = root;
         if (names.onNetwork(origin, built.toString())) {
-          throw new IOException(file + " reaches a device or the network");
+          return new Reach(Kind.NETWORK, join(built, rest));
         }
       }
     }
+    return new Reach(Kind.LOCAL, built);
+  }
+
+  private static Path join(Path start, Deque<String> rest) {
+    Path path = start;
+    for (String name : rest) {
+      path = path.resolve(name);
+    }
+    return path;
   }
 
   private static List<String> parts(Path path) {

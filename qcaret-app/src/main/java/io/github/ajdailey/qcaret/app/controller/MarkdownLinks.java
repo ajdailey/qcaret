@@ -63,16 +63,22 @@ final class MarkdownLinks {
 
   /**
    * Follows a click on Basic text: a footnote reference scrolls to its footnote, an anchor to its
-   * heading, a local file opens in QCaret at the heading its fragment names (a {@link
-   * LinkTarget#network} file after the user confirms), a web URL ({@link #webScheme}) opens in the
-   * system browser; anything else is dropped.
+   * heading, a local file opens in QCaret at the heading its fragment names ({@link
+   * MarkdownFileLinks}, which asks first for a file on another computer), a web URL ({@link
+   * #webScheme}) opens in the system browser; anything else is dropped.
    *
    * @param r the shown render
    * @param offset the rendered offset clicked
-   * @param tab opens files and URLs
+   * @param tab opens URLs
+   * @param files opens files
    * @param scroller scrolls the preview
    */
-  static void clicked(RenderedMarkdown r, int offset, MarkdownPreview.Tab tab, Scroller scroller) {
+  static void clicked(
+      RenderedMarkdown r,
+      int offset,
+      MarkdownPreview.Tab tab,
+      MarkdownFileLinks files,
+      Scroller scroller) {
     for (MarkdownFootnote.Reference ref : r.footnoteReferences()) {
       if (offset >= ref.start() && offset < ref.end()) {
         for (MarkdownFootnote note : r.footnotes()) {
@@ -95,7 +101,7 @@ final class MarkdownLinks {
           scroller.toLine(line);
         }
       }
-      case FILE -> openFile(target, tab);
+      case FILE -> files.open(target);
       default -> {
         if (webScheme(target.destination())) {
           tab.openUrl(target.destination());
@@ -106,15 +112,17 @@ final class MarkdownLinks {
 
   /**
    * Follows a Browser navigation: {@code about:} with a fragment scrolls to that id, a {@code
-   * file:} or {@link #PREVIEW_FILE_SCHEME} URL opens in QCaret at its fragment's heading (a {@link
-   * LinkTarget#network} file after the user confirms, judged without a document folder), a web URL
+   * file:} or {@link #PREVIEW_FILE_SCHEME} URL opens in QCaret at its fragment's heading ({@link
+   * MarkdownFileLinks}; {@link LinkTarget#network} is judged without a document folder), a web URL
    * ({@link #webScheme}) opens in the system browser; anything else is dropped.
    *
    * @param location the location the browser was about to load
-   * @param tab opens files and URLs
+   * @param tab opens URLs
+   * @param files opens files
    * @param scroller scrolls the preview
    */
-  static void followed(String location, MarkdownPreview.Tab tab, Scroller scroller) {
+  static void followed(
+      String location, MarkdownPreview.Tab tab, MarkdownFileLinks files, Scroller scroller) {
     if (location.regionMatches(true, 0, "about:", 0, 6)) {
       int hash = location.indexOf('#');
       if (hash >= 0) {
@@ -129,20 +137,9 @@ final class MarkdownLinks {
             : location;
     LinkTarget target = LinkTarget.of(url, null);
     if (target.kind() == LinkTarget.Kind.FILE) {
-      openFile(target, tab);
+      files.open(target);
     } else if (target.kind() == LinkTarget.Kind.URL && webScheme(location)) {
       tab.openUrl(location);
-    }
-  }
-
-  /** Opens a file target that has a path; one on the network asks first. */
-  private static void openFile(LinkTarget target, MarkdownPreview.Tab tab) {
-    if (target.path() == null) {
-      return;
-    } else if (target.network()) {
-      tab.openNetworkFile(target.path(), target.anchor());
-    } else {
-      tab.openFile(target.path(), target.anchor());
     }
   }
 

@@ -466,11 +466,23 @@ the requests.
 | Link | Basic click (`clicked`) | Browser navigation (`linkFollowed`) |
 |---|---|---|
 | Anchor | Scrolls to its heading | `about:` with a fragment: `scrollToAnchor` |
-| Local file | Opens in the window at its fragment's heading (`HeadingJumps.openLink`) | `file:` or `qcaret-file:` URL: the same |
+| Local file | `MarkdownFileLinks.open`; opens in the window at its fragment's heading (`HeadingJumps.openLink`) | `file:` or `qcaret-file:` URL: the same |
 | `LinkTarget.network` file | `Tab.openNetworkFile`: `MainView.askOpenNetworkFile`; Open opens it as a local file | The same; judged without the document's folder, so any UNC path asks |
 | `http`, `https`, `mailto`, `ftp`, no whitespace or control char | `MainView.askOpenUrl`; Open runs `MainView.launchUrl` | The same |
 | Footnote reference | Scrolls to its footnote | - |
 | Anything else (`javascript:`, `smb:`) | Dropped | Dropped |
+
+`MarkdownFileLinks` follows a local file's path through its symbolic links
+(`LinkHops.follow`) on a `qcaret-io-` worker before anything opens it:
+
+| The path leads to | Result |
+|---|---|
+| This computer | `Tab.openFile` with the path as linked |
+| Another computer | `Tab.openNetworkFile` with the path there, so the prompt shows what Open opens |
+| A link that cannot be followed, or more than 40 links | `Tab.openNetworkFile` with the path as linked |
+| A device | Dropped |
+
+A later click, a switch to Source and a close drop the result.
 
 Find, Replace and HyperSearch act on the tab's document and editor in every
 mode. In Preview, `FindController` (Find Next, Find Previous, the incremental
@@ -512,9 +524,11 @@ char.
 Code colors and image bytes are read in a pass before rendering, so file reads
 stay in `@WorkerThread` methods. `MarkdownPage` (`app.editor`) wraps a fragment
 in the page both use: the content security policy meta, the title and a
-stylesheet resembling GitLab's in a `Palette`'s colors. `InertMeta` renames
-each `<meta` tag in the fragment to `<wbr`, so a raw-HTML meta refresh, which
-the policy does not cover, does not navigate.
+stylesheet resembling GitLab's in a `Palette`'s colors. `InertTags` renames
+each `<meta`, `<link` and `<iframe` tag in the fragment to `<wbr`: the policy
+covers neither a meta refresh nor the connection a `<link rel="preconnect">` or
+`<link rel="dns-prefetch">` makes, and a frame's `srcdoc` can hold both
+escaped.
 
 File > Export as HTML (`MarkdownExport`, enabled for a Markdown tab) proposes
 the document's name with `.html`, then parses, writes the HTML with the Light

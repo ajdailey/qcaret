@@ -77,11 +77,12 @@ change, so the pane's UI-thread work is the `setText` call.
   images arrive embedded as `data:` URIs.
 - `setText` must pass `trusted` false: with true, SWT on GTK and cocoa loads
   the page with a `file:///` base, which lets it read local files.
-- `MarkdownPage.page` renames each `<meta` tag in the fragment to `<wbr`
-  (`InertMeta`), so a raw-HTML meta refresh does not navigate. The content
-  policy does not cover a meta refresh, and Edge requests the target of a
-  canceled navigation, so a clicked link on win32 reaches its server once from
-  Edge as well as from the system browser.
+- `MarkdownPage.page` renames each `<meta`, `<link` and `<iframe` tag in the
+  fragment to `<wbr` (`InertTags`), so a raw-HTML meta refresh does not
+  navigate and a `preconnect` or `dns-prefetch` hint does not connect, also
+  from a frame's `srcdoc`. The content policy covers none of these. Edge
+  requests the target of a canceled navigation, so a clicked link on win32
+  reaches its server once from Edge as well as from the system browser.
 - Every navigation is canceled except the page load and the pane's own
   `about:blank#id` scroll, matched on the text before `#` and the
   percent-decoded fragment. `LinkGestures` sends a canceled navigation within
@@ -94,8 +95,7 @@ change, so the pane's UI-thread work is the `setText` call.
   followed `with no gesture`: SWT's Edge with JavaScript off reports no mouse
   or key event to the `Browser`, so the gesture rule would drop every link
   click and Enter. The page starts no navigation by itself: JavaScript is off,
-  `InertMeta` makes a meta refresh inert, and the content policy loads no
-  frame.
+  and `InertTags` leaves no meta refresh and no frame.
 - A link to a local file carries `qcaret-file:` in place of `file:`
   (`MarkdownLinks.previewFileUrl`), and `linkFollowed` maps it back: WebKitGTK
   cancels a `file:` navigation from the `about:blank` page before `changing`,

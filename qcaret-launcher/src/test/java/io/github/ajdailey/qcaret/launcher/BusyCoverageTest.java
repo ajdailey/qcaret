@@ -190,6 +190,8 @@ class BusyCoverageTest {
       // A heading pass over at most MarkdownPreviews.LIVE_LIMIT_CHARS, and a link's file check.
       "controller.HeadingJumps#openLink",
       "controller.HeadingJumps#start",
+      // The symbolic links on one preview link's path.
+      "controller.MarkdownFileLinks#open",
       "controller.QuickOpen#matchOnWorker",
       "controller.SessionController#forgetSearches",
       "controller.Settings#refresh",

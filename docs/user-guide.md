@@ -536,6 +536,8 @@ modelines in its first and last five lines:
 - An `.editorconfig` section with an invalid pattern, or one that needs too
   many steps to match, is ignored with a warning; the other sections still
   apply.
+- An `.editorconfig` that is a symbolic link to another computer is not read,
+  unless its folder is on that computer.
 - The tab's tool tip names the files and modeline the settings came from.
 - **Save As...** to another folder, a rename in the workspace browser,
   **Reload from Disk** and **Reopen with Encoding** read the settings again.
@@ -1329,6 +1331,11 @@ name in the status bar. The choice applies to every window.
   such as a device or a pipe, also shows as its alt text.
 - A paragraph, heading or table cell with more than 1,000 `[` and `{`
   characters shows as written, without links or formatting.
+- A paragraph, heading or table cell with thousands of `*`, `_` and `~`
+  characters that can end formatting also shows as written. The limit is
+  50,000,000 for the number of those characters multiplied by the number of
+  punctuation characters and line breaks in the block, for example 5,000 times
+  10,000.
 - When a document has many tables of contents (`[TOC]` or `[[_TOC_]]`), they
   list at most 10,000 entries together, or one full list when the document
   has more headings; a table of contents past that limit is empty.
@@ -1351,7 +1358,9 @@ Click a link in the preview:
 - A local file, as a path relative to the document or a `file:` address, opens
   in QCaret; with `#heading`, at that heading.
 - A file on another computer, as described for images above, opens after the
-  **Open Network File** prompt, which shows the full path. Opening it connects
+  **Open Network File** prompt, which shows the full path. A symbolic link that
+  leads to another computer shows the same prompt, with the path on that
+  computer. Opening it connects
   to that computer with your sign-in. **Cancel** is the default for `Enter`
   and `Esc`. On Windows, a link to a device name such as `CON` does nothing.
 - An `http`, `https`, `mailto` or `ftp` address opens in the system browser

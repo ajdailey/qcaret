@@ -6,9 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CancellationException;
@@ -19,6 +21,7 @@ import org.commonmark.node.Paragraph;
 import org.commonmark.node.Text;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.api.function.ThrowingSupplier;
 
 /** {@link MarkdownRenderer}: the text, runs, line attributes and records of each element. */
 class MarkdownRendererTest {
@@ -457,5 +460,55 @@ class MarkdownRendererTest {
     assertEquals(1, r.links().size());
     String under = "[[a](b)".repeat(GuardedInlineParser.MAX_BLOCK_OPENERS / 2);
     assertEquals(GuardedInlineParser.MAX_BLOCK_OPENERS / 2, Render.of(under).links().size());
+  }
+
+  /**
+   * Emphasis whose closers each scan the whole block shows as written. Regression: 10,000 repeats
+   * of this text parsed for 11 s with no cancel.
+   */
+  @Test
+  void aBlockWithTooMuchEmphasisToMatchShowsAsWritten() {
+    String crafted = "a**b_c* ".repeat(5_000).strip();
+    RenderedMarkdown r = Render.of(crafted + "\n\n**ok**\n");
+    assertTrue(crafted.equals(Render.line(r, 0)), "the text as written");
+    assertEquals(1, r.runs().size());
+    assertEquals("ok", Render.covered(r, Render.first(r, InlineStyle.STRONG)));
+  }
+
+  @Test
+  void aLongBlockOfOrdinaryEmphasisAndIdentifiersIsParsed() {
+    assertEquals(2_000, Render.of("**bold** text ".repeat(2_000)).runs().size());
+    RenderedMarkdown r = Render.of("mock_name_value ".repeat(20_000) + "**ok**");
+    assertEquals("ok", Render.covered(r, Render.first(r, InlineStyle.STRONG)));
+  }
+
+  /** Regression: each close tag of another style scanned every open tag, 40,000 pairs for 12 s. */
+  @Test
+  void unclosedInlineTagsRenderInTimeLinearInTheirNumber() {
+    final String crafted = "<kbd>".repeat(200_000) + "x" + "</sub>".repeat(200_000);
+    RenderedMarkdown r =
+        assertTimeoutPreemptively(
+            Duration.ofSeconds(30),
+            new ThrowingSupplier<RenderedMarkdown>() {
+              @Override
+              public RenderedMarkdown get() {
+                return Render.of(crafted);
+              }
+            });
+    assertEquals("x", Render.line(r, 0));
+    assertEquals(200_000, r.runs().size());
+  }
+
+  @Test
+  void aCloseTagEndsTheLastOpenTagOfItsStyle() {
+    RenderedMarkdown r = Render.of("a<kbd>b<sub>c<kbd>d</kbd>e</kbd>f</sup>g<sup>h");
+    assertEquals("abcdefgh", Render.line(r, 0));
+    assertEquals(
+        List.of(
+            new StyleRun(1, 5, InlineStyle.KBD, 0),
+            new StyleRun(2, 8, InlineStyle.SUB, 0),
+            new StyleRun(3, 4, InlineStyle.KBD, 0),
+            new StyleRun(7, 8, InlineStyle.SUP, 0)),
+        r.runs());
   }
 }

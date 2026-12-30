@@ -74,6 +74,13 @@ class LocalFilesTest {
     }
     Path relative = link("rel.png", Path.of(back + "net/host/x.png"));
     refused(relative, POSIX, " reaches a device or the network");
+    Path folder = link("sub", Path.of("/net/host"));
+    assertEquals(
+        new LinkHops.Reach(LinkHops.Kind.NETWORK, Path.of("/net/host/a/b.md")),
+        LinkHops.follow(folder.resolve("a").resolve("b.md"), POSIX));
+    assertEquals(
+        new LinkHops.Reach(LinkHops.Kind.LOCAL, real.resolve("missing.md")),
+        LinkHops.follow(temp.resolve("missing.md"), POSIX));
   }
 
   /** A link to a UNC share is refused before it is examined. */

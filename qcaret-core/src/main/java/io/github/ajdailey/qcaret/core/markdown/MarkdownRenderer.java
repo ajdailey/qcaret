@@ -27,9 +27,8 @@ import org.commonmark.parser.Parser;
  * uses its own state.
  *
  * <p>Inline parsing goes through {@link GuardedInlineParser}: the token is checked before each
- * block's inline parse, and a block with more than {@link GuardedInlineParser#MAX_BLOCK_OPENERS}
- * brackets shows as written. The token is also checked before every rendered block. Rendering reads
- * no file.
+ * block's inline parse, and a block over its bracket or emphasis limit shows as written. The token
+ * is also checked before every rendered block. Rendering reads no file.
  */
 public final class MarkdownRenderer {
   private final List<Extension> extensions;

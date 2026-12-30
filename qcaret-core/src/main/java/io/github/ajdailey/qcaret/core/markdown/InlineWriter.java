@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.core.markdown;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +43,15 @@ final class InlineWriter {
   /** Footnote numbers by label, in the order of the first reference. */
   final Map<String, Integer> footnotes = new LinkedHashMap<String, Integer>();
 
+  /**
+   * The block's open tags in order: style, rendered start, and the index of the open tag of the
+   * same style before it, or -1. A closed tag's style is -1.
+   */
   private final List<int[]> open = new ArrayList<int[]>();
+
+  /** The index in {@link #open} of each style's last open tag, or -1. */
+  private final int[] lastOpen = new int[InlineStyle.values().length];
+
   private List<SourceSpan> spans = List.of();
   private int spanIndex;
   private boolean cell;
@@ -50,6 +59,7 @@ final class InlineWriter {
   InlineWriter(MarkdownOutput out, Path folder) {
     this.out = out;
     this.folder = folder;
+    Arrays.fill(lastOpen, -1);
   }
 
   /**
@@ -66,9 +76,12 @@ final class InlineWriter {
     children(block);
     for (int i = open.size() - 1; i >= 0; i--) {
       int[] run = open.get(i);
-      out.run(run[1], out.length(), InlineStyle.values()[run[0]], 0);
+      if (run[0] >= 0) {
+        out.run(run[1], out.length(), InlineStyle.values()[run[0]], 0);
+      }
     }
     open.clear();
+    Arrays.fill(lastOpen, -1);
   }
 
   private void children(Node parent) {
@@ -199,16 +212,15 @@ final class InlineWriter {
     } else {
       style = InlineStyle.SUP;
     }
+    int last = lastOpen[style.ordinal()];
     if (m.group(1).isEmpty()) {
-      open.add(new int[] {style.ordinal(), out.length()});
-      return;
-    }
-    for (int i = open.size() - 1; i >= 0; i--) {
-      if (open.get(i)[0] == style.ordinal()) {
-        out.run(open.get(i)[1], out.length(), style, 0);
-        open.remove(i);
-        return;
-      }
+      lastOpen[style.ordinal()] = open.size();
+      open.add(new int[] {style.ordinal(), out.length(), last});
+    } else if (last >= 0) {
+      int[] run = open.get(last);
+      out.run(run[1], out.length(), style, 0);
+      run[0] = -1;
+      lastOpen[style.ordinal()] = run[2];
     }
   }
 }
