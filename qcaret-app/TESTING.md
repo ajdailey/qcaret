@@ -29,7 +29,8 @@ permission skip where the user writes every file.
 | `AclCheckTest` | Which ACL entries refuse `instance.endpoint`: an allow entry for another account; deny, audit, alarm and inherit-only entries accepted |
 | `HandoffLimitsTest` | Each bound on a peer (`MAX_LINE`, `MAX_REQUEST`, `MAX_OPEN`, `EXCHANGE_BOUND`, `MAX_UNPROVEN`, `MAX_CONNECTIONS`), a malformed line, a request without `END` not taken, and the next launch taken after a dropped peer. A peer that has not proved the token takes no slot. With every unproven place taken, a launch takes the oldest unproven peer's place and is taken, while an authenticated peer waiting for a slot keeps its place and is taken when a slot comes free. A peer stalled 6 s after `PROOF` is still taken (regression: a paged-out launch broke the exchange at a 5 s bound) |
 | `RefusalLogTest` | One WARN a minute for failed proofs and closed connections, the next one counting each kind between |
-| `ConnectionLimitsTest` | A new connection taking the place of the oldest unproven one, never of a proven one; the closed one freeing nothing; the wait while every place is proven, and `stop` ending it |
+| `ConnectionLimitsTest` | A new connection taking the place of the oldest unproven one once its grace has passed, never of a proven one; the closed one freeing nothing; the wait while every place is proven; a freed place, `stop` or an interrupt ending a wait |
+| `HandoffBurstTest` | 100 launches started before the server all taken; an interrupt ending a read at once, its flag kept |
 | `AcceptRetryTest` | A handoff taken after three failed accepts (regression: one failure ended the listener); `close`, `stop` and an interrupt ending the pause |
 | `EndpointTest` | `instance.endpoint` round trip and every malformed field refused, with the 4,096-byte cap |
 | `InstanceServerInterruptTest` | The accept loop and a held handoff returning on an interrupted thread with the flag still set |

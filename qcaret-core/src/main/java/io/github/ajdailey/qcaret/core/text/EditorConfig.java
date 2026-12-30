@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.core.text;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.io.LinkHops;
 import io.github.ajdailey.qcaret.core.util.Streams;
+import io.github.ajdailey.qcaret.core.util.os.DeviceNames;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.io.InputStream;
@@ -86,6 +87,9 @@ public final class EditorConfig {
     List<String> problems = new ArrayList<String>();
     for (Path dir = absolute.getParent(); dir != null; dir = dir.getParent()) {
       Path candidate = dir.resolve(FILE_NAME);
+      if (onAnotherComputer(absolute, candidate, OsTraits.current().deviceNames())) {
+        continue;
+      }
       EditorConfigFile config;
       try {
         Path target = target(candidate);
@@ -143,6 +147,14 @@ public final class EditorConfig {
     }
     defaults(properties);
     return new Result(properties, files, problems);
+  }
+
+  /**
+   * Reports whether a parent folder's {@code .editorconfig} names another computer than the file's:
+   * under {@code /net/<host>}, {@code /net/.editorconfig} names a host.
+   */
+  static boolean onAnotherComputer(Path file, Path candidate, DeviceNames names) {
+    return names.onNetwork(file.toString(), candidate.toString());
   }
 
   /**

@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qcaret.core.util.os.DeviceNames;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemException;
@@ -135,6 +137,22 @@ class EditorConfigTest {
     EditorConfig.Result r = EditorConfig.resolve(p.resolve("x.txt"));
     assertEquals("8", r.properties().get("tab_width"));
     assertEquals(List.of(config + ": Links to another computer"), r.problems());
+  }
+
+  /** {@code /net/.editorconfig} would ask the automounter for a host of that name. */
+  @Test
+  @DisabledOnOs(OS.WINDOWS)
+  void theFolderOfHostsIsSkippedForAFileUnderOne() {
+    DeviceNames posix = OsTraits.of("Linux").deviceNames();
+    String file = "/net/mockhost/docs/x.txt";
+    assertTrue(skipped(file, "/net/.editorconfig", posix));
+    assertFalse(skipped(file, "/net/mockhost/.editorconfig", posix));
+    assertFalse(skipped(file, "/.editorconfig", posix));
+    assertFalse(skipped("/home/u/x.txt", "/home/.editorconfig", posix));
+  }
+
+  private static boolean skipped(String file, String candidate, DeviceNames names) {
+    return EditorConfig.onAnotherComputer(Path.of(file), Path.of(candidate), names);
   }
 
   /** A section that backtracks for seconds against a long name without its final {@code b}. */

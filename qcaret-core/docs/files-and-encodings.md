@@ -275,7 +275,7 @@ removes a property. Then the EditorConfig core libraries' defaults apply
 
 | Case | Result |
 |---|---|
-| Path | The caller passes the real path; the walk uses its parents as named |
+| Path | The caller passes the real path; the walk uses its parents as named, and skips `/net/.editorconfig` for a file under `/net/<host>`, since it names a host |
 | `.editorconfig` a symbolic link | Followed, unless it leads to another computer than its folder's or `LinkHops.follow` fails: then it contributes nothing, unread, and is named in `Result.problems` |
 | `.editorconfig` a directory, FIFO or device | Skipped unread |
 | Over 256 KiB or 10,000 lines, not UTF-8, unreadable, a line that is not blank, a comment, a section or `key = value` | Contributes nothing, its `root` included; named in `Result.problems` |
