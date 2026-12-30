@@ -325,7 +325,9 @@ class FileLogTest {
                     file);
               }
             });
-    assertEquals(file + " is not a regular file", failed.getCause().getMessage());
+    // The macOS temporary folder is under a link; the log folder is used at its real path.
+    Path real = file.getParent().toRealPath().resolve(file.getFileName());
+    assertEquals(real + " is not a regular file", failed.getCause().getMessage());
     assertFalse(log.attached());
   }
 
