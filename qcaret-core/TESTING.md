@@ -61,7 +61,7 @@ read-only file skip where the user writes read-only files.
 
 | Class | Covers |
 |---|---|
-| `ProcessLockTest` | A second acquire in the JVM and in a child JVM, a killed holder, 16 racing threads, a binding that fails; a symbolic link at the lock path, dangling or to a file, refused on the `flock` and channel paths without creating or locking its target, which on Linux checks the running architecture's `O_NOFOLLOW` |
+| `ProcessLockTest` | A second acquire in the JVM and in a child JVM, a killed holder, 16 racing threads, a binding that fails; a symbolic link at the lock path, dangling or to a file, refused on the `flock` and channel paths without creating or locking its target, which on Linux checks the running architecture's `O_NOFOLLOW`; on Linux a folder name that is not UTF-8 refused, with no lock file in the folder named with U+FFFD |
 | `SafeSaveTest` | Permissions, a new file, an external change, a cancel, symbolic and hard links, the held lock file; on Windows, a user-only ACL and an inherited ACL kept |
 | `DigestsTest` | A file past the block size |
 | `ChecksumsTest` | Known vectors for all four algorithms, a file past three buffers, a cancel, a surrogate pair split across pieces, an unencodable char |
