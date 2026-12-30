@@ -18,6 +18,10 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   records sizes every later shell. `TrimCacheRestore`, registered like
   `HangWatchdog`, restores the file the test JVM started with before and after
   each test, or deletes it when the JVM started with none.
+- GTK keeps the dark theme preference for the process, past the `Display` that
+  set it. `DarkPreferenceReset`, registered like `HangWatchdog`, turns it off
+  after each `swt`-tagged class (regression: `ChromeColorsTest` failed when it
+  ran after a class that ended dark).
 - `ModalStackingCheck`, registered like `HangWatchdog`, adds an `SWT.Show`
   filter to the Display current on the test thread after `@BeforeEach` and
   fails the test when a shell shows while a visible modal shell does not own
@@ -199,6 +203,7 @@ guards; the test methods hold the cases.
 |---|---|
 | `HangWatchdogTest` | The dump names the test and holds the calling thread's stack |
 | `TrimCacheRestoreTest` | The trim file restored after a test overwrites it |
+| `DarkPreferenceResetTest` | On GTK, a new `Display` light after the one before it preferred dark |
 | `ScreenProbeTest` | The probe's read and, on GTK 3 only, its failure under a covering shell (on win32 the probe reads through one) |
 | `PixelsTest` | `Pixels.read` sampling on a synthetic 2x image |
 

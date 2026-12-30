@@ -1,3 +1,4 @@
 io.github.ajdailey.qcaret.ui.swt.HangWatchdog
 io.github.ajdailey.qcaret.ui.swt.TrimCacheRestore
 io.github.ajdailey.qcaret.ui.swt.ModalStackingCheck
+io.github.ajdailey.qcaret.ui.swt.DarkPreferenceReset
