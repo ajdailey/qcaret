@@ -297,11 +297,16 @@ class SmokeTest {
   @Test
   void linuxBundleRunsWithoutASystemJava() throws Exception {
     Path home = unpackLinuxBundle();
-    // PATH holds only what bin/qcaret runs besides java.
+    // PATH holds only what bin/qcaret runs besides java, and bwrap, through which gdk-pixbuf loads
+    // images on newer systems: GTK aborts when it cannot load an icon.
     Path bin = Files.createDirectory(temp.resolve("path"));
     Files.createSymbolicLink(bin.resolve("uname"), Path.of("/usr/bin/uname"));
     Files.createSymbolicLink(bin.resolve("readlink"), Path.of("/usr/bin/readlink"));
     Files.createSymbolicLink(bin.resolve("mkdir"), Path.of("/usr/bin/mkdir"));
+    Path sandbox = Path.of("/usr/bin/bwrap");
+    if (Files.exists(sandbox)) {
+      Files.createSymbolicLink(bin.resolve("bwrap"), sandbox);
+    }
     List<String> command = new ArrayList<String>();
     command.add(home.resolve("bin").resolve("qcaret").toString());
     Path log = Files.writeString(temp.resolve("bundle.txt"), "mock line\n");
