@@ -7,6 +7,7 @@ import io.github.ajdailey.qcaret.app.view.MarkdownPreviewContent;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewInput;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewView;
 import io.github.ajdailey.qcaret.app.view.MarkdownViewMode;
+import io.github.ajdailey.qcaret.app.view.PictureMemory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
@@ -78,7 +79,10 @@ class FakeMarkdownPane implements MarkdownPreviewView {
 
       @Override
       public DecodedImage decode(
-          byte[] bytes, MarkdownImageRequest request, BooleanSupplier canceled) {
+          byte[] bytes,
+          MarkdownImageRequest request,
+          PictureMemory memory,
+          BooleanSupplier canceled) {
         return bytes.length == 0 ? null : new Decoded(1, bytes.length, bytes.length);
       }
     };

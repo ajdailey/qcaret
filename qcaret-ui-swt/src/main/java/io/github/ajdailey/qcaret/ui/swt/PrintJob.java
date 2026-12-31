@@ -8,6 +8,7 @@ import io.github.ajdailey.qcaret.app.theme.TokenStyle;
 import io.github.ajdailey.qcaret.app.view.MarkdownImageRequest;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewContent;
 import io.github.ajdailey.qcaret.app.view.MarkdownPrintSheet;
+import io.github.ajdailey.qcaret.app.view.PictureMemory;
 import io.github.ajdailey.qcaret.app.view.PrintTarget;
 import io.github.ajdailey.qcaret.core.text.ControlChars;
 import io.github.ajdailey.qcaret.ui.swt.editor.ControlBoxes;
@@ -122,7 +123,8 @@ final class PrintJob implements PrintTarget {
   }
 
   @Override
-  public MarkdownPrintSheet startMarkdown(String document, MarkdownPreviewContent content) {
+  public MarkdownPrintSheet startMarkdown(
+      String document, MarkdownPreviewContent content, PictureMemory memory) {
     try {
       open(document);
       rendered =
@@ -133,7 +135,8 @@ final class PrintJob implements PrintTarget {
               content,
               bodyFamily,
               family,
-              color);
+              color,
+              memory);
       return new RenderedSheet(rendered);
     } catch (SWTError | SWTException e) {
       throw new PrintFailure("The print job did not start", e);

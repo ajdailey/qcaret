@@ -6,6 +6,7 @@ import io.github.ajdailey.qcaret.app.print.MarkdownPrintSource;
 import io.github.ajdailey.qcaret.app.view.MarkdownImageRequest;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewContent;
 import io.github.ajdailey.qcaret.app.view.MarkdownPrintSheet;
+import io.github.ajdailey.qcaret.app.view.PictureMemory;
 import io.github.ajdailey.qcaret.app.view.PrintTarget;
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
@@ -23,8 +24,8 @@ import java.util.Set;
  * The pages of File > Print Rendered Markdown: the source rendered as the Basic preview renders it,
  * code blocks colored, and, on the job's thread, the pages laid out by {@link MarkdownPageLayout}
  * with the images {@link MarkdownPrintPreparation} read before. Image files follow the preview's
- * rules: an SVG, a file over {@link MarkdownImages#MAX_FILE_BYTES} and a file that cannot be read
- * print as a placeholder.
+ * rules: an SVG, a file over {@link MarkdownImages#MAX_FILE_BYTES}, a picture too large to unpack
+ * and a file that cannot be read print as a placeholder.
  */
 final class MarkdownPrintJob implements PrintController.Pages {
   private final MarkdownPrintSheet sheet;
@@ -77,6 +78,7 @@ final class MarkdownPrintJob implements PrintController.Pages {
    * @param rendering the rendered document
    * @param files its images, read before; any other prints as a placeholder
    * @param target the job
+   * @param memory refuses a picture too large to unpack
    * @param cancel checked per image and line
    * @return the pages
    * @throws java.util.concurrent.CancellationException when canceled
@@ -87,10 +89,11 @@ final class MarkdownPrintJob implements PrintController.Pages {
       Rendering rendering,
       EmbeddedImages files,
       PrintTarget target,
+      PictureMemory memory,
       CancellationToken cancel) {
     cancel.check();
     MarkdownPreviewContent content = rendering.content();
-    MarkdownPrintSheet sheet = target.startMarkdown(name, content);
+    MarkdownPrintSheet sheet = target.startMarkdown(name, content, memory);
     for (MarkdownImageRequest image : content.images()) {
       cancel.check();
       sheet.image(image, bytes(files, image.path()));

@@ -646,8 +646,8 @@ Print Rendered Markdown, enabled on a Markdown tab, captures a
 rendering: the selection and a Selection scope do not apply; a page range does.
 `MarkdownPrintPreparation` renders as the preview does on the CPU pool and
 reads the local images through `ImageReads`, before the job's thread starts. An
-SVG, a file over 16 MiB, an unreadable one, one that would take the files past
-64 MiB and one that does not answer print as a placeholder; the last two also
+SVG, a file over 16 MiB, an unreadable one, a picture too large to unpack, one
+that would take the files past 64 MiB and one that does not answer print as a placeholder; the last two also
 give `PRINT_SENT_OVER` and `PRINT_SENT_WITHOUT`. Cancel ends the
 preparation at once. `MarkdownPrintJob` then lays out on the job's thread with
 `MarkdownPageLayout` (`app.print`), whose Javadoc has the page break rules.

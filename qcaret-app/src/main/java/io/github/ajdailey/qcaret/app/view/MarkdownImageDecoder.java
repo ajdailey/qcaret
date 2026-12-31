@@ -16,12 +16,15 @@ public interface MarkdownImageDecoder {
 
   /**
    * Decodes an image file's bytes and scales the first frame to the request's size, no wider than
-   * the pane.
+   * the pane. The heap the decode takes is reserved while it runs.
    *
    * @param bytes the file's content
    * @param request the image and its size
+   * @param memory refuses a picture too large to unpack
    * @param canceled true once the pane drops the result
-   * @return the image, or null when the bytes are no image the toolkit reads
+   * @return the image, or null when the bytes are no image the toolkit reads or one too large for
+   *     the budget
    */
-  DecodedImage decode(byte[] bytes, MarkdownImageRequest request, BooleanSupplier canceled);
+  DecodedImage decode(
+      byte[] bytes, MarkdownImageRequest request, PictureMemory memory, BooleanSupplier canceled);
 }

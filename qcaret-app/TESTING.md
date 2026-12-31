@@ -226,7 +226,7 @@ permission skip where the user writes every file.
 | `HeadingJumpTest` | `file.md#id` from the command line, links, Open Path at Caret and Quick Open |
 | `MarkdownOutlineTest`, `OutlineTreeTest` | The Outline dock; heading nesting |
 | `ImageReadsTest` | A hung folder's images skipped and read again once it answers; overtaken renders add no read. Regression: an image not tried at the limit was never read |
-| `MarkdownImagesTest` | Image sizes and decoding on a worker |
+| `MarkdownImagesTest` | Image sizes and decoding on a worker, and the share of the budget one pane's images take |
 | `PreviewMatchTest` | A source match mapped to its rendered text |
 | `PreviewLinkAskTest` | The prompt before a preview link opens an address or a file on another computer |
 | `SyntaxMenuTest`, `GrammarWiringTest` | The Syntax menu; fold regions, indent rules and bracket matching from the grammar |

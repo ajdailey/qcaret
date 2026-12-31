@@ -3,17 +3,14 @@ package io.github.ajdailey.qcaret.ui.swt.markdown;
 import io.github.ajdailey.qcaret.app.view.DecodedImage;
 import io.github.ajdailey.qcaret.app.view.MarkdownImageDecoder;
 import io.github.ajdailey.qcaret.app.view.MarkdownImageRequest;
-import java.io.ByteArrayInputStream;
+import io.github.ajdailey.qcaret.app.view.PictureMemory;
 import java.util.function.BooleanSupplier;
-import org.eclipse.swt.SWTException;
 import org.eclipse.swt.graphics.ImageData;
-import org.eclipse.swt.graphics.ImageLoader;
 
 /**
- * Decodes PNG, JPEG, GIF, BMP and TIFF bytes with {@link ImageLoader}, first frame only, and scales
- * them to the request: a given width and height, one of them with the other from the aspect ratio,
- * or a share of the pane's width; then no wider than the pane. Touches no widget, so it runs on a
- * worker.
+ * Decodes image bytes through {@link Pictures}, first frame only, and scales them to the request: a
+ * given width and height, one of them with the other from the aspect ratio, or a share of the
+ * pane's width; then no wider than the pane. Touches no widget, so it runs on a worker.
  */
 final class SwtImageDecoder implements MarkdownImageDecoder {
   private final int maxWidth;
@@ -34,23 +31,23 @@ final class SwtImageDecoder implements MarkdownImageDecoder {
   }
 
   @Override
-  public DecodedImage decode(byte[] bytes, MarkdownImageRequest request, BooleanSupplier canceled) {
-    ImageData[] frames;
-    try {
-      frames = new ImageLoader().load(new ByteArrayInputStream(bytes));
-    } catch (SWTException e) {
-      return null;
-    }
-    if (frames.length == 0 || canceled.getAsBoolean()) {
-      return null;
-    }
+  public DecodedImage decode(
+      byte[] bytes,
+      final MarkdownImageRequest request,
+      PictureMemory memory,
+      BooleanSupplier canceled) {
     thread = Thread.currentThread().getName();
-    ImageData data = frames[0];
-    int[] size = size(data.width, data.height, request, maxWidth);
-    if (size[0] != data.width || size[1] != data.height) {
-      data = data.scaledTo(size[0], size[1]);
-    }
-    return new SwtDecodedImage(data);
+    ImageData data =
+        Pictures.load(
+            bytes,
+            memory,
+            new Pictures.Scale() {
+              @Override
+              public int[] of(int width, int height) {
+                return size(width, height, request, maxWidth);
+              }
+            });
+    return data == null || canceled.getAsBoolean() ? null : new SwtDecodedImage(data);
   }
 
   /**

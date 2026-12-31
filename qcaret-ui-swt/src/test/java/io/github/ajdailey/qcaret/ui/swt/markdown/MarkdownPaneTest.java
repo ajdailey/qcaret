@@ -536,6 +536,7 @@ class MarkdownPaneTest {
                     decoder.decode(
                         bytes,
                         request,
+                        new MockMemory(1L << 30),
                         new BooleanSupplier() {
                           @Override
                           public boolean getAsBoolean() {
@@ -560,7 +561,7 @@ class MarkdownPaneTest {
     assertEquals(0, pane.images().live());
     pane.showImage(request, decoded.get());
     assertEquals(0, pane.images().live());
-    assertNull(decoder.decode(new byte[] {1, 2}, request, null));
+    assertNull(decoder.decode(new byte[] {1, 2}, request, new MockMemory(1L << 30), null));
     pane.showImage(next.images().get(0), decoded.get());
     assertEquals(1, pane.images().live());
     PaneImages images = pane.images();

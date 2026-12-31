@@ -6,23 +6,21 @@ import io.github.ajdailey.qcaret.app.theme.Rgb;
 import io.github.ajdailey.qcaret.app.view.MarkdownImageRequest;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewContent;
 import io.github.ajdailey.qcaret.app.view.MarkdownPrintSheet;
+import io.github.ajdailey.qcaret.app.view.PictureMemory;
 import io.github.ajdailey.qcaret.core.markdown.MarkdownAlert;
 import io.github.ajdailey.qcaret.core.markdown.MarkdownHeading;
 import io.github.ajdailey.qcaret.core.markdown.RenderedMarkdown;
-import java.io.ByteArrayInputStream;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.SWTException;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.Font;
 import org.eclipse.swt.graphics.FontData;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.ImageData;
-import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.graphics.TextLayout;
@@ -47,6 +45,7 @@ public final class MarkdownPrinting {
   private final Rectangle body;
   private final RenderedMarkdown rendered;
   private final boolean color;
+  private final PictureMemory memory;
   private final MarkdownFonts fonts;
   private final PrintLines lines;
   private final PrintMeasurer measurer;
@@ -66,6 +65,7 @@ public final class MarkdownPrinting {
    * @param bodyFamily the text's font family
    * @param monoFamily the code's font family
    * @param color false to print black
+   * @param memory refuses a picture too large to unpack
    */
   public MarkdownPrinting(
       Printer printer,
@@ -74,7 +74,9 @@ public final class MarkdownPrinting {
       MarkdownPreviewContent content,
       String bodyFamily,
       String monoFamily,
-      boolean color) {
+      boolean color,
+      PictureMemory memory) {
+    this.memory = memory;
     this.printer = printer;
     this.gc = gc;
     this.body = body;
@@ -142,7 +144,7 @@ public final class MarkdownPrinting {
    */
   public void image(MarkdownImageRequest request, byte[] bytes) {
     requests.put(request.offset(), request);
-    ImageData data = bytes.length == 0 ? null : decode(bytes);
+    ImageData data = Pictures.load(bytes, memory, Pictures.OWN);
     if (data == null) {
       sizes.put(
           request.offset(),
@@ -165,15 +167,6 @@ public final class MarkdownPrinting {
     int printH = (int) Math.max(1, h);
     sizes.put(request.offset(), new Point(printW, printH));
     images.put(request.offset(), bytes);
-  }
-
-  private static ImageData decode(byte[] bytes) {
-    try {
-      ImageData[] frames = new ImageLoader().load(new ByteArrayInputStream(bytes));
-      return frames.length == 0 ? null : frames[0];
-    } catch (SWTException e) {
-      return null;
-    }
   }
 
   /**
@@ -316,7 +309,7 @@ public final class MarkdownPrinting {
       if (row < firstRow || row > lastRow) {
         continue;
       }
-      Point size = sizes.get(offset);
+      final Point size = sizes.get(offset);
       if (size == null) {
         continue;
       }
@@ -325,13 +318,23 @@ public final class MarkdownPrinting {
       int left = x + bounds.x;
       int top = y + layout.getLineBounds(row).y + ascent - size.y;
       byte[] bytes = images.get(offset);
-      ImageData data = bytes == null ? null : decode(bytes);
+      ImageData data =
+          bytes == null
+              ? null
+              : Pictures.load(
+                  bytes,
+                  memory,
+                  new Pictures.Scale() {
+                    @Override
+                    public int[] of(int width, int height) {
+                      return size.x < width && size.y < height
+                          ? new int[] {size.x, size.y}
+                          : new int[] {width, height};
+                    }
+                  });
       if (data == null) {
         placeholder(requests.get(offset), left, top, size);
         continue;
-      }
-      if (size.x < data.width && size.y < data.height) {
-        data = data.scaledTo(size.x, size.y);
       }
       Image image = new Image(printer, data);
       try {

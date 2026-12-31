@@ -157,6 +157,7 @@ guards; the test methods hold the cases. `TabsProbe`, `OpenTabsProbe` and
 | `ToolbarOverflowSurfaceTest` | Hidden buttons listed under More at any width, and no cut button |
 | `MarkdownPreviewSurfaceTest` | The preview switch and modes, sync scrolling, the Browser item's reason, keys from the preview, Find from Preview |
 | `HeadingJumpSurfaceTest` | A `file.md#id` request opens in Split with the editor and preview at the heading |
+| `PicturesTest` | Every format decoded; a small file of a gigantic picture, or one scaled to it, refused. Regression: 48 KB filled the heap |
 | `BrowserPaneTest` | The real browser: no `file:` or remote request from a page, links canceled and forwarded, no window of the engine's, the pane's own scroll, and each failure path running once. Loopback servers count requests. Regression: `<link rel=preconnect>` connected |
 | `BrowserRetirementTest` | A browser closed before its first `completed` event lives in the hidden shell until that event or the bound. Regression: a dispose while WebView2 still built its controller hung `DestroyWindow` |
 | `BrowserPreviewSurfaceTest` | The Browser renderer in a window: the switch to and from Basic, theme, failure fallback, keys. Regression: on win32 the window's accelerators never see a key pressed in WebView2 |

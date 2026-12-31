@@ -287,7 +287,7 @@ class MarkdownPreviewTest {
         tab,
         limit,
         budget,
-        new MarkdownImages(new ImageReads(answers)));
+        new MarkdownImages(new ImageReads(answers), new MemoryBudget(1L << 30, 60)));
   }
 
   private void runUntil(BooleanSupplier condition) throws InterruptedException {

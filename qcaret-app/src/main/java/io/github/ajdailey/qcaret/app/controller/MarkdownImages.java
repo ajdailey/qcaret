@@ -5,6 +5,7 @@ import io.github.ajdailey.qcaret.app.view.MarkdownImageDecoder;
 import io.github.ajdailey.qcaret.app.view.MarkdownImageRequest;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewView;
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
+import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.markdown.MarkdownImage;
 import io.github.ajdailey.qcaret.core.markdown.RenderedMarkdown;
@@ -16,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.BooleanSupplier;
 
@@ -25,10 +27,12 @@ import java.util.function.BooleanSupplier;
  * each drawn as it arrives, past one whose drive does not answer ({@link ImageReads}): that one
  * shows as a placeholder until the drive does. A newer render, a switch to Source or a closed tab
  * cancels the running decode, and its remaining results are dropped. An SVG, a file over {@value
- * #MAX_FILE_BYTES} bytes and a file that cannot be read show as placeholders. Decoded images stay
- * cached, keyed by path, size, modification time, requested size and pane width, up to {@value
- * #CACHE_BYTES} bytes, least recently used first out, so a live render after typing decodes nothing
- * again. Confined to the UI thread but for the worker's cache use.
+ * #MAX_FILE_BYTES} bytes, a file that cannot be read, a picture the {@link MemoryBudget} cannot
+ * hold while it unpacks and every image past a quarter of that budget in one pane show as
+ * placeholders. Decoded images stay cached, keyed by path, size, modification time, requested size
+ * and pane width, up to {@value #CACHE_BYTES} bytes, least recently used first out, so a live
+ * render after typing decodes nothing again. Confined to the UI thread but for the worker's cache
+ * use.
  */
 final class MarkdownImages {
   /** The largest image file decoded. */
@@ -37,7 +41,11 @@ final class MarkdownImages {
   /** The decoded pixels kept for later renders. */
   static final long CACHE_BYTES = 64L * 1024 * 1024;
 
+  /** A pane's images take at most this part of the documents' heap share. */
+  private static final int SHARE = 4;
+
   private ImageReads reads;
+  private final MemoryBudget budget;
   private final Map<String, DecodedImage> cache =
       new LinkedHashMap<String, DecodedImage>(16, 0.75f, true);
   private long cached;
@@ -46,9 +54,11 @@ final class MarkdownImages {
    * Creates the images of one window.
    *
    * @param reads runs the reads and decodes
+   * @param budget holds the heap a decode takes
    */
-  MarkdownImages(ImageReads reads) {
+  MarkdownImages(ImageReads reads, MemoryBudget budget) {
     this.reads = reads;
+    this.budget = budget;
   }
 
   /** Shares the reads with the other windows; before the first preview. */
@@ -147,6 +157,7 @@ final class MarkdownImages {
     final MarkdownImageDecoder decoder = view.imageDecoder();
     final AtomicReferenceArray<DecodedImage> images =
         new AtomicReferenceArray<DecodedImage>(requests.size());
+    final AtomicLong total = new AtomicLong();
     final BooleanSupplier canceled =
         new BooleanSupplier() {
           @Override
@@ -165,12 +176,15 @@ final class MarkdownImages {
           @Override
           @WorkerThread
           public void read(int index) {
-            images.set(index, decode(requests.get(index), decoder, files, canceled));
+            DecodedImage image = decode(requests.get(index), decoder, files, canceled);
+            if (image != null && total.addAndGet(image.bytes()) <= budget.limit() / SHARE) {
+              images.set(index, image);
+            }
           }
 
           @Override
           public void landed(int index) {
-            view.showImage(requests.get(index), images.get(index));
+            view.showImage(requests.get(index), images.getAndSet(index, null));
           }
 
           @Override
@@ -223,7 +237,8 @@ final class MarkdownImages {
       if (hit != null) {
         return hit;
       }
-      DecodedImage image = decoder.decode(files.read(path), request, canceled);
+      DecodedImage image =
+          decoder.decode(files.read(path), request, new PictureBudget(budget), canceled);
       if (image != null) {
         keep(key, image);
       }

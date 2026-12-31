@@ -55,8 +55,8 @@ public interface MarkdownPrintSheet extends TextMeasurer {
    * size, no wider and no taller than the body.
    *
    * @param request the image
-   * @param bytes the file's content, empty when it was not read; an unreadable image prints as a
-   *     box with its file name
+   * @param bytes the file's content, empty when it was not read; an unreadable image and one too
+   *     large to unpack print as a box with its file name
    */
   void image(MarkdownImageRequest request, byte[] bytes);
 
