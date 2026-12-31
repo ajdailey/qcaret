@@ -140,9 +140,7 @@ final class SessionRestore {
       }
     }
     for (ApplicationController open : set.windows()) {
-      for (UnrestoredTabs.Entry entry : open.documents().unrestored().waiting()) {
-        ids.add(entry.tab().buffer());
-      }
+      ids.addAll(open.documents().unrestored().buffers());
     }
     ids.remove("");
     return ids;
@@ -164,9 +162,10 @@ final class SessionRestore {
     if (target == null) {
       return;
     }
-    for (Session.Tab tab : closing.documents().unrestored().takeWaiting(running)) {
-      target.documents().unrestored().entry(tab);
-      if (!toCome(tab)) {
+    for (UnrestoredTabs.Entry entry : closing.documents().unrestored().takeWaiting(running)) {
+      target.documents().unrestored().adopt(entry);
+      Session.Tab tab = entry.tab();
+      if (entry.waits() && !toCome(tab)) {
         // Its open ended with the window, without a call.
         open(tab, target, tab == current ? step : NOTHING);
       }
@@ -367,10 +366,16 @@ final class SessionRestore {
     if (owner != started) {
       // Opened, or its window closed and the tab opens again in another one.
       on.run();
-    } else if (!failed) {
+      return;
+    }
+    if (!failed) {
       owner.queueNotice(UiText.RECOVERY_TAB_DIRTY.format(tab.path()));
       on.run();
-    } else if (tab.path().isEmpty()) {
+      return;
+    }
+    // The snapshot file stays and is offered for recovery.
+    owner.documents().unrestored().find(tab).dropBuffer();
+    if (tab.path().isEmpty()) {
       owner.documents().unrestored().find(tab).end();
       skip(tab.title());
       on.run();

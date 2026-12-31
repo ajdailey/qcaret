@@ -10,15 +10,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The late files of one window and the notice that names them. The notice ends once a file answers,
- * so it never names a file whose tab is open. Confined to the UI thread.
+ * The late files of one window and the notices that name them. The waiting notice rests on the
+ * status bar until the last file answers ({@link MainView#restingNotice}). Confined to the UI
+ * thread.
  */
 final class WaitingFiles {
   private static final Logger LOG = LoggerFactory.getLogger(WaitingFiles.class);
 
   private final MainView view;
   private final List<Path> files = new ArrayList<Path>();
-  private String notice;
 
   WaitingFiles(MainView view) {
     this.view = view;
@@ -30,9 +30,7 @@ final class WaitingFiles {
       LOG.warn("Still waiting for {}", LogText.oneLine(String.valueOf(path)));
     }
     files.add(path);
-    endNotice();
-    notice = text(UiText.OPEN_WAITING, UiText.OPEN_WAITING_MORE);
-    view.showNotice(notice);
+    rest();
   }
 
   /** Names the files and how many more there are. */
@@ -49,22 +47,20 @@ final class WaitingFiles {
 
   /** Drops the files, which the user gave up, and names them. */
   void stop() {
-    endNotice();
-    view.showNotice(text(UiText.OPEN_WAITING_STOPPED, UiText.OPEN_WAITING_STOPPED_MORE));
+    String stopped = text(UiText.OPEN_WAITING_STOPPED, UiText.OPEN_WAITING_STOPPED_MORE);
     files.clear();
+    rest();
+    view.showNotice(stopped);
   }
 
   /** Takes a file out: it answered, or its open was canceled. */
   void remove(Path path) {
     if (files.remove(path)) {
-      endNotice();
+      rest();
     }
   }
 
-  private void endNotice() {
-    if (notice != null) {
-      view.endNotice(notice);
-      notice = null;
-    }
+  private void rest() {
+    view.restingNotice(files.isEmpty() ? "" : text(UiText.OPEN_WAITING, UiText.OPEN_WAITING_MORE));
   }
 }

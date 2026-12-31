@@ -29,6 +29,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -273,7 +274,7 @@ class HungDriveTest {
     assertEquals(List.of(a.toString(), u.toString()), documents.labels());
     assertEquals(0, documents.activeIndex());
     String notice = UiText.OPEN_WAITING.format("h.txt");
-    assertTrue(windows.views.get(0).notices.contains(notice));
+    assertEquals(notice, windows.views.get(0).resting);
     documents.select(1);
 
     drive.back();
@@ -283,7 +284,7 @@ class HungDriveTest {
     Document late = documents.openDocuments().get(1);
     assertEquals("mock comment", documents.bookmarksOf(late).comment(1));
     assertEquals(0, windows.set.turns().waiting());
-    assertNull(windows.views.get(0).noticeQueue.showing());
+    assertEquals("", windows.views.get(0).resting);
   }
 
   @Test
@@ -331,6 +332,7 @@ class HungDriveTest {
         failing.views.get(0).notices.toString());
     assertEquals(List.of(), failing.first().documents().unrestored().waiting());
     assertEquals(0, failing.set.turns().waiting());
+    assertEquals(1, count(failing.set.session().capture(false).session(), "h.txt"));
   }
 
   /** Each window's end selects in that window only, and not over a tab the user chose there. */
@@ -464,7 +466,7 @@ class HungDriveTest {
     assertEquals(List.of("draft"), recoveryTexts());
     assertEquals(List.of("a.txt", "h.txt", "u.txt*"), names(saved().windows().get(0)));
     // The start after it, as a start with session.restore off does, moves the snapshots.
-    assertEquals(1, RecoveryStore.moveSnapshotsToRecovery(settings, "snapshot-mock"));
+    assertEquals(1, RecoveryStore.moveSnapshotsToRecovery(settings, "snapshot-mock", Set.of()));
     assertEquals(List.of("draft", "mine u\n"), recoveryTexts());
   }
 
@@ -664,6 +666,177 @@ class HungDriveTest {
     editor.cancel();
     windows.ui.runPending();
     assertTrue(windows.first().documents().unrestored().waiting().isEmpty());
+  }
+
+  // A drive that fails, and files the user opened.
+
+  /** A drive whose accesses to h.txt fail after an answer, as an unmounted share does. */
+  private OpenTurns.Resolver failing(final String reason) {
+    return new OpenTurns.Resolver() {
+      @Override
+      public Path resolve(Path path) throws IOException {
+        if (path.getFileName().toString().startsWith("h")) {
+          throw new IOException(reason);
+        }
+        return path.toRealPath();
+      }
+    };
+  }
+
+  private Windows startFailing(OpenTurns.Resolver on) throws Exception {
+    Windows windows = new Windows(temp, true);
+    open.add(windows);
+    windows.set.turns().setResolver(on);
+    SessionStore store = store();
+    windows.first().startSession(store, store.load(), true);
+    awaitRestore(windows);
+    return windows;
+  }
+
+  @Test
+  void aFileWhoseDriveFailsKeepsItsEntryUntilItOpens() throws Exception {
+    firstRun();
+    final Session.Tab before = saved().windows().get(0).tabs().get(1);
+    for (int i = 0; i < 2; i++) {
+      Windows windows = startFailing(failing("mock drive failure"));
+      assertTrue(
+          windows.views.get(0).notices.contains(UiText.SESSION_SKIPPED.format("h.txt")),
+          windows.views.get(0).notices.toString());
+      assertFalse(windows.first().documents().filesToOpen());
+      windows.close();
+      assertEquals(before, saved().windows().get(0).tabs().get(1));
+    }
+    Windows back = start(true, new HungDrive());
+    awaitRestore(back);
+    DocumentController documents = back.first().documents();
+    Document opened = documents.openDocuments().get(1);
+    assertEquals("mock comment", documents.bookmarksOf(opened).comment(1));
+  }
+
+  @Test
+  void aFileThatIsGoneLeavesTheSessionAndOneWhoseFolderIsGoneStays() throws Exception {
+    Path folder = Files.createDirectory(temp.resolve("folder"));
+    Path gone = Files.writeString(folder.resolve("gone.txt"), "gone\n").toRealPath();
+    Windows first = start(true, new HungDrive());
+    awaitRestore(first);
+    first.open(first.first(), a);
+    first.open(first.first(), gone);
+    first.close();
+    Files.delete(gone);
+    Files.move(folder, temp.resolve("unmounted"));
+    Windows second = start(true, new HungDrive());
+    awaitRestore(second);
+    second.close();
+    assertEquals(List.of("a.txt", "gone.txt"), names(saved().windows().get(0)));
+    Files.move(temp.resolve("unmounted"), folder);
+    Windows third = start(true, new HungDrive());
+    awaitRestore(third);
+    third.close();
+    assertEquals(List.of("a.txt"), names(saved().windows().get(0)));
+  }
+
+  @Test
+  void aKeptFileOpenedByTheUserTakesItsEntryAndACloseEndsIt() throws Exception {
+    firstRun();
+    Windows windows = startFailing(failing("mock drive failure"));
+    windows.set.turns().setResolver(new HungDrive());
+    DocumentController documents = windows.first().documents();
+    windows.open(windows.first(), h);
+    Document opened = documents.activeDocument();
+    assertEquals("mock comment", documents.bookmarksOf(opened).comment(1));
+    Session captured = windows.set.session().capture(false).session();
+    assertEquals(1, count(captured, "h.txt"));
+    documents.closeActive();
+    captured = windows.set.session().capture(false).session();
+    assertEquals(0, count(captured, "h.txt"));
+  }
+
+  private static int count(Session session, String name) {
+    int count = 0;
+    for (Session.Window window : session.windows()) {
+      for (String tab : names(window)) {
+        count += tab.equals(name) ? 1 : 0;
+      }
+    }
+    return count;
+  }
+
+  @Test
+  void aFileTheUserOpenedIsSavedWhileItIsWaitedFor() throws Exception {
+    Windows windows = start(true, drive);
+    awaitRestore(windows);
+    windows.open(windows.first(), a);
+    windows.first().documents().open(List.of(h));
+    await(windows, 1, drive);
+    assertEquals(
+        List.of("a.txt", "h.txt"),
+        names(windows.set.session().capture(false).session().windows().get(0)));
+    expire(windows);
+    windows.first().requestQuit();
+    awaitQuit(windows);
+    assertEquals(List.of("a.txt", "h.txt"), names(saved().windows().get(0)));
+    Windows next = start(true, new HungDrive());
+    awaitRestore(next);
+    assertEquals(List.of(a.toString(), h.toString()), next.first().documents().labels());
+  }
+
+  @Test
+  void aFileTheUserOpenedLeavesTheSessionWithItsTabWithEscAndWithAFailureInTime() throws Exception {
+    Windows windows = start(true, drive);
+    awaitRestore(windows);
+    windows.open(windows.first(), a);
+    DocumentController documents = windows.first().documents();
+    documents.open(List.of(h));
+    await(windows, 1, drive);
+    expire(windows);
+    assertEquals(1, count(windows.set.session().capture(false).session(), "h.txt"));
+    documents.activeEditor().cancel();
+    windows.ui.runPending();
+    assertEquals(0, count(windows.set.session().capture(false).session(), "h.txt"));
+    windows.set.turns().setResolver(failing("mock drive failure"));
+    documents.open(List.of(h));
+    windows.settle("the failure");
+    assertEquals(1, windows.views.get(0).infos.size());
+    assertEquals(0, count(windows.set.session().capture(false).session(), "h.txt"));
+    windows.set.turns().setResolver(new HungDrive());
+    windows.open(windows.first(), h);
+    assertEquals(1, count(windows.set.session().capture(false).session(), "h.txt"));
+    documents.closeActive();
+    assertEquals(0, count(windows.set.session().capture(false).session(), "h.txt"));
+  }
+
+  @Test
+  void theWaitingNoticeRestsUntilTheLastFileAnswers() throws Exception {
+    Windows windows = start(true, drive);
+    awaitRestore(windows);
+    final FakeView view = windows.views.get(0);
+    Path second = file("h2.txt", "h2\n");
+    HungDrive other = new HungDrive("h");
+    windows.first().documents().open(List.of(h));
+    await(windows, 1, drive);
+    windows.set.turns().setResolver(other);
+    windows.first().documents().open(List.of(second));
+    await(windows, 1, other);
+    expire(windows);
+    assertEquals(UiText.OPEN_WAITING_MORE.format("h.txt", 1), view.resting);
+    view.showNotice("mock notice");
+    assertEquals("mock notice", view.noticeQueue.showing());
+    drive.back();
+    awaitResting(windows, UiText.OPEN_WAITING.format("h2.txt"));
+    other.back();
+    awaitResting(windows, "");
+  }
+
+  private static void awaitResting(final Windows windows, final String text)
+      throws InterruptedException {
+    windows.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return windows.views.get(0).resting.equals(text);
+          }
+        },
+        "the notice " + text);
   }
 
   // The same file again.

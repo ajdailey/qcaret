@@ -210,6 +210,9 @@ final class QuitSequence {
       unsaved.addAll(set.dirtyBuffers());
     }
     recovery.quitting(unsaved);
+    if (!snapshot.written()) {
+      recovery.dropSnapshots();
+    }
     // A save that did not answer has used the bound.
     final Duration bound = kept.isEmpty() ? closeBound : Duration.ZERO;
     final List<ApplicationController> closing = new ArrayList<ApplicationController>(set.windows());

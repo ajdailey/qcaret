@@ -79,14 +79,18 @@ it. `UnrestoredTabs` keeps each saved tab until its own open ends, and
 `SessionRestore.pending` the saved windows not created yet. Every save, during
 the restore too, writes them as they were saved, in their place.
 
-- An entry ends when its file opened, failed or was given up with Esc, never
-  because the user opened the same file. That tab takes the entry's state once
-  the entry's own open answers; with unsaved changes it takes the bookmarks and
-  comments only.
-- An entry can name an unsaved buffer in `snapshot/`. `SnapshotQuit` passes
-  `SessionController.waitingBuffers` to the prune, which keeps those files, and
-  `WindowSet.reserveBuffers` keeps their ids from new buffers. Do not write a
-  snapshot without both: the text exists nowhere else.
+- An entry ends when its own open opened the file, the file is gone
+  (`DocumentOpener.gone`: its folder answers and does not hold the name), it is
+  binary or too large, or the user gave it up with Esc. The user opening the
+  same file does not end it: that tab takes the entry's state once the entry's
+  own open answers; with unsaved changes it takes the bookmarks and comments
+  only.
+- Any other failure keeps the entry, and the next start tries again: a drive
+  that is not mounted, no permission, a missing folder. An open of the file that
+  succeeds takes the entry's state and ends it. A window close after the restore
+  drops it.
+- A file the user opens is an entry of its window until it answers. One that
+  fails in time leaves none, since the user saw why.
 - A buffer whose file has unsaved changes in another tab stays an entry, with a
   notice.
 - `RecoveryController.restoreSnapshot` bounds its wait for the original. After
@@ -178,8 +182,7 @@ crash file; a marker naming anything but a `CrashLog` name counts as none. A
 start that skips the windows opens one window, as a start over a session
 without windows does. Before the Display it moves every file in `snapshot/` to
 `recovery/snapshot-<ms>/` (`RecoveryStore.moveSnapshotsToRecovery`), where the
-recovery dialog lists them: only the skipped tabs named those buffers, and the
-next snapshot quit would delete them. It owns the session, so the save its
+recovery dialog lists them: only the skipped tabs named those buffers. It owns the session, so the save its
 restore arms replaces the skipped windows 2 s after the start. `SessionCopy`
 first copies the session file, when it has tabs, to
 `logs/session-<time>-<pid>.conf`, the newest 10 kept, and `SESSION_KEPT` names
@@ -323,12 +326,29 @@ buffer opens in the window activated last.
 
 With `session.snapshot` on and this instance owning the session, a quit
 (`SnapshotQuit`) writes every window's dirty buffers to `<settings>/snapshot/`
-and asks about no document; a write that
-fails or takes over 30 s falls back to the prompts. The write
-runs again when the dirty buffers then differ from those written. The quit then
-waits for every running Save a Copy As as the prompted quit does, with the same
-prompt after `RunningCopies.BOUND`, and a failed copy stops it. The tabs name
-their buffers, and the next start opens them dirty. The write deletes every
-snapshot except the buffers' and those of [tabs not opened
-yet](#tabs-not-opened-yet). Without an owner the quit prompts. A shutdown hook
+and asks about no document; a write that fails or takes over 30 s falls back to
+the prompts. The write runs again when the dirty buffers then differ from those
+written. The quit then waits for every running Save a Copy As as the prompted
+quit does, with the same prompt after `RunningCopies.BOUND`, and a failed copy
+stops it. The tabs name their buffers, and the next start opens them dirty. The
+write deletes only snapshots this run wrote. Without an owner the quit prompts. A shutdown hook
 quit goes through recovery files and the dialog instead.
+
+### Snapshots no tab opened
+
+A file in `snapshot/` can hold the only copy of its text. It goes when the
+buffer opened from it has its recovery file, is saved or is discarded, never
+because the session does not name it. That covers tabs past the session's
+limits, a damaged file, a text too large for the free heap, and a session file
+that does not parse.
+
+An instance that owns the session moves such files to
+`recovery/snapshot-<ms>/` before its restore (those the session does not name)
+and after it (those whose tab could not read them). The recovery dialog lists
+them until the user restores or discards them. A moved file takes the time of
+the move, so `recovery.keepDays` counts from its first offer.
+
+`WindowSet.reserveBuffers` keeps the ids the session names from new buffers, and
+`RecoveryStore.writeSnapshot` replaces no file of another run. A quit that does
+not go through deletes the snapshots it wrote (`RecoveryController.dropSnapshots`),
+so the next start offers no text the user saved or discarded since.

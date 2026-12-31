@@ -102,6 +102,13 @@ public interface MainView
   void endNotice(String message);
 
   /**
+   * Sets the text the status bar shows while no notice does ({@link NoticeQueue#rest}).
+   *
+   * @param message one line, or empty for none
+   */
+  void restingNotice(String message);
+
+  /**
    * Shows the recent log lines in the log window, opening it or replacing its text.
    *
    * @param text the lines

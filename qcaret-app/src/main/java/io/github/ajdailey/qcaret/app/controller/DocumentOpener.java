@@ -18,6 +18,8 @@ import io.github.ajdailey.qcaret.core.document.LoadedFile;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.text.EditorConfig;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -102,8 +104,9 @@ public final class DocumentOpener {
      *
      * @param path the validated path, or the path as requested when it failed validation
      * @param error the failure
+     * @param gone true when the file is not there: its folder answers and does not hold it
      */
-    void failed(Path path, IOException error);
+    void failed(Path path, IOException error, boolean gone);
 
     /**
      * An open was canceled; nothing else arrives for it.
@@ -160,6 +163,7 @@ public final class DocumentOpener {
 
   /** One open. Confined to the UI thread apart from what {@link LoadProgress.Item} names. */
   private static final class Load extends LoadProgress.Item {
+    final Path requested;
     final CancellationToken token = new CancellationToken();
     final Listener listener;
     OpenTurns.Turn turn;
@@ -172,6 +176,7 @@ public final class DocumentOpener {
 
     Load(Path path, Listener listener) {
       super(path);
+      this.requested = path;
       this.listener = listener;
     }
   }
@@ -294,6 +299,15 @@ public final class DocumentOpener {
     return new IOException(UiText.OPEN_STOPPED.text());
   }
 
+  /** Reports whether a file is not there: its folder answers and does not hold the name. */
+  @WorkerThread
+  private static boolean gone(Path file) {
+    Path folder = file.toAbsolutePath().getParent();
+    return folder != null
+        && Files.isDirectory(folder)
+        && Files.notExists(file, LinkOption.NOFOLLOW_LINKS);
+  }
+
   /** Resolves the path on a worker; false when the workers are closed. */
   private boolean resolve(final Load load, final LoadOptions options) {
     final Path requested = load.path;
@@ -305,18 +319,21 @@ public final class DocumentOpener {
           public void run() {
             Path file = null;
             IOException error = null;
+            boolean missing = false;
             try {
               file = resolving.resolve(requested);
             } catch (IOException e) {
               error = e;
+              missing = gone(requested);
             } finally {
+              final boolean gone = missing;
               final Path real = file;
               final IOException failure = real == null && error == null ? stopped() : error;
               ui.asyncExec(
                   new Runnable() {
                     @Override
                     public void run() {
-                      resolved(load, requested, real, failure, options);
+                      resolved(load, real, failure, gone, options);
                     }
                   });
             }
@@ -326,7 +343,7 @@ public final class DocumentOpener {
 
   /** Ends an open whose path resolved after a cancel or not at all; loads any other. */
   private void resolved(
-      Load load, Path requested, Path file, IOException error, LoadOptions options) {
+      Load load, Path file, IOException error, boolean gone, LoadOptions options) {
     load.turn.progress();
     boolean reading = false;
     try {
@@ -335,13 +352,13 @@ public final class DocumentOpener {
       }
       if (load.token.isCanceled()) {
         over(load);
-        load.listener.canceled(file == null ? requested : file);
+        load.listener.canceled(file == null ? load.requested : file);
       } else if (file == null) {
         over(load);
-        load.listener.failed(requested, error);
+        load.listener.failed(load.requested, error, gone);
       } else {
         load.path = file;
-        reading = offer(load, requested, options);
+        reading = offer(load, options);
       }
     } finally {
       if (!reading) {
@@ -351,12 +368,12 @@ public final class DocumentOpener {
   }
 
   /** Offers a resolved path to the listener, which ends the open unread or lets it load. */
-  private boolean offer(Load load, Path requested, LoadOptions options) {
+  private boolean offer(Load load, LoadOptions options) {
     boolean reading = false;
     boolean answered = false;
     try {
       reading =
-          !load.listener.resolved(requested, load.path)
+          !load.listener.resolved(load.requested, load.path)
               && !load.over
               && read(load, load.listener.options(load.path, options));
       answered = true;
@@ -365,7 +382,7 @@ public final class DocumentOpener {
         over(load);
       }
       if (!answered) {
-        load.listener.failed(load.path, stopped());
+        load.listener.failed(load.path, stopped(), false);
       }
     }
     return reading;
@@ -420,20 +437,20 @@ public final class DocumentOpener {
                 DisplayProjection.Layout layout = layout(loaded, token);
                 long reserved = reservation.keep(loaded.retainedBytes());
                 posted = true;
-                post(load, new Loaded(loaded, layout, reserved), null);
+                post(load, new Loaded(loaded, layout, reserved), null, false);
               }
             } catch (LoadTooLargeException e) {
               posted = true;
               postTooLarge(load, e.cost(), budget.available());
             } catch (IOException e) {
               posted = true;
-              post(load, null, e);
+              post(load, null, e, gone(load.requested));
             } catch (CancellationException e) {
               posted = true;
-              post(load, null, null);
+              post(load, null, null, false);
             } finally {
               if (!posted) {
-                post(load, null, stopped());
+                post(load, null, stopped(), false);
               }
             }
           }
@@ -561,7 +578,8 @@ public final class DocumentOpener {
    * Posts a result; a loaded file dropped here or on the UI thread releases its reservation. No
    * result and no error reports a cancel.
    */
-  private void post(final Load load, final Loaded loaded, final IOException error) {
+  private void post(
+      final Load load, final Loaded loaded, final IOException error, final boolean gone) {
     final Loaded kept = closed ? null : loaded;
     if (kept == null && loaded != null) {
       budget.release(loaded.reserved());
@@ -575,7 +593,7 @@ public final class DocumentOpener {
               drop(load, kept);
             } else if (error != null) {
               over(load);
-              load.listener.failed(load.path, error);
+              load.listener.failed(load.path, error, gone);
             } else {
               shown.ended(load);
               opened.run(

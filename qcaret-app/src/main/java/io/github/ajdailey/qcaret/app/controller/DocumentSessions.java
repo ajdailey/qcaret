@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.app.controller;
 import io.github.ajdailey.qcaret.app.session.Session;
 import io.github.ajdailey.qcaret.app.session.SessionText;
 import io.github.ajdailey.qcaret.app.view.MainView;
+import io.github.ajdailey.qcaret.core.document.LoadOptions;
 import io.github.ajdailey.qcaret.core.document.SelectionSet;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -159,6 +160,35 @@ final class DocumentSessions {
         d.bookmarks.setComment(comment.line(), comment.text());
       }
     }
+  }
+
+  /** Returns a file being opened as the session tab a save writes until it answers. */
+  Session.Tab unanswered(Path path, LoadOptions with, boolean readOnly) {
+    Path file = path.toAbsolutePath().normalize();
+    Session.FileState state = state(file);
+    if (state == null) {
+      state =
+          new Session.FileState(
+              "", "", "", owner.defaultTabWidth(), owner.defaultInsertSpaces(), "0,0", 0, "", "");
+    }
+    return new Session.Tab(
+        file.toString(),
+        "",
+        "",
+        with.forced() == null ? state.encoding() : with.forced().name(),
+        state.language(),
+        with.allowBinary(),
+        state.tabWidth(),
+        state.insertSpaces(),
+        List.of(new Session.View(state.selections(), state.top(), "")),
+        0,
+        false,
+        "",
+        "",
+        List.of(),
+        readOnly,
+        state.markdown(),
+        state.hex());
   }
 
   private Session.Tab tab(OpenDocument d, String buffer) {

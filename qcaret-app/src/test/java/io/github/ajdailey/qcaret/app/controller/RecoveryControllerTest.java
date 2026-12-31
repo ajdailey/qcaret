@@ -188,7 +188,7 @@ class RecoveryControllerTest {
   /** Leaves one recovery file under a directory, as an instance that ended with a dirty buffer. */
   private static void endDirty(Harness harness, Path directory, Clock clock) {
     RecoveryController dead = controller(harness, directory, 7, clock);
-    dead.open();
+    dead.open(null);
     harness.application.documents().newDocument();
     edit(harness, "mock");
     dead.quitting(harness.application.windowSet().dirtyBuffers());
@@ -199,8 +199,8 @@ class RecoveryControllerTest {
   private static void offer(final Harness harness, final RecoveryController next)
       throws InterruptedException {
     harness.view.recovery = null;
-    next.open();
-    next.start();
+    next.open(null);
+    next.start(null);
     harness.await(
         new BooleanSupplier() {
           @Override

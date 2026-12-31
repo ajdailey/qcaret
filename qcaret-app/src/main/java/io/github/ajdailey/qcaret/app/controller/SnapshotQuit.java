@@ -61,7 +61,6 @@ final class SnapshotQuit {
     set.ui().timerExec((int) QuitSequence.TEXT_BOUND.toMillis(), expired);
     recovery.writeSnapshot(
         buffers,
-        set.session().waitingBuffers(),
         new Consumer<Boolean>() {
           @Override
           public void accept(Boolean ok) {
@@ -80,6 +79,7 @@ final class SnapshotQuit {
       return;
     }
     if (!ok) {
+      recovery.dropSnapshots();
       ApplicationController window = set.target();
       if (window != null) {
         window.showNotice(UiText.SESSION_SNAPSHOT_FAILED.text());
@@ -100,6 +100,7 @@ final class SnapshotQuit {
             @Override
             public void run() {
               running = false;
+              recovery.dropSnapshots();
             }
           });
     } else {

@@ -1141,7 +1141,7 @@ class DocumentControllerTest {
   }
 
   @Test
-  void aFailedOpenLeavesNothingForTheNextOpen() throws Exception {
+  void aFailedRestoreKeepsItsStateForTheNextOpenThatSucceeds() throws Exception {
     Path directory = temp.resolve("gone");
     Path file = directory.resolve("a.txt");
     RestoreEnd end = restore(file, LATIN);
@@ -1152,7 +1152,10 @@ class DocumentControllerTest {
     settle();
     Files.createDirectory(directory);
     Files.writeString(file, "one\ntwo\n");
-    assertAFirstOpen(file);
+    documents.open(List.of(file));
+    await(tabs(1));
+    settle();
+    assertEquals(7, documents.activeDocument().tabWidth());
     assertEquals(1, end.done);
   }
 

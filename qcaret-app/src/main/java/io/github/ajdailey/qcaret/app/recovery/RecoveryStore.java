@@ -13,10 +13,13 @@ import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
@@ -138,6 +141,9 @@ public final class RecoveryStore {
   private final long gateWait;
   private final Runnable created;
   private ProcessLock lock;
+
+  /** The ids of the snapshot files this store wrote. */
+  private final Set<String> written = new HashSet<String>();
 
   /**
    * Creates the store; nothing is touched until {@link #open}.
@@ -501,7 +507,8 @@ public final class RecoveryStore {
   // Snapshots.
 
   /**
-   * Writes a buffer's snapshot file.
+   * Writes a buffer's snapshot file. A file of that name this store did not write is not replaced:
+   * it can hold text no tab has opened.
    *
    * @param header the header
    * @param text the buffer's text
@@ -509,7 +516,12 @@ public final class RecoveryStore {
    */
   public void writeSnapshot(RecoveryFile.Header header, TextSnapshot text) throws IOException {
     SafePaths.settingsDirectory(snapshots);
-    RecoveryFile.write(file(snapshots, header.id()), header, text);
+    Path file = file(snapshots, header.id());
+    if (!written.contains(header.id()) && Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+      throw new IOException("A snapshot of an earlier run has the name " + file.getFileName());
+    }
+    written.add(header.id());
+    RecoveryFile.write(file, header, text);
   }
 
   /**
@@ -535,22 +547,30 @@ public final class RecoveryStore {
   }
 
   /**
-   * Moves every snapshot file into a new directory under {@code recovery/}, where the next {@link
+   * Moves snapshot files into a directory under {@code recovery/}, where the next {@link
    * #claimDead} lists them as a dead instance's buffers. Does nothing when there is none. The
-   * directory is created and filled under {@value #GATE}, so no claim finds it empty.
+   * directory is created and filled under {@value #GATE}, so no claim finds it empty. A moved file
+   * takes the time of the move, so {@code recovery.keepDays} counts from its first offer.
    *
    * @param settings the settings directory
-   * @param directory the new directory's name, a plain file name
+   * @param directory the directory's name, a plain file name
+   * @param except the ids of the buffers whose files stay
    * @return the number of files moved
    * @throws IOException when a directory cannot be listed or created, a file cannot be moved, or
    *     the gate stays held; the files not moved stay in {@code snapshot/}
    */
-  public static int moveSnapshotsToRecovery(Path settings, String directory) throws IOException {
+  public static int moveSnapshotsToRecovery(Path settings, String directory, Set<String> except)
+      throws IOException {
     Path from = SafePaths.child(settings, SNAPSHOT);
     if (!Files.isDirectory(from)) {
       return 0;
     }
-    List<Path> files = recoveryFiles(from);
+    List<Path> files = new ArrayList<Path>();
+    for (Path file : recoveryFiles(from)) {
+      if (!except.contains(id(file))) {
+        files.add(file);
+      }
+    }
     if (files.isEmpty()) {
       return 0;
     }
@@ -561,7 +581,9 @@ public final class RecoveryStore {
     }
     try {
       Path to = SafePaths.settingsDirectory(SafePaths.child(recovery, directory));
+      FileTime now = FileTime.fromMillis(System.currentTimeMillis());
       for (Path file : files) {
+        Files.setLastModifiedTime(file, now);
         Files.move(file, to.resolve(file.getFileName()));
       }
     } finally {
@@ -571,20 +593,30 @@ public final class RecoveryStore {
   }
 
   /**
-   * Deletes every snapshot file but some.
+   * Returns the id of the buffer a recovery or snapshot file holds.
+   *
+   * @param file the file
+   * @return its name without the suffix
+   */
+  public static String id(Path file) {
+    String name = String.valueOf(file.getFileName());
+    return name.endsWith(RecoveryFile.SUFFIX)
+        ? name.substring(0, name.length() - RecoveryFile.SUFFIX.length())
+        : name;
+  }
+
+  /**
+   * Deletes the snapshot files this store wrote, but some. A file of an earlier run stays: its text
+   * can be open in no tab.
    *
    * @param kept the ids to keep
-   * @throws IOException when the directory cannot be listed
+   * @throws IOException when a file cannot be deleted
    */
   public void pruneSnapshots(Set<String> kept) throws IOException {
-    if (!Files.isDirectory(snapshots)) {
-      return;
-    }
-    for (Path file : recoveryFiles(snapshots)) {
-      String name = String.valueOf(file.getFileName());
-      String id = name.substring(0, name.length() - RecoveryFile.SUFFIX.length());
+    for (String id : new ArrayList<String>(written)) {
       if (!kept.contains(id)) {
-        Files.deleteIfExists(file);
+        Files.deleteIfExists(file(snapshots, id));
+        written.remove(id);
       }
     }
   }

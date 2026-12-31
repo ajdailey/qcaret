@@ -166,14 +166,14 @@ final class SessionController implements DocumentController.FileMemory {
     after = then;
     store = sessions;
     lastWritten = loaded;
-    recovery.open();
+    recovery.open(restore ? set.reserveBuffers(loaded) : null);
     List<Session.FileState> states = loaded.files();
     for (int i = states.size() - 1; i >= 0; i--) {
       files.put(states.get(i).path(), states.get(i));
     }
     if (!restore) {
       restoreRecent(loaded);
-      recovery.start();
+      recovery.start(null);
       after.run();
       return;
     }
@@ -185,7 +185,6 @@ final class SessionController implements DocumentController.FileMemory {
     for (Session.Window saved : loaded.windows()) {
       placements.add(saved.bounds());
     }
-    set.reserveBuffers(loaded);
     SessionRestore started =
         new SessionRestore(set, recovery, ui, loaded, window, set.turns().patience(), this::finish);
     restoration = started;
@@ -209,7 +208,7 @@ final class SessionController implements DocumentController.FileMemory {
     after.run();
     set.openHandedLaunches();
     ended.reportSkipped();
-    recovery.start();
+    recovery.start(waitingBuffers());
     ended.reportDroppedComments();
     changed();
   }

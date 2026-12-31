@@ -923,6 +923,16 @@ final class FakeView implements MainView {
     noticeQueue.end(message);
   }
 
+  /** The text last given to {@link #restingNotice}. */
+  String resting = "";
+
+  @Override
+  public void restingNotice(String message) {
+    ui.checkUiThread();
+    resting = message;
+    noticeQueue.rest(message);
+  }
+
   @Override
   public void showLog(String value) {
     ui.checkUiThread();

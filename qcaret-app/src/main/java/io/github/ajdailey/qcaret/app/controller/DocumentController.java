@@ -222,6 +222,9 @@ public final class DocumentController {
     /** The path the file was reported late as, or null. */
     private Path late;
 
+    /** A file the user opens as the session keeps it until it answers, or null. */
+    private UnrestoredTabs.Entry unanswered;
+
     /** The document a reopen replaces, or null for an open of a file. */
     OpenDocument reopened;
 
@@ -410,6 +413,9 @@ public final class DocumentController {
       if (restoring != null) {
         sessions.applyTab(d, restoring.entry().tab());
       }
+      if (reopened == null && restoring == null) {
+        claimKept(path, d);
+      }
       if (file.settings().any()) {
         declared.apply(d, file.settings());
       }
@@ -469,10 +475,11 @@ public final class DocumentController {
       if (restoring != null) {
         restoring.late().run();
       }
+      sessionChanged();
     }
 
     @Override
-    public void failed(Path path, IOException error) {
+    public void failed(Path path, IOException error, boolean gone) {
       forced = null;
       if (remembered && error instanceof TextCodingException) {
         LOG.warn("A remembered encoding does not decode a file; detecting");
@@ -488,8 +495,13 @@ public final class DocumentController {
           // The user opened the file while the entry waited.
           restoreOnto(DocumentController.this, opened);
           land(opened);
-        } else if (!skipRestore(path)) {
-          report(path, error);
+        } else {
+          if (!gone && !(error instanceof BinaryFileException)) {
+            keep();
+          }
+          if (!skipRestore(path)) {
+            report(path, error);
+          }
         }
       } finally {
         ended();
@@ -576,10 +588,7 @@ public final class DocumentController {
       if (late != null) {
         waiting.remove(late);
       }
-      if (tab == null && restoring != null) {
-        restoring.entry().end();
-        sessionChanged();
-      }
+      endEntry();
       if (shownElsewhere) {
         showLanded(opening.shownElsewhere(part));
         reportEnd();
@@ -591,6 +600,49 @@ public final class DocumentController {
       restoring = null;
       if (restored != null) {
         restored.done().run();
+      }
+    }
+
+    /**
+     * Keeps the file's entry in the session: its drive failed. A file the user opened that failed
+     * in time showed the user why and leaves none.
+     */
+    private void keep() {
+      if (restoring != null) {
+        restoring.entry().keep();
+      } else if (unanswered != null && late != null) {
+        unanswered.keep();
+      }
+    }
+
+    /** Ends the entry of a file that got no tab and is not kept, and of one the user opened. */
+    private void endEntry() {
+      UnrestoredTabs.Entry entry = restoring == null ? unanswered : restoring.entry();
+      if (entry != null && entry.waits()) {
+        entry.end();
+        unrestored.ended(entry);
+      }
+      if (late != null || (tab == null && restoring != null)) {
+        sessionChanged();
+      }
+    }
+
+    /** Opens a file the user names; until it answers the session holds it as a tab. */
+    private void start(Path path, LoadOptions with, boolean readOnly) {
+      unanswered = unrestored.opening(sessions.unanswered(path, with, readOnly));
+      opener.open(path, with, patience, this);
+    }
+
+    /** Gives a tab the state of an entry of its file whose own open failed earlier. */
+    private void claimKept(Path path, OpenDocument d) {
+      Path requested = given == null ? path : given;
+      UnrestoredTabs.Entry kept =
+          elsewhere == null
+              ? unrestored.kept(requested, path)
+              : elsewhere.keptEntry(requested, path);
+      if (kept != null) {
+        sessions.applyWaiting(d, kept.tab());
+        kept.opened(d);
       }
     }
 
@@ -1177,7 +1229,7 @@ public final class DocumentController {
               }
             };
       }
-      opener.open(path, options, patience, open);
+      open.start(path, options, false);
     }
   }
 
@@ -1189,7 +1241,7 @@ public final class DocumentController {
   }
 
   private void open(Path path, LoadOptions with) {
-    opener.open(path, with, new Open());
+    new Open().start(path, with, false);
   }
 
   /**
@@ -1672,7 +1724,7 @@ public final class DocumentController {
     }
     Open open = new Open();
     open.then = then;
-    opener.open(path, options, open);
+    open.start(path, options, false);
   }
 
   // Navigation history and Recent Files.
@@ -2616,6 +2668,9 @@ public final class DocumentController {
     /** Returns the document of a file in any window, or null. */
     Document documentAt(Path path);
 
+    /** Returns the kept entry of a file in any window ({@link UnrestoredTabs#kept}), or null. */
+    UnrestoredTabs.Entry keptEntry(Path requested, Path real);
+
     /** Returns a saved tab's entry in the window restoring it, or null. */
     UnrestoredTabs.Entry entryOf(Session.Tab tab);
 
@@ -2711,11 +2766,10 @@ public final class DocumentController {
       then.accept(d.editor);
       return;
     }
-    opener.open(
+    open.start(
         file.path(),
         file.encoding() == null ? options : options.withForced(Charsets.forName(file.encoding())),
-        patience,
-        open);
+        file.readOnly());
   }
 
   private void placed(EditorController editor, FileRequest file, boolean fresh) {
@@ -3224,6 +3278,16 @@ public final class DocumentController {
   /** Shares the turns of every window's files. */
   void setTurns(OpenTurns turns) {
     opener.setTurns(turns);
+  }
+
+  /** Returns {@code editor.tabWidth}. */
+  int defaultTabWidth() {
+    return defaultTabWidth;
+  }
+
+  /** Returns {@code editor.insertSpaces}. */
+  boolean defaultInsertSpaces() {
+    return defaultInsertSpaces;
   }
 
   /**

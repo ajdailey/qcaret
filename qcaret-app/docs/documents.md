@@ -103,8 +103,9 @@ end. `OpenTurns`, one per `WindowSet`, bounds the wait:
 - A file without an answer for 5 s is late, each later one of the same request
   after 250 ms. A resolved path and each block read count as answers, so a slow
   load is not late.
-- The request or restore goes on, and `WaitingFiles` shows a notice naming the
-  late files, which ends when one answers.
+- The request or restore goes on. `WaitingFiles` names the late files in a
+  resting notice until the last one answers; other notices cover it for their
+  time.
 - At most 64 files are late over all windows. Then files open one at a time, and
   the next one without an answer holds the ones behind it until any file ends:
   the JDK backs blocked virtual threads with at most 256 platform threads.

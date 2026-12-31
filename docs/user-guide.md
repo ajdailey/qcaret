@@ -367,8 +367,9 @@ untitled document.
 
 A long load shows its progress above the status bar. **Cancel** or `Esc` stops
 every running load, and no tab opens. When a network share or drive does not
-answer for 5 seconds, a notice names the file, the other files open, and its tab
-appears when the file answers. `Esc` stops waiting for it.
+answer for 5 seconds, the status bar names the file until it answers. The other
+files open meanwhile, and its tab appears when the file answers. `Esc` stops
+waiting for it.
 
 A file that cannot be opened shows a notice with the reason, such as
 `Cannot open CON: the path names a Windows device`. **Open All** skips a
@@ -1728,7 +1729,9 @@ QCaret restores the last session at start: every window open when QCaret
 ended, at its position, with its tabs, carets, scroll, splits, folds,
 bookmarks, read-only state, view options, workspace folder and docks. Search
 results return as requests; click **Rerun** to fill them. A file that does not
-open is skipped and named in a status bar notice and in **Help > Show Log**.
+open is skipped and named in a status bar notice and in **Help > Show Log**. A
+file that was deleted leaves the session. Any other, such as one on a drive that
+is not connected, stays in it with its bookmarks, and the next start tries again.
 
 - A window you close before the last one is not restored. To bring every
   window back, quit with **File > Exit** (macOS: **Quit** in the QCaret menu)
@@ -1741,7 +1744,8 @@ open is skipped and named in a status bar notice and in **Help > Show Log**.
 - A start with `--diff`, `-m` or `--no-session`, or while another QCaret owns
   the session, restores none.
 - The session holds at most 32 windows and 256 tabs. Past a limit, the first
-  save in a run names what was left out.
+  save in a run names what was left out. Unsaved text past a limit is offered at
+  the next start in **Recover Unsaved Buffers**.
 
 To start without the session, clear **Restore the session at start** on the
 **Files** tab of **Tools > Preferences...**. A start then opens one window,
@@ -1753,7 +1757,8 @@ previous run's windows.
 While a document has unsaved changes, QCaret writes it to the `recovery` folder
 of the settings folder every 30 seconds. After a crash, the next start opens
 **Recover Unsaved Buffers**, which lists those buffers with the state of each
-original file:
+original file. It also lists unsaved text of the last session that no tab could
+open:
 
 - **Restore** opens the buffer with its unsaved changes and leaves the original
   file alone. When the original cannot be read, or its drive does not answer,

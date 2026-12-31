@@ -1,8 +1,11 @@
 package io.github.ajdailey.qcaret.app.controller;
 
 import io.github.ajdailey.qcaret.app.session.Session;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The saved tabs one window restores, in their saved order. An entry waits until its tab opened or
@@ -13,16 +16,30 @@ import java.util.List;
  * window move to another one ({@link #takeWaiting}). Confined to the UI thread.
  */
 final class UnrestoredTabs {
-  /** One saved tab. */
+  private enum State {
+    /** Its open has not ended. */
+    WAITS,
+    /** Its file did not open and may still be there: every save of this run writes it. */
+    KEPT,
+    /** Its tab opened, or no tab is to open. */
+    ENDED
+  }
+
+  /** One saved tab, or a file the user opened that has not answered. */
   static final class Entry {
     private final Session.Tab tab;
+
+    /** The position in {@link UnrestoredTabs#opening}, or -1 for a file the user opened. */
     private final int part;
+
+    private Session.Tab saved;
     private OpenDocument open;
-    private boolean ended;
+    private State state = State.WAITS;
 
     private Entry(Session.Tab tab, int part) {
       this.tab = tab;
       this.part = part;
+      this.saved = tab;
     }
 
     /** Returns the tab as it was saved. */
@@ -30,14 +47,14 @@ final class UnrestoredTabs {
       return tab;
     }
 
-    /** Reports whether the tab has not opened and its file has not failed. */
+    /** Reports whether the tab's open has not ended. */
     boolean waits() {
-      return !ended;
+      return state == State.WAITS;
     }
 
-    /** Returns the tab it opened in, or null. */
-    OpenDocument open() {
-      return open;
+    /** Reports whether a save writes the entry. */
+    private boolean saves() {
+      return state != State.ENDED;
     }
 
     /** Returns its position in {@link UnrestoredTabs#opening}. */
@@ -48,12 +65,22 @@ final class UnrestoredTabs {
     /** Records the tab the entry opened in; every save writes that tab from now on. */
     void opened(OpenDocument d) {
       open = d;
-      ended = true;
+      state = State.ENDED;
     }
 
-    /** Records that no tab opens: the file failed, was canceled or shows in another window. */
+    /** Records that no tab opens: the file is gone, was canceled or shows in another window. */
     void end() {
-      ended = true;
+      state = State.ENDED;
+    }
+
+    /** Keeps the entry for the next start: its file did not open and may still be there. */
+    void keep() {
+      state = State.KEPT;
+    }
+
+    /** Drops the unsaved buffer, which could not be read and is offered for recovery. */
+    void dropBuffer() {
+      saved = saved.withBuffer("");
     }
   }
 
@@ -127,17 +154,66 @@ final class UnrestoredTabs {
   List<Entry> waiting() {
     List<Entry> waiting = new ArrayList<Entry>();
     for (Entry entry : entries) {
-      if (!entry.ended) {
+      if (entry.waits()) {
         waiting.add(entry);
       }
     }
     return waiting;
   }
 
+  /** Returns the ids of the unsaved buffers the saved entries name. */
+  Set<String> buffers() {
+    Set<String> ids = new HashSet<String>();
+    for (Entry entry : entries) {
+      if (entry.saves() && !entry.saved.buffer().isEmpty()) {
+        ids.add(entry.saved.buffer());
+      }
+    }
+    return ids;
+  }
+
+  /**
+   * Adds a file the user opens, which every save writes after the window's tabs until it answers.
+   *
+   * @param tab the file as a session tab
+   * @return the entry, for {@link #ended}
+   */
+  Entry opening(Session.Tab tab) {
+    Entry entry = new Entry(tab, -1);
+    entries.add(entry);
+    return entry;
+  }
+
+  /** Forgets a file the user opened, unless it is kept. */
+  void ended(Entry entry) {
+    if (entry.part < 0 && !entry.saves()) {
+      entries.remove(entry);
+    }
+  }
+
+  /**
+   * Returns the kept entry of a file the user opened after its own open failed, or null.
+   *
+   * @param requested the path as requested
+   * @param real the real path
+   */
+  Entry kept(Path requested, Path real) {
+    for (Entry entry : entries) {
+      if (entry.state == State.KEPT && (names(entry, requested) || names(entry, real))) {
+        return entry;
+      }
+    }
+    return null;
+  }
+
+  private static boolean names(Entry entry, Path file) {
+    return file.toAbsolutePath().normalize().toString().equals(entry.saved.path());
+  }
+
   /** Records that a waiting tab is late, so it takes no focus when it opens. */
   void late(Session.Tab tab) {
     Entry entry = find(tab);
-    if (entry != null && !entry.ended && !opening.isLate(entry.part)) {
+    if (entry != null && entry.waits() && !opening.isLate(entry.part)) {
       opening.late(entry.part);
     }
   }
@@ -156,27 +232,34 @@ final class UnrestoredTabs {
    */
   OpenDocument finish(OpenDocument now) {
     restoring = false;
-    if (now != shown || (active != null && !active.ended)) {
+    if (now != shown || (active != null && active.saves())) {
       return null;
     }
     return active != null && active.open != null ? active.open : opening.lastLanded();
   }
 
   /**
-   * Takes entries out for another window, which adds them with {@link #entry}.
+   * Takes entries out for another window, which adds them with {@link #adopt}.
    *
    * @param all false for the entries with an unsaved buffer only
-   * @return the saved tabs, in order
+   * @return the entries, in order
    */
-  List<Session.Tab> takeWaiting(boolean all) {
-    List<Session.Tab> taken = new ArrayList<Session.Tab>();
-    for (Entry entry : waiting()) {
-      if (all || !entry.tab.buffer().isEmpty()) {
-        taken.add(entry.tab);
+  List<Entry> takeWaiting(boolean all) {
+    List<Entry> taken = new ArrayList<Entry>();
+    for (Entry entry : new ArrayList<Entry>(entries)) {
+      if (entry.saves() && (all || !entry.saved.buffer().isEmpty())) {
+        taken.add(entry);
         entries.remove(entry);
       }
     }
     return taken;
+  }
+
+  /** Adds an entry of a closing window after the window's own. */
+  void adopt(Entry from) {
+    Entry entry = add(from.tab);
+    entry.saved = from.saved;
+    entry.state = from.state;
   }
 
   /**
@@ -185,10 +268,11 @@ final class UnrestoredTabs {
    * @param documents the tabs a save writes, in tab order
    * @param tabs their session tabs, in the same order
    * @param at the shown tab's index, or -1
-   * @return the tabs to save; while the window restores, the saved active tab stays the active one
+   * @return the tabs to save; the saved active tab stays the active one while the window restores,
+   *     and while its file is out and the user chose no other tab
    */
   Merged merge(List<OpenDocument> documents, List<Session.Tab> tabs, int at) {
-    if (waiting().isEmpty() && !restoring) {
+    if (!restoring && !anySaved()) {
       return new Merged(tabs, at);
     }
     List<Object> keys = new ArrayList<Object>(documents);
@@ -196,19 +280,29 @@ final class UnrestoredTabs {
     Object now = at < 0 ? null : keys.get(at);
     for (int n = 0; n < entries.size(); n++) {
       Entry entry = entries.get(n);
-      if (!entry.ended) {
-        int index = index(n, keys);
+      if (entry.saves()) {
+        int index = entry.part < 0 ? keys.size() : index(n, keys);
         keys.add(index, entry);
-        merged.add(index, entry.tab);
+        merged.add(index, entry.saved);
       }
     }
-    if (restoring && active != null) {
+    boolean out = active != null && active.saves() && now == shown;
+    if (active != null && (restoring || out)) {
       int saved = keys.indexOf(active.open == null ? active : active.open);
       if (saved >= 0) {
         return new Merged(merged, saved);
       }
     }
     return new Merged(merged, now == null ? -1 : keys.indexOf(now));
+  }
+
+  private boolean anySaved() {
+    for (Entry entry : entries) {
+      if (entry.saves()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** As {@link Opening#index}: after the nearest earlier entry, before the nearest later one. */

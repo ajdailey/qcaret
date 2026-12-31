@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.app.recovery;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Instance directories: the lock decides liveness, and old and damaged files are handled. */
@@ -275,12 +277,12 @@ class RecoveryStoreTest {
 
   @Test
   void movedSnapshotsAreClaimedAsADeadInstance() throws IOException {
-    assertEquals(0, RecoveryStore.moveSnapshotsToRecovery(temp, "moved"));
+    assertEquals(0, RecoveryStore.moveSnapshotsToRecovery(temp, "moved", Set.of()));
     RecoveryStore writer = own();
     writer.writeSnapshot(header("b1", "", -1, ""), text("one"));
     writer.writeSnapshot(header("b2", "", -1, ""), text("two"));
     writer.close(false);
-    assertEquals(2, RecoveryStore.moveSnapshotsToRecovery(temp, "moved"));
+    assertEquals(2, RecoveryStore.moveSnapshotsToRecovery(temp, "moved", Set.of()));
     assertFalse(Files.exists(RecoveryStore.snapshotFile(temp, "b1")));
     RecoveryStore store = own();
     List<RecoveryStore.Claim> claims = store.claimDead(0);
@@ -382,4 +384,24 @@ class RecoveryStoreTest {
           // No step.
         }
       };
+
+  /** A quit must not replace or delete text of an earlier run that no tab opened. */
+  @Test
+  void aSnapshotOfAnotherStoreIsNeitherReplacedNorPruned() throws Exception {
+    RecoveryStore earlier = new RecoveryStore(temp, "earlier");
+    earlier.writeSnapshot(header("b1", "", -1, ""), text("one"));
+    final RecoveryStore store = new RecoveryStore(temp, "now");
+    assertThrows(
+        IOException.class,
+        new Executable() {
+          @Override
+          public void execute() throws IOException {
+            store.writeSnapshot(header("b1", "", -1, ""), text("two"));
+          }
+        });
+    store.writeSnapshot(header("b2", "", -1, ""), text("two"));
+    store.pruneSnapshots(Set.of());
+    assertTrue(Files.exists(RecoveryStore.snapshotFile(temp, "b1")));
+    assertFalse(Files.exists(RecoveryStore.snapshotFile(temp, "b2")));
+  }
 }

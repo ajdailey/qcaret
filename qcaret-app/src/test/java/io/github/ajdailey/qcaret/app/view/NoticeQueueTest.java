@@ -171,4 +171,18 @@ class NoticeQueueTest {
     assertEquals(List.of("one", "two", ""), next);
     assertEquals(List.of("one"), line);
   }
+
+  @Test
+  void aRestingTextShowsWheneverNoNoticeDoes() {
+    queue.rest("resting");
+    queue.add("one");
+    queue.rest("resting now");
+    assertEquals(List.of("resting", "one"), line);
+    ui.runLongTimers();
+    queue.showNow("two");
+    queue.clear();
+    queue.rest("");
+    assertEquals(List.of("resting", "one", "resting now", "two", "resting now", ""), line);
+    assertNull(queue.showing());
+  }
 }

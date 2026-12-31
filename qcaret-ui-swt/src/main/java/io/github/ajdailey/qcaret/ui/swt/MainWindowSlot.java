@@ -453,6 +453,11 @@ public final class MainWindowSlot implements MainView {
   }
 
   @Override
+  public void restingNotice(String message) {
+    view.restingNotice(message);
+  }
+
+  @Override
   public void queueNotice(String message) {
     view.queueNotice(message);
   }

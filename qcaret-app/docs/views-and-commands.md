@@ -117,6 +117,8 @@ view's `Line` only shows it.
 - A notice equal to the one showing or one waiting is not added again.
 - At most 8 wait (`MAX_WAITING`). A queued notice past the bound drops the
   oldest waiting one.
+- `restingNotice` sets the text the status bar shows while no notice does, for a
+  state that lasts, such as files that do not answer.
 - `endNotice` removes a waiting notice or ends the showing one early; the
   load's preparing notice ends this way when the pane is built.
 - A closing window's notices are dropped; the logged ones stay in Show Log.

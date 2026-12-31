@@ -165,6 +165,17 @@ public final class WindowSet {
         }
 
         @Override
+        public UnrestoredTabs.Entry keptEntry(Path requested, Path real) {
+          for (ApplicationController window : windows) {
+            UnrestoredTabs.Entry entry = window.documents().unrestored().kept(requested, real);
+            if (entry != null) {
+              return entry;
+            }
+          }
+          return null;
+        }
+
+        @Override
         public UnrestoredTabs.Entry entryOf(Session.Tab tab) {
           for (ApplicationController window : windows) {
             UnrestoredTabs.Entry entry = window.documents().unrestored().find(tab);
@@ -637,13 +648,16 @@ public final class WindowSet {
   /**
    * Keeps the buffer ids a session names from being given out again: a snapshot under the id of a
    * buffer whose tab has not opened would replace its text.
+   *
+   * @return the ids
    */
-  void reserveBuffers(Session loaded) {
+  Set<String> reserveBuffers(Session loaded) {
     for (Session.Window window : loaded.windows()) {
       for (Session.Tab tab : window.tabs()) {
         reservedBuffers.add(tab.buffer());
       }
     }
+    return Set.copyOf(reservedBuffers);
   }
 
   /** Returns the documents of the window holding a file, or null. */

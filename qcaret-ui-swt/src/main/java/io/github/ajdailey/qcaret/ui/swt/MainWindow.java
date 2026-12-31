@@ -1508,6 +1508,13 @@ public final class MainWindow implements MainView {
     notices.end(message);
   }
 
+  @Override
+  public void restingNotice(String message) {
+    if (!shell.isDisposed()) {
+      notices.rest(message);
+    }
+  }
+
   /**
    * Takes over another window's notices, the one showing included, and gives it this window's.
    *

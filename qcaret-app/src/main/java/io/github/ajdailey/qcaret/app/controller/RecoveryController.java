@@ -180,30 +180,48 @@ final class RecoveryController implements RecoveryInput {
   /**
    * Takes the instance's lock and starts the interval; a restored buffer's file needs both before
    * the restore ends.
+   *
+   * @param named the ids of the snapshots the session names, whose tabs open them; every other
+   *     snapshot goes to the recovery folder. Null for an instance that does not own the session
    */
-  void open() {
+  void open(final Set<String> named) {
     submit(
         new Runnable() {
           @Override
           public void run() {
             openStore();
+            moveSnapshots(named);
           }
         });
     opened = true;
     schedule();
   }
 
-  /** Offers dead instances' buffers; call once, after the session restore. */
-  void start() {
+  /**
+   * Offers dead instances' buffers and the snapshots no tab opened; call once, after the session
+   * restore.
+   *
+   * @param waiting the ids of the snapshots whose saved tabs are still to open; null for an
+   *     instance that does not own the session
+   */
+  void start(Set<String> waiting) {
     if (started) {
       return;
     }
     started = true;
+    final Set<String> stay = waiting == null ? null : new HashSet<String>(waiting);
+    final List<Path> replacing = new ArrayList<Path>(replaced.values());
     final long oldest = clock.millis() - TimeUnit.DAYS.toMillis(keepDays);
     submit(
         new Runnable() {
           @Override
           public void run() {
+            if (stay != null) {
+              for (Path old : replacing) {
+                stay.add(RecoveryStore.id(old));
+              }
+            }
+            moveSnapshots(stay);
             claimDead(oldest);
           }
         });
@@ -434,6 +452,23 @@ final class RecoveryController implements RecoveryInput {
     }
   }
 
+  /** Moves the snapshots but some to the recovery folder, where {@link #claimDead} finds them. */
+  @WorkerThread
+  private void moveSnapshots(Set<String> except) {
+    if (store == null || except == null) {
+      return;
+    }
+    try {
+      int moved =
+          RecoveryStore.moveSnapshotsToRecovery(settings, "snapshot-" + clock.millis(), except);
+      if (moved > 0) {
+        LOG.warn("{} snapshots no tab opened are offered for recovery", moved);
+      }
+    } catch (IOException e) {
+      LOG.warn("Cannot move the snapshots to recovery: {}", LogText.oneLine(e.getMessage()));
+    }
+  }
+
   @WorkerThread
   private void claimDead(long oldest) {
     final List<RecoveryOffer.Row> found = new ArrayList<RecoveryOffer.Row>();
@@ -645,16 +680,13 @@ final class RecoveryController implements RecoveryInput {
   // Snapshots.
 
   /**
-   * Writes the buffers as the snapshot of a quit and deletes older snapshots.
+   * Writes the buffers as the snapshot of a quit and deletes the others this run wrote. A snapshot
+   * of an earlier run stays: its file goes with the recovery file of the buffer opened from it.
    *
    * @param buffers the dirty buffers
-   * @param waiting the ids of the snapshots whose saved tabs have not opened, which stay
    * @param done receives on the UI thread whether every file was written
    */
-  void writeSnapshot(
-      final List<DocumentController.Buffer> buffers,
-      final Set<String> waiting,
-      final Consumer<Boolean> done) {
+  void writeSnapshot(final List<DocumentController.Buffer> buffers, final Consumer<Boolean> done) {
     final List<RecoveryFile.Header> headers = new ArrayList<RecoveryFile.Header>();
     for (DocumentController.Buffer buffer : buffers) {
       headers.add(header(buffer));
@@ -663,7 +695,7 @@ final class RecoveryController implements RecoveryInput {
         new Runnable() {
           @Override
           public void run() {
-            final boolean ok = writeSnapshots(headers, buffers, waiting);
+            final boolean ok = writeSnapshots(headers, buffers);
             ui.asyncExec(
                 new Runnable() {
                   @Override
@@ -677,14 +709,12 @@ final class RecoveryController implements RecoveryInput {
 
   @WorkerThread
   private boolean writeSnapshots(
-      List<RecoveryFile.Header> headers,
-      List<DocumentController.Buffer> buffers,
-      Set<String> waiting) {
+      List<RecoveryFile.Header> headers, List<DocumentController.Buffer> buffers) {
     if (store == null) {
       return false;
     }
     try {
-      Set<String> ids = new HashSet<String>(waiting);
+      Set<String> ids = new HashSet<String>();
       for (int i = 0; i < buffers.size(); i++) {
         store.writeSnapshot(headers.get(i), buffers.get(i).snapshot().text());
         ids.add(buffers.get(i).id());
@@ -695,6 +725,27 @@ final class RecoveryController implements RecoveryInput {
       LOG.warn("Cannot write the snapshot: {}", LogText.oneLine(e.getMessage()));
       return false;
     }
+  }
+
+  /**
+   * Deletes the snapshots this run wrote, for a quit that goes on without them or not at all: the
+   * next start would offer text the user has saved or discarded since. They stay when a recovery
+   * file could not be written.
+   */
+  void dropSnapshots() {
+    submit(
+        new Runnable() {
+          @Override
+          public void run() {
+            if (store != null && !writeFailed) {
+              try {
+                store.pruneSnapshots(Set.of());
+              } catch (IOException e) {
+                LOG.warn("Cannot delete a snapshot: {}", LogText.oneLine(e.getMessage()));
+              }
+            }
+          }
+        });
   }
 
   /**

@@ -107,7 +107,7 @@ class DocumentOpenerTest {
         }
 
         @Override
-        public void failed(Path path, IOException error) {
+        public void failed(Path path, IOException error, boolean gone) {
           ui.checkUiThread();
           results.add(error);
         }
