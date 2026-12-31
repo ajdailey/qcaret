@@ -49,9 +49,9 @@ class SessionRewriteTest {
   @Test
   void aSearchBrokenAcrossLinesOrJoinedToAnEntryGoes() throws Exception {
     assertCleared(
-        "version=2\nwindow.0.active=0\\\n",
+        "version=2\nrecent.0=/mock/a.txt\n",
         "version=2\nwindow.0.active=0\\\nwindow.0.search.0.text=nee\\\n  dle\nneedle\n"
-            + "window.0.results=truewindow.0.search.0.text=needle\n");
+            + "window.0.results=truewindow.0.search.0.text=needle\nrecent.0=/mock/a.txt\n");
   }
 
   @Test
