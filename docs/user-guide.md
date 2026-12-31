@@ -62,16 +62,16 @@ connection.
 
 Each release offers these files. `<arch>` is `x86_64` or `aarch64`.
 
-| File | Platform | Install type | Works offline |
-|---|---|---|---|
-| `qcaret-<version>-windows-<arch>-setup.exe` | Windows | Setup: for all users, for you only, or portable | Yes |
-| `qcaret-<version>-windows-<arch>-portable.zip` | Windows | Portable copy | Yes |
-| `qcaret-<version>-linux-<arch>.deb` | Debian, Ubuntu | Package | Yes |
-| `qcaret-<version>-linux-<arch>.rpm` | Fedora, RHEL | Package | Yes |
-| `qcaret-<version>-linux-<arch>-portable.tar.gz` | Linux | Portable copy | Yes |
-| `qcaret-<version>-macos-<arch>.dmg` | macOS | Disk image | Yes |
-| `qcaret-<version>-macos-<arch>.zip` | macOS | App without install | Yes |
-| `qcaret-<version>.zip` | Any platform with Java 21 installed | The universal `lib/qcaret.jar` with the `bin/qcaret` and `qcaret.cmd` scripts | Yes |
+| File | Platform | Install type |
+|---|---|---|
+| `qcaret-<version>-windows-<arch>-setup.exe` | Windows | Setup: for all users, for you only, or portable |
+| `qcaret-<version>-windows-<arch>-portable.zip` | Windows | Portable copy |
+| `qcaret-<version>-linux-<arch>.deb` | Debian, Ubuntu | Package |
+| `qcaret-<version>-linux-<arch>.rpm` | Fedora, RHEL | Package |
+| `qcaret-<version>-linux-<arch>-portable.tar.gz` | Linux | Portable copy |
+| `qcaret-<version>-macos-<arch>.dmg` | macOS | Disk image |
+| `qcaret-<version>-macos-<arch>.zip` | macOS | App without install |
+| `qcaret-<version>.zip` | Any platform with Java 21 installed | The universal `lib/qcaret.jar` with the `bin/qcaret` and `qcaret.cmd` scripts |
 
 On Linux, QCaret needs glibc 2.34 or later: Ubuntu 22.04, Debian 12, RHEL 9,
 Fedora 35 or newer. On an older system it shows the glibc it needs and the

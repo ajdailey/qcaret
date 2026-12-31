@@ -364,6 +364,11 @@ public final class DocumentOpener {
               token.check();
               LoadCost cost = DocumentFiles.estimate(file, options.limits());
               load.total = cost.fileBytes();
+              if (cost.fileBytes() > DocumentFiles.MAX_BYTES) {
+                posted = true;
+                postTooLarge(load, cost, budget.available());
+                return;
+              }
               try (LoadReservation reservation = LoadReservation.reserve(budget, cost)) {
                 if (reservation == null) {
                   posted = true;

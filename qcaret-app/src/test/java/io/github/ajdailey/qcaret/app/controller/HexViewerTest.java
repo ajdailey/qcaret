@@ -115,11 +115,21 @@ class HexViewerTest {
   @Test
   void theTooLargeRefusalOffersTheViewer() throws Exception {
     Path big = Files.write(temp.resolve("big.log"), new byte[] {1, 2, 3});
-    documents.new Open().tooLarge(big, new LoadCost(3L << 30, 0, 0, 3L << 30), 0, 1L << 30);
+    documents.new Open().tooLarge(big, new LoadCost(1L << 30, 0, 0, 1L << 30), 0, 1L << 30);
     assertNotNull(harness.view.tooLarge);
     assertTrue(harness.view.tooLarge.startsWith("big.log"), harness.view.tooLarge);
+    assertTrue(harness.view.tooLarge.contains("-Xmx"), harness.view.tooLarge);
     harness.view.tooLargeOpen.run();
     assertEquals(3, awaitViewer(1).rows.size());
+  }
+
+  /** Regression: the notice suggested a larger heap, which never opens a file over 2 GiB. */
+  @Test
+  void aFileOverTheLimitGetsNoHeapAdvice() {
+    LoadCost cost = new LoadCost(3L << 30, 0, 0, 3L << 30);
+    documents.new Open().tooLarge(temp.resolve("huge.log"), cost, 0, 1L << 30);
+    assertEquals(UiText.OPEN_OVER_LIMIT.format("huge.log", 3072.0), harness.view.tooLarge);
+    assertNotNull(harness.view.tooLargeOpen);
   }
 
   @Test

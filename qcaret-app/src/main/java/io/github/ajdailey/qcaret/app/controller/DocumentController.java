@@ -393,16 +393,8 @@ public final class DocumentController {
       endReopen();
       try {
         if (!skipRestore(path)) {
-          long needed = cost.reserveBytes();
-          long suggested = Math.max(1, (maxHeap + (needed - available)) / (1L << 30) + 1);
           view.showTooLarge(
-              UiText.OPEN_TOO_LARGE.format(
-                  String.valueOf(path.getFileName()),
-                  mebibytes(cost.fileBytes()),
-                  mebibytes(needed),
-                  mebibytes(available),
-                  mebibytes(maxHeap),
-                  suggested),
+              TooLargeText.of(path, cost, available, maxHeap),
               new Runnable() {
                 @Override
                 public void run() {
@@ -2428,10 +2420,6 @@ public final class DocumentController {
    */
   public FoldRegionSource activeFoldRegions() {
     return active == null ? null : active.syntax;
-  }
-
-  private static double mebibytes(long bytes) {
-    return bytes / (double) (1L << 20);
   }
 
   // External changes.

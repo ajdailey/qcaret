@@ -108,7 +108,7 @@ public final class ThemeColors {
    * @param settings the settings directory
    * @return the names without {@value #SUFFIX}, sorted, at most {@value #MAX_FILES}; a file whose
    *     name is not {@linkplain #validName valid} or is an {@link EditorSchemes} name in any case
-   *     is left out
+   *     is left out. None, with one WARN, when another account owns the folder or can write to it
    */
   public static List<String> list(Path settings) {
     List<String> names = new ArrayList<String>();
@@ -116,14 +116,17 @@ public final class ThemeColors {
     if (!Files.isDirectory(folder)) {
       return names;
     }
-    try (DirectoryStream<Path> listing = Files.newDirectoryStream(folder, "*" + SUFFIX)) {
-      for (Path file : listing) {
-        String fileName = String.valueOf(file.getFileName());
-        String name = fileName.substring(0, fileName.length() - SUFFIX.length());
-        if (validName(name)
-            && !EditorSchemes.known(name.toLowerCase(Locale.ROOT))
-            && names.size() < MAX_FILES) {
-          names.add(name);
+    try {
+      SafePaths.settingsDirectory(folder);
+      try (DirectoryStream<Path> listing = Files.newDirectoryStream(folder, "*" + SUFFIX)) {
+        for (Path file : listing) {
+          String fileName = String.valueOf(file.getFileName());
+          String name = fileName.substring(0, fileName.length() - SUFFIX.length());
+          if (validName(name)
+              && !EditorSchemes.known(name.toLowerCase(Locale.ROOT))
+              && names.size() < MAX_FILES) {
+            names.add(name);
+          }
         }
       }
     } catch (IOException e) {
@@ -139,7 +142,8 @@ public final class ThemeColors {
    * @param settings the settings directory
    * @param name the theme's name; empty for none
    * @return the colors; {@link #NONE} for an empty name, and with one WARN for a file that is
-   *     missing, unreadable or over {@value #MAX_FILE_BYTES} bytes
+   *     missing, unreadable or over {@value #MAX_FILE_BYTES} bytes, or in a folder that another
+   *     account owns or can write to
    */
   public static ThemeColors read(Path settings, String name) {
     if (name.isEmpty()) {
@@ -150,6 +154,7 @@ public final class ThemeColors {
       if (!Files.isRegularFile(file)) {
         throw new IOException("no such file");
       }
+      SafePaths.settingsDirectory(settings.resolve(DIRECTORY));
       try (InputStream in = SettingsLinks.open(file)) {
         byte[] bytes = Streams.readLimited(in, MAX_FILE_BYTES);
         return parse(new String(bytes, StandardCharsets.UTF_8), name);

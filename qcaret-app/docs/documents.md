@@ -45,8 +45,9 @@ through `DocumentOpener`:
   (`HexViews.askBinaryOpen`); Open as Text gives a read-only ISO-8859-1 view
   whose tab and status bar say so. Save and Save As refuse that view in the
   controller, whatever command path calls them.
-- A file the heap budget refuses shows the refusal with an Open in Hex Viewer
-  button (`HexViews.showTooLarge`).
+- A file the heap budget refuses, or over 2 GiB whatever the heap, shows the
+  refusal (`TooLargeText`) with an Open in Hex Viewer button
+  (`HexViews.showTooLarge`).
 
 ### Tab selection on open
 

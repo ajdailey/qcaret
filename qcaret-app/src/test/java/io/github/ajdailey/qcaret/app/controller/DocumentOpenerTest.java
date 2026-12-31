@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.app.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,6 +20,7 @@ import io.github.ajdailey.qcaret.core.document.LoadedFile;
 import io.github.ajdailey.qcaret.core.document.UndoLimits;
 import io.github.ajdailey.qcaret.core.testkit.Poll;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -33,6 +35,8 @@ import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -286,6 +290,30 @@ class DocumentOpenerTest {
     assertEquals(1, canceled.size());
     assertTrue(resolved.isEmpty());
     assertTrue(results.isEmpty());
+  }
+
+  /** Linux only: the file is sparse there. A budget it would fit in makes no difference. */
+  @Test
+  @EnabledOnOs(OS.LINUX)
+  void aFileOverTheLimitIsTooLargeWhateverTheHeap() throws Exception {
+    budget = new MemoryBudget(1L << 40, 50);
+    create();
+    Path huge = temp.resolve("huge.log");
+    try (RandomAccessFile file = new RandomAccessFile(huge.toFile(), "rw")) {
+      file.setLength(DocumentFiles.MAX_BYTES + 1);
+    }
+    opener.open(huge, LoadOptions.DEFAULTS, listener);
+    assertTrue(
+        ui.runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return !results.isEmpty();
+              }
+            },
+            Duration.ofSeconds(30)));
+    assertEquals(
+        DocumentFiles.MAX_BYTES + 1, assertInstanceOf(LoadCost.class, results.get(0)).fileBytes());
   }
 
   @Test

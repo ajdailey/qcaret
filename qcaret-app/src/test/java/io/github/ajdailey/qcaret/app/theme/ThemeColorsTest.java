@@ -4,10 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -200,6 +202,19 @@ class ThemeColorsTest {
     Files.writeString(themes.resolve("Paper.theme"), "");
     Files.writeString(themes.resolve("garden-dark.theme"), "");
     assertEquals(List.of("a-1", "b"), ThemeColors.list(temp));
+  }
+
+  @Test
+  void aFolderOthersCanWriteIsNotRead() throws Exception {
+    assumeTrue(temp.getFileSystem().supportedFileAttributeViews().contains("posix"), "no POSIX");
+    Path themes = themes();
+    Files.writeString(themes.resolve("mock.theme"), "dark.text=#000002");
+    Files.setPosixFilePermissions(themes, PosixFilePermissions.fromString("rwxrwxrwx"));
+    assertEquals(List.of(), ThemeColors.list(temp));
+    assertSame(ThemeColors.NONE, ThemeColors.read(temp, "mock"));
+    assertEquals(2, warnings.size());
+    Files.setPosixFilePermissions(themes, PosixFilePermissions.fromString("rwx------"));
+    assertEquals(List.of("mock"), ThemeColors.list(temp));
   }
 
   @Test

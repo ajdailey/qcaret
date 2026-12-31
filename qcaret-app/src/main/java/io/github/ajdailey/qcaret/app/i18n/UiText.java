@@ -1091,6 +1091,8 @@ public enum UiText {
    * maximum heap in MiB and a suggested {@code -Xmx} in GiB.
    */
   OPEN_TOO_LARGE,
+  /** Open refused since the file is over 2 GiB, whatever the heap: the file name and its MiB. */
+  OPEN_OVER_LIMIT,
   /** Title of save notices. */
   SAVE_TITLE,
   /** Save refused while one runs: the document name. */

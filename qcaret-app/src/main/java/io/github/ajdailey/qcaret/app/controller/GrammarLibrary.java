@@ -6,6 +6,7 @@ import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.core.concurrent.CpuSteps;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
+import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.io.SettingsLinks;
 import io.github.ajdailey.qcaret.core.syntax.Grammar;
 import io.github.ajdailey.qcaret.core.syntax.GrammarReader;
@@ -31,8 +32,9 @@ import org.slf4j.LoggerFactory;
  * The grammars in use: the built-in ones and the user's {@code *.xml} files in the grammars folder
  * of the settings directory, read and validated on a {@code qcaret-io-} worker at startup and on
  * each {@link #load}. A user file that is not a valid grammar, or over {@value #MAX_FILE_BYTES}
- * bytes, is skipped with a log warning and a notice; a user grammar with a built-in's id replaces
- * it. Until the first load ends, {@link #set} is null. Confined to the UI thread.
+ * bytes, is skipped with a log warning and a notice, as is the whole folder when another account
+ * owns it or can write to it; a user grammar with a built-in's id replaces it. Until the first load
+ * ends, {@link #set} is null. Confined to the UI thread.
  */
 public final class GrammarLibrary {
   /** Largest grammar file read. */
@@ -177,9 +179,12 @@ public final class GrammarLibrary {
       return users;
     }
     List<Path> files = new ArrayList<Path>();
-    try (DirectoryStream<Path> listing = Files.newDirectoryStream(directory, "*.xml")) {
-      for (Path file : listing) {
-        files.add(file);
+    try {
+      SafePaths.settingsDirectory(directory);
+      try (DirectoryStream<Path> listing = Files.newDirectoryStream(directory, "*.xml")) {
+        for (Path file : listing) {
+          files.add(file);
+        }
       }
     } catch (IOException e) {
       errors.add(directory.getFileName() + ": " + e.getMessage());
