@@ -47,7 +47,7 @@ final class TextPaint {
   /**
    * Sends a Paint event over an image, as {@link #paint}, and returns the GC's foreground after the
    * listeners: the ink they drew in. Glyph pixels are no measure of it, since font smoothing tints
-   * every glyph pixel (ClearType at 150 %, OBERON G1).
+   * every glyph pixel (ClearType at 150 %).
    *
    * @param text the field
    * @param own the fill and the starting foreground, returned where the listeners set no ink

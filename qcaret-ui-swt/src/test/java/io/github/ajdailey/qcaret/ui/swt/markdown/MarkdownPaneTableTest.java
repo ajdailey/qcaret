@@ -318,6 +318,8 @@ public class MarkdownPaneTableTest {
     int start = text.getOffsetAtLine(notice);
     text.setSelection(start, start + text.getLine(notice).length());
     assertEquals("", pane.selectedRendered(), "the notice copies nothing");
+    // SWT's clipboard throws for an empty text.
+    pane.copy();
 
     text.setSelection(text.getOffsetAtLine(map().displayLine(after)));
     pane.scrollToLine(after);

@@ -65,7 +65,7 @@ class UiTextTest {
 
   /**
    * A window title shows no mnemonic and no ellipsis: every {@code *_TITLE} text, and {@code
-   * CommandId.title} for titles taken from a command (regression: QLogg showed "Rena&me Tab...").
+   * CommandId.title} for titles taken from a command (regression: a title showed "Rena&me Tab...").
    */
   @Test
   void titlesCarryNoMnemonicOrEllipsis() {

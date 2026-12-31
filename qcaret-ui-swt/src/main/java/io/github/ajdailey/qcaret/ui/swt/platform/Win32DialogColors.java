@@ -36,8 +36,8 @@ import org.eclipse.swt.widgets.Tree;
  * their colors from {@link SWT#Skin}. Under the light native setting nothing changes.
  *
  * <p>Native grid lines and header dividers draw {@code #f0f0f0}, so {@link #gridLines} hides the
- * lines and {@link Win32GridLines} draws {@link #GRID} rules, and {@link #apply} sets the dividers
- * to {@link #GRID} through {@link Win32HeaderLines}.
+ * lines and {@link Win32GridLines} draws {@link #GRID} rules, and {@link #headerLines} sets the
+ * dividers, those of the main windows included, to {@link #GRID} through {@link Win32HeaderLines}.
  *
  * <p>At a live switch {@link #switched} brings each open dialog to the new side: a dialog
  * registered through {@link #replaceOnSwitch} is replaced, any other recolored in place. Grid
@@ -151,17 +151,21 @@ final class Win32DialogColors implements DialogColors {
   }
 
   /**
-   * Sets the header divider color for the current side: {@link #GRID} under dark; under light, the
-   * native color once no colored dialog is open, since only a colored dialog's tables have header
-   * colors, which make SWT draw the dividers.
+   * Sets the header divider color: {@link #GRID} under the dark native setting, and under the light
+   * one while a colored dialog or a main window {@link Win32ChromeColors} colors dark is open,
+   * since their tables have header colors, which make SWT draw the dividers; else the native color.
+   *
+   * @param display the Display
    */
-  private static void headerLines(Display display) {
+  static void headerLines(Display display) {
     if (DialogColors.nativeDark(display)) {
       Win32HeaderLines.set(display, GRID);
       return;
     }
     for (Shell open : display.getShells()) {
-      if (!open.isDisposed() && open.getData(COLORED) != null) {
+      if (!open.isDisposed()
+          && (open.getData(COLORED) != null || open.getData(Win32ChromeColors.DARK) != null)) {
+        Win32HeaderLines.set(display, GRID);
         return;
       }
     }

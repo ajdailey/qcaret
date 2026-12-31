@@ -41,7 +41,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Session restore against the real stores: documents with their state, skipped files, remembered
- * encodings, the owner rule (IPC-8) and the order of concurrent saves (THR-5).
+ * encodings, the owner rule and the order of concurrent saves.
  */
 class SessionControllerTest {
   @TempDir Path temp;

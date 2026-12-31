@@ -99,9 +99,9 @@ SWT draws the header dividers of a table with header colors in a light color
 unless the Display data key
 `org.eclipse.swt.internal.win32.Table.headerLineColor` holds a color. `apply`
 sets it through `Win32HeaderLines` under dark and clears it under light once no
-dark dialog is open. The key is Display-wide. `Win32ChromeColors` does not set
-it, so the Bookmarks table's header dividers stay light until a dark dialog has
-opened. This is a listed Public SWT API exception;
+dark dialog or main window is open. The key is Display-wide;
+`Win32ChromeColors` also sets and clears it, for the Bookmarks table. This is a
+listed Public SWT API exception;
 `ArchitectureTest.headerLineKeyOnlyInWin32HeaderLines` keeps the key in that
 class. If an SWT upgrade drops the key, the dividers draw light and
 `DialogGridLinesTest` fails on win32.

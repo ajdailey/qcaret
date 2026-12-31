@@ -51,7 +51,7 @@ import org.junit.jupiter.api.io.TempDir;
  * editor-like listener requests {@link MenuBehavior#popupLocation} as {@code EditorPane} does, and
  * a canvas menu opened at a point shows AppKit's rise above it uncompensated. Pins against a
  * preview menu that opens nothing and against editor and preview keyboard menus whose top sits
- * above the caret line's bottom (macOS 27, G2).
+ * above the caret line's bottom (macOS 27).
  */
 @Tag("swt")
 class CocoaPaneMenuTest {

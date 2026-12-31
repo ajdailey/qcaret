@@ -49,7 +49,7 @@ import org.junit.jupiter.api.io.TempDir;
  * unfocused behind modal Preferences, through three Dark -> Light round trips with no rebuild (the
  * window waits for its dialog, and the switch back to light cancels the wait). Under dark it reads
  * {@code #2b2b2b}; under light the system list background, never {@code #212121}, the color of the
- * dark theme SWT gives a field colored under the dark setting (measured in QLogg FIX7e). Skipped
+ * dark theme SWT gives a field colored under the dark setting (measured on Windows 11). Skipped
  * where the screen does not show the field's first dark fill.
  */
 @Tag("swt")

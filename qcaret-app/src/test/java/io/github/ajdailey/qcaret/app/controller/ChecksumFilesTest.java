@@ -218,19 +218,39 @@ class ChecksumFilesTest {
     assertEquals(List.of(UiText.CHECKSUM_OK.format(absolute), refused), shown.lines);
   }
 
-  /** A FIFO entry is reported without opening it, so the run ends. */
-  @Test
-  void aFifoIsUnreadable() throws Exception {
+  /** Creates a FIFO in the folder, or skips the test where the system has none. */
+  private Path fifo(String name) throws Exception {
     assumeTrue(dir.getFileSystem().supportedFileAttributeViews().contains("posix"));
-    Path fifo = dir.resolve("pipe");
+    Path fifo = dir.resolve(name);
     Process mkfifo;
     try {
       mkfifo = new ProcessBuilder("mkfifo", fifo.toString()).inheritIO().start();
     } catch (IOException e) {
       assumeTrue(false, "no mkfifo");
-      return;
+      return null;
     }
     assumeTrue(mkfifo.waitFor() == 0 && Files.exists(fifo), "mkfifo failed");
+    return fifo;
+  }
+
+  /** A FIFO chosen as the list is refused without opening it, so the run ends. */
+  @Test
+  void aFifoChosenAsTheListIsUnreadable() throws Exception {
+    Path list = fifo("list");
+    harness.application.execute(CommandId.VERIFY_CHECKSUMS);
+    FakeView.Checksums shown = harness.view.checksums;
+    shown.status = null;
+    shown.input.choose();
+    harness.view.openChooser.accept(List.of(list));
+    finished();
+    assertEquals(
+        UiText.CHECKSUM_LIST_UNREADABLE.format(list + " is not a regular file"), shown.status);
+  }
+
+  /** A FIFO entry is reported without opening it, so the run ends. */
+  @Test
+  void aFifoIsUnreadable() throws Exception {
+    fifo("pipe");
     FakeView.Checksums shown = verified(ABC_SHA256 + "  pipe\n" + ABC_SHA256 + "  gone.txt\n");
     assertEquals(
         List.of(

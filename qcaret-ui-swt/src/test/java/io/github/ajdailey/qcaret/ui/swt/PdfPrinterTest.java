@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
-/** S9-10: the PDF save dialog proposes the document's name, not a fixed one. */
+/** The PDF save dialog proposes the document's name, not a fixed one. */
 class PdfPrinterTest {
   @Test
   void theDocumentNameTakesThePdfExtension() {

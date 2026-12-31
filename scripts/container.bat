@@ -17,6 +17,7 @@ rem QCARET_CONTAINER_DRYRUN=1 prints the output directory and the docker compose
 rem run line, and runs nothing.
 
 setlocal DisableDelayedExpansion
+set "STATUS="
 cd /d "%~dp0.."
 
 set "IMAGE=qcaret-build:local"
@@ -135,7 +136,8 @@ if errorlevel 1 goto fail
 :run
 if defined QCARET_OUT (echo ==^> Archives: !QCARET_OUT!) else (echo ==^> Archives: !CD!\dist)
 docker compose run --rm build !CMD!
-if errorlevel 1 goto fail
+set "STATUS=!errorlevel!"
+if not "!STATUS!"=="0" goto fail
 if defined PAUSE_ON_EXIT pause
 endlocal
 exit /b 0
@@ -174,5 +176,6 @@ exit /b 0
 
 :fail
 if defined PAUSE_ON_EXIT pause
-endlocal
-exit /b 1
+if not defined STATUS set "STATUS=1"
+rem The run's own status, such as 124 at the time limit, outlives endlocal.
+for %%s in (!STATUS!) do endlocal & exit /b %%s

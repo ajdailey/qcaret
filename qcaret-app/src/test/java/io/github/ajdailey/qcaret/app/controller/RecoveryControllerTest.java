@@ -56,8 +56,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The recovery lifecycle against real files: writes, deletes, a process end that keeps the files,
- * the dialog's choices and the snapshot quit (D6). A harness stands in for a dead instance by
- * quitting through the shutdown path with a dirty buffer.
+ * the dialog's choices and the snapshot quit. A harness stands in for a dead instance by quitting
+ * through the shutdown path with a dirty buffer.
  */
 class RecoveryControllerTest {
   @TempDir Path temp;

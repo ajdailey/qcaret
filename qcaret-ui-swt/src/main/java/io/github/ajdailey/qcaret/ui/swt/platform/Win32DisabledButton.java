@@ -11,10 +11,10 @@ import org.eclipse.swt.widgets.Listener;
 /**
  * win32: draws a disabled push button's label in {@link #TEXT} from {@link SWT#Paint}, after the
  * native paint, while a supplier reports the button dark. Under the dark theme a disabled push
- * button reads as enabled (G1, Windows 11); the light theme grays the label itself. The listener
- * fills the face inside {@link #EDGE} with {@link Win32DialogColors#FACE}, the enabled face
- * (assumed for a disabled one; G1 recorded no pixels), and draws the label centered, its mnemonic
- * marker removed. A button with an image keeps the native drawing. Confined to the UI thread.
+ * button reads as enabled (Windows 11); the light theme grays the label itself. The listener fills
+ * the face inside {@link #EDGE} with {@link Win32DialogColors#FACE}, the enabled face (assumed for
+ * a disabled one, not measured), and draws the label centered, its mnemonic marker removed. A
+ * button with an image keeps the native drawing. Confined to the UI thread.
  */
 final class Win32DisabledButton {
   /** Disabled label: the disabled {@code Label} gray on the dark body, 3.2:1 on the face. */

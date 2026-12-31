@@ -28,10 +28,10 @@ public final class DocumentEventLoop implements Listener {
 
   private static final Logger LOG = LoggerFactory.getLogger(DocumentEventLoop.class);
 
-  /** The longest {@link #await} waits for the first event; unmeasured until a Mac gate. */
+  /** The longest {@link #await} waits for the first event; not measured on a Mac. */
   static final long FIRST_MILLIS = 1000;
 
-  /** The quiet time after an event that ends {@link #await}; unmeasured until a Mac gate. */
+  /** The quiet time after an event that ends {@link #await}; not measured on a Mac. */
   static final long QUIET_MILLIS = 200;
 
   private final List<Path> paths = new ArrayList<Path>();

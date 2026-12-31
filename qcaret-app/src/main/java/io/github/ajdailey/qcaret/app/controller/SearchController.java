@@ -44,8 +44,8 @@ import java.util.regex.PatternSyntaxException;
  *       drops the oldest unpinned one beyond that, stopping its search. Clear and Clear All stop
  *       and drop sets; each dropped set returns its heap to the {@link MemoryBudget}.
  *   <li>Rerun runs a finished set's request again while the set keeps showing its results; they are
- *       replaced when the rerun ends done or truncated, and kept with a notice when it is stopped
- *       (QLogg APP-2). Rerunning a running set stops it and starts again.
+ *       replaced when the rerun ends done or truncated, and kept with a notice when it is stopped.
+ *       Rerunning a running set stops it and starts again.
  *   <li>Opening a result: a document group maps its match to the current revision ({@link
  *       FileResult#rebase}); a file group opens its file, after checking its stamp and, when the
  *       stamp changed, its SHA-256 on a {@code qcaret-io-} worker. The match is selected only when

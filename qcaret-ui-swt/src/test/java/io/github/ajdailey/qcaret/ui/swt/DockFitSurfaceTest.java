@@ -210,7 +210,7 @@ class DockFitSurfaceTest {
 
   /**
    * Comment and Text keep their header text whole at a dock width that holds both: win32's
-   * custom-drawn dark header clips with no ellipsis (G1 at 150%: "Commer").
+   * custom-drawn dark header clips with no ellipsis (at 150%: "Commer").
    */
   @Test
   void theBookmarksColumnsShowTheirWholeHeaders() {

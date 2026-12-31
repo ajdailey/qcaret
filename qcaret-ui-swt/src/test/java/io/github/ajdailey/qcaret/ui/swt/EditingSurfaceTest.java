@@ -243,7 +243,7 @@ class EditingSurfaceTest {
     assertEquals(1, editor().selections().selections().size());
   }
 
-  /** TEST-10: a block reaching past short lines at column 150 lines up with the measured text. */
+  /** A block reaching past short lines at column 150 lines up with the measured text. */
   @Test
   void altDragSelectsABlockPaintedIntoVirtualSpaceAtColumn150() throws Exception {
     StringBuilder content = new StringBuilder();
@@ -433,7 +433,7 @@ class EditingSurfaceTest {
     assertTrue(window.activeEditor().autoscrolling(), what);
   }
 
-  /** QLogg f380b90: a block drag held outside the view keeps scrolling until it ends. */
+  /** A block drag held outside the view keeps scrolling until it ends. */
   @Test
   void aBlockDragHeldOutsideTheViewScrollsUntilReleaseFocusLossOrClose() throws Exception {
     StringBuilder content = new StringBuilder();

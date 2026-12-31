@@ -43,8 +43,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Tabs, open, save, close and their prompts against a fake view. The save-cancel cases hold a save
- * in the encoder of a gated charset (QLogg {@code ExportCancelTest}): a cancel while it holds must
- * leave the target unchanged.
+ * in the encoder of a gated charset: a cancel while it holds must leave the target unchanged.
  */
 class DocumentControllerTest {
   private static final Duration BOUND = Duration.ofSeconds(20);

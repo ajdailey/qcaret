@@ -5,6 +5,8 @@ import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.util.os.DeviceNames;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.channels.Channels;
 import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -69,6 +71,19 @@ public final class ChecksumCheck {
   static void checkName(String folder, String name, OsTraits os) throws IOException {
     SafePaths.checkForm(name, os);
     os.deviceNames().checkShare(folder, name);
+  }
+
+  /**
+   * Opens a list file for reading.
+   *
+   * @param list the list file
+   * @return the stream; the caller closes it
+   * @throws IOException {@code <list> is not a regular file} for a FIFO, device or other file,
+   *     without blocking; or another failure to open
+   */
+  @WorkerThread
+  public static InputStream openList(Path list) throws IOException {
+    return Channels.newInputStream(OsTraits.current().regularOpen().open(list));
   }
 
   /**

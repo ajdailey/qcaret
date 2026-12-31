@@ -237,7 +237,7 @@ class MacroGuiTest {
     awaitText("<one\ntwo\nthree\n");
   }
 
-  /** G2: after a run the toolbar's Undo drew disabled while Edit > Undo worked. */
+  /** Regression: after a run the toolbar's Undo drew disabled while Edit > Undo worked. */
   @Test
   void aRunEnablesTheToolbarUndoOnceItsUndoStepCloses() {
     final ToolItem undo = window.mainToolBar().item(CommandId.UNDO);
@@ -284,7 +284,7 @@ class MacroGuiTest {
   }
 
   /**
-   * G2 MACROKEYS: a run's first edit synced the menu with the run active, which disabled the Macros
+   * Regression: a run's first edit synced the menu with the run active, which disabled the Macros
    * items, and nothing enabled them after the run, so their accelerators did not fire.
    */
   @Test
@@ -311,7 +311,7 @@ class MacroGuiTest {
     assertTrue(savedItem().getEnabled(), "the saved macro after a run");
   }
 
-  /** G2 MACROKEYS: the play, saved macro and record keys act after a keyed run. */
+  /** The play, saved macro and record keys act after a keyed run. */
   @Test
   void theMacroKeysActAfterAKeyedRun() {
     PostedInput.assumeGtk();
@@ -345,7 +345,7 @@ class MacroGuiTest {
 
   /**
    * A run updates the status at its view's refreshes and after its end, not once per step, and the
-   * editor and the macro progress field paint while it runs (macOS and Windows gates MC-5: they
+   * editor and the macro progress field paint while it runs (regression: on macOS and Windows they
    * painted only after the run ended).
    */
   @Test

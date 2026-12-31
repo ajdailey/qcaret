@@ -156,7 +156,7 @@ class KeymapTest {
     }
   }
 
-  /** D4: IBus takes Ctrl+Shift+U on Linux; Option+Shift+Left and Right select words on macOS. */
+  /** IBus takes Ctrl+Shift+U on Linux; Option+Shift+Left and Right select words on macOS. */
   @Test
   void platformCollisionsLeaveTheirKeysOut() {
     for (boolean mac : new boolean[] {false, true}) {

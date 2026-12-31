@@ -87,7 +87,7 @@ class TableFitSurfaceTest {
       gc.dispose();
     }
     shell.open();
-    // Rows that fit without a horizontal bar and need a vertical one beside it, as on OBERON.
+    // Rows that fit without a horizontal bar and need a vertical one beside it.
     int bar = Math.max(8, table.getHorizontalBar().getSize().y);
     height =
         table.getHeaderHeight() + 3 * table.getItemHeight() + 2 * table.getBorderWidth() + bar / 2;
@@ -102,10 +102,10 @@ class TableFitSurfaceTest {
    * Each width the narrowing sweep and the widening steps set ends with the columns at {@link
    * TableFit#widths}, within the client area, and the horizontal scroll bar as it reads at the
    * first, wide width; while widening, the columns' total stays within the client area. On win32 at
-   * 150% (OBERON) widening across the switch widened Comment before Text narrowed, and the
-   * horizontal bar that total brought stayed under columns that fit. The total assertion catches
-   * the order on every platform, the scroll bar assertion the bar on win32; GTK's overlay scroll
-   * bars read visible at every width.
+   * 150% widening across the switch widened Comment before Text narrowed, and the horizontal bar
+   * that total brought stayed under columns that fit. The total assertion catches the order on
+   * every platform, the scroll bar assertion the bar on win32; GTK's overlay scroll bars read
+   * visible at every width.
    */
   @Test
   void theColumnsFitAfterNarrowingPastTheSwitchAndWideningBack() {

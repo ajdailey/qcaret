@@ -92,7 +92,7 @@ class WindowPlacementTest {
   }
 
   /**
-   * G1 P-PLACE2: at 150 % the first rebuild moved origins and sizes that are no multiple of 3 px by
+   * Regression: at 150 % the first rebuild moved origins and sizes that are no multiple of 3 px by
    * 1 px. With monitor-specific scaling SWT reads a window's bounds as whole points ({@code
    * DPIUtil.pixelToPoint}) and sets them back through {@code DPIUtil.pointToPixel}; the fractional
    * points of a size and a client offset hold the pixels.

@@ -25,6 +25,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 
 /**
  * {@link DialogColors#gridLines} on every platform: native lines everywhere except a dialog {@link
@@ -237,6 +239,74 @@ class DialogGridLinesTest {
     assertNull(Win32HeaderLines.get(display));
     NativeDialogColors.INSTANCE.apply(new Shell(owner, SWT.DIALOG_TRIM));
     assertNull(Win32HeaderLines.get(display));
+  }
+
+  /** Colors a table on a main window's surface for a dark start; the table has three columns. */
+  private Table darkSurface(Shell window, ChromeColors chrome) {
+    display.setData(DialogColors.NATIVE_DARK, Boolean.TRUE);
+    Table table = new Table(window, SWT.BORDER);
+    table.setHeaderVisible(true);
+    for (int i = 0; i < 3; i++) {
+      new TableColumn(table, SWT.LEFT).setWidth(80);
+    }
+    chrome.add(table);
+    chrome.apply(true);
+    return table;
+  }
+
+  /** A main window's dark table draws dividers with no dialog open. */
+  @Test
+  void aDarkMainWindowSetsTheHeaderDividerColorUntilItIsLightOrGone() {
+    PlatformTraits win32 = PlatformTraits.of("win32", false);
+    ChromeColors chrome = win32.chromeColors(display);
+    darkSurface(owner, chrome);
+    assertEquals(Win32DialogColors.GRID, Win32HeaderLines.get(display));
+    Shell second = new Shell(display);
+    ChromeColors other = win32.chromeColors(display);
+    darkSurface(second, other);
+    display.setData(DialogColors.NATIVE_DARK, Boolean.FALSE);
+    chrome.apply(false);
+    assertEquals(
+        Win32DialogColors.GRID, Win32HeaderLines.get(display), "the second window is dark");
+    Win32DialogColors.INSTANCE.apply(new Shell(owner, SWT.DIALOG_TRIM));
+    assertEquals(Win32DialogColors.GRID, Win32HeaderLines.get(display), "a light dialog keeps it");
+    other.dispose();
+    assertNull(Win32HeaderLines.get(display));
+    chrome.apply(true);
+    assertEquals(
+        Win32DialogColors.GRID, Win32HeaderLines.get(display), "dark before the native setting");
+    chrome.dispose();
+    assertNull(Win32HeaderLines.get(display));
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void aDarkMainWindowDrawsDarkHeaderDividersWithNoDialogOpen() {
+    owner.setLayout(new FillLayout());
+    ChromeColors chrome = PlatformTraits.PLATFORM.chromeColors(display);
+    Table table = darkSurface(owner, chrome);
+    owner.setSize(400, 300);
+    owner.open();
+    RGB background = Win32ChromeColors.BACKGROUND.getRGB();
+    ScreenPixels pixels = ScreenPixels.read(table, BOUND);
+    int middle = pixels.pixels(40);
+    int divider = pixels.pixels(80) - 1;
+    int header = pixels.pixels(table.getHeaderHeight() / 2);
+    int slack = pixels.pixels(ScaleSlack.of(table)) + 1;
+    // Windows 11 shows the window scaled and blended while its opening animation runs.
+    long deadline = System.nanoTime() + BOUND.toNanos();
+    while (!(ScreenPixels.near(pixels.at(middle, header), background, TOLERANCE)
+            && found(pixels, divider, header, slack, 0))
+        && System.nanoTime() < deadline) {
+      pixels = ScreenPixels.read(table, BOUND);
+    }
+    assumeTrue(
+        ScreenPixels.near(pixels.at(middle, header), background, TOLERANCE),
+        "a screen read shows the header; read " + pixels.at(middle, header));
+    assertTrue(
+        found(pixels, divider, header, slack, 0),
+        "header divider near x " + divider + ": " + pixels.at(divider, header));
+    chrome.dispose();
   }
 
   /** Reports whether a {@link Win32DialogColors#GRID} pixel lies within the slack of a point. */

@@ -112,9 +112,7 @@ class EncodingDetectorTest {
     assertArrayEquals(new byte[0], TextEncoding.of(StandardCharsets.UTF_8, false).bomBytes());
   }
 
-  /**
-   * PKG-4: the Encoding menu lists only charsets this Java has; the bundles check the same list.
-   */
+  /** The Encoding menu lists only charsets this Java has; the bundles check the same list. */
   @Test
   void everyMenuCharsetIsSupported() {
     for (String name : TextEncoding.MENU) {
@@ -122,7 +120,7 @@ class EncodingDetectorTest {
     }
   }
 
-  /** SET-8: a remembered encoding this Java lacks reads as none. */
+  /** A remembered encoding this Java lacks reads as none. */
   @Test
   void anUnknownCharsetNameIsNull() {
     assertNull(TextEncoding.forName("x-qcaret-missing"));

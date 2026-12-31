@@ -102,8 +102,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Module, layering, security and thread-ownership rules over every class except the bootstrap,
  * which has its own test. A rule is never deleted or loosened to pass a build. A needed violation
- * is an {@code ignoreDependency} or a narrowed predicate naming the class, approved by the user and
- * recorded in the plan's decision table and the design document's rule table.
+ * is an {@code ignoreDependency} or a narrowed predicate naming the class, approved by the
+ * maintainer.
  *
  * <p>Each rule is shown to fail on a fixture class that breaks it ({@code archfixture} packages in
  * this module's tests), so a rule that matches nothing is caught.

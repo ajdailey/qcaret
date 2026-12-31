@@ -2038,7 +2038,8 @@ public final class MainWindow implements MainView {
 
   @Override
   public void setText(String value) {
-    if (shell.isDisposed()) {
+    // SWT's clipboard throws for an empty text.
+    if (shell.isDisposed() || value.isEmpty()) {
       return;
     }
     if (clipboard == null) {

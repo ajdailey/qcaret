@@ -7,6 +7,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.CharsetEncoder;
 import java.nio.charset.CoderResult;
 import java.util.Arrays;
+import java.util.HexFormat;
 
 /**
  * A byte pattern for {@link ByteSearch}: 1 to {@value #MAX_LENGTH} bytes, any of them a wildcard
@@ -36,8 +37,9 @@ public final class HexPattern {
    *
    * @param text the pattern
    * @return the pattern
-   * @throws HexPatternException when the text is empty, has an unpaired digit, a char other than a
-   *     hex digit, {@code ?} or whitespace, only wildcards, or more than {@value #MAX_LENGTH} bytes
+   * @throws HexPatternException when the text is empty, has an unpaired digit, a char other than an
+   *     ASCII hex digit, {@code ?} or whitespace, only wildcards, or more than {@value #MAX_LENGTH}
+   *     bytes
    */
   public static HexPattern hex(String text) throws HexPatternException {
     byte[] bytes = new byte[MAX_LENGTH];
@@ -52,7 +54,7 @@ public final class HexPattern {
         continue;
       }
       if (i + 1 >= length || Character.isWhitespace(text.charAt(i + 1))) {
-        if (c == '?' || Character.digit(c, 16) >= 0) {
+        if (c == '?' || HexFormat.isHexDigit(c)) {
           throw new HexPatternException(HexPatternException.Reason.ODD_DIGITS, i);
         }
         throw new HexPatternException(HexPatternException.Reason.NOT_HEX, i);
@@ -64,15 +66,13 @@ public final class HexPattern {
       if (c == '?' && d == '?') {
         wildcards[count++] = true;
       } else {
-        int high = Character.digit(c, 16);
-        int low = Character.digit(d, 16);
-        if (high < 0 || c == '?') {
+        if (!HexFormat.isHexDigit(c)) {
           throw new HexPatternException(HexPatternException.Reason.NOT_HEX, i);
         }
-        if (low < 0) {
+        if (!HexFormat.isHexDigit(d)) {
           throw new HexPatternException(HexPatternException.Reason.NOT_HEX, i + 1);
         }
-        bytes[count++] = (byte) (high << 4 | low);
+        bytes[count++] = (byte) (HexFormat.fromHexDigit(c) << 4 | HexFormat.fromHexDigit(d));
       }
       i += 2;
     }

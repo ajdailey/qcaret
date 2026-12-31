@@ -10,10 +10,10 @@ import org.eclipse.swt.graphics.Point;
 
 /**
  * The {@link ViewLayout} of one editor's {@link StyledText}. A row of printable ASCII without tabs
- * maps x to a column by the font's fractional advance from the row's left edge (QLogg UI-1), as
- * long as the row's measured width agrees with that advance; a family's bold or italic face can be
- * wider than its regular face. Any other row maps by the widget's measured glyph positions. Past a
- * row's end, columns continue at the fractional advance into virtual space.
+ * maps x to a column by the font's fractional advance from the row's left edge, as long as the
+ * row's measured width agrees with that advance; a family's bold or italic face can be wider than
+ * its regular face. Any other row maps by the widget's measured glyph positions. Past a row's end,
+ * columns continue at the fractional advance into virtual space.
  */
 final class EditorLayout implements ViewLayout {
   private final StyledText text;

@@ -87,6 +87,7 @@ class LinkTargetTest {
   void malformedEscapesStayAsWritten() {
     assertEquals("a%zz", LinkTarget.decode("a%zz"));
     assertEquals("a%", LinkTarget.decode("a%"));
+    assertEquals("a%\uff14\uff11", LinkTarget.decode("a%\uff14\uff11"));
     assertEquals("a%ff", LinkTarget.decode("a%ff"));
     assertEquals("a+b é😀", LinkTarget.decode("a+b%20%C3%A9😀"));
   }

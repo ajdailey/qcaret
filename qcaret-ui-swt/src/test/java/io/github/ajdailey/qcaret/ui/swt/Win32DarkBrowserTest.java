@@ -49,14 +49,14 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * On win32 the Workspace Browser's tree, header and fields take the neutral grays of the dark
  * chrome under a dark start; the tree, header and fields follow live theme switches to light and
- * back, a field holding text included. Pins against QLogg G1, where a field built dark holding text
- * stayed {@code #2b2b2b} after Dark -> Light. The path field's drawn color is read from a print,
- * since Windows can draw a field under the dark Explorer theme in a color {@code getBackground}
- * does not report. The sorted Name column's cells and the area below the last row are read from a
- * print too: SWT draws them in its sort-column tint, {@code #333333} on the field color, unless the
- * tree has a background image. The find bar's and the browser's unchecked check boxes draw a dark
- * box, as in a dialog, read from a print. The empty filter field's hint is read from the screen,
- * where its Paint listener's drawing shows.
+ * back, a field holding text included. Pins against a field built dark holding text that stayed
+ * {@code #2b2b2b} after Dark -> Light. The path field's drawn color is read from a print, since
+ * Windows can draw a field under the dark Explorer theme in a color {@code getBackground} does not
+ * report. The sorted Name column's cells and the area below the last row are read from a print too:
+ * SWT draws them in its sort-column tint, {@code #333333} on the field color, unless the tree has a
+ * background image. The find bar's and the browser's unchecked check boxes draw a dark box, as in a
+ * dialog, read from a print. The empty filter field's hint is read from the screen, where its Paint
+ * listener's drawing shows.
  */
 @Tag("swt")
 @EnabledOnOs(OS.WINDOWS)

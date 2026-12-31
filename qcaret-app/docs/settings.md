@@ -177,9 +177,8 @@ naming the key; a key naming no command stays in the file. `KeyStroke.stored`
 is the platform-free form: `Mod+Alt+K`. The dialog refuses a key another
 command or a saved macro holds. A saved macro's key is in its macro file, not
 in `qcaret.conf` ([Macros](macros.md#saved-macros-and-keys)).
-`Keymap.conflicts`, such as a conflict written by hand, is logged at start and
-on a change and ends the unfiltered text that Copy in Help > Keyboard Shortcuts
-takes; the window's table does not show it.
+`Keymap.conflicts`, such as a conflict written by hand, is logged at start and on a change and
+listed at the end of Help > Keyboard Shortcuts while no filter is set.
 
 ## Keys
 

@@ -25,9 +25,10 @@ import java.util.function.LongConsumer;
  * Tools > Verify Checksums: checks the files of a {@code sha256sum}-style list ({@link
  * ChecksumList}) one after another and shows {@code <name>: OK}, {@code FAILED}, {@code MISSING} or
  * {@code unreadable} for each, then each line that did not parse, then the totals. The list is the
- * selected document's text when the document has a file, or a file chosen with Choose List, read as
- * UTF-8. Names resolve against the list file's folder through {@link ChecksumCheck#file}, which
- * also refuses device and foreign UNC names before the size total reads any file.
+ * selected document's text when the document has a file, or a file chosen with Choose List, opened
+ * through {@link ChecksumCheck#openList}, since a FIFO would block the worker, and read as UTF-8.
+ * Names resolve against the list file's folder through {@link ChecksumCheck#file}, which also
+ * refuses device and foreign UNC names before the size total reads any file.
  */
 final class ChecksumVerify extends ChecksumRun<ChecksumVerify.Request> {
   private final DocumentController documents;
@@ -172,7 +173,7 @@ final class ChecksumVerify extends ChecksumRun<ChecksumVerify.Request> {
     }
     try (Reader reader =
         new InputStreamReader(
-            Files.newInputStream(request.file()),
+            ChecksumCheck.openList(request.file()),
             StandardCharsets.UTF_8
                 .newDecoder()
                 .onMalformedInput(CodingErrorAction.REPLACE)

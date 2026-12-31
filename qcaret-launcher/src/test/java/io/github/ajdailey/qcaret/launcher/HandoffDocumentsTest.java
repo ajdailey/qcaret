@@ -28,8 +28,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * G2-D: on macOS a launch that hands off and names nothing takes the files of open-document events
- * first. Linux raises no such event, so the wait here ends at its first bound with no files; the
+ * On macOS a launch that hands off and names nothing takes the files of open-document events first.
+ * Linux raises no such event, so the wait here ends at its first bound with no files; the
  * collection and stop rule are in {@code DocumentEventLoopTest}.
  *
  * <p>A launcher built with the default events loads no toolkit until a handoff waits. {@link

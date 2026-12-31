@@ -30,9 +30,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * M7's exit condition: a QCaret process killed with a dirty buffer leaves a recovery file, and the
- * next start offers the buffer and restores it. The kill is {@code destroyForcibly}, so no hook
- * runs on either platform.
+ * A QCaret process killed with a dirty buffer leaves a recovery file, and the next start offers the
+ * buffer and restores it. The kill is {@code destroyForcibly}, so no hook runs on either platform.
  */
 @Tag("swt")
 class AbnormalShutdownTest {

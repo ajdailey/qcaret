@@ -448,7 +448,7 @@ class Win32DarkDialogsTest {
   }
 
   /**
-   * G1 (OBERON): a selected row without focus drew {@code #252525} on the {@code #2b2b2b} field,
+   * Regression: a selected row without focus drew {@code #252525} on the {@code #2b2b2b} field,
    * 1.1:1. It draws at least 3:1 on the field with readable text, apart from the focused selection.
    */
   @Test
@@ -501,7 +501,7 @@ class Win32DarkDialogsTest {
   }
 
   /**
-   * G1 P-KEEP: under the dark theme the replace report's disabled Stop and Restore Run read as
+   * Regression: under the dark theme the replace report's disabled Stop and Restore Run read as
    * enabled. A disabled push button's label reads below text contrast on its face, an enabled one's
    * above, on either side.
    */

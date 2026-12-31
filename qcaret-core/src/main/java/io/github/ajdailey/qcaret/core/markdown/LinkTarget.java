@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.HexFormat;
 import java.util.regex.Pattern;
 
 /**
@@ -159,12 +160,12 @@ public record LinkTarget(Kind kind, String destination, Path path, String anchor
         if (i + 2 >= text.length()) {
           return text;
         }
-        int high = Character.digit(text.charAt(i + 1), 16);
-        int low = Character.digit(text.charAt(i + 2), 16);
-        if (high < 0 || low < 0) {
+        char high = text.charAt(i + 1);
+        char low = text.charAt(i + 2);
+        if (!HexFormat.isHexDigit(high) || !HexFormat.isHexDigit(low)) {
           return text;
         }
-        bytes.put((byte) (high * 16 + low));
+        bytes.put((byte) HexFormat.fromHexDigits(text, i + 1, i + 3));
         i += 3;
       } else {
         bytes.put(Character.toString(c).getBytes(StandardCharsets.UTF_8));

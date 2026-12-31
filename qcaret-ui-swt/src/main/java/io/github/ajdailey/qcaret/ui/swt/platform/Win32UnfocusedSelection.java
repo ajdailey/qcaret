@@ -11,9 +11,9 @@ import org.eclipse.swt.widgets.Listener;
 /**
  * Draws the selected rows of a dark {@code Table} or {@code Tree} without focus, on {@link
  * SWT#EraseItem}. The dark native theme draws them {@code #252525} on the {@code #2b2b2b} field,
- * 1.1:1 (measured on Windows 11, OBERON); {@link #BACKGROUND} is 3.03:1 on the field with white
- * text at 4.67:1, and gray, so it stays distinct from the focused {@code #223e55}. A focused list
- * keeps the native selection. Confined to the UI thread.
+ * 1.1:1 (measured on Windows 11); {@link #BACKGROUND} is 3.03:1 on the field with white text at
+ * 4.67:1, and gray, so it stays distinct from the focused {@code #223e55}. A focused list keeps the
+ * native selection. Confined to the UI thread.
  */
 final class Win32UnfocusedSelection {
   /** The unfocused selected row's background. */

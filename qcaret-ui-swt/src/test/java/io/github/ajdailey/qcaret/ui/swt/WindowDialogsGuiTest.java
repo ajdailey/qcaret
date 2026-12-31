@@ -15,6 +15,7 @@ import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.controller.ApplicationController;
 import io.github.ajdailey.qcaret.app.controller.WindowSet;
+import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.ChangeChoice;
@@ -34,7 +35,11 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.widgets.Button;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Shell;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -135,6 +140,30 @@ class WindowDialogsGuiTest {
             return window.promptShown();
           }
         });
+  }
+
+  /** SWT's clipboard throws for an empty text, which a filter matching no key copies. */
+  @Test
+  void copyingNoShortcutsLeavesTheClipboard() {
+    controller.execute(CommandId.KEYBOARD_SHORTCUTS);
+    ShortcutsWindow shortcuts = window.shortcutsWindow();
+    window.setText("kept");
+    shortcuts.filter().setText("no such command");
+    assertEquals(0, shortcuts.table().getItemCount());
+    Button copy = null;
+    for (Control child : shortcuts.shell().getChildren()) {
+      if (child instanceof Composite row) {
+        for (Control button : row.getChildren()) {
+          if (button instanceof Button b && UiText.BUTTON_COPY.text().equals(b.getText())) {
+            copy = b;
+          }
+        }
+      }
+    }
+    assertNotNull(copy);
+    copy.notifyListeners(SWT.Selection, new Event());
+    assertEquals("kept", window.clipboardText());
+    shortcuts.shell().dispose();
   }
 
   @Test

@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 import io.github.ajdailey.qcaret.app.command.CommandGroup;
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.command.Keymap;
+import io.github.ajdailey.qcaret.app.command.MacroKeys;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.ClipboardService;
 import java.util.Locale;
@@ -20,9 +21,10 @@ import org.eclipse.swt.widgets.TableItem;
 import org.eclipse.swt.widgets.Text;
 
 /**
- * Help > Keyboard Shortcuts: a modeless table of every bound command, grouped by menu, from the
- * {@link Keymap}, with a filter field and Copy (plain text of the filtered rows, as {@link
- * Keymap#reference(String)} writes them). A cell cut off shows its full text as a tool tip.
+ * Help > Keyboard Shortcuts: a modeless table of every bound command, grouped by menu, and every
+ * saved macro with a key, from the {@link Keymap}, with a filter field and Copy (plain text of the
+ * filtered rows, as {@link Keymap#reference(String)} writes them). Without a filter the key
+ * conflicts follow, one row each. A cell cut off shows its full text as a tool tip.
  */
 final class ShortcutsWindow {
   private final Shell shell;
@@ -80,11 +82,28 @@ final class ShortcutsWindow {
         if (command.group() != group || keys.isEmpty()) {
           continue;
         }
-        String[] row = {group.title(), command.qualifiedTitle(), keys};
-        if (String.join(" ", row).toLowerCase(Locale.ROOT).contains(needle)) {
-          new TableItem(table, SWT.NONE).setText(row);
+        add(needle, group.title(), command.qualifiedTitle(), keys);
+      }
+      if (group == CommandGroup.MACROS) {
+        for (MacroKeys.Entry macro : keymap.macros().keys().entries()) {
+          if (macro.key() != null) {
+            String title = UiText.MACRO_ROW.format(macro.name());
+            add(needle, group.title(), title, keymap.keyText(macro.key()));
+          }
         }
       }
+    }
+    if (needle.isEmpty()) {
+      for (String conflict : keymap.conflicts()) {
+        add(needle, UiText.SHORTCUTS_CONFLICTS.text(), conflict, "");
+      }
+    }
+  }
+
+  /** Adds a row when its cells contain the filter. */
+  private void add(String needle, String... row) {
+    if (String.join(" ", row).toLowerCase(Locale.ROOT).contains(needle)) {
+      new TableItem(table, SWT.NONE).setText(row);
     }
   }
 

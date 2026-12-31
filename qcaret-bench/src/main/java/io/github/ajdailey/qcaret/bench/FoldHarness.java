@@ -29,10 +29,10 @@ import java.util.Map;
  * Fold All's measuring and the sort run off the clock, as they run on a worker in the editor.
  */
 public final class FoldHarness {
-  /** Lines of the Fold All document, as the G1 gate's {@code Big.java}. */
+  /** Lines of the Fold All document. */
   static final int BIG_LINES = 480_005;
 
-  /** Lines of the sorted document, as the G1 gate's {@code m1.java}. */
+  /** Lines of the sorted document. */
   static final int SORT_LINES = 1_000_001;
 
   private static final int ROUNDS = 5;

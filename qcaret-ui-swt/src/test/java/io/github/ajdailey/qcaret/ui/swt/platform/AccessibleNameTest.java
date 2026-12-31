@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The name, the description listener and the group role a screen reader reads for a control. Which
  * listeners the platform adds ({@link AccessibleLabels}) shows only to a screen reader: VoiceOver
- * on macOS (G2).
+ * on macOS.
  */
 @Tag("swt")
 class AccessibleNameTest {

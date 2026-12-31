@@ -289,7 +289,7 @@ class RecoveryStoreTest {
   }
 
   /**
-   * FINDING-B8: a sibling's claim ran between a start creating its directory and locking it, found
+   * Regression: a sibling's claim ran between a start creating its directory and locking it, found
    * no files and deleted the directory, so the start ran with recovery off.
    */
   @Test

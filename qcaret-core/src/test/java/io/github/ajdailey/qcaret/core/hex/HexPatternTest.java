@@ -44,6 +44,9 @@ class HexPatternTest {
     assertRefused("?A", HexPatternException.Reason.NOT_HEX, 0);
     assertRefused("A?", HexPatternException.Reason.NOT_HEX, 1);
     assertRefused("0x4D", HexPatternException.Reason.NOT_HEX, 1);
+    assertRefused("\uff14D", HexPatternException.Reason.NOT_HEX, 0);
+    assertRefused("4\u0664", HexPatternException.Reason.NOT_HEX, 1);
+    assertRefused("\uff14", HexPatternException.Reason.NOT_HEX, 0);
     assertRefused("?? ??", HexPatternException.Reason.WILDCARDS_ONLY, -1);
     assertRefused("00".repeat(HexPattern.MAX_LENGTH + 1), HexPatternException.Reason.TOO_LONG, 512);
   }

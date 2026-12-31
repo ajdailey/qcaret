@@ -222,8 +222,8 @@ class WorkspaceDockLayoutTest {
 
   /**
    * Posted pointer events land on the expander and cell geometry of GTK only: on win32 the click
-   * misses the expander and on cocoa posting them ends the test JVM. The G1-G3 host rows click
-   * there by hand.
+   * misses the expander and on cocoa posting them ends the test JVM. Clicks there are checked by
+   * hand.
    */
   private static void assumePostedClicks() {
     assumeTrue("gtk".equals(SWT.getPlatform()), "posted clicks are checked on GTK only");

@@ -5,8 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.ajdailey.qcaret.app.command.CommandGroup;
 import io.github.ajdailey.qcaret.app.command.CommandId;
+import io.github.ajdailey.qcaret.app.command.KeyStroke;
 import io.github.ajdailey.qcaret.app.command.Keymap;
+import io.github.ajdailey.qcaret.app.command.MacroKeys;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.ClipboardService;
 import io.github.ajdailey.qcaret.app.view.PaletteEntry;
@@ -114,6 +117,51 @@ class DialogTextGuiTest {
     ShortcutsWindow shortcuts = new ShortcutsWindow(shell, keymap, CLIPBOARD);
     shortcuts.open(WIDE);
     assertWhole(shortcuts.shell(), shortcuts.table());
+  }
+
+  @Test
+  void shortcutsListSavedMacrosAndConflictsAsTheCopyTextDoes() {
+    ShortcutsWindow shortcuts = new ShortcutsWindow(shell, keymap, CLIPBOARD);
+    shortcuts.open(WIDE);
+    Table table = shortcuts.table();
+    int bound = table.getItemCount();
+    KeyStroke free = KeyStroke.of(KeyStroke.PRIMARY | KeyStroke.SHIFT, '1');
+    KeyStroke find = KeyStroke.of(KeyStroke.PRIMARY, 'f');
+    Keymap saved =
+        keymap.withMacroKeys(
+            new MacroKeys(
+                List.of(
+                    new MacroKeys.Entry("Wrap", free),
+                    new MacroKeys.Entry("Plain", null),
+                    new MacroKeys.Entry("Clash", find))));
+    shortcuts.setKeymap(saved);
+    assertEquals(bound + 3, table.getItemCount(), "two macros with keys and one conflict");
+    List<String> rows = rows(table);
+    String wrap =
+        CommandGroup.MACROS.title()
+            + "|"
+            + UiText.MACRO_ROW.format("Wrap")
+            + "|"
+            + keymap.keyText(free);
+    assertTrue(rows.contains(wrap), rows.toString());
+    assertEquals(1, saved.conflicts().size());
+    assertEquals(
+        UiText.SHORTCUTS_CONFLICTS.text() + "|" + saved.conflicts().get(0) + "|",
+        rows.get(rows.size() - 1));
+    shortcuts.filter().setText("MACROS: wrap");
+    assertEquals(List.of(wrap), rows(table));
+    shortcuts.setKeymap(keymap);
+    assertEquals(List.of(), rows(table), "the macro is gone");
+    shortcuts.filter().setText("");
+    assertEquals(bound, table.getItemCount());
+  }
+
+  private static List<String> rows(Table table) {
+    List<String> rows = new ArrayList<String>();
+    for (TableItem item : table.getItems()) {
+      rows.add(item.getText(0) + "|" + item.getText(1) + "|" + item.getText(2));
+    }
+    return rows;
   }
 
   @Test

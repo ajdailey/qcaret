@@ -68,7 +68,7 @@ class MacroRedrawHoldTest {
     assertEquals(List.of(Boolean.TRUE, Boolean.FALSE), held);
   }
 
-  /** macOS gate MC-5: back-to-back held turns left cocoa nothing to paint until the end. */
+  /** Regression: back-to-back held turns left cocoa nothing to paint until the end. */
   @Test
   void aRefreshTurnReleasesTheViewAndRunsNoStep() throws Exception {
     EditorController editor = t.open("abc\n");

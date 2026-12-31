@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Line, column and snippet of each hit over CR, LF and CR LF, on a decoded string and on a rope;
- * selection ranges; a line too long to search skipped and counted with the lines around it searched
- * (QLogg CORE-4), counted only where it lies in a range, whatever the scan chunk; a stack overflow
- * naming its line and keeping the hits before it (QLogg CORE-2).
+ * selection ranges; a line too long to search skipped and counted with the lines around it
+ * searched, counted only where it lies in a range, whatever the scan chunk; a stack overflow naming
+ * its line and keeping the hits before it.
  */
 class TextSearchTest {
   private static final CancellationToken LIVE = new CancellationToken();

@@ -659,7 +659,7 @@ class LiveThemeGuiTest {
   }
 
   /**
-   * G1 P-LIVE2: View > Theme closed Keyboard Shortcuts and every other modeless tool window. Each
+   * Regression: View > Theme closed Keyboard Shortcuts and every other modeless tool window. Each
    * reopens on the new window with what it showed.
    */
   @Test
@@ -718,7 +718,7 @@ class LiveThemeGuiTest {
   }
 
   /**
-   * G1 P-LIVE2 on win32: View > Theme reopened the Hex Viewer at its default rectangle and closed
+   * Regression on win32: View > Theme reopened the Hex Viewer at its default rectangle and closed
    * Keyboard Shortcuts. Both stay at their bounds, the shortcuts with their filter.
    */
   @Test
@@ -766,7 +766,7 @@ class LiveThemeGuiTest {
   }
 
   /**
-   * G1 P-PLACE2 on win32: at 150 % the first rebuild moved tool windows by 1 px, and every rebuild
+   * Regression on win32: at 150 % the first rebuild moved tool windows by 1 px, and every rebuild
    * stacked them in reopen order. Each reopened window keeps its window rectangle in pixels, at the
    * runner's scale, and its place in the stack; the window that was active stays active. A replaced
    * Preferences opened on top and took activation: it keeps its place under the tool windows, the
@@ -903,7 +903,7 @@ class LiveThemeGuiTest {
   }
 
   /**
-   * Asserts equal bounds and, for float bounds, equal sizes in points: G1 at 150 % saw a width 1 px
+   * Asserts equal bounds and, for float bounds, equal sizes in points: at 150 % a width read 1 px
    * wider after the first rebuild, which whole points do not show.
    */
   private static void assertSameRectangle(Rectangle expected, Rectangle actual) {
@@ -914,7 +914,7 @@ class LiveThemeGuiTest {
     }
   }
 
-  /** G1 K1: after each theme switch the path field showed the workspace folder again. */
+  /** Regression: after each theme switch the path field showed the workspace folder again. */
   @Test
   void theWorkspaceBrowserFieldsKeepTypedTextOverARebuild() throws Exception {
     final ApplicationController controller = first();

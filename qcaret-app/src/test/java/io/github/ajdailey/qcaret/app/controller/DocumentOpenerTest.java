@@ -41,8 +41,8 @@ import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * QLogg APP-1: a load that finishes after its window closed never reaches the window and returns
- * its heap reservation; a load the budget cannot hold is refused unread.
+ * A load that finishes after its window closed never reaches the window and returns its heap
+ * reservation; a load the budget cannot hold is refused unread.
  */
 class DocumentOpenerTest {
   private static final Duration BOUND = Duration.ofSeconds(10);
@@ -384,7 +384,7 @@ class DocumentOpenerTest {
     };
   }
 
-  /** G1 L7: building the editor of a 3,000,001-line file held the UI thread for 963 ms. */
+  /** Regression: building the editor of a 3,000,001-line file held the UI thread for 963 ms. */
   @Test
   void aLargeDocumentShowsTheNoticeAndBusyStateATurnBeforeItOpens() throws Exception {
     opener.open(file("x\n".repeat(DocumentOpener.SLOW_PANE_LINES)), LoadOptions.DEFAULTS, listener);
@@ -545,7 +545,7 @@ class DocumentOpenerTest {
   }
 
   /**
-   * FINDING-W7: 100 handed files queued 100 tab builds back to back, and a UI task posted behind
+   * Regression: 100 handed files queued 100 tab builds back to back, and a UI task posted behind
    * them waited 1.5 s on macOS. A task posted after every load finished runs before more than one
    * turn's share of documents opens.
    */

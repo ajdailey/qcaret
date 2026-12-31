@@ -33,8 +33,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The session file's round trip and its faults (SET-5, SET-8): a malformed, oversized or
- * unknown-version file loads as nothing and is kept as {@code .invalid} on the next save.
+ * The session file's round trip and its faults: a malformed, oversized or unknown-version file
+ * loads as nothing and is kept as {@code .invalid} on the next save.
  */
 class SessionStoreTest {
   @TempDir Path temp;

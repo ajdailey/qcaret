@@ -226,9 +226,8 @@ class WorkspaceControllerTest {
   }
 
   /**
-   * Each system's rule reaches the refusal: Windows by extension (QLogg SWT-8: {@code
-   * Files.isExecutable} is true for every readable file there), macOS by its list, Linux by the
-   * execute bit.
+   * Each system's rule reaches the refusal: Windows by extension ({@code Files.isExecutable} is
+   * true for every readable file there), macOS by its list, Linux by the execute bit.
    */
   @Test
   void openInDefaultApplicationRefusesFilesTheSystemWouldRun() throws Exception {

@@ -43,7 +43,7 @@ import org.junit.jupiter.api.Test;
  * path VoiceOver and an {@code AXUIElement} client take, and first record what SWT alone answers to
  * {@code target/diagnostics/cocoa-accessible/}. They pin against the Basic preview's {@code
  * AXShowMenu} opening nothing, against pane elements no top-down walk reaches, and against a tab's
- * frame read as {@code SWTComposite} (macOS 27, G2).
+ * frame read as {@code SWTComposite} (macOS 27).
  */
 @Tag("swt")
 class CocoaAccessibleLabelsTest {

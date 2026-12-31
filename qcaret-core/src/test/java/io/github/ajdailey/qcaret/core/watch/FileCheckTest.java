@@ -23,7 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * {@link FileCheck} on the changes another program makes. Each case that depends on the digest
  * rather than the stamp sets the modification time back to the baseline's, as a file system with a
- * coarse clock, a copy that keeps times, or NTFS tunneling would (QLogg TEST-17).
+ * coarse clock, a copy that keeps times, or NTFS tunneling would.
  */
 class FileCheckTest {
   private static final CancellationToken TOKEN = new CancellationToken();

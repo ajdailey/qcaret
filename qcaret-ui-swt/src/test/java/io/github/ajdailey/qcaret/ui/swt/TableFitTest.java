@@ -15,7 +15,7 @@ class TableFitTest {
   /** The Bookmarks Line column's width in points. */
   private static final int LINE = 70;
 
-  /** The Comment and Text header minima in points, as OBERON's dark header at 150% gives them. */
+  /** The Comment and Text header minima in points, as win32's dark header at 150% gives them. */
   private static final int[] MINIMA = {0, 69, 36};
 
   @Test
@@ -37,8 +37,8 @@ class TableFitTest {
   /**
    * At 125%, 150% and 175% the columns, and a hidden vertical scroll bar, fit the table in pixels
    * on both sides of the switch between proportion and pinned minima. SWT rounds the client width,
-   * the bar's width and each column's width between points and pixels on its own. OBERON at 150%: a
-   * 290 px table and a 25 px bar give columns 105, 104 and 54 px.
+   * the bar's width and each column's width between points and pixels on its own. On win32 at 150%,
+   * a 290 px table and a 25 px bar give columns 105, 104 and 54 px.
    */
   @Test
   void theColumnsFitInPixelsAroundTheSwitchAtAFractionalZoom() {
@@ -76,9 +76,9 @@ class TableFitTest {
   }
 
   /**
-   * Crossing the switch while widening narrows Text before Comment widens. OBERON at 150%, a 288 px
-   * table widened to 290 px: Comment 36 to 69 points, Text 68 to 36. Comment first made the columns
-   * 311 px in a 290 px table, and win32 kept both scroll bars after they fit.
+   * Crossing the switch while widening narrows Text before Comment widens. On win32 at 150%, a 288
+   * px table widened to 290 px: Comment 36 to 69 points, Text 68 to 36. Comment first made the
+   * columns 311 px in a 290 px table, and win32 kept both scroll bars after they fit.
    */
   @Test
   void narrowingColumnsComeFirst() {

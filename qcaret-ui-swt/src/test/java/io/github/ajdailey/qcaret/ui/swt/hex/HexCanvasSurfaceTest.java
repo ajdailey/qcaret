@@ -170,7 +170,7 @@ class HexCanvasSurfaceTest {
     assertEquals(List.of("clicked 21 false false"), input.calls);
   }
 
-  /** G2 H2c: a pane narrower than a row showed columns 00-06 and no way to reach the rest. */
+  /** Regression: a pane narrower than a row showed columns 00-06 and no way to reach the rest. */
   @Test
   void aNarrowPaneScrollsAcrossAndKeepsTheCaretInView() {
     HexPane pane = pane(false);
@@ -201,7 +201,7 @@ class HexCanvasSurfaceTest {
     assertEquals(HexGrid.PAD, pane.columnX(0));
   }
 
-  /** G2 H3: Left back to offset 0 left the offset column scrolled out. */
+  /** Regression: Left back to offset 0 left the offset column scrolled out. */
   @Test
   void aCaretBackAtTheRowStartScrollsTheOffsetColumnIn() {
     HexPane pane = pane(false);

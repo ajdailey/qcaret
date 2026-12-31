@@ -411,9 +411,9 @@ class PrintOutputTest {
   }
 
   /**
-   * The print dialog opens on Selection while the document has one, except on win32 (S9-7): the
-   * Windows 11 dialog offers no Selection, and opened on it showed All pages while the job printed
-   * only the selection.
+   * The print dialog opens on Selection while the document has one, except on win32: the Windows 11
+   * dialog offers no Selection, and opened on it showed All pages while the job printed only the
+   * selection.
    */
   @Test
   void thePrintDialogOpensOnTheSelectionWhereItOffersOne() {
@@ -436,7 +436,7 @@ class PrintOutputTest {
         .set(SelectionSet.of(List.of(Selection.of(start, end)), 0));
   }
 
-  /** S9-7: on win32 Print with a selection prints what the dialog shows, the whole document. */
+  /** On win32 Print with a selection prints what the dialog shows, the whole document. */
   @Test
   void printOnWin32WithASelectionPrintsTheWholeDocument() throws Exception {
     PrinterData data = requirePrinter();

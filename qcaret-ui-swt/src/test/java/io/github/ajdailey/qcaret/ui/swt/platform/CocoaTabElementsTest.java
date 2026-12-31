@@ -37,8 +37,8 @@ import org.junit.jupiter.api.Test;
  * The per-tab elements {@link CocoaTabElements} answers on every platform: {@code AXChildren} and
  * the hit test take them in place of the tabs' child ids, {@code AXTabs} keeps the child ids, and a
  * tab's show-menu action focuses the folder and selects that tab before the keyboard {@code
- * MenuDetect}. Pins against the action on any tab opening the selected tab's menu (macOS 27, G2
- * rc2) and against the action moving the focus, and the VoiceOver cursor, to the editor (G2 rc3).
+ * MenuDetect}. Pins against the action on any tab opening the selected tab's menu (macOS 27) and
+ * against the action moving the focus, and the VoiceOver cursor, to the editor.
  */
 @Tag("swt")
 class CocoaTabElementsTest {

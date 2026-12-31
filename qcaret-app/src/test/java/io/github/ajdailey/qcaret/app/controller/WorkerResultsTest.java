@@ -91,7 +91,7 @@ class WorkerResultsTest {
     assertEquals(8, shown.report.document().bytes());
   }
 
-  /** THR-2: the search posts from {@code finally}, so the bar stops showing it as running. */
+  /** The search posts from {@code finally}, so the bar stops showing it as running. */
   @Test
   void aFindFailingOnItsWorkerEndsAndReports() throws Exception {
     harness.open(Files.writeString(temp.resolve("f.txt"), "alpha\n", StandardCharsets.UTF_8));

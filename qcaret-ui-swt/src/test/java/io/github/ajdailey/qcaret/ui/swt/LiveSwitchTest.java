@@ -72,12 +72,12 @@ import org.junit.jupiter.api.io.TempDir;
  * title bars of the main window, Keyboard Shortcuts and the Hex Viewer read dark, and after the
  * switch back light, from a light and a dark start; under dark the Hex Viewer's scroll track
  * matches the Workspace Browser's; the checked Markdown switch item keeps its text at {@link
- * #GLYPH} contrast on its fill. Pins against G1 on Windows 11 at 150%: the page stayed light until
- * the dialog closed, the track read {@code #f0f0f0} until the rebuild, the title bars kept their
- * creation side until a restart, and the Hex Viewer's track read {@code #202020} where the others
- * read {@code #171717}; in QLogg a main window field holding text stayed {@code #2b2b2b} after Dark
- * -> Light, and after Light -> Dark from a light start the checked toggles drew the dark glyph on
- * the dark fill. Screen tests skip where the screen does not show the window.
+ * #GLYPH} contrast on its fill. Pins against faults seen on Windows 11 at 150%: the page stayed
+ * light until the dialog closed, the track read {@code #f0f0f0} until the rebuild, the title bars
+ * kept their creation side until a restart, and the Hex Viewer's track read {@code #202020} where
+ * the others read {@code #171717}; a main window field holding text stayed {@code #2b2b2b} after
+ * Dark -> Light, and after Light -> Dark from a light start the checked toggles drew the dark glyph
+ * on the dark fill. Screen tests skip where the screen does not show the window.
  */
 @Tag("swt")
 class LiveSwitchTest {
@@ -89,13 +89,16 @@ class LiveSwitchTest {
   /** Luminance over which an area reads light: the light track {@code #f0f0f0} is 0.87. */
   private static final double LIGHT = 0.8;
 
-  /** Least contrast of a checked item's text on its fill: QLogg's dark glyph on it read 1.35. */
+  /** Least contrast of a checked item's text on its fill: a dark glyph on it read 1.35. */
   private static final double GLYPH = 3;
 
   /** Pixels left out at each edge: a dark control's edge rows are light outlines. */
   private static final int INSET = 3;
 
-  /** Largest channel difference between two dark scroll tracks that match: G1 read 0x16 to 0x17. */
+  /**
+   * Largest channel difference between two dark scroll tracks that match: 0x16 to 0x17 on Windows
+   * 11.
+   */
   private static final int SAME_TRACK = 3;
 
   @TempDir Path temp;

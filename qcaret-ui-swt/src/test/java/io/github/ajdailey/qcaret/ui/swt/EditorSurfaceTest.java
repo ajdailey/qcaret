@@ -422,7 +422,7 @@ class EditorSurfaceTest {
     assertFalse(text.getText().isEmpty());
   }
 
-  /** QLogg 5a1a3c7: a double click at or past a wrapped row's right edge takes that row's word. */
+  /** A double click at or past a wrapped row's right edge takes that row's word. */
   @Test
   void aDoubleClickPastAWrappedRowsEdgeSelectsTheWordAtItsEnd() throws Exception {
     openFile("wrap.txt", "alpha beta gamma delta epsilon zeta eta theta iota kappa\n");

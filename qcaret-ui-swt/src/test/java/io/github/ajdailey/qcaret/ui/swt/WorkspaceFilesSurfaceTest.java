@@ -245,8 +245,8 @@ class WorkspaceFilesSurfaceTest {
   }
 
   /**
-   * G1 RM-13: the renamed folder's row is selected and keeps its placeholder, so it still shows an
-   * expand arrow and lists its entries when expanded.
+   * The renamed folder's row is selected and keeps its placeholder, so it still shows an expand
+   * arrow and lists its entries when expanded.
    */
   @Test
   void aRenamedFolderRowStaysExpandable() {

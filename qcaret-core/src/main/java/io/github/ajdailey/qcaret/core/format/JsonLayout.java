@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.core.format;
 
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import java.util.Arrays;
+import java.util.HexFormat;
 
 /**
  * Check, Pretty Print and Minify of one JSON value (RFC 8259) in one pass, with an explicit
@@ -324,7 +325,7 @@ final class JsonLayout {
         char e = s.charAt(i + 1);
         if (e == 'u') {
           for (int k = i + 2; k < i + 6; k++) {
-            if (k >= n || Character.digit(s.charAt(k), 16) < 0) {
+            if (k >= n || !HexFormat.isHexDigit(s.charAt(k))) {
               throw new FormatException(i, "Invalid \\u escape");
             }
           }

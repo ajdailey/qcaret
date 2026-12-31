@@ -481,7 +481,7 @@ class PreferencesSurfaceTest {
     dialog.shell().dispose();
   }
 
-  /** G2: an open dialog kept showing Theme: Dark after View > Theme > Light. */
+  /** Regression: an open dialog kept showing Theme: Dark after View > Theme > Light. */
   @Test
   void anOpenDialogShowsAThemeChosenFromTheMenuAndKeepsItsEdits() {
     PreferencesDialog dialog = dialog();
@@ -573,7 +573,7 @@ class PreferencesSurfaceTest {
   }
 
   // A GTK 4 TabFolder can report a wrapping label's one-line width as its own, which opened
-  // QLogg's Preferences over 1024 px wide. The work area clamps the shell, so the preferred width
+  // Preferences over 1024 px wide. The work area clamps the shell, so the preferred width
   // is checked too.
   @Test
   void preferencesOpensNarrowerThan1024() {

@@ -33,8 +33,8 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * HyperSearch through the controller against a fake view, with searches on real workers: every
  * scope, the dock's rows, navigation into open and closed files with staleness, Next and Previous
- * Result, rerun keeping a finished set when stopped (QLogg APP-2), the retained limit with pins,
- * the dialog's seeding and the refused requests.
+ * Result, rerun keeping a finished set when stopped, the retained limit with pins, the dialog's
+ * seeding and the refused requests.
  */
 class SearchControllerTest {
   private static final String TEXT = "alpha key\nbeta\nkey gamma key\n";

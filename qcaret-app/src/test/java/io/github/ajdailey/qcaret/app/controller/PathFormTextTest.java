@@ -27,8 +27,8 @@ class PathFormTextTest {
   @TempDir Path temp;
 
   /**
-   * A device name names the device reason although the path also reads as missing on disk: in
-   * QLogg's Windows gate {@code CON} and {@code logs\nul.txt} showed "the file does not exist".
+   * A device name names the device reason although the path also reads as missing on disk, where
+   * {@code CON} and {@code logs\nul.txt} would show "the file does not exist".
    */
   @Test
   void aWindowsDeviceNameNamesTheDeviceReasonBeforeTheDiskReason() throws Exception {

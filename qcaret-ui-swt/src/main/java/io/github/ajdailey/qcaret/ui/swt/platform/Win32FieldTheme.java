@@ -20,12 +20,12 @@ import org.slf4j.LoggerFactory;
  * and {@code WS_EX_CLIENTEDGE}; a combo's frame is the same under both. A colored field also takes
  * {@code DarkMode_Explorer} from SWT when colored later under the dark setting, and SWT never
  * removes it; unfocused and holding text, the themed field draws {@code #212121} under light colors
- * or none (measured in QLogg on Windows 11). {@link Win32ChromeColors} calls {@link #dark} on each
- * such control when the window turns dark under the dark setting, and {@link #clear} when it turns
- * light under the light one. At each live switch, either way, {@link #follow} gives the main
- * windows' editors, sliders, trees and tables and every control of a recolored dialog the theme of
- * the new side. The members come from {@link Win32ListBox#resolve}; one that does not resolve logs
- * one WARN and leaves the theme. Confined to the UI thread.
+ * or none (measured on Windows 11). {@link Win32ChromeColors} calls {@link #dark} on each such
+ * control when the window turns dark under the dark setting, and {@link #clear} when it turns light
+ * under the light one. At each live switch, either way, {@link #follow} gives the main windows'
+ * editors, sliders, trees and tables and every control of a recolored dialog the theme of the new
+ * side. The members come from {@link Win32ListBox#resolve}; one that does not resolve logs one WARN
+ * and leaves the theme. Confined to the UI thread.
  */
 final class Win32FieldTheme {
   private static final Win32ListBox.Lazy MEMBERS =

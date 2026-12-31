@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * G1 L7: the editor of a large document is built on the UI thread after the status bar notice and
- * the busy cursor are set, and both clear once it is built.
+ * The editor of a large document is built on the UI thread after the status bar notice and the busy
+ * cursor are set, and both clear once it is built.
  */
 class LargeOpenNoticeTest {
   @TempDir Path temp;

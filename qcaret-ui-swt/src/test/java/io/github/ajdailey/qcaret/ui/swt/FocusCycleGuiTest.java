@@ -357,7 +357,7 @@ class FocusCycleGuiTest {
     assertEquals("editor 1", awaitFocus("editor 1"));
   }
 
-  /** G2 P-FOCUS: VoiceOver read the Workspace Browser, Search Results and Bookmarks as "table". */
+  /** Regression: VoiceOver read the Workspace Browser, Search Results and Bookmarks as "table". */
   @Test
   void eachDockListCarriesItsDocksAccessibleName() throws IOException {
     openWindow();
@@ -394,7 +394,7 @@ class FocusCycleGuiTest {
   }
 
   /**
-   * G2 P-FOCUS: on cocoa a click on another tab and back focused the first split half. Showing the
+   * Regression: on cocoa a click on another tab and back focused the first split half. Showing the
    * tab again here focuses its first half as cocoa did, and the click's action still focuses the
    * half focused last.
    */

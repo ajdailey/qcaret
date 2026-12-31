@@ -12,10 +12,10 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * M12: macOS hands a cold Open With's files as open-document events in the first event-loop passes;
- * the start collects them before the first window. Linux raises no such event at startup, so the
- * events here come from queued tasks. G2-D: a launch that hands off waits for the events; the wait
- * tests run a fake clock that timer steps advance, so the stop rule is checked without wall time.
+ * macOS hands a cold Open With's files as open-document events in the first event-loop passes; the
+ * start collects them before the first window. Linux raises no such event at startup, so the events
+ * here come from queued tasks. A launch that hands off waits for the events; the wait tests run a
+ * fake clock that timer steps advance, so the stop rule is checked without wall time.
  */
 @Tag("swt")
 class DocumentEventLoopTest {

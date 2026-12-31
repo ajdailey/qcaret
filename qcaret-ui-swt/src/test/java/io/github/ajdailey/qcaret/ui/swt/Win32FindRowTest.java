@@ -52,9 +52,9 @@ import org.junit.jupiter.api.io.TempDir;
  * where the window is disabled. After a light start and a switch to Dark the window waits for its
  * rebuild; after a dark start it needs none. Either way the Previous button's face, the Match Case
  * box and each of the find field's top three rows, its border included, read dark. Pins against the
- * light-built window's {@code #fdfdfd} faces with black text, white boxes and light field borders
- * (G1 FIELDTHEME, OBERON). After the switch back to Light the face and box read light again.
- * Skipped where the screen does not show the window.
+ * light-built window's {@code #fdfdfd} faces with black text, white boxes and light field borders.
+ * After the switch back to Light the face and box read light again. Skipped where the screen does
+ * not show the window.
  */
 @Tag("swt")
 class Win32FindRowTest {

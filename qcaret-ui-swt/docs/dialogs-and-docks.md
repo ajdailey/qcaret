@@ -96,7 +96,8 @@ calling `inheritIcons`; the main window's top-level shell and the borderless
 ## Shortcuts and Preferences
 
 Help > Keyboard Shortcuts opens `ShortcutsWindow`, a modeless table of every
-bound command. A second request brings the open window forward.
+bound command, every saved macro with a key and, without a filter, the key
+conflicts. A second request brings the open window forward.
 
 Tools > Preferences (the application menu on macOS) opens `PreferencesDialog`, a
 modeless window with one tab per `PreferencesForm.Group`, over

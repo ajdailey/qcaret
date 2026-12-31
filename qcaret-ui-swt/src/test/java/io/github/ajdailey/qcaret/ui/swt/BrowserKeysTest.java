@@ -7,7 +7,7 @@ import io.github.ajdailey.qcaret.app.view.WorkspaceSelectionInput;
 import org.eclipse.swt.SWT;
 import org.junit.jupiter.api.Test;
 
-/** RM-1: the Mac keyboard's delete key sends Backspace, which deletes in the browser on macOS. */
+/** The Mac keyboard's delete key sends Backspace, which deletes in the browser on macOS. */
 class BrowserKeysTest {
   @Test
   void deleteDeletesEverywhereAndBackspaceOnlyOnMacOs() {

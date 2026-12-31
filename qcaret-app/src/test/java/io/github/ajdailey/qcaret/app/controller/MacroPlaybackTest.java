@@ -248,7 +248,7 @@ class MacroPlaybackTest {
     assertEquals("abc\n", MacroTesting.text(editor));
   }
 
-  /** macOS gate MC-5: Esc after a 2-step iteration named step 3. */
+  /** Regression: Esc after a 2-step iteration named step 3. */
   @Test
   void escAfterAnIterationsLastStepNamesTheNextIterationsFirstStep() throws Exception {
     EditorController editor = t.open("abc\n");

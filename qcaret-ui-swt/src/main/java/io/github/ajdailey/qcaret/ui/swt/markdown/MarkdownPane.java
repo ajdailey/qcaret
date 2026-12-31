@@ -318,17 +318,23 @@ public final class MarkdownPane {
         && (spans[3 * i + 2] & MarkdownSpans.LINK) != 0;
   }
 
-  /** Puts the selected part of the render's text on the clipboard. */
+  /**
+   * Puts the selected part of the render's text on the clipboard; a selection showing none of it,
+   * such as the notice of a table too wide, copies nothing.
+   */
   void copy() {
     Point selection = text.getSelectionRange();
     if (content == null || selection.y == 0) {
       return;
     }
+    String rendered = selectedRendered();
+    if (rendered.isEmpty()) {
+      return;
+    }
     if (clipboard == null) {
       clipboard = new Clipboard(text.getDisplay());
     }
-    clipboard.setContents(
-        new Object[] {selectedRendered()}, new Transfer[] {TextTransfer.getInstance()});
+    clipboard.setContents(new Object[] {rendered}, new Transfer[] {TextTransfer.getInstance()});
   }
 
   /** Returns the rendered text the selection shows. */

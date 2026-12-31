@@ -39,10 +39,10 @@ import org.eclipse.swt.widgets.Shell;
  * <p>Tab close buttons and a middle click ask the controller to close; dragging a tab within the
  * strip moves it, and a release off the strip moves it to another window ({@link #dropTab}). A
  * tab's item cannot change position, so a move disposes and recreates it, and the {@code Selection}
- * that {@code CTabFolder} sends for a neighbor while the selected item is disposed is ignored
- * (QLogg UI-14). One {@link TabMenu} serves every tab; each request replaces its items. A right
- * click opens it for the tab under the pointer, a keyboard request for the selected tab, below it.
- * Created and used on the UI thread.
+ * that {@code CTabFolder} sends for a neighbor while the selected item is disposed is ignored. One
+ * {@link TabMenu} serves every tab; each request replaces its items. A right click opens it for the
+ * tab under the pointer, a keyboard request for the selected tab, below it. Created and used on the
+ * UI thread.
  */
 final class TabStrip {
   /** Shell data naming the shell's tab strip, for a tab dropped on it. */

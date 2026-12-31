@@ -97,7 +97,7 @@ class DialogColorsTest {
    * An empty single-line field's hint, read-only or a search filter, draws in {@code HINT} on the
    * field color at 4.5:1 or more; a field holding text and a multi-line field draw no hint. The
    * native hint drew {@code #6d6d6d} read-only and {@code #575757} editable (Preferences, Default
-   * workspace folder, and the dialog filters; OBERON G1).
+   * workspace folder, and the dialog filters).
    */
   @Test
   void win32DrawsAnEmptyFieldsHintReadablyUnderADarkStart() {

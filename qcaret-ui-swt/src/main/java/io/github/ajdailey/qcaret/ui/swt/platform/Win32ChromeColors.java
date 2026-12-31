@@ -43,7 +43,8 @@ import org.eclipse.swt.widgets.Tree;
  * column's cells and the area below its last row in the background plus 8 per channel ({@code
  * #333333} on {@link #FIELD}) unless the tree has a background image. While it resolves to light
  * every such color and image is null and composites take {@code SWT.INHERIT_NONE}. Both directions
- * apply live.
+ * apply live. Each {@link #apply} also sets the divider color of the table headers ({@link
+ * Win32DialogColors#headerLines}).
  *
  * <p>A check box is created under the native setting, so its box draws dark under the dark one; on
  * the light side under that setting its label takes the system widget text, since the dark native
@@ -101,6 +102,9 @@ final class Win32ChromeColors implements ChromeColors {
 
   /** Read-only combo background under dark: {@link Win32DialogColors#FACE}. */
   static final Color FACE = Win32DialogColors.FACE;
+
+  /** Shell data key on a main window whose surfaces are dark. */
+  static final String DARK = Win32ChromeColors.class.getName() + ".dark";
 
   /** Control data key: set on a field once it follows {@code SWT.Modify}. */
   private static final String FOLLOWED = Win32ChromeColors.class.getName() + ".followed";
@@ -176,6 +180,7 @@ final class Win32ChromeColors implements ChromeColors {
   public void dispose() {
     if (!display.isDisposed()) {
       display.removeListener(SWT.Skin, skin);
+      markShells(false);
     }
     if (ground != null) {
       ground.dispose();
@@ -218,6 +223,7 @@ final class Win32ChromeColors implements ChromeColors {
     }
     dark = value;
     painted = true;
+    markShells(value);
     for (Control surface : new ArrayList<Control>(surfaces)) {
       if (!surface.isDisposed()) {
         walk(surface);
@@ -228,6 +234,16 @@ final class Win32ChromeColors implements ChromeColors {
       set.fadeDisabled(value);
       set.reink();
     }
+  }
+
+  /** Marks the surfaces' shells dark or not, and sets the header divider color of their tables. */
+  private void markShells(boolean value) {
+    for (Control surface : surfaces) {
+      if (!surface.isDisposed()) {
+        surface.getShell().setData(DARK, value ? Boolean.TRUE : null);
+      }
+    }
+    Win32DialogColors.headerLines(display);
   }
 
   private void walk(Control control) {

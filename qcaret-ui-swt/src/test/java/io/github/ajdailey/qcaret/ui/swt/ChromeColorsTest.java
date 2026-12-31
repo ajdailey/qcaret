@@ -252,8 +252,7 @@ class ChromeColorsTest {
   /**
    * Where a tree's or table's side differs from the native start the selected row is drawn in the
    * palette's selection colors at 4.5:1 or more; the native tree kept its startup selection, 1.66:1
-   * after a dark start on the light side and 1.39:1 after a light start on the dark side (OBERON
-   * G1).
+   * after a dark start on the light side and 1.39:1 after a light start on the dark side.
    */
   @Test
   void aSelectedRowOnTheOtherSideIsDrawnReadable() {
@@ -450,7 +449,7 @@ class ChromeColorsTest {
    * the theme, its header in the system widget colors, since the header window keeps the dark theme
    * of its creation; an empty field, such as the path field with no workspace folder, takes the
    * system list colors, set explicitly. With no colors the find and replace fields drew the dark
-   * native field, {@code #212121} (Windows 11, OBERON G1).
+   * native field, {@code #212121} (Windows 11).
    */
   @Test
   void afterADarkStartOnlyAFieldHoldingTextStaysDarkOnTheLightSide() {
@@ -475,8 +474,8 @@ class ChromeColorsTest {
   /**
    * After a dark start an empty, unfocused field is painted in its background, the system one on
    * the light side and the field gray under dark, with its hint at 4.5:1 or more: the dark native
-   * field drew {@code #212121} there under any colors (find and replace fields, Windows 11, OBERON
-   * G1). A field holding text keeps the native drawing.
+   * field drew {@code #212121} there under any colors (find and replace fields, Windows 11). A
+   * field holding text keeps the native drawing.
    */
   @Test
   void afterADarkStartAnEmptyFieldIsPaintedInItsBackground() {
@@ -660,8 +659,8 @@ class ChromeColorsTest {
    * setting it stays light ({@code #cce8ff}) on a dark row, so the checked item alone takes the
    * dark ink, following the check. Under the dark setting the checked background is dark ({@code
    * #455160} after a dark start) and the item keeps the light text, also in a light-built window
-   * waiting for its rebuild (G1: dark text on the dark fill); on the light side every item keeps
-   * the system text.
+   * waiting for its rebuild, not dark text on the dark fill; on the light side every item keeps the
+   * system text.
    */
   @Test
   void aCheckedItemTakesTheInkOfTheNativeCheckedBackground() {

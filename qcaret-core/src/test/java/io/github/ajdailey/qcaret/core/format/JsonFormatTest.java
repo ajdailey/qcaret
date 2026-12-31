@@ -87,6 +87,7 @@ class JsonFormatTest {
     assertError("[\"a\tb\"]", 3, "Control character in a string");
     assertError("[\"\\x\"]", 2, "Invalid escape");
     assertError("[\"\\u12\"]", 2, "Invalid \\u escape");
+    assertError("[\"\\u004\uff11\"]", 2, "Invalid \\u escape");
     assertError("[\"abc", 1, "Unterminated string");
     assertError("{\"a\" 1}", 5, "Expected ':'");
     assertError("{\"a\":1 \"b\":2}", 7, "Expected ',' or '}'");

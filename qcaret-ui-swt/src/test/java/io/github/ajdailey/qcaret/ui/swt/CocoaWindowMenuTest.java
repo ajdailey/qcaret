@@ -69,8 +69,8 @@ import org.junit.jupiter.api.io.TempDir;
  * line's bottom, a results menu that opened on some calls only, an editor menu that opened only
  * with the pointer over the text, Bookmarks and Browser menus that opened on about half the calls,
  * a results menu about 10 pt above a row the table scrolled 9 pt to show, and a tab whose only
- * action, an undescribed {@code AXPress}, VoiceOver named "action 1" (macOS 27, G2), and an
- * unselected tab whose action opened the selected tab's menu (G2 rc2).
+ * action, an undescribed {@code AXPress}, VoiceOver named "action 1" (macOS 27), and an unselected
+ * tab whose action opened the selected tab's menu.
  */
 @Tag("swt")
 class CocoaWindowMenuTest {

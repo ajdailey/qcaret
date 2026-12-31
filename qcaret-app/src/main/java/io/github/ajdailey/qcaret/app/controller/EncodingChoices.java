@@ -10,8 +10,8 @@ import java.util.List;
 /**
  * The charsets the Encoding menu lists: {@link TextEncoding#MENU} first, then every other charset
  * the runtime supports. The runtime's charset set is fixed, so {@link #available()} computes the
- * lists once. Listing every charset loads each provider (130 to 229 ms cold, measured in QLogg), so
- * {@link #available()} runs on a worker; {@link #commonCharsets()} looks up the common names only.
+ * lists once. Listing every charset loads each provider (130 to 229 ms cold), so {@link
+ * #available()} runs on a worker; {@link #commonCharsets()} looks up the common names only.
  *
  * @param common the supported entries of {@link TextEncoding#MENU}, in that order
  * @param other every other supported charset, in {@link Charsets#available()} order

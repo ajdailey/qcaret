@@ -149,7 +149,7 @@ class KeyCaptureSurfaceTest {
     assertEquals(SWT.MOD1 | 'q', quit.getAccelerator());
     PreferencesDialog dialog = dialog();
     focusKeyField(dialog);
-    // Regression: a second call set the native keys again over the hold (QLogg KeySequenceGuiTest).
+    // Regression: a second call set the native keys again over the hold.
     assertEquals(appItems, MenuBehavior.PLATFORM.applicationMenuItems(display));
     List<String> keyed = new ArrayList<String>();
     List<MenuItem> walked = new ArrayList<MenuItem>();

@@ -359,7 +359,7 @@ class Win32ComboLeverProbe {
     }
   }
 
-  /** The DEF3 case through public API: an orange combo foreground reaches the list's text color. */
+  /** Through public API: an orange combo foreground reaches the list's text color. */
   private class ForegroundLever extends Lever {
     ForegroundLever() {
       super("orange-foreground");

@@ -208,8 +208,8 @@ class ShellWindowTest {
   }
 
   /**
-   * G2 H2c: macOS narrowed the main window to 82 pt, clipping every control. G2 M1: a minimum of
-   * the field's width alone cut the field's end and Show history, since the label is before it.
+   * Regression: macOS narrowed the main window to 82 pt, clipping every control. A minimum of the
+   * field's width alone cut the field's end and Show history, since the label is before it.
    */
   @Test
   void theMinimumWidthHoldsTheFindBarTheStatusFieldsAndMore() {
@@ -387,7 +387,7 @@ class ShellWindowTest {
     return null;
   }
 
-  /** QLogg UI-1 and TEST-10: geometry and painting checked at column 150, not near column 0. */
+  /** Geometry and painting checked at column 150, not near column 0. */
   @Test
   void columnsAndASecondaryCaretHoldAtColumn150() throws Exception {
     openFile("wide.txt", "x".repeat(200) + "\nsecond\n");

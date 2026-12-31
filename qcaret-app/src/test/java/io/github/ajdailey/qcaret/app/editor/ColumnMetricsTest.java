@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import org.junit.jupiter.api.Test;
 
-/** QLogg UI-1: columns from the fractional advance, not a truncated per-char width. */
+/** Columns from the fractional advance, not a truncated per-char width. */
 class ColumnMetricsTest {
   @Test
   void columnsUseTheFractionalAdvance() {
