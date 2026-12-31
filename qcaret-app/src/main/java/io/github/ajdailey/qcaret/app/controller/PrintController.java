@@ -8,6 +8,7 @@ import io.github.ajdailey.qcaret.app.view.MainView;
 import io.github.ajdailey.qcaret.app.view.PrintTarget;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
+import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.text.LogText;
@@ -58,6 +59,7 @@ final class PrintController {
   private final UiDispatcher ui;
   private final MainView view;
   private final AtomicBoolean progressPosted = new AtomicBoolean();
+  private final MemoryBudget budget;
   private CancellationToken running;
 
   /** The target of a job whose images are still read; null once its thread runs. */
@@ -65,7 +67,13 @@ final class PrintController {
 
   private boolean disposed;
 
-  PrintController(DocumentController documents, Workers workers, UiDispatcher ui, MainView view) {
+  PrintController(
+      DocumentController documents,
+      Workers workers,
+      UiDispatcher ui,
+      MainView view,
+      MemoryBudget budget) {
+    this.budget = budget;
     this.documents = documents;
     this.workers = workers;
     this.ui = ui;
@@ -159,7 +167,8 @@ final class PrintController {
                   @Override
                   @WorkerThread
                   public Pages start(PrintTarget on, CancellationToken token) {
-                    return MarkdownPrintJob.start(source.name(), rendering, files, on, token);
+                    return MarkdownPrintJob.start(
+                        source.name(), rendering, files, on, new PictureBudget(budget), token);
                   }
                 },
                 sent(files),

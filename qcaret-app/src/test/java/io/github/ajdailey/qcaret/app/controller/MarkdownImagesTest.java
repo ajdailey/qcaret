@@ -10,7 +10,9 @@ import io.github.ajdailey.qcaret.app.view.DecodedImage;
 import io.github.ajdailey.qcaret.app.view.ManualUiDispatcher;
 import io.github.ajdailey.qcaret.app.view.MarkdownImageDecoder;
 import io.github.ajdailey.qcaret.app.view.MarkdownImageRequest;
+import io.github.ajdailey.qcaret.app.view.PictureMemory;
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
+import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.markdown.MarkdownRenderer;
 import io.github.ajdailey.qcaret.core.markdown.RenderedMarkdown;
@@ -73,10 +75,13 @@ class MarkdownImagesTest {
 
         @Override
         public DecodedImage decode(
-            byte[] bytes, MarkdownImageRequest request, BooleanSupplier canceled) {
+            byte[] bytes,
+            MarkdownImageRequest request,
+            PictureMemory memory,
+            BooleanSupplier canceled) {
           decodes.incrementAndGet();
           threads.add(Thread.currentThread().getName());
-          return inner.decode(bytes, request, canceled);
+          return inner.decode(bytes, request, memory, canceled);
         }
       };
     }
@@ -120,7 +125,9 @@ class MarkdownImagesTest {
     Files.write(temp.resolve("empty.png"), new byte[0]);
     Files.write(temp.resolve("b.svg"), new byte[] {1});
     MarkdownImages images =
-        new MarkdownImages(new ImageReads(new FileAnswers(new OpenTurns(ui), workers, ui)));
+        new MarkdownImages(
+            new ImageReads(new FileAnswers(new OpenTurns(ui), workers, ui)),
+            new MemoryBudget(1L << 30, 60));
     List<MarkdownImageRequest> requests =
         MarkdownImages.requests(
             render("![a](a.png) ![e](empty.png) ![s](b.svg) ![m](missing.png)"));
@@ -145,7 +152,9 @@ class MarkdownImagesTest {
   void aCanceledDecodeShowsNothing() throws Exception {
     Files.write(temp.resolve("a.png"), new byte[] {1});
     MarkdownImages images =
-        new MarkdownImages(new ImageReads(new FileAnswers(new OpenTurns(ui), workers, ui)));
+        new MarkdownImages(
+            new ImageReads(new FileAnswers(new OpenTurns(ui), workers, ui)),
+            new MemoryBudget(1L << 30, 60));
     Counting pane = new Counting();
     CancellationToken token =
         images.show(
@@ -164,5 +173,25 @@ class MarkdownImagesTest {
             BOUND));
     ui.runQueued();
     assertEquals(List.of(), pane.images);
+  }
+
+  /** Regression: a small file named many times at a large size filled the heap. */
+  @Test
+  void imagesPastTheirShareOfTheBudgetShowAsPlaceholders() throws Exception {
+    StringBuilder text = new StringBuilder();
+    for (int i = 0; i < 5; i++) {
+      Files.write(temp.resolve(i + ".png"), new byte[100]);
+      text.append("![a](").append(i).append(".png) ");
+    }
+    MarkdownImages images =
+        new MarkdownImages(
+            new ImageReads(new FileAnswers(new OpenTurns(ui), workers, ui)),
+            new MemoryBudget(2000, 60));
+    Counting pane = new Counting();
+    images.show(MarkdownImages.requests(render(text.toString())), pane, MarkdownImageFiles.DISK);
+    awaitImages(pane, 5);
+    for (int i = 0; i < 5; i++) {
+      assertEquals(i < 3, pane.decoded.get(i) != null, "image " + i);
+    }
   }
 }

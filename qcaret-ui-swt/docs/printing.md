@@ -68,8 +68,9 @@ printer. If it fails there, measure on the UI thread in bounded turns inside
 
 An image prints its first frame, sized as in Basic and fitted inside the body.
 The job holds the files' bytes and decodes each image twice, for its size and
-where its row draws, so one image's pixels exist at a time. A file that was not read or does
-not decode prints as a box with its file name.
+where its row draws, so one image's pixels exist at a time, within the
+[limits of the preview](markdown-preview.md#images). A file that was not read or
+does not decode prints as a box with its file name.
 
 ## Copies and ranges
 

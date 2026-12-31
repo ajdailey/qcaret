@@ -64,7 +64,7 @@ final class MarkdownPreviews {
    * @param grammars the window's grammars and highlight line limit
    * @param view opens URLs in the system browser and shows notices
    * @param openFile opens a local file in the window, with the caret at a heading or null
-   * @param budget charged for a render above {@link #LIVE_LIMIT_CHARS}
+   * @param budget charged for a render above {@link #LIVE_LIMIT_CHARS} and while an image decodes
    */
   MarkdownPreviews(
       Workers workers,
@@ -80,7 +80,7 @@ final class MarkdownPreviews {
     this.openFile = openFile;
     this.budget = budget;
     this.images =
-        new MarkdownImages(new ImageReads(new FileAnswers(new OpenTurns(ui), workers, ui)));
+        new MarkdownImages(new ImageReads(new FileAnswers(new OpenTurns(ui), workers, ui)), budget);
     this.fallback = new BrowserFallbackNotice(view);
   }
 

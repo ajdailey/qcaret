@@ -130,6 +130,7 @@ read-only file skip where the user writes read-only files.
 | `MarkdownRendererTest` | Each block and inline form's rendered text and records, a cancel; the limits `MAX_BLOCK_OPENERS` and `MAX_EMPHASIS_COST` and unclosed HTML tags (regression: repeated input took seconds) |
 | `GitLabMarkdownTest` | Each GitLab addition; heading ids against GitLab's documented examples (regression: many headings and TOCs wrote millions of entries) |
 | `SourceMapTest` | Rendered to source and back at each block kind |
+| `PictureTest` | Image sizes from each format's header; claims past the file and cut files refused |
 | `LinkTargetTest` | Each destination form's classification; device paths, and network paths per system |
 | `BidiControlsTest` | Each bidirectional control written out; other text, other format chars included, returned as is |
 | `HeadingPathTest` | `name#id` splitting, an existing file named with `#`, `headingSourceLine` against every rendered heading |

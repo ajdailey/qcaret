@@ -1319,7 +1319,7 @@ name in the status bar. The choice applies to every window.
 
 | Renderer | Shows |
 |---|---|
-| Basic | QCaret's own view: headings, emphasis, lists and task lists, quotes, alerts, footnotes, tables fitted to the preview's width, code blocks with syntax colors, and local PNG, JPEG, GIF, BMP and TIFF images. An SVG or an image that does not decode shows as a box with its file name, a remote image as its alt text and address |
+| Basic | QCaret's own view: headings, emphasis, lists and task lists, quotes, alerts, footnotes, tables fitted to the preview's width, code blocks with syntax colors, and local PNG, JPEG, GIF, BMP and TIFF images. An SVG, an image that does not decode and one too large for QCaret's memory show as a box with the file name, a remote image as its alt text and address |
 | Browser | A web page in the system's browser control, styled like GitLab, with HTML in the document shown as written. JavaScript is off; local images are embedded, and a remote image shows as a link |
 
 - An image on another computer does not load: on Windows, a `\\server\share`
@@ -1366,6 +1366,9 @@ Click a link in the preview:
 - A link with any other scheme does nothing. Nothing loads without a click.
 - The Browser preview never opens a window of its own: a link that asks for a new
   window is followed as any other link.
+- The Browser preview's right-click menu is the browser control's own. Its
+  commands to save or download a link connect to the address at once, without the
+  prompt.
 
 ### Navigate with the Outline
 
@@ -1422,7 +1425,8 @@ applies, a selection does not.
 - A table wider than the page has its columns narrowed to fit.
 - An image that would take the document's image files past 64 MiB, or whose
   network share or drive does not answer, prints as a placeholder, and a message
-  says that images are missing.
+  says that images are missing. An image too large for QCaret's memory also
+  prints as a placeholder.
 
 ## Hex view
 

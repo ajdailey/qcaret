@@ -132,7 +132,8 @@ class PrintMeasurerTest {
                             content,
                             body,
                             PlatformTraits.PLATFORM.monospaceFamily(),
-                            true);
+                            true,
+                            new MockMemory(1L << 30));
                     try {
                       rows[0] = printing.rows(0, null);
                       rows[1] = printing.rows(2, null);
@@ -196,7 +197,8 @@ class PrintMeasurerTest {
               content,
               display.getSystemFont().getFontData()[0].getName(),
               PlatformTraits.PLATFORM.monospaceFamily(),
-              true);
+              true,
+              new MockMemory(1L << 30));
       try {
         long before = used();
         for (int i = 0; i < count; i++) {

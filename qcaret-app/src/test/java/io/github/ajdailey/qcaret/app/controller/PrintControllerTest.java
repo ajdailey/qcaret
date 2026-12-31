@@ -14,7 +14,9 @@ import io.github.ajdailey.qcaret.app.theme.TokenRole;
 import io.github.ajdailey.qcaret.app.view.MarkdownImageRequest;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewContent;
 import io.github.ajdailey.qcaret.app.view.MarkdownPrintSheet;
+import io.github.ajdailey.qcaret.app.view.PictureMemory;
 import io.github.ajdailey.qcaret.app.view.PrintTarget;
+import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.document.Selection;
 import io.github.ajdailey.qcaret.core.document.SelectionSet;
 import java.nio.charset.StandardCharsets;
@@ -80,7 +82,8 @@ class PrintControllerTest {
     }
 
     @Override
-    public MarkdownPrintSheet startMarkdown(String name, final MarkdownPreviewContent content) {
+    public MarkdownPrintSheet startMarkdown(
+        String name, final MarkdownPreviewContent content, PictureMemory memory) {
       thread = Thread.currentThread();
       if (failStart) {
         throw new PrintFailure("mock failure", null);
@@ -445,7 +448,11 @@ class PrintControllerTest {
     target.gate = true;
     PrintController window =
         new PrintController(
-            harness.application.documents(), harness.workers, harness.ui, harness.view);
+            harness.application.documents(),
+            harness.workers,
+            harness.ui,
+            harness.view,
+            new MemoryBudget(1L << 30, 60));
     window.print();
     assertTrue(target.inPage.await(20, TimeUnit.SECONDS));
     window.dispose();

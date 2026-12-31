@@ -94,9 +94,11 @@ public interface PrintTarget {
    *
    * @param name the document's name, for the job and the page header
    * @param content the render, its code colors and its images
+   * @param memory refuses a picture too large to unpack
    * @return the sheet that measures and prints its pages
    */
-  MarkdownPrintSheet startMarkdown(String name, MarkdownPreviewContent content);
+  MarkdownPrintSheet startMarkdown(
+      String name, MarkdownPreviewContent content, PictureMemory memory);
 
   /**
    * Prints a page.

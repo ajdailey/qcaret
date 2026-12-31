@@ -256,7 +256,7 @@ end the line: at a line's start it moves the tab after it off its stop (GTK 3).
 
 ## Images
 
-`SwtImageDecoder` decodes on the controller's worker with `ImageLoader`, first
+`SwtImageDecoder` decodes on the controller's worker through `Pictures`, first
 frame only, and scales with `ImageData.scaledTo` to the requested size, no
 wider than the pane's text area when the decoder was made. `PaneImages` creates
 each `Image` on the UI thread when it arrives and disposes all of them on new
@@ -264,6 +264,20 @@ content and with the pane; a result for a request of earlier content is
 dropped. A resize to a text area wider than the last decoder's width calls
 `MarkdownPreviewInput.paneWidened`, so images decoded before the pane was laid
 out, at 1 px, decode again at its width.
+
+A file of some kilobytes can unpack to gigabytes. Decode a file of the user's
+only through `Pictures`:
+
+- Core `Picture` reads the size from the file's header (PNG, JPEG, GIF, BMP, ICO,
+  TIFF, WebP). A file it cannot read shows as a placeholder, also one whose
+  header claims more data than the file has, which SWT would allocate.
+- `Pictures` reserves the heap of the decode and the scaled copy from the
+  `MemoryBudget`, behind `PictureMemory`, while it runs; a picture the budget
+  cannot hold shows as a placeholder. `Picture` holds the bytes per pixel, measured with SWT 3.136:
+  measure them again on an SWT upgrade.
+- `Picture` cuts a GIF after its first frame and unlinks a TIFF's further pages,
+  since SWT decodes all of them.
+- `MarkdownImages` shows at most a quarter of the budget in one pane.
 
 ## Outline
 

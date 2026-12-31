@@ -240,7 +240,7 @@ public final class ApplicationController {
     this.windowCommands = new WindowCommands(this, set, view, settings, documents, compare);
     documents.setOpenEnded(windowCommands);
     this.macroCommands = new MacroController(this, set.macros());
-    this.print = new PrintController(documents, workers, ui, view);
+    this.print = new PrintController(documents, workers, ui, view, budget);
     documents.setCompare(compare);
     documents.setOverviewSources(
         new OverviewSources() {
