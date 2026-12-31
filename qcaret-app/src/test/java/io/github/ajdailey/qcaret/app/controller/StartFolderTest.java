@@ -45,6 +45,7 @@ class StartFolderTest {
     harness.application.withStartFolder(
         folder,
         forTab,
+        Runnable::run,
         new Consumer<Path>() {
           @Override
           public void accept(Path start) {

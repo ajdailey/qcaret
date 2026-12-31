@@ -140,6 +140,10 @@ worker first (`StartFolder`):
 | Another dialog waits, the window closes, or the tab a Save As was asked for is not selected any more | No dialog; a save target counts as canceled, so a quit that asked for it stops |
 | No start folder, and the PDF dialog of Print | The dialog opens at once, where the system decides |
 
+A dialog the user opened within that second is never covered: the file dialog
+waits until no modal shell shows over its window or dialog
+(`ModalShells.whenFree`).
+
 ## Recovery dialog
 
 `RecoveryDialog` lists a dead instance's buffers over `RecoveryInput`: file,

@@ -32,6 +32,8 @@ public enum CommandId {
   /** Empty File > Recently Closed; the menu lists the files above it. */
   CLEAR_CLOSED_FILES(
       CommandGroup.FILE, UiText.COMMAND_CLEAR_CLOSED_FILES, false, UiText.MENU_RECENTLY_CLOSED),
+  /** Remove the files that could not be opened from the saved session, after a question. */
+  FORGET_UNREACHABLE(CommandGroup.FILE, UiText.COMMAND_FORGET_UNREACHABLE, false, null),
   /** Read the selected document's file again, asking first when it has unsaved changes. */
   RELOAD(CommandGroup.FILE, UiText.COMMAND_RELOAD, false, null),
   /** Choose the window's workspace folder, the HyperSearch workspace scope. */

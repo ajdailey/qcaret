@@ -4,10 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qcaret.app.cli.FileRequest;
 import io.github.ajdailey.qcaret.app.cli.StartupRequest;
+import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
@@ -36,6 +38,7 @@ import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -717,6 +720,7 @@ class HungDriveTest {
   void aFileThatIsGoneLeavesTheSessionAndOneWhoseFolderIsGoneStays() throws Exception {
     Path folder = Files.createDirectory(temp.resolve("folder"));
     Path gone = Files.writeString(folder.resolve("gone.txt"), "gone\n").toRealPath();
+    Path other = Files.writeString(folder.resolve("other.txt"), "other\n");
     Windows first = start(true, new HungDrive());
     awaitRestore(first);
     first.open(first.first(), a);
@@ -729,9 +733,16 @@ class HungDriveTest {
     second.close();
     assertEquals(List.of("a.txt", "gone.txt"), names(saved().windows().get(0)));
     Files.move(temp.resolve("unmounted"), folder);
+    // An unmounted drive leaves its mount folder empty.
+    Files.delete(other);
     Windows third = start(true, new HungDrive());
     awaitRestore(third);
     third.close();
+    assertEquals(List.of("a.txt", "gone.txt"), names(saved().windows().get(0)));
+    Files.writeString(other, "other\n");
+    Windows fourth = start(true, new HungDrive());
+    awaitRestore(fourth);
+    fourth.close();
     assertEquals(List.of("a.txt"), names(saved().windows().get(0)));
   }
 
@@ -749,6 +760,224 @@ class HungDriveTest {
     documents.closeActive();
     captured = windows.set.session().capture(false).session();
     assertEquals(0, count(captured, "h.txt"));
+  }
+
+  @Test
+  void aPathThatIsNowAFolderLeavesTheSession() throws Exception {
+    firstRun();
+    Files.delete(h);
+    Files.createDirectory(h);
+    Windows windows = start(true, new HungDrive());
+    awaitRestore(windows);
+    assertEquals(0, count(windows.set.session().capture(false).session(), "h.txt"));
+  }
+
+  /** Every way to open a file ends in the same open; each takes the kept entry over once. */
+  @Test
+  void everyOpenOfAKeptFileTakesItsMarks() throws Exception {
+    for (int way = 0; way < 4; way++) {
+      firstRun();
+      Windows windows = startFailing(failing("mock drive failure"));
+      windows.set.turns().setResolver(new HungDrive());
+      ApplicationController window = windows.first();
+      int tabs = window.documents().count();
+      switch (way) {
+        case 0 ->
+            window
+                .documents()
+                .open(
+                    h,
+                    new Consumer<EditorController>() {
+                      @Override
+                      public void accept(EditorController editor) {
+                        // Quick Open and a search result open this way.
+                      }
+                    });
+        case 1 -> window.openDropped(List.of(h));
+        case 2 ->
+            window.open(
+                StartupRequest.handoff(
+                    List.of(new FileRequest(h)), false, null, null, null, null, null, null),
+                false);
+        default -> {
+          window = windows.second();
+          tabs = window.documents().count();
+          window.documents().open(List.of(h));
+        }
+      }
+      final DocumentController documents = window.documents();
+      final int before = tabs;
+      windows.await(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return documents.count() == before + 1;
+            }
+          },
+          "way " + way);
+      windows.settle("open");
+      Document opened = documents.openDocuments().get(documents.labels().indexOf(h.toString()));
+      assertEquals("mock comment", documents.bookmarksOf(opened).comment(1), "way " + way);
+      Session captured = windows.set.session().capture(false).session();
+      assertEquals(1, count(captured, "h.txt"), "way " + way);
+      forgetRun(windows);
+    }
+  }
+
+  /** Ends a run and removes what it saved, so the next one starts fresh. */
+  private void forgetRun(Windows windows) throws Exception {
+    for (ApplicationController window :
+        new ArrayList<ApplicationController>(windows.set.windows())) {
+      window.documents().closeForQuit();
+    }
+    windows.close();
+    Files.delete(settings.resolve(SessionStore.FILE));
+  }
+
+  @Test
+  void keptEntriesDoNotMultiplyWhenTheUserOpensTheFileInEveryRun() throws Exception {
+    firstRun();
+    for (int run = 0; run < 3; run++) {
+      HungDrive hung = new HungDrive("h");
+      Windows windows = start(true, hung);
+      await(windows, 1, hung);
+      expire(windows);
+      awaitRestore(windows);
+      windows.first().documents().open(List.of(h));
+      windows.first().documents().open(List.of(h));
+      await(windows, 3, hung);
+      assertEquals(1, count(windows.set.session().capture(false).session(), "h.txt"));
+      windows.first().requestQuit();
+      awaitQuit(windows);
+      hung.back();
+      assertEquals(1, count(saved(), "h.txt"), "run " + run);
+    }
+    assertEquals("mock comment", saved().windows().get(0).tabs().get(1).comments().get(0).text());
+  }
+
+  /** An entry whose marks do not apply stays, and closing the tab does not drop it. */
+  @Test
+  void aTakeoverThatFailsSaysSoAndKeepsTheEntry() throws Exception {
+    Session.Tab broken =
+        new Session.Tab(
+            h.toString(),
+            "",
+            "",
+            "",
+            "",
+            false,
+            4,
+            false,
+            List.of(new Session.View("0,0", 0, "")),
+            0,
+            false,
+            "",
+            "",
+            List.of(new Session.Comment(-7, "mock comment")),
+            false);
+    final Windows windows = start(true, new HungDrive());
+    awaitRestore(windows);
+    windows.first().documents().unrestored().entry(broken).keep();
+    assertThrows(
+        RuntimeException.class,
+        new Executable() {
+          @Override
+          public void execute() throws InterruptedException {
+            windows.open(windows.first(), h);
+          }
+        });
+    windows.settle("the open");
+    assertTrue(
+        windows.views.get(0).notices.contains(UiText.OPEN_MARKS_NOT_ADDED.format("h.txt")),
+        windows.views.get(0).notices.toString());
+    windows.first().documents().closeActive();
+    assertEquals(1, count(windows.set.session().capture(false).session(), "h.txt"));
+  }
+
+  @Test
+  void aClosedWindowHandsItsKeptEntryOn() throws Exception {
+    twoWindows();
+    Windows windows = startFailing(failing("mock drive failure"));
+    windows.controllers.get(1).closeWindow();
+    windows.ui.runPending();
+    Session captured = windows.set.session().capture(false).session();
+    assertEquals(1, captured.windows().size());
+    assertEquals(1, count(captured, "h.txt"));
+  }
+
+  // Forget Unreachable Files.
+
+  @Test
+  void forgetRemovesTheUnreachableFilesOfEveryWindowAfterAQuestion() throws Exception {
+    twoWindows();
+    Windows windows = startFailing(failing("mock drive failure"));
+    ApplicationController first = windows.first();
+    CommandStates states = new CommandStates(first);
+    assertTrue(states.enabled(CommandId.FORGET_UNREACHABLE));
+    first.documents().activeEditor().cancel();
+    assertTrue(states.enabled(CommandId.FORGET_UNREACHABLE), "Esc does not remove them");
+    first.execute(CommandId.FORGET_UNREACHABLE);
+    FakeView view = windows.view(first);
+    assertEquals(UiText.FORGET_MESSAGE.format(h), view.confirmed);
+    assertEquals(1, count(windows.set.session().capture(false).session(), "h.txt"));
+    view.confirmAccepted.run();
+    assertFalse(states.enabled(CommandId.FORGET_UNREACHABLE));
+    windows.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return count(saved(), "h.txt") == 0;
+          }
+        },
+        "the session file");
+  }
+
+  @Test
+  void forgetNamesTenFilesAndTheCountOfTheOthersAndNoUnsavedBuffer() throws Exception {
+    Windows windows = start(true, new HungDrive());
+    awaitRestore(windows);
+    ApplicationController window = windows.first();
+    windows.open(window, a);
+    Session.Tab tab = window.documents().sessionTabs(false).get(0);
+    UnrestoredTabs entries = window.documents().unrestored();
+    entries.entry(tab.withBuffer("b9")).keep();
+    CommandStates states = new CommandStates(window);
+    assertFalse(states.enabled(CommandId.FORGET_UNREACHABLE));
+    for (int i = 0; i < 12; i++) {
+      entries.entry(tab.withBuffer("")).keep();
+    }
+    window.execute(CommandId.FORGET_UNREACHABLE);
+    String asked = windows.views.get(0).confirmed;
+    assertTrue(asked.contains(UiText.FORGET_MORE.format(2)), asked);
+    windows.views.get(0).confirmAccepted.run();
+    assertEquals(
+        List.of("a.txt", "a.txt*"),
+        names(windows.set.session().capture(false).session().windows().get(0)));
+  }
+
+  @Test
+  void aDroppedFolderThatHangsIsNoFileOfTheSession() throws Exception {
+    Windows windows = start(true, new HungDrive());
+    awaitRestore(windows);
+    final CountDownLatch back = new CountDownLatch(1);
+    windows
+        .first()
+        .droppedFiles()
+        .setBeforeCheck(
+            new Runnable() {
+              @Override
+              public void run() {
+                awaitUninterruptibly(back);
+              }
+            });
+    Path folder = Files.createDirectory(temp.resolve("hfolder")).toRealPath();
+    windows.first().openDropped(List.of(folder));
+    windows.ui.runPending();
+    assertEquals(0, count(windows.set.session().capture(false).session(), "hfolder"));
+    assertFalse(windows.first().documents().filesToOpen());
+    back.countDown();
+    windows.settle("the drop");
+    assertEquals(0, count(windows.set.session().capture(false).session(), "hfolder"));
   }
 
   private static int count(Session session, String name) {

@@ -165,6 +165,16 @@ public final class WindowSet {
         }
 
         @Override
+        public boolean holdsEntry(Path file) {
+          for (ApplicationController window : windows) {
+            if (window.documents().unrestored().holds(file)) {
+              return true;
+            }
+          }
+          return false;
+        }
+
+        @Override
         public UnrestoredTabs.Entry keptEntry(Path requested, Path real) {
           for (ApplicationController window : windows) {
             UnrestoredTabs.Entry entry = window.documents().unrestored().kept(requested, real);

@@ -285,6 +285,15 @@ final class SessionController implements DocumentController.FileMemory {
     arm(DELAY_MILLIS);
   }
 
+  /** Saves without waiting for the timer. */
+  void saveNow() {
+    if (owner && !held) {
+      ui.cancelTimer(timer);
+      armed = false;
+      save();
+    }
+  }
+
   private void arm(int delay) {
     if (owner && !armed && !closed && !held) {
       armed = true;

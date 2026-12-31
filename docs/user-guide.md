@@ -1737,6 +1737,7 @@ results return as requests; click **Rerun** to fill them. A file that does not
 open is skipped and named in a status bar notice and in **Help > Show Log**. A
 file that was deleted leaves the session. Any other, such as one on a drive that
 is not connected, stays in it with its bookmarks, and the next start tries again.
+**File > Forget Unreachable Files...** removes such files from the session.
 
 - A window you close before the last one is not restored. To bring every
   window back, quit with **File > Exit** (macOS: **Quit** in the QCaret menu)
@@ -1772,7 +1773,7 @@ open:
 - **Later** keeps it for the next start.
 
 A recovery file that cannot be read is listed as damaged and kept. Recovery
-files are kept for 30 days. The **Files** tab of **Tools > Preferences...** sets
+files are kept for 30 days after the dialog first lists them. The **Files** tab of **Tools > Preferences...** sets
 **Write recovery files every (seconds)** and
 **Keep recovery files for (days)**.
 
@@ -2262,7 +2263,7 @@ parentheses.
 
 | Menu | Items |
 |---|---|
-| File | New, Open, Reload from Disk; Recent Files (the files; Open All, Clean Up, Clear Recent Files), Reopen Closed Tab, Recently Closed (the files; Open All, Clear Recently Closed); Set Workspace Folder, Quick Open, Open Path at Caret, Open Bytes in Hex Viewer; Save, Save As, Save a Copy As, Save All, Export as HTML; Close, Close All, Close Multiple Tabs (Close Others, Close to the Left, Close to the Right); Print, Print Selection, Print Rendered Markdown; Exit |
+| File | New, Open, Reload from Disk; Recent Files (the files; Open All, Clean Up, Clear Recent Files), Reopen Closed Tab, Recently Closed (the files; Open All, Clear Recently Closed), Forget Unreachable Files; Set Workspace Folder, Quick Open, Open Path at Caret, Open Bytes in Hex Viewer; Save, Save As, Save a Copy As, Save All, Export as HTML; Close, Close All, Close Multiple Tabs (Close Others, Close to the Left, Close to the Right); Print, Print Selection, Print Rendered Markdown; Exit |
 | Edit | Undo, Redo; Cut, Copy, Paste; Select All; Line (Duplicate, Delete Line, Move Line Up, Move Line Down, Join Lines; Remove Duplicate Lines, Remove Blank Lines, Reverse Lines, Trim Leading Whitespace, Trim Trailing Whitespace, Wrap Paragraph; Convert Indentation to Spaces, Convert Indentation to Tabs), Sort Lines (Ascending, Descending, Ignoring Case, Numerically), Convert Case (Upper Case, Lower Case, Title Case, Swap Case), Encode/Decode Text (Base64 Encode, Base64 Decode; URL Encode, URL Decode; Escape XML Entities, Unescape XML Entities; Escape JSON String, Unescape JSON String), Format XML and JSON (Pretty Print XML, Minify XML, Check XML Well-Formed; Pretty Print JSON, Minify JSON, Check JSON Well-Formed; Copy XML Path, Copy JSON Path); Toggle Line Comment, Toggle Block Comment; Indent, Outdent, Tab Width (2, 4, 8, Other), Indent with Spaces; Complete Word, Insert Date and Time, Insert Number Sequence, Transpose, Delete Word Back, Delete Word Forward; Read-Only |
 | Selection | Select Line, Expand Selection, Select to Matching Bracket; Add Caret Above, Add Caret Below, Add Next Occurrence, Skip Occurrence, Select All Occurrences, Split into Lines; Column Selection Mode; Undo Selection, Redo Selection |
 | Search | Find, Find Next, Find Previous, Replace; HyperSearch, Next Result, Previous Result, Replace in Results, Restore Replace Run, Search Results; Go to Line, Go to Symbol, Go to Matching Bracket, Go Back, Go Forward; Bookmarks (Toggle Bookmark, Next Bookmark, Previous Bookmark, Edit Bookmark Comment, Clear Bookmarks; Bookmarks List) |

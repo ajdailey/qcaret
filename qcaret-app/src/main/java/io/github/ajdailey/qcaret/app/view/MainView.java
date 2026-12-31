@@ -102,6 +102,16 @@ public interface MainView
   void endNotice(String message);
 
   /**
+   * Asks a question with an action button and Cancel, the default, without waiting for the answer.
+   *
+   * @param title the dialog's title
+   * @param message the question
+   * @param action the action button's text
+   * @param accepted runs on the UI thread after the action button
+   */
+  void confirm(String title, String message, String action, Runnable accepted);
+
+  /**
    * Sets the text the status bar shows while no notice does ({@link NoticeQueue#rest}).
    *
    * @param message one line, or empty for none

@@ -161,6 +161,7 @@ public enum Recordability {
           REOPEN_CLOSED,
           OPEN_ALL_CLOSED,
           CLEAR_CLOSED_FILES,
+          FORGET_UNREACHABLE,
           OPEN_ALL_RECENT,
           CLEAR_RECENT_FILES,
           CLEAN_UP_RECENT,

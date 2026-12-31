@@ -1259,8 +1259,19 @@ public final class MainWindow implements MainView {
   }
 
   /** Asks the controller, attached after the window is built, for a dialog's start folder. */
-  private void startIn(Path folder, boolean forTab, Consumer<Path> open, Runnable dropped) {
-    controller.withStartFolder(folder, forTab, open, dropped);
+  private void startIn(
+      final Shell parent, Path folder, boolean forTab, Consumer<Path> open, Runnable dropped) {
+    controller.withStartFolder(
+        folder,
+        forTab,
+        new Consumer<Runnable>() {
+          @Override
+          public void accept(Runnable task) {
+            ModalShells.whenFree(dispatcher, parent, task);
+          }
+        },
+        open,
+        dropped);
   }
 
   @Override
@@ -1494,6 +1505,13 @@ public final class MainWindow implements MainView {
   @Override
   public void endNotice(String message) {
     notices.end(message);
+  }
+
+  @Override
+  public void confirm(String title, String message, String action, Runnable accepted) {
+    if (!shell.isDisposed()) {
+      new ConfirmDialog(ModalShells.owner(shell), title, message, action, accepted).open();
+    }
   }
 
   @Override

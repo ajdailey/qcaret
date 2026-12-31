@@ -147,8 +147,8 @@ final class SessionRestore {
   }
 
   /**
-   * Hands a closing window's waiting tabs to the other window activated last: every tab while the
-   * restore runs, afterwards those with an unsaved buffer.
+   * Hands a closing window's entries, waiting and kept, to the other window activated last: the
+   * user has not seen their tabs.
    *
    * @param closing the window, still open
    */
@@ -162,7 +162,7 @@ final class SessionRestore {
     if (target == null) {
       return;
     }
-    for (UnrestoredTabs.Entry entry : closing.documents().unrestored().takeWaiting(running)) {
+    for (UnrestoredTabs.Entry entry : closing.documents().unrestored().takeAll()) {
       target.documents().unrestored().adopt(entry);
       Session.Tab tab = entry.tab();
       if (entry.waits() && !toCome(tab)) {

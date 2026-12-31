@@ -458,6 +458,11 @@ public final class MainWindowSlot implements MainView {
   }
 
   @Override
+  public void confirm(String title, String message, String action, Runnable accepted) {
+    view.confirm(title, message, action, accepted);
+  }
+
+  @Override
   public void queueNotice(String message) {
     view.queueNotice(message);
   }

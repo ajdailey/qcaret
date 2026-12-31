@@ -243,6 +243,7 @@ controller getters (ArchUnit `viewsTakeCheckStateFromCommandStates`).
 | Next and Previous Result, Replace in Results | A match in a retained set |
 | Go Back, Go Forward | A position that way |
 | Open All, Clean Up, Clear Recent Files, Reopen Closed Tab, Clear Recently Closed | A listed file |
+| Forget Unreachable Files | A kept session entry without an unsaved buffer, in any window |
 | Reload from Disk | A file on the document |
 | Close to the Left, Close to the Right | A tab on that side of the selected one |
 | Minimize | `MainView.minimizeSupported` |

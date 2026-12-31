@@ -48,6 +48,9 @@ public final class RecoveryStore {
   /** The lock file's name in an instance directory. */
   public static final String LOCK = "owner.lock";
 
+  /** Marks a directory whose files the dialog showed; its time is the first offer's. */
+  static final String OFFERED = "offered";
+
   /** The file {@link #open} and {@link #claimDead} lock in turn, in the settings directory. */
   static final String GATE = "recovery.lock";
 
@@ -118,6 +121,25 @@ public final class RecoveryStore {
      */
     public List<Entry> entries() {
       return entries;
+    }
+
+    /**
+     * Records that the dialog showed the files; {@link #claimDead} counts their age from the first
+     * such call.
+     *
+     * @param now the time in milliseconds
+     */
+    @WorkerThread
+    public void offered(long now) {
+      Path marker = directory.resolve(OFFERED);
+      try {
+        if (Files.notExists(marker)) {
+          Files.createFile(marker);
+          Files.setLastModifiedTime(marker, FileTime.fromMillis(now));
+        }
+      } catch (IOException e) {
+        LOG.warn("Cannot record a recovery offer: {}", LogText.oneLine(e.getMessage()));
+      }
     }
 
     /** Releases the lock, then deletes the directory when no recovery file is left. */
@@ -288,14 +310,16 @@ public final class RecoveryStore {
   }
 
   /**
-   * Finds the directories of dead instances: each whose {@code owner.lock} can be acquired. Files
-   * older than the limit are deleted; a directory left without files goes too. The others are read
-   * and the directory stays locked until its claim closes, so a second start lists it only then. A
-   * file that cannot be read is listed as unreadable and logged; the directory's other files are
-   * listed as usual. The locks are taken under {@value #GATE}; when it stays held, nothing is
-   * claimed and the next start lists the directories. No original file is read.
+   * Finds the directories of dead instances: each whose {@code owner.lock} can be acquired. One
+   * whose files were first offered before the limit goes with them, and so does one without files.
+   * Files no start has offered never go by age. The others are read and the directory stays locked
+   * until its claim closes, so a second start lists it only then. A file that cannot be read is
+   * listed as unreadable and logged; the directory's other files are listed as usual. The locks are
+   * taken under {@value #GATE}; when it stays held, nothing is claimed and the next start lists the
+   * directories. No original file is read.
    *
-   * @param oldest the modification time, in milliseconds, before which a file is deleted
+   * @param oldest the time of the first {@link Claim#offered}, in milliseconds, before which a
+   *     directory's files are deleted
    * @return the claims
    * @throws IOException when the recovery directory cannot be listed
    */
@@ -361,10 +385,12 @@ public final class RecoveryStore {
   private static Claim claim(Path directory, ProcessLock taken, long oldest) {
     try {
       List<Entry> entries = new ArrayList<Entry>();
+      boolean expired = expired(directory, oldest);
       for (Path file : recoveryFiles(directory)) {
-        Entry entry = entry(file, oldest);
-        if (entry != null) {
-          entries.add(entry);
+        if (expired) {
+          deleteExpired(file);
+        } else {
+          entries.add(readable(file));
         }
       }
       Claim claim = new Claim(directory, taken, entries);
@@ -380,13 +406,31 @@ public final class RecoveryStore {
     }
   }
 
-  /** Returns a file's entry, or null when it is past the limit and deleted. */
+  /** Reports whether a directory's files were first offered before the limit. */
   @WorkerThread
-  private static Entry entry(Path file, long oldest) {
+  private static boolean expired(Path directory, long oldest) {
     try {
-      if (Files.getLastModifiedTime(file).toMillis() >= oldest) {
-        return entry(file);
-      }
+      return Files.getLastModifiedTime(directory.resolve(OFFERED)).toMillis() < oldest;
+    } catch (IOException e) {
+      // Never offered, or not known to be.
+      return false;
+    }
+  }
+
+  @WorkerThread
+  private static void deleteExpired(Path file) {
+    try {
+      Files.deleteIfExists(file);
+    } catch (IOException e) {
+      LOG.warn("Cannot delete an expired recovery file: {}", LogText.oneLine(e.getMessage()));
+    }
+  }
+
+  /** Returns a file's entry, marked unreadable when it cannot be read. */
+  @WorkerThread
+  private static Entry readable(Path file) {
+    try {
+      return entry(file);
     } catch (IOException e) {
       LOG.warn(
           "Cannot read recovery file {}: {}",
@@ -394,12 +438,6 @@ public final class RecoveryStore {
           LogText.oneLine(e.getMessage()));
       return new Entry(file, null, false, Original.NONE, true);
     }
-    try {
-      Files.deleteIfExists(file);
-    } catch (IOException e) {
-      LOG.warn("Cannot delete an expired recovery file: {}", LogText.oneLine(e.getMessage()));
-    }
-    return null;
   }
 
   @WorkerThread
@@ -549,8 +587,7 @@ public final class RecoveryStore {
   /**
    * Moves snapshot files into a directory under {@code recovery/}, where the next {@link
    * #claimDead} lists them as a dead instance's buffers. Does nothing when there is none. The
-   * directory is created and filled under {@value #GATE}, so no claim finds it empty. A moved file
-   * takes the time of the move, so {@code recovery.keepDays} counts from its first offer.
+   * directory is created and filled under {@value #GATE}, so no claim finds it empty.
    *
    * @param settings the settings directory
    * @param directory the directory's name, a plain file name
@@ -581,9 +618,7 @@ public final class RecoveryStore {
     }
     try {
       Path to = SafePaths.settingsDirectory(SafePaths.child(recovery, directory));
-      FileTime now = FileTime.fromMillis(System.currentTimeMillis());
       for (Path file : files) {
-        Files.setLastModifiedTime(file, now);
         Files.move(file, to.resolve(file.getFileName()));
       }
     } finally {

@@ -923,6 +923,18 @@ final class FakeView implements MainView {
     noticeQueue.end(message);
   }
 
+  /** The question last given to {@link #confirm} and its action. */
+  String confirmed;
+
+  Runnable confirmAccepted;
+
+  @Override
+  public void confirm(String title, String message, String action, Runnable accepted) {
+    ui.checkUiThread();
+    confirmed = message;
+    confirmAccepted = accepted;
+  }
+
   /** The text last given to {@link #restingNotice}. */
   String resting = "";
 

@@ -287,6 +287,9 @@ public final class CommandStates {
         || command == CommandId.OPEN_ALL_CLOSED) {
       return application.documents().canReopenClosed();
     }
+    if (command == CommandId.FORGET_UNREACHABLE) {
+      return application.unreachable().any();
+    }
     if (WINDOW_COMMANDS.contains(command) || command.group() == CommandGroup.HELP) {
       return switch (command) {
         case ZOOM_IN, ZOOM_OUT -> application.zooms().enabled(command);

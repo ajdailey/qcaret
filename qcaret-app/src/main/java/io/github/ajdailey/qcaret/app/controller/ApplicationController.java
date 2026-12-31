@@ -124,6 +124,7 @@ public final class ApplicationController {
       };
   private boolean quitting;
   private final StartFolder startFolder;
+  private final UnreachableFiles unreachable;
 
   /**
    * Creates a controller in a set of its own.
@@ -210,6 +211,7 @@ public final class ApplicationController {
     workspace.setFiles(
         new WorkspaceFiles(
             workspace, view, workers, ui, documents, recentFiles, set.session(), search));
+    unreachable = new UnreachableFiles(set, view);
     startFolder =
         new StartFolder(
             workers,
@@ -866,6 +868,7 @@ public final class ApplicationController {
       case SAVE_ALL -> documents.saveAll();
       case REOPEN_CLOSED -> documents.reopenClosed();
       case CLEAR_CLOSED_FILES -> documents.clearClosed();
+      case FORGET_UNREACHABLE -> unreachable.forget();
       case RELOAD -> documents.reloadFromDisk();
       case PRINT -> print.print();
       case PRINT_SELECTION -> print.printSelection();
@@ -1372,6 +1375,16 @@ public final class ApplicationController {
     set.requestClose(this);
   }
 
+  /** Returns the check of dropped paths; for tests. */
+  DroppedFiles droppedFiles() {
+    return dropped;
+  }
+
+  /** Returns the session's files that could not be opened. */
+  UnreachableFiles unreachable() {
+    return unreachable;
+  }
+
   /** Returns the check of the dialogs' start folders; for tests. */
   StartFolder startFolder() {
     return startFolder;
@@ -1384,12 +1397,18 @@ public final class ApplicationController {
    * @param folder the folder the dialog starts in, or null for none
    * @param forTab true when the dialog acts on the selected tab: it does not open once another tab
    *     is selected
+   * @param clear runs a task once no other dialog is in the way: the user can open one while the
+   *     folder is asked
    * @param open opens the dialog; called on the UI thread
    * @param dropped runs instead when no dialog opens: another one waits, the tab was left or the
    *     window closes
    */
   public void withStartFolder(
-      final Path folder, final boolean forTab, final Consumer<Path> open, final Runnable dropped) {
+      final Path folder,
+      final boolean forTab,
+      final Consumer<Runnable> clear,
+      final Consumer<Path> open,
+      final Runnable dropped) {
     final Document selected = documents.activeDocument();
     if (folder != null) {
       view.setActive();
@@ -1399,15 +1418,21 @@ public final class ApplicationController {
             folder,
             new Consumer<Path>() {
               @Override
-              public void accept(Path start) {
+              public void accept(final Path start) {
                 if (folder != null) {
                   view.setIdle();
                 }
-                if (quitting || (forTab && documents.activeDocument() != selected)) {
-                  dropped.run();
-                } else {
-                  open.accept(start);
-                }
+                clear.accept(
+                    new Runnable() {
+                      @Override
+                      public void run() {
+                        if (quitting || (forTab && documents.activeDocument() != selected)) {
+                          dropped.run();
+                        } else {
+                          open.accept(start);
+                        }
+                      }
+                    });
               }
             },
             new Consumer<Path>() {

@@ -21,12 +21,13 @@ final class FileChoosers {
     /**
      * Asks whether a folder answers.
      *
+     * @param parent the window or dialog the chooser opens over
      * @param folder the folder, or null for none
      * @param forTab true when the dialog acts on the selected tab
      * @param open opens the dialog in the folder given, null for none
      * @param dropped runs instead when no dialog may open
      */
-    void ask(Path folder, boolean forTab, Consumer<Path> open, Runnable dropped);
+    void ask(Shell parent, Path folder, boolean forTab, Consumer<Path> open, Runnable dropped);
   }
 
   private final Shell shell;
@@ -45,6 +46,7 @@ final class FileChoosers {
    */
   void files(Path directory, final Consumer<List<Path>> chosen) {
     folders.ask(
+        shell,
         directory,
         false,
         new Consumer<Path>() {
@@ -82,6 +84,7 @@ final class FileChoosers {
    */
   void saveTarget(Path directory, final String name, final Consumer<Path> chosen) {
     folders.ask(
+        shell,
         directory,
         true,
         new Consumer<Path>() {
@@ -146,6 +149,7 @@ final class FileChoosers {
 
   private void folder(final Shell parent, Path start, final Consumer<String> chosen) {
     folders.ask(
+        parent,
         start,
         false,
         new Consumer<Path>() {

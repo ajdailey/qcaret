@@ -39,6 +39,7 @@ class CommandStatesTest {
           "REOPEN_CLOSED -- -- --",
           "OPEN_ALL_CLOSED -- -- --",
           "CLEAR_CLOSED_FILES -- -- --",
+          "FORGET_UNREACHABLE -- -- --",
           "RELOAD -- -e -e",
           "SET_WORKSPACE -e -e -e",
           "QUICK_OPEN -e -e -e",

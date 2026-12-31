@@ -130,10 +130,18 @@ class RecoveryStoreTest {
   }
 
   @Test
-  void filesPastTheLimitAreDeleted() throws IOException {
+  void filesAreDeletedTheLimitAfterTheirFirstOffer() throws IOException {
     Path directory = dead("dead");
     Files.setLastModifiedTime(directory.resolve("b1.qcr"), FileTime.fromMillis(1000));
     RecoveryStore own = own();
+    List<RecoveryStore.Claim> claims = own.claimDead(2000);
+    assertEquals(1, claims.size(), "no start has offered the file");
+    claims.get(0).offered(1500);
+    claims.get(0).offered(9000);
+    claims.get(0).close();
+    claims = own.claimDead(1400);
+    assertEquals(1, claims.size());
+    claims.get(0).close();
     assertEquals(List.of(), own.claimDead(2000));
     assertFalse(Files.exists(directory));
     own.close(false);

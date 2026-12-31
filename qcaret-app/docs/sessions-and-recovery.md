@@ -79,18 +79,23 @@ it. `UnrestoredTabs` keeps each saved tab until its own open ends, and
 `SessionRestore.pending` the saved windows not created yet. Every save, during
 the restore too, writes them as they were saved, in their place.
 
-- An entry ends when its own open opened the file, the file is gone
-  (`DocumentOpener.gone`: its folder answers and does not hold the name), it is
-  binary or too large, or the user gave it up with Esc. The user opening the
-  same file does not end it: that tab takes the entry's state once the entry's
-  own open answers; with unsaved changes it takes the bookmarks and comments
-  only.
+- An entry ends when a tab took its state over, the file is gone
+  (`DocumentOpener.gone`: the name is a folder's, or its folder holds something
+  and not the name), it is binary or too large, or the user gave it up: Esc
+  while it is waited for, File > Forget Unreachable Files (`UnreachableFiles`)
+  once it is kept.
 - Any other failure keeps the entry, and the next start tries again: a drive
-  that is not mounted, no permission, a missing folder. An open of the file that
-  succeeds takes the entry's state and ends it. A window close after the restore
-  drops it.
-- A file the user opens is an entry of its window until it answers. One that
-  fails in time leaves none, since the user saw why.
+  that is not mounted, which can leave its mount folder empty, no permission, a
+  missing folder.
+- A tab the user opens for a kept entry's file, in any window, takes its state;
+  for a waiting entry's file, once the entry's own open answers. A tab with
+  unsaved changes takes the bookmarks, comments and folds only. When that fails,
+  the entry stays, with a notice.
+- Closing a tab never removes a kept entry. A closing window hands its entries
+  to another one.
+- A file the user opens is an entry of its window until it answers, unless the
+  session holds one for it. One that fails in time leaves none, since the user
+  saw why.
 - A buffer whose file has unsaved changes in another tab stays an entry, with a
   notice.
 - `RecoveryController.restoreSnapshot` bounds its wait for the original. After
@@ -306,7 +311,7 @@ the dialog shows in the window activated last.
 | Recovery file cannot be read | Listed as "Recovery file cannot be read" with a WARN, kept; Restore reads it again; the directory's other files are listed as usual |
 | Original cannot be read | Listed as `UNREADABLE`, restorable; the other files of the instance are unaffected |
 | Original does not answer | Listed as `UNKNOWN` ("Does not answer"), restorable; a late answer updates the row |
-| `recovery.keepDays` | Older files in dead directories go at start |
+| `recovery.keepDays` | A dead directory's files go at start, that long after the dialog first showed them (`offered` in the directory). Files never shown do not go by age |
 
 `addRecovered` opens the buffer dirty and writes nothing. A buffer with no
 session tab takes its file's remembered Markdown pick, else
@@ -345,8 +350,7 @@ that does not parse.
 An instance that owns the session moves such files to
 `recovery/snapshot-<ms>/` before its restore (those the session does not name)
 and after it (those whose tab could not read them). The recovery dialog lists
-them until the user restores or discards them. A moved file takes the time of
-the move, so `recovery.keepDays` counts from its first offer.
+them until the user restores or discards them.
 
 `WindowSet.reserveBuffers` keeps the ids the session names from new buffers, and
 `RecoveryStore.writeSnapshot` replaces no file of another run. A quit that does

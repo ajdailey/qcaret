@@ -235,7 +235,7 @@ class SnapshotKeepTest {
     assertEquals(1, kept("mock draft"));
   }
 
-  /** The offer counts keepDays from itself: a start after a long pause deletes nothing unseen. */
+  /** keepDays counts from the first offer: a start after a long pause deletes nothing unseen. */
   @Test
   void anOldBufferIsOfferedBeforeItCanExpire() throws Exception {
     Windows first = start();
@@ -287,5 +287,49 @@ class SnapshotKeepTest {
         "the quit");
     assertEquals(0, kept("mock draft"));
     assertNull(start().views.get(0).recovery);
+  }
+
+  /** Leaves a recovery file as a crash does, a long time ago. */
+  private Path crashedLongAgo() throws Exception {
+    Windows first = start();
+    write(first, "mock draft");
+    first.close();
+    Path file = null;
+    for (Path entry : files()) {
+      if (entry.toString().endsWith(RecoveryFile.SUFFIX)) {
+        file = entry;
+      }
+    }
+    Files.setLastModifiedTime(file, FileTime.fromMillis(0));
+    return file;
+  }
+
+  @Test
+  void aRecoveryFileNoStartOfferedIsNotDeletedByItsAge() throws Exception {
+    crashedLongAgo();
+    Windows next = start();
+    assertNotNull(next.views.get(0).recovery);
+    assertEquals(1, kept("mock draft"));
+  }
+
+  /** The claim precedes the dialog: a start that ends between them has offered nothing. */
+  @Test
+  void aStartThatEndsBeforeTheDialogHasNotOfferedTheFile() throws Exception {
+    Path file = crashedLongAgo();
+    RecoveryStore ended = new RecoveryStore(settings, "ended");
+    ended.open();
+    for (RecoveryStore.Claim claim : ended.claimDead(Long.MAX_VALUE)) {
+      claim.close();
+    }
+    ended.close(false);
+    assertTrue(Files.exists(file));
+    assertEquals(1, list(file.getParent()).size() - 1, "the file and the lock");
+    Windows next = start();
+    assertNotNull(next.views.get(0).recovery);
+    next.await(next.set.recovery()::idle, "the offer's record");
+    next.views.get(0).recovery.later();
+    quit(next);
+    assertTrue(Files.exists(file));
+    assertEquals(3, list(file.getParent()).size(), "the file, the lock and the offer");
   }
 }

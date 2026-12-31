@@ -18,6 +18,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Shell;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -234,5 +235,40 @@ class ModalShellsTest {
     assertNotNull(main.changeDialog().shell());
     assertTrue(main.changeDialog().shell().isVisible());
     assertTrue(answers.isEmpty());
+  }
+
+  /** A file dialog asked for before another dialog opened waits; one over that dialog does not. */
+  @Test
+  void whenFreeWaitsForADialogOverTheParentOnly() {
+    ModalShells.whenFree(ui, window, record("free"));
+    assertEquals(List.of("free"), ran);
+    Shell dialog = modal(window, "dialog");
+    ModalShells.whenFree(ui, window, record("window"));
+    ModalShells.whenFree(ui, dialog, record("dialog"));
+    assertEquals(List.of("free", "dialog"), ran);
+    Shell inner = modal(dialog, "inner");
+    ModalShells.whenFree(ui, dialog, record("again"));
+    assertEquals(List.of("free", "dialog"), ran);
+    inner.dispose();
+    until(ran("again"), "the dialog's chooser");
+    assertFalse(ran.contains("window"));
+    dialog.dispose();
+    until(ran("window"), "the window's chooser");
+  }
+
+  @Test
+  void aConfirmDialogRunsItsActionOnTheActionButtonOnly() {
+    ConfirmDialog dialog =
+        new ConfirmDialog(window, "mock title", "mock & question", "&Mock", record("accepted"));
+    dialog.open();
+    assertTrue(ModalShells.modal(dialog.shell()));
+    assertFalse(dialog.shell().getDefaultButton() == dialog.accept());
+    dialog.shell().close();
+    assertEquals(List.of(), ran);
+    dialog = new ConfirmDialog(window, "mock title", "mock", "&Mock", record("accepted"));
+    dialog.open();
+    dialog.accept().notifyListeners(SWT.Selection, new Event());
+    assertEquals(List.of("accepted"), ran);
+    assertTrue(dialog.shell().isDisposed());
   }
 }

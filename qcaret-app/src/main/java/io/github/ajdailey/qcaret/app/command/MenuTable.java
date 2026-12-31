@@ -251,6 +251,7 @@ public final class MenuTable {
             CommandId.REOPEN_CLOSED,
             CommandId.OPEN_ALL_CLOSED,
             CommandId.CLEAR_CLOSED_FILES,
+            CommandId.FORGET_UNREACHABLE,
             null,
             CommandId.SET_WORKSPACE,
             CommandId.QUICK_OPEN,

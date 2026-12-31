@@ -29,6 +29,18 @@ public enum UiText {
   OPEN_WAITING_STOPPED_MORE,
   /** Command label. */
   COMMAND_CLEAR_CLOSED_FILES,
+  /** Command label. */
+  COMMAND_FORGET_UNREACHABLE,
+  /** Title of its question. */
+  FORGET_TITLE,
+  /** Its question: the paths, each on a line. */
+  FORGET_MESSAGE,
+  /** The line after the first paths: the count of the others. */
+  FORGET_MORE,
+  /** The button that removes them. */
+  FORGET_BUTTON,
+  /** Notice: the name of a file whose saved marks reached no tab. */
+  OPEN_MARKS_NOT_ADDED,
   /** File menu cascade of closed files. */
   MENU_RECENTLY_CLOSED,
   /** Command label. */

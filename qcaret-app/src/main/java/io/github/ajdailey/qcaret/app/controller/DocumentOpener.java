@@ -18,6 +18,8 @@ import io.github.ajdailey.qcaret.core.document.LoadedFile;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.text.EditorConfig;
 import java.io.IOException;
+import java.nio.file.DirectoryIteratorException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -104,7 +106,7 @@ public final class DocumentOpener {
      *
      * @param path the validated path, or the path as requested when it failed validation
      * @param error the failure
-     * @param gone true when the file is not there: its folder answers and does not hold it
+     * @param gone true when the file is not there and not on a drive that is out of reach
      */
     void failed(Path path, IOException error, boolean gone);
 
@@ -299,13 +301,28 @@ public final class DocumentOpener {
     return new IOException(UiText.OPEN_STOPPED.text());
   }
 
-  /** Reports whether a file is not there: its folder answers and does not hold the name. */
+  /**
+   * Reports whether a file is not there: the name is a folder's, or its folder answers, holds
+   * something and not the name. An unmounted drive leaves its mount folder empty.
+   */
   @WorkerThread
   private static boolean gone(Path file) {
+    if (Files.isDirectory(file)) {
+      return true;
+    }
     Path folder = file.toAbsolutePath().getParent();
     return folder != null
-        && Files.isDirectory(folder)
-        && Files.notExists(file, LinkOption.NOFOLLOW_LINKS);
+        && Files.notExists(file, LinkOption.NOFOLLOW_LINKS)
+        && holdsAnything(folder);
+  }
+
+  @WorkerThread
+  private static boolean holdsAnything(Path folder) {
+    try (DirectoryStream<Path> entries = Files.newDirectoryStream(folder)) {
+      return entries.iterator().hasNext();
+    } catch (IOException | DirectoryIteratorException e) {
+      return false;
+    }
   }
 
   /** Resolves the path on a worker; false when the workers are closed. */

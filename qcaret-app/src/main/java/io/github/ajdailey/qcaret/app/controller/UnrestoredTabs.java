@@ -239,20 +239,41 @@ final class UnrestoredTabs {
   }
 
   /**
-   * Takes entries out for another window, which adds them with {@link #adopt}.
+   * Takes the entries out for another window, which adds them with {@link #adopt}. A file the user
+   * opened that has not answered ends with its window.
    *
-   * @param all false for the entries with an unsaved buffer only
    * @return the entries, in order
    */
-  List<Entry> takeWaiting(boolean all) {
+  List<Entry> takeAll() {
     List<Entry> taken = new ArrayList<Entry>();
     for (Entry entry : new ArrayList<Entry>(entries)) {
-      if (entry.saves() && (all || !entry.saved.buffer().isEmpty())) {
+      if (entry.saves() && (entry.part >= 0 || entry.state == State.KEPT)) {
         taken.add(entry);
         entries.remove(entry);
       }
     }
     return taken;
+  }
+
+  /** Returns the kept entries that name no unsaved buffer: what the user may forget. */
+  List<Entry> unreachable() {
+    List<Entry> found = new ArrayList<Entry>();
+    for (Entry entry : entries) {
+      if (entry.state == State.KEPT && entry.saved.buffer().isEmpty()) {
+        found.add(entry);
+      }
+    }
+    return found;
+  }
+
+  /** Reports whether a save writes an entry of a file, so another open of it adds none. */
+  boolean holds(Path file) {
+    for (Entry entry : entries) {
+      if (entry.saves() && names(entry, file)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Adds an entry of a closing window after the window's own. */

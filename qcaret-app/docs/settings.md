@@ -233,7 +233,7 @@ listed at the end of Help > Keyboard Shortcuts while no filter is set.
 | `file.pollSeconds` | 1 to 3600: seconds between checks of every open file | 5 | Tools > Preferences, Files |
 | `file.autoReloadClean` | `true`, `false`: a changed file reloads a buffer without unsaved changes | `true` | Tools > Preferences, Files |
 | `recovery.intervalSeconds` | 5 to 600: seconds between writes of each changed unsaved buffer's recovery file | 30 | Tools > Preferences, Files |
-| `recovery.keepDays` | 1 to 365: days a recovery file left by a crash is kept | 30 | Tools > Preferences, Files |
+| `recovery.keepDays` | 1 to 365: days a recovery file left by a crash is kept after its first offer | 30 | Tools > Preferences, Files |
 | `tabs.closeWindowWithLastTab` | `true`, `false`: closing a window's last tab, or moving it to another window, closes the window, and the last window quits; off, an untitled document takes the tab's place | `false` | Tools > Preferences, Files |
 | `session.snapshot` | `true`, `false`: the session owner's quit asks nothing and the next start restores unsaved and untitled buffers; closing a window that is not the last moves its unsaved tabs to the window activated last ([Quit snapshot](sessions-and-recovery.md#quit-snapshot)) | `true` per-user, `false` portable or explicit | Tools > Preferences, Files |
 | `session.restore` | `true`, `false`: a start that owns the session opens its windows ([Session restore preference](sessions-and-recovery.md#session-restore-preference)) | `true` | Tools > Preferences, Files |

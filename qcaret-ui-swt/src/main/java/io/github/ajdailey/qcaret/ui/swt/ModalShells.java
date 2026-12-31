@@ -127,6 +127,36 @@ public final class ModalShells {
     await(ui, window, false, task);
   }
 
+  /**
+   * Runs a task that opens a native dialog over a window or a dialog once no modal shell that the
+   * parent owns and no native dialog shows: at once when none does, else from a check every {@link
+   * #RECHECK_MILLIS}. A parent disposed meanwhile runs the task at once.
+   *
+   * @param ui the dispatcher the checks run on
+   * @param parent the window or dialog
+   * @param task the task
+   */
+  static void whenFree(final UiDispatcher ui, final Shell parent, final Runnable task) {
+    if (parent.isDisposed() || free(parent)) {
+      task.run();
+      return;
+    }
+    ui.timerExec(
+        RECHECK_MILLIS,
+        new Runnable() {
+          @Override
+          public void run() {
+            whenFree(ui, parent, task);
+          }
+        });
+  }
+
+  private static boolean free(Shell parent) {
+    return modal(parent)
+        ? owner(parent) == parent && !NativeDialogs.openOver(NativeDialogs.top(parent))
+        : !shown(parent.getDisplay());
+  }
+
   private static void await(
       UiDispatcher ui, Supplier<Shell> window, boolean ownModals, Runnable task) {
     Shell shell = window.get();

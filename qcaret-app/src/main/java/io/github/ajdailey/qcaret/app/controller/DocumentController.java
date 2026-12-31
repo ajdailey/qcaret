@@ -304,8 +304,32 @@ public final class DocumentController {
 
     /** Gives a session tab's state to the tab the user opened for the file meanwhile. */
     private void restoreOnto(DocumentController holder, OpenDocument d) {
-      if (restoring != null && !holder.unrestored.restored(d)) {
-        holder.sessions.applyWaiting(d, restoring.entry().tab());
+      if (restoring == null) {
+        return;
+      }
+      if (holder.unrestored.restored(d)) {
+        // Two entries of one file: the tab keeps the first one's state and adds the marks.
+        holder.sessions.addMarks(d, restoring.entry().tab());
+      } else if (restoring.entry().waits()) {
+        takeOver(holder, d, restoring.entry());
+      }
+    }
+
+    /**
+     * Gives a tab an entry's state. An entry whose state does not apply stays in the session, with
+     * a notice.
+     */
+    private void takeOver(DocumentController holder, OpenDocument d, UnrestoredTabs.Entry from) {
+      boolean taken = false;
+      try {
+        holder.sessions.applyWaiting(d, from.tab());
+        from.opened(d);
+        taken = true;
+      } finally {
+        if (!taken) {
+          from.keep();
+          view.queueNotice(UiText.OPEN_MARKS_NOT_ADDED.format(d.name()));
+        }
       }
     }
 
@@ -566,7 +590,9 @@ public final class DocumentController {
       OpenDocument shows = opening.landed(part, d, active);
       showLanded(shows);
       if (restoring != null) {
-        restoring.entry().opened(d);
+        if (restoring.entry().waits()) {
+          restoring.entry().opened(d);
+        }
         if (shows != null) {
           unrestored.shown(d);
         }
@@ -610,8 +636,10 @@ public final class DocumentController {
     private void keep() {
       if (restoring != null) {
         restoring.entry().keep();
+        view.documentStateChanged();
       } else if (unanswered != null && late != null) {
         unanswered.keep();
+        view.documentStateChanged();
       }
     }
 
@@ -629,7 +657,11 @@ public final class DocumentController {
 
     /** Opens a file the user names; until it answers the session holds it as a tab. */
     private void start(Path path, LoadOptions with, boolean readOnly) {
-      unanswered = unrestored.opening(sessions.unanswered(path, with, readOnly));
+      Path file = path.toAbsolutePath().normalize();
+      boolean held = elsewhere == null ? unrestored.holds(file) : elsewhere.holdsEntry(file);
+      if (!held) {
+        unanswered = unrestored.opening(sessions.unanswered(file, with, readOnly));
+      }
       opener.open(path, with, patience, this);
     }
 
@@ -641,8 +673,7 @@ public final class DocumentController {
               ? unrestored.kept(requested, path)
               : elsewhere.keptEntry(requested, path);
       if (kept != null) {
-        sessions.applyWaiting(d, kept.tab());
-        kept.opened(d);
+        takeOver(DocumentController.this, d, kept);
       }
     }
 
@@ -2662,6 +2693,9 @@ public final class DocumentController {
 
     /** Returns the document of a file in any window, or null. */
     Document documentAt(Path path);
+
+    /** Reports whether a save of any window writes an entry of a file. */
+    boolean holdsEntry(Path file);
 
     /** Returns the kept entry of a file in any window ({@link UnrestoredTabs#kept}), or null. */
     UnrestoredTabs.Entry keptEntry(Path requested, Path real);

@@ -233,7 +233,7 @@ class RecoveryControllerTest {
   }
 
   @Test
-  void theStartPrunesExactlyTheFilesOlderThanKeepDaysByItsClock() throws Exception {
+  void theStartPrunesFilesKeepDaysAfterTheirFirstOfferByItsClock() throws Exception {
     Harness harness = new Harness(temp);
     open.add(harness);
     Path directory = Files.createDirectories(temp.resolve("days"));
@@ -250,18 +250,24 @@ class RecoveryControllerTest {
       }
     }
     assertEquals(1, files.size());
-    Instant limit = Files.getLastModifiedTime(files.get(0)).toInstant().plus(Duration.ofDays(7));
-
-    RecoveryController kept =
-        controller(harness, directory, 7, Clock.fixed(limit.minusSeconds(1), ZoneOffset.UTC));
-    offer(harness, kept);
-    assertNotNull(harness.view.recovery);
-    kept.later();
-    close(kept);
-    assertTrue(Files.exists(files.get(0)));
+    Instant written = Files.getLastModifiedTime(files.get(0)).toInstant();
+    Instant first = written.plus(Duration.ofDays(70));
+    for (Instant now :
+        List.of(first, first.plus(Duration.ofDays(3)), first.plus(Duration.ofDays(7)))) {
+      RecoveryController kept = controller(harness, directory, 7, Clock.fixed(now, ZoneOffset.UTC));
+      offer(harness, kept);
+      assertNotNull(harness.view.recovery, now.toString());
+      kept.later();
+      close(kept);
+      assertTrue(Files.exists(files.get(0)));
+    }
 
     RecoveryController pruned =
-        controller(harness, directory, 7, Clock.fixed(limit.plusSeconds(1), ZoneOffset.UTC));
+        controller(
+            harness,
+            directory,
+            7,
+            Clock.fixed(first.plus(Duration.ofDays(7)).plusSeconds(1), ZoneOffset.UTC));
     offer(harness, pruned);
     assertNull(harness.view.recovery);
     close(pruned);

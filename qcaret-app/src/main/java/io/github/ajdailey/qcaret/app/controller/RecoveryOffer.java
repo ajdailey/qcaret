@@ -61,6 +61,7 @@ final class RecoveryOffer implements RecoveryInput {
       rows.addAll(found);
       dialog = window.view();
       dialog.showRecovery(this);
+      recovery.offered();
     } else {
       offerEnded();
     }

@@ -137,15 +137,29 @@ final class DocumentSessions {
   }
 
   /**
-   * Applies a session tab to the tab the user opened for its file while the entry waited. One with
-   * unsaved changes takes the bookmarks and comments only: its carets and views are the user's.
+   * Applies a session tab to the tab the user opened for its file. One with unsaved changes takes
+   * the bookmarks, comments and folds: its carets, scroll and views are the user's.
    */
   void applyWaiting(OpenDocument d, Session.Tab tab) {
-    if (d.document.isDirty()) {
-      applyMarks(d, tab);
-    } else {
+    if (!d.document.isDirty()) {
       applyTab(d, tab);
+      return;
     }
+    applyMarks(d, tab);
+    if (!tab.views().isEmpty()) {
+      Session.View saved = tab.views().get(Math.min(tab.focused(), tab.views().size() - 1));
+      d.editor.restoreView(null, d.editor.topLine(), SessionText.numbers(saved.folds()));
+    }
+  }
+
+  /** Adds a session tab's bookmarks and comments to a tab that has another entry's state. */
+  void addMarks(OpenDocument d, Session.Tab tab) {
+    applyMarks(d, tab);
+  }
+
+  private static boolean hasComment(OpenDocument d, int line) {
+    String comment = d.bookmarks.comment(line);
+    return comment != null && !comment.isEmpty();
   }
 
   private static void applyMarks(OpenDocument d, Session.Tab tab) {
@@ -156,7 +170,7 @@ final class DocumentSessions {
       }
     }
     for (Session.Comment comment : tab.comments()) {
-      if (comment.line() < lines) {
+      if (comment.line() < lines && !hasComment(d, comment.line())) {
         d.bookmarks.setComment(comment.line(), comment.text());
       }
     }

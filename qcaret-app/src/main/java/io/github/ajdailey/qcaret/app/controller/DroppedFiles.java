@@ -24,6 +24,9 @@ final class DroppedFiles {
   private final BooleanSupplier closed;
   private final Consumer<List<Path>> open;
 
+  /** Runs on the worker before the check; a test seam, null otherwise. */
+  private volatile Runnable beforeCheck;
+
   /**
    * Creates the filter.
    *
@@ -46,6 +49,10 @@ final class DroppedFiles {
     this.open = open;
   }
 
+  void setBeforeCheck(Runnable hook) {
+    beforeCheck = hook;
+  }
+
   /**
    * Checks the paths on a worker and opens the files among them.
    *
@@ -59,6 +66,10 @@ final class DroppedFiles {
       @Override
       @WorkerThread
       void work() {
+        Runnable hook = beforeCheck;
+        if (hook != null) {
+          hook.run();
+        }
         final List<Path> files = files(paths);
         if (files.isEmpty()) {
           return;

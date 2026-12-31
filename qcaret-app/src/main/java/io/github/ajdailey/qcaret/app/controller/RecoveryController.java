@@ -598,6 +598,20 @@ final class RecoveryController implements RecoveryInput {
     }
   }
 
+  /** Records in the queue that the dialog showed the claimed files. */
+  void offered() {
+    final long now = clock.millis();
+    submit(
+        new Runnable() {
+          @Override
+          public void run() {
+            for (RecoveryStore.Claim claim : claims) {
+              claim.offered(now);
+            }
+          }
+        });
+  }
+
   /** Closes the claims on dead instances' directories, in the queue. */
   void releaseClaims() {
     submit(
