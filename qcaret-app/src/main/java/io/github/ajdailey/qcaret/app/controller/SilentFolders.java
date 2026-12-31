@@ -42,7 +42,10 @@ final class SilentFolders {
     return false;
   }
 
-  /** Returns the parent folder; null for the root {@code /}, which every mount lies below. */
+  /**
+   * Returns the parent folder; null for the root {@code /}, which every mount lies below. On
+   * Windows a drive or a share is a root and counts: it is one place.
+   */
   private static Path above(Path path) {
     Path folder = path.getParent();
     return folder == null || folder.toString().equals("/") ? null : folder;

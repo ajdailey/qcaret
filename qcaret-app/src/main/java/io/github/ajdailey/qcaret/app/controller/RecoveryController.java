@@ -136,6 +136,8 @@ final class RecoveryController implements RecoveryInput {
   /** Counts the ended tasks and the blocks of the files written. */
   private final AtomicLong steps = new AtomicLong();
 
+  private volatile long lastStep;
+
   /** Runs on the worker after each of the queue's tasks; a test seam, null otherwise. */
   private volatile Runnable afterTask;
 
@@ -404,6 +406,17 @@ final class RecoveryController implements RecoveryInput {
     return steps.get();
   }
 
+  /** Returns the {@code System.nanoTime} of the last step. Callable from any thread. */
+  long lastStep() {
+    return lastStep;
+  }
+
+  private void step() {
+    // First the time: a reader that sees the count sees its time or a later one.
+    lastStep = System.nanoTime();
+    steps.incrementAndGet();
+  }
+
   /** Reports whether {@link #quitting} ran. */
   boolean closing() {
     return closing;
@@ -474,7 +487,7 @@ final class RecoveryController implements RecoveryInput {
       Runnable task = queue.poll();
       while (task != null) {
         task.run();
-        steps.incrementAndGet();
+        step();
         Runnable seen = afterTask;
         if (seen != null) {
           seen.run();
@@ -575,7 +588,7 @@ final class RecoveryController implements RecoveryInput {
       return false;
     }
     try {
-      store.write(header, buffer.snapshot().text(), steps::incrementAndGet);
+      store.write(header, buffer.snapshot().text(), this::step);
       unwritten.remove(header.id());
       onDisk.put(header.id(), buffer.snapshot().revision());
       return true;
@@ -794,7 +807,7 @@ final class RecoveryController implements RecoveryInput {
         texts.add(buffer.snapshot().text());
         ids.add(buffer.id());
       }
-      store.writeSnapshots(headers, texts, steps::incrementAndGet);
+      store.writeSnapshots(headers, texts, this::step);
       store.pruneSnapshots(ids);
       return true;
     } catch (IOException e) {

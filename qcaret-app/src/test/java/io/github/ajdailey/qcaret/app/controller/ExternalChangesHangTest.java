@@ -38,6 +38,7 @@ class ExternalChangesHangTest {
   private final List<String> found = new ArrayList<String>();
   private final HeldReads held = new HeldReads();
   private final AtomicInteger hungChecks = new AtomicInteger();
+  private final AtomicInteger localChecks = new AtomicInteger();
   private Workers workers;
   private ExternalChanges changes;
   private Path hung;
@@ -81,6 +82,8 @@ class ExternalChangesHangTest {
             if (file.equals(hung)) {
               hungChecks.incrementAndGet();
               held.run();
+            } else {
+              localChecks.incrementAndGet();
             }
           }
         });
@@ -139,6 +142,35 @@ class ExternalChangesHangTest {
     Files.writeString(hung, "late\n");
     held.release();
     awaitFound("hung.txt CHANGED");
+  }
+
+  /** Regression: a pass overtaken by a later one counted though its file was not checked again. */
+  @Test
+  void noPassCountsWhileAFileItNamesIsNotChecked() throws Exception {
+    hang();
+    for (int i = 0; i < 4; i++) {
+      final int before = localChecks.get();
+      changes.checkAll();
+      await(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return localChecks.get() > before;
+            }
+          },
+          "the other file");
+    }
+    assertEquals(0, changes.passes());
+    held.release();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return changes.passes() >= 2;
+          }
+        },
+        "the check that hung and the one that covers the others");
+    assertEquals(2, hungChecks.get());
   }
 
   /** The baseline moves while the check hangs, as after a save: its answer says nothing. */

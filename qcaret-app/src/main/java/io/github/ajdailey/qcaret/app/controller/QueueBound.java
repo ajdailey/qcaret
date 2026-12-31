@@ -1,11 +1,13 @@
 package io.github.ajdailey.qcaret.app.controller;
 
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Bounds a wait for a file the recovery queue writes. The wait expires once the queue has got
- * nothing done for {@link QuitSequence#TEXT_BOUND}. The queue ends each of a finite number of tasks
- * and files at most once, so the wait has an end. Confined to the UI thread.
+ * nothing done for {@link QuitSequence#TEXT_BOUND}, counted from its last step. The queue ends each
+ * of a finite number of tasks and files at most once, so the wait has an end. Confined to the UI
+ * thread.
  */
 final class QueueBound {
   private final UiDispatcher ui;
@@ -30,7 +32,8 @@ final class QueueBound {
             if (recovery.steps() == steps) {
               expired.run();
             } else {
-              start();
+              long since = System.nanoTime() - recovery.lastStep();
+              arm(QuitSequence.TEXT_BOUND.toMillis() - TimeUnit.NANOSECONDS.toMillis(since));
             }
           }
         };
@@ -38,8 +41,12 @@ final class QueueBound {
 
   /** Starts the wait. */
   void start() {
+    arm(QuitSequence.TEXT_BOUND.toMillis());
+  }
+
+  private void arm(long millis) {
     steps = recovery.steps();
-    ui.timerExec((int) QuitSequence.TEXT_BOUND.toMillis(), timer);
+    ui.timerExec((int) Math.max(1, millis), timer);
   }
 
   /** Ends the wait. */

@@ -74,6 +74,9 @@ public final class Workers implements AutoCloseable {
     }
   }
 
+  /** Looks at the steps in the bound of {@link #runWithin}. */
+  private static final int LOOKS = 10;
+
   private final Thread.UncaughtExceptionHandler failures;
   private final ThreadPoolExecutor cpu;
   private final ThreadPoolExecutor bulk;
@@ -239,7 +242,7 @@ public final class Workers implements AutoCloseable {
    *
    * @param kind names the thread
    * @param task the task, which goes on past the bound
-   * @param bound the longest wait without a step
+   * @param bound the longest wait without a step; it can end late by a tenth
    * @param steps counts the steps done; the task has a finite number of them
    * @return false when the task did no step within the bound or the wait was interrupted
    */
@@ -254,12 +257,16 @@ public final class Workers implements AutoCloseable {
     }
     try {
       long before = steps.getAsLong();
-      while (!thread.join(bound)) {
+      long since = System.nanoTime();
+      Duration look = bound.dividedBy(LOOKS);
+      while (!thread.join(look)) {
         long now = steps.getAsLong();
-        if (now == before) {
+        if (now != before) {
+          before = now;
+          since = System.nanoTime();
+        } else if (System.nanoTime() - since >= bound.toNanos()) {
           return false;
         }
-        before = now;
       }
       return true;
     } catch (InterruptedException e) {

@@ -257,7 +257,10 @@ final class ExternalChanges {
     return monitor.running();
   }
 
-  /** Counts the finished checks of the files due together; for tests. */
+  /**
+   * Counts the finished checks of the files due together; for tests. Of several due while a file is
+   * checked only the last counts, once the check that covers them all ended.
+   */
   long passes() {
     return passes.get();
   }
@@ -290,10 +293,7 @@ final class ExternalChanges {
     lock.lock();
     try {
       if (!checking.add(file)) {
-        Pass covered = dueAgain.put(file, pass);
-        if (covered != null) {
-          covered.ended();
-        }
+        dueAgain.put(file, pass);
         return;
       }
     } finally {

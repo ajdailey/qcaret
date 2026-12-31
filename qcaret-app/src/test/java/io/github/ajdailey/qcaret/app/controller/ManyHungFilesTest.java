@@ -63,7 +63,8 @@ class ManyHungFilesTest {
     first.awaitRestore();
     first.documents().open(files);
     awaitCount(first, hung);
-    first.windows.open(first.windows.first(), Files.writeString(temp.resolve("a.txt"), "a\n"));
+    // The real path, as the tests open it again: an entry is known by its path.
+    open(first, "a.txt");
     first.write("draft");
     first.windows.first().requestQuit();
     first.awaitQuit();

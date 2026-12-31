@@ -1383,6 +1383,8 @@ class HungDriveTest {
     Windows windows = start(true, new HungDrive());
     awaitRestore(windows);
     write(windows.first(), "draft");
+    // A task that ends after the hold would count as progress.
+    windows.await(windows.set.recovery()::idle, "the queue");
     final CountDownLatch held = new CountDownLatch(1);
     windows
         .set
@@ -1458,6 +1460,8 @@ class HungDriveTest {
     windows.first().requestQuit();
     windows.views.get(0).unsaved.accept(UnsavedChoice.SAVE);
     windows.await(gate::held, "the save");
+    // A task that ends after the hold would count as progress.
+    windows.await(windows.set.recovery()::idle, "the queue");
     final CountDownLatch held = new CountDownLatch(1);
     windows
         .set

@@ -272,7 +272,7 @@ class WorkersTest {
           }
         };
     assertFalse(workers.runWithin(Workers.Kind.LIFECYCLE, hangs, Duration.ofMillis(20), steps));
-    assertEquals(4, asked[0]);
+    assertTrue(asked[0] >= 4, "" + asked[0]);
     back.countDown();
     assertTrue(workers.runWithin(Workers.Kind.LIFECYCLE, hangs, Duration.ofSeconds(30), steps));
     assertTrue(workers.close(Workers.CLOSE_BOUND));

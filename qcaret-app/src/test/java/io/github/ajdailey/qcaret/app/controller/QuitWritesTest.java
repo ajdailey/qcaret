@@ -14,6 +14,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -265,8 +266,13 @@ class QuitWritesTest {
           }
         },
         "a task done");
+    while (System.nanoTime() - run.windows.set.recovery().lastStep() < 2_000_000) {
+      Thread.onSpinWait();
+    }
     run.expire();
     assertNull(run.windows.views.get(0).unsaved);
+    int rest = Collections.min(run.windows.ui.longTimerDelays());
+    assertTrue(rest < QuitSequence.TEXT_BOUND.toMillis(), rest + " ms, from the last step");
     run.expire();
     assertNotNull(run.windows.views.get(0).unsaved);
     run.windows.views.get(0).unsaved.accept(UnsavedChoice.CANCEL);
