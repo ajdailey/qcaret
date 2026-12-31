@@ -148,6 +148,7 @@ permission skip where the user writes every file.
 
 | Class | Covers |
 |---|---|
+| `ExternalChangesHangTest` | One file that does not answer: the others are checked, it has one check outstanding, a late answer against another baseline or a closed tab is dropped. Regression: one thread checked the files in turn and stopped at the hung one |
 | `ExternalChangesTest` | A truncate and a later write reported once |
 | `AppearedFileSaveTest` | A save whose file another program created since the open or the delete: the conflict prompt and its answers, Save All, close, a dangling link |
 | `ExternalChangeTest` | Reload of a clean document, the prompt for a dirty one, deleted and returning files, a retargeted link, budget refusals, Compare from the prompt |
@@ -206,7 +207,7 @@ permission skip where the user writes every file.
 |---|---|
 | `SyntaxHighlighterTest` | The highlighter on real workers: edits shift tokens at once, and outputs for an older revision never overwrite newer text |
 | `SyntaxControllerTest` | Grammar detection, the manual choice across reload and session, the recent list, user grammars, comment commands |
-| `MarkdownPreviewTest` | `MarkdownPreview` on real workers: when it renders, stale results dropped, scroll sync, link clicks, the Browser renderer's fallback. Regression: a link to a file on another computer, also through a symbolic link, opened unasked |
+| `MarkdownPreviewTest` | `MarkdownPreview` on real workers: when it renders, stale results dropped, scroll sync, link clicks, the Browser renderer's fallback. Regressions: a link to a file on another computer, also through a symbolic link, opened unasked; a hung image held a CPU pool thread at each edit |
 | `MarkdownFindTest` | Find, Replace and HyperSearch on a Markdown tab in Split and Preview |
 | `MarkdownHtmlWriterTest`, `MarkdownPageTest`, `InertTagsTest` | The Browser and export HTML, its content security policy, and `<meta`, `<link` and `<iframe` disarmed in the body. Regressions: each TOC copied the heading list; an image naming `/dev/zero` or a FIFO filled the heap or blocked the render |
 | `MarkdownExportTest` | File > Export as HTML: the page, images, refusals |
@@ -214,6 +215,7 @@ permission skip where the user writes every file.
 | `BrowserFallbackNoticeTest` | The Browser fallback notice once per window, and none on the user guide tab. Regression: a restored Preview tab showed Basic with no notice |
 | `HeadingJumpTest` | `file.md#id` from the command line, links, Open Path at Caret and Quick Open |
 | `MarkdownOutlineTest`, `OutlineTreeTest` | The Outline dock; heading nesting |
+| `ImageReadsTest` | A hung folder's images skipped and read again once it answers; overtaken renders add no read |
 | `MarkdownImagesTest` | Image sizes and decoding on a worker |
 | `PreviewMatchTest` | A source match mapped to its rendered text |
 | `PreviewLinkAskTest` | The prompt before a preview link opens an address or a file on another computer |

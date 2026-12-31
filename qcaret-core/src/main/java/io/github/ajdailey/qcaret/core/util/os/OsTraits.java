@@ -88,6 +88,13 @@ public interface OsTraits {
   DeviceNames deviceNames();
 
   /**
+   * Returns how this system writes a path as a {@code file:} URL.
+   *
+   * @return {@link WindowsFileUrls} on Windows, else {@link PosixFileUrls}
+   */
+  FileUrls fileUrls();
+
+  /**
    * Returns the per-user settings directory: {@code %APPDATA%\QCaret} on Windows, {@code
    * ~/Library/Application Support/QCaret} on macOS, {@code $XDG_CONFIG_HOME/qcaret} on Linux. A
    * variable that is unset, empty or not an absolute path takes its default under the home

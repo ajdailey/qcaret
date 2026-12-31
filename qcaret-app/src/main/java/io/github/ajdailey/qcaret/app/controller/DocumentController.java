@@ -49,6 +49,7 @@ import io.github.ajdailey.qcaret.core.text.Charsets;
 import io.github.ajdailey.qcaret.core.text.LineEnding;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.core.text.TextEncoding;
+import io.github.ajdailey.qcaret.core.watch.CheckSlots;
 import io.github.ajdailey.qcaret.core.watch.FileCheck;
 import java.io.IOException;
 import java.nio.charset.Charset;
@@ -2643,6 +2644,12 @@ public final class DocumentController {
   /** Connects this window to the other windows of its instance. */
   void setElsewhere(Elsewhere value) {
     elsewhere = value;
+  }
+
+  /** Shares the bounded reads of image files and of watched files with the other windows. */
+  void setBoundedReads(ImageReads images, CheckSlots checks) {
+    markdown.setImageReads(images);
+    changes.setSlots(checks);
   }
 
   private int untitledNumber() {

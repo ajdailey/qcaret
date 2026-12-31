@@ -216,7 +216,10 @@ class BusyCoverageTest {
       "controller.DocumentGrammars#detect",
       "controller.EditorHighlights#highlightBrackets",
       "controller.EditorHighlights#highlightOccurrences",
-      // Reads its callers wait for: a recovered buffer's file, a launch's name with a heading.
+      // A changed file's wait to go quiet.
+      "controller.ExternalChanges#settleLater",
+      // Reads their callers follow: a recovered buffer's file, a launch's name with a heading, a
+      // preview's images, drawn as each arrives.
       "controller.FileAnswers#start",
       "controller.FileSettingsReader#readLater",
       "controller.FindHighlights#highlight",
@@ -226,8 +229,8 @@ class BusyCoverageTest {
       "controller.LineChangesUpdater#compute",
       // The live render after typing; a switch or a requested render goes through BusyWork.
       "controller.MarkdownPreview#render",
-      // Local images of a shown preview, drawn as each arrives.
-      "controller.MarkdownImages#show",
+      // A Browser page written once its images were read.
+      "controller.MarkdownPageStep#write",
       // The Outline dock's headings, on showing it, a tab change and a typing pause.
       "controller.MarkdownOutline#render",
       // A shown Browser page rebuilt in the palette a theme switch sets.

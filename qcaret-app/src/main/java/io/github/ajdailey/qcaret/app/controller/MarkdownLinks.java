@@ -25,7 +25,7 @@ final class MarkdownLinks {
   private MarkdownLinks() {}
 
   /**
-   * Returns the preview link of a local file.
+   * Returns the preview link of a local file. Reads no file.
    *
    * @param target the file
    * @param heading the heading's id, or null
@@ -34,7 +34,7 @@ final class MarkdownLinks {
    */
   static String previewFileUrl(Path target, String heading) {
     StringBuilder url = new StringBuilder(PREVIEW_FILE_SCHEME);
-    url.append(target.toUri().toString().substring("file:".length()));
+    url.append(LinkTarget.fileUrl(target).substring("file:".length()));
     if (heading != null) {
       url.append('#');
       for (byte b : heading.getBytes(StandardCharsets.UTF_8)) {

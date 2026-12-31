@@ -24,6 +24,7 @@ import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.document.Document;
 import io.github.ajdailey.qcaret.core.text.LogText;
+import io.github.ajdailey.qcaret.core.watch.CheckSlots;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -102,6 +103,8 @@ public final class WindowSet {
   private final boolean rememberWindow;
   private final OpenTurns turns;
   private final FileAnswers answers;
+  private final ImageReads imageReads;
+  private final CheckSlots checkSlots;
   private final RecoveryController recovery;
   private final SessionController session;
   private final BrowserWindows browsers = new BrowserWindows();
@@ -280,6 +283,8 @@ public final class WindowSet {
     Options options = preferences.options();
     this.turns = new OpenTurns(ui);
     this.answers = new FileAnswers(turns, workers, ui);
+    this.imageReads = new ImageReads(answers);
+    this.checkSlots = new CheckSlots(workers);
     this.recovery =
         new RecoveryController(
             this,
@@ -494,6 +499,7 @@ public final class WindowSet {
     activations.add(window);
     window.documents().setElsewhere(elsewhere);
     window.documents().setTurns(turns);
+    window.documents().setBoundedReads(imageReads, checkSlots);
     session.attach(window.documents());
     recovery.attach(window.documents());
   }

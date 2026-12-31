@@ -72,6 +72,7 @@ read-only file skip where the user writes read-only files.
 | `SettingsLinksTest` | A settings file's link chain followed only through links and folders the user owns |
 | `FolderTrustTest` | `PosixFolderTrust` and `WindowsFolderTrust` on injected and real owners, permissions and ACLs, and the parent checks and walk (regression: a dangling link failed, since `Files.getFileStore` follows the link) |
 | `AncestorWalkTest` | On Windows, a link target without a drive checked on the link's drive (`SubstDrive`) |
+| `FileUrlsTest` | File URLs from a path's text against `Path.toUri`: every ASCII char, other scripts, folders; Windows drive and network forms on every OS |
 | `OsTraitsTest` | Every answer of each system's `OsTraits`, and each class declaring every method itself (no default method) |
 | `RegularOpenTest` | Each `RegularOpen` method on files, folders, links and FIFOs, linked and unlinked; on Linux the calls linking, so a JDK that removes a member fails |
 | `LocalFilesTest` | Links to a local file followed; another computer, a link loop, a device and a read over its limit refused |
@@ -158,6 +159,7 @@ read-only file skip where the user writes read-only files.
 | Class | Covers |
 |---|---|
 | `FileCheckTest` | Each `FileCheck` result: a touch, other bytes, a racy baseline, a rename over the file, a retargeted link |
+| `CheckSlotsTest` | Hung checks hold only their folder's slots, the bound over all folders, a check that throws |
 | `FileMonitorTest` | The poll, requested checks, directory registration, a throwing listener, `suspend` and `resume` around a parent rename, a directory that does not answer. Regression: it was registered under the lock, and the UI thread waited |
 
 ### Hex view model

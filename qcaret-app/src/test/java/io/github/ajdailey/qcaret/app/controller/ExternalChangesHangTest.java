@@ -1,0 +1,175 @@
+package io.github.ajdailey.qcaret.app.controller;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.ajdailey.qcaret.app.view.ManualUiDispatcher;
+import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
+import io.github.ajdailey.qcaret.core.concurrent.Workers;
+import io.github.ajdailey.qcaret.core.io.FileBaseline;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
+import io.github.ajdailey.qcaret.core.watch.FileCheck;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Checks while one open file does not answer. Regression: the files were checked one after another
+ * on one thread, so a hung one stopped the checks of all others.
+ */
+class ExternalChangesHangTest {
+  private static final long POLL_MILLIS = 60_000;
+  private static final long QUIET_MILLIS = 1;
+
+  @TempDir Path temp;
+
+  private final ManualUiDispatcher ui = new ManualUiDispatcher();
+  private final List<String> found = new ArrayList<String>();
+  private final HeldReads held = new HeldReads();
+  private final AtomicInteger hungChecks = new AtomicInteger();
+  private Workers workers;
+  private ExternalChanges changes;
+  private Path hung;
+  private Path local;
+  private ExternalChanges.Watch hungWatch;
+
+  @BeforeEach
+  void create() throws IOException {
+    workers =
+        new Workers(
+            1,
+            new Thread.UncaughtExceptionHandler() {
+              @Override
+              public void uncaughtException(Thread thread, Throwable error) {
+                throw new AssertionError(error);
+              }
+            });
+    hung = Files.writeString(temp.resolve("hung.txt"), "one\n");
+    local = Files.writeString(temp.resolve("local.txt"), "one\n");
+    changes =
+        new ExternalChanges(
+            workers,
+            ui,
+            POLL_MILLIS,
+            QUIET_MILLIS,
+            OsTraits.current(),
+            new ExternalChanges.Listener() {
+              @Override
+              public void found(ExternalChanges.Watch watch, FileCheck.Result result) {
+                // An unchanged file reports a newer stamp or time of check.
+                if (result.state() != FileCheck.State.UNCHANGED) {
+                  found.add(watch.path().getFileName() + " " + result.state());
+                }
+                changes.accept(watch, result.current());
+              }
+            });
+    changes.setBeforeCheck(
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path file) {
+            if (file.equals(hung)) {
+              hungChecks.incrementAndGet();
+              held.run();
+            }
+          }
+        });
+    hungWatch = changes.watch(hung, baseline(hung));
+    changes.watch(local, baseline(local));
+  }
+
+  @AfterEach
+  void close() {
+    held.release();
+    changes.close();
+    workers.close();
+  }
+
+  private static FileBaseline baseline(Path file) throws IOException {
+    return FileCheck.read(file, new CancellationToken());
+  }
+
+  private void await(BooleanSupplier condition, String what) throws InterruptedException {
+    assertTrue(ui.runUntil(condition, Harness.BOUND), what);
+  }
+
+  private void awaitFound(final String result) throws InterruptedException {
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return found.contains(result);
+          }
+        },
+        result + " in " + found);
+  }
+
+  private void hang() throws InterruptedException {
+    changes.checkAll();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return held.holding();
+          }
+        },
+        "the check hangs");
+  }
+
+  @Test
+  void theOtherFilesAreCheckedAndTheHungOneOnlyOnce() throws Exception {
+    hang();
+    for (int i = 0; i < 5; i++) {
+      Files.writeString(local, "theirs " + i + "\n");
+      changes.checkAll();
+      awaitFound("local.txt CHANGED");
+      found.clear();
+    }
+    assertEquals(1, hungChecks.get());
+    Files.writeString(hung, "late\n");
+    held.release();
+    awaitFound("hung.txt CHANGED");
+  }
+
+  /** The baseline moves while the check hangs, as after a save: its answer says nothing. */
+  @Test
+  void aLateAnswerAgainstAnOlderBaselineIsDropped() throws Exception {
+    hang();
+    Files.writeString(hung, "saved\n");
+    changes.resume(hungWatch, hung, baseline(hung));
+    held.release();
+    // Later checks of both files end after the late one.
+    final long passes = changes.passes();
+    changes.checkAll();
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return changes.passes() >= passes + 2;
+          }
+        },
+        "the checks ended");
+    ui.runPending();
+    assertEquals(List.of(), found);
+  }
+
+  @Test
+  void aLateAnswerForAClosedTabIsDropped() throws Exception {
+    hang();
+    Files.writeString(hung, "late\n");
+    changes.unwatch(hungWatch);
+    held.release();
+    Files.writeString(local, "theirs\n");
+    changes.checkAll();
+    awaitFound("local.txt CHANGED");
+    assertEquals(List.of("local.txt CHANGED"), found);
+  }
+}

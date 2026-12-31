@@ -99,6 +99,10 @@ The system's `DeviceNames` (from `OsTraits`, or passed to
 | `opensDevice` | `CON`, `NUL`, `COM1`, `\\.\` and the other device forms | Never | Null path: nothing reads or opens it |
 | `onNetwork(folder, path)` | A UNC path not on the document folder's share; `file://host/...` gives one | `/net` itself, or `/net/<host>` of another host than the document folder's (the automounter); macOS ignores case and a leading `/System/Volumes/Data` | `network` true: no image read; a click asks first |
 
+`fileUrl` writes a path as the `file:` URL `of` maps back to it, from the path's
+text alone. Do not use `Path.toUri`: it reads the file, and one on a drive that
+does not answer blocks the thread.
+
 On Linux and macOS a `file:` URI with a host has a null path, as `Path.of`
 rejects it.
 

@@ -26,6 +26,11 @@ final class WindowsTraits implements OsTraits {
   }
 
   @Override
+  public FileUrls fileUrls() {
+    return WindowsFileUrls.INSTANCE;
+  }
+
+  @Override
   public DeviceNames deviceNames() {
     return WindowsDeviceNames.INSTANCE;
   }

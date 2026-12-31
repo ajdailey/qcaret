@@ -148,6 +148,10 @@ final class MarkdownPreview implements MarkdownPreviewInput {
   private boolean disposed;
   private long generation;
   private CancellationToken running;
+
+  /** The newest render that named image files; canceled, it does not wait for a late one. */
+  private CancellationToken embedding;
+
   private MarkdownPreviewContent shown;
   private long shownRevision;
   private final HeldMatch held = new HeldMatch();
@@ -553,6 +557,10 @@ final class MarkdownPreview implements MarkdownPreviewInput {
   /** Overtakes every render started so far and cancels the running one. */
   private void cancelRunning() {
     generation++;
+    if (embedding != null) {
+      embedding.cancel();
+      embedding = null;
+    }
     if (running != null) {
       running.cancel();
       running = null;
@@ -565,7 +573,7 @@ final class MarkdownPreview implements MarkdownPreviewInput {
    * @param user true for a switch or a request: under the busy cursor
    * @param force true to render above the size limit
    */
-  private void render(boolean user, boolean force) {
+  private void render(final boolean user, final boolean force) {
     if (disposed || mode == MarkdownViewMode.SOURCE) {
       return;
     }
@@ -607,7 +615,7 @@ final class MarkdownPreview implements MarkdownPreviewInput {
 
             @Override
             void finished(boolean completed) {
-              apply(job);
+              rendered(job, true, force);
             }
           }.startCpu(workers);
       if (!started) {
@@ -628,7 +636,7 @@ final class MarkdownPreview implements MarkdownPreviewInput {
                     new Runnable() {
                       @Override
                       public void run() {
-                        apply(job);
+                        rendered(job, false, force);
                       }
                     });
               }
@@ -640,16 +648,51 @@ final class MarkdownPreview implements MarkdownPreviewInput {
     }
   }
 
+  /** Shows a finished render, or reads the images its page waits for. */
+  private void rendered(final MarkdownRenderJob job, final boolean user, final boolean force) {
+    if (job.embeds().isEmpty() || !current(job)) {
+      apply(job);
+      return;
+    }
+    embedding = job.cancel;
+    MarkdownPageStep.start(
+        job,
+        workers,
+        ui,
+        images.reads(),
+        user ? tab.busy() : null,
+        new MarkdownPageStep.Owner() {
+          @Override
+          public boolean current() {
+            return MarkdownPreview.this.current(job);
+          }
+
+          @Override
+          public void ended() {
+            apply(job);
+          }
+
+          @Override
+          public void again() {
+            render(false, force);
+          }
+        });
+  }
+
+  /** Reports whether a render is the newest, of the text as it stands. */
+  private boolean current(MarkdownRenderJob job) {
+    return !disposed
+        && job.generation == generation
+        && job.revision == document.revision()
+        && mode != MarkdownViewMode.SOURCE;
+  }
+
   /** Shows a finished render unless it was overtaken. */
   private void apply(MarkdownRenderJob job) {
     if (running == job.cancel) {
       running = null;
     }
-    if (disposed
-        || job.result() == null
-        || job.generation != generation
-        || job.revision != document.revision()
-        || mode == MarkdownViewMode.SOURCE) {
+    if (job.result() == null || !current(job)) {
       charge.release(job.charge);
       return;
     }

@@ -21,7 +21,9 @@ import java.util.concurrent.CancellationException;
  * One preview render: what it reads, and its result once {@link #run} returns. The text parses
  * once; Basic content takes the render, its code colors, spans and image requests, and Browser
  * content adds the HTML and its page in {@link #palette} and {@link #zoom}, and leaves image
- * decoding to the browser.
+ * decoding to the browser. A Browser render with image files stops before its page: {@link #embeds}
+ * lists them, and {@link #page} ends the render once they are read. Both steps run on the CPU pool
+ * and read no file.
  */
 final class MarkdownRenderJob {
   final long generation;
@@ -41,6 +43,10 @@ final class MarkdownRenderJob {
   private final GrammarSet grammars;
   private final int maxLineChars;
   private volatile MarkdownPreviewContent result;
+  private MarkdownTree tree;
+  private RenderedMarkdown rendered;
+  private List<int[]> tokens;
+  private volatile List<Path> embeds = List.of();
 
   MarkdownRenderJob(
       long generation,
@@ -72,26 +78,57 @@ final class MarkdownRenderJob {
     return result;
   }
 
+  /** Returns the image files {@link #page} waits for; empty when {@link #run} did it all. */
+  List<Path> embeds() {
+    return embeds;
+  }
+
   @WorkerThread
   void run() {
     try {
-      MarkdownTree tree = renderer.parse(text, cancel);
-      RenderedMarkdown rendered = renderer.render(tree, folder, cancel);
-      List<int[]> tokens = MarkdownCodeTokens.of(rendered, grammars, maxLineChars, cancel);
-      MarkdownHtml html = null;
-      if (palette != null) {
-        html = MarkdownHtmlWriter.preview(tree, folder, grammars, maxLineChars, cancel);
+      tree = renderer.parse(text, cancel);
+      rendered = renderer.render(tree, folder, cancel);
+      tokens = MarkdownCodeTokens.of(rendered, grammars, maxLineChars, cancel);
+      List<Path> files =
+          palette == null ? List.<Path>of() : MarkdownHtmlWriter.images(tree, folder);
+      if (files.isEmpty()) {
+        finish(new EmbeddedImages());
+      } else {
         cancel.check();
-        html = html.withPage(MarkdownPage.page("", html.body(), palette, zoom));
+        embeds = files;
       }
-      List<MarkdownImageRequest> images =
-          palette != null ? List.<MarkdownImageRequest>of() : MarkdownImages.requests(rendered);
-      cancel.check();
-      result =
-          new MarkdownPreviewContent(
-              rendered, tokens, MarkdownSpans.of(rendered, tokens), images, html);
     } catch (CancellationException e) {
       result = null;
     }
+  }
+
+  /**
+   * Writes the page of a Browser render that named {@link #embeds}.
+   *
+   * @param images the files that were read
+   */
+  @WorkerThread
+  void page(EmbeddedImages images) {
+    try {
+      finish(images);
+    } catch (CancellationException e) {
+      result = null;
+    }
+  }
+
+  @WorkerThread
+  private void finish(EmbeddedImages files) {
+    MarkdownHtml html = null;
+    if (palette != null) {
+      html = MarkdownHtmlWriter.preview(tree, folder, grammars, maxLineChars, files, cancel);
+      cancel.check();
+      html = html.withPage(MarkdownPage.page("", html.body(), palette, zoom));
+    }
+    List<MarkdownImageRequest> images =
+        palette != null ? List.<MarkdownImageRequest>of() : MarkdownImages.requests(rendered);
+    cancel.check();
+    result =
+        new MarkdownPreviewContent(
+            rendered, tokens, MarkdownSpans.of(rendered, tokens), images, html);
   }
 }

@@ -1,10 +1,12 @@
 package io.github.ajdailey.qcaret.core.markdown;
 
+import io.github.ajdailey.qcaret.core.text.Charsets;
 import io.github.ajdailey.qcaret.core.util.os.DeviceNames;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.net.URI;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemNotFoundException;
@@ -50,6 +52,9 @@ public record LinkTarget(Kind kind, String destination, Path path, String anchor
     /** Anything with a scheme other than {@code file:}. */
     URL
   }
+
+  /** The charset the JDK reads and writes file names in. */
+  private static final Charset FILE_NAMES = fileNames();
 
   private static final Pattern SCHEME =
       Pattern.compile("[A-Za-z][A-Za-z0-9+.\\-]+:.*", Pattern.DOTALL);
@@ -97,6 +102,24 @@ public record LinkTarget(Kind kind, String destination, Path path, String anchor
       return file(destination, path, folder, names);
     }
     return file(destination, resolve(destination, folder), folder, names);
+  }
+
+  /**
+   * Returns a path's {@code file:} URL, which {@link #of} maps back to it. Reads no file ({@link
+   * io.github.ajdailey.qcaret.core.util.os.FileUrls}).
+   *
+   * @param path an absolute path
+   * @return the URL
+   */
+  public static String fileUrl(Path path) {
+    return OsTraits.current().fileUrls().of(path, FILE_NAMES);
+  }
+
+  private static Charset fileNames() {
+    String name = System.getProperty("sun.jnu.encoding");
+    return name != null && Charset.isSupported(name)
+        ? Charsets.forName(name)
+        : StandardCharsets.UTF_8;
   }
 
   private static LinkTarget file(String destination, Path path, Path folder, DeviceNames names) {
