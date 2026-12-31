@@ -7,11 +7,13 @@ import io.github.ajdailey.qcaret.app.view.ManualUiDispatcher;
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.io.FileBaseline;
+import io.github.ajdailey.qcaret.core.testkit.Poll;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import io.github.ajdailey.qcaret.core.watch.FileCheck;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -145,9 +147,9 @@ class ExternalChangesHangTest {
     hang();
     Files.writeString(hung, "saved\n");
     changes.resume(hungWatch, hung, baseline(hung));
-    held.release();
-    // Later checks of both files end after the late one.
+    // The pass that hangs and a later one, whose checks run after the late ones.
     final long passes = changes.passes();
+    held.release();
     changes.checkAll();
     await(
         new BooleanSupplier() {
@@ -171,5 +173,34 @@ class ExternalChangesHangTest {
     changes.checkAll();
     awaitFound("local.txt CHANGED");
     assertEquals(List.of("local.txt CHANGED"), found);
+  }
+
+  /**
+   * Regression: a check compared with the baseline an earlier result, still on its way to the UI
+   * thread, replaced. Its change was dropped, and the user heard of it only from the next poll.
+   */
+  @Test
+  void aChangeCheckedAgainstAReplacedBaselineIsCheckedAgain() throws Exception {
+    held.release();
+    Files.setLastModifiedTime(local, FileTime.fromMillis(1_000_000_000_000L));
+    check();
+    Files.writeString(local, "theirs\n");
+    check();
+    awaitFound("local.txt CHANGED");
+  }
+
+  /** Checks both files and waits for the workers alone, so no result reaches the UI thread. */
+  private void check() throws InterruptedException {
+    final long before = changes.passes();
+    changes.checkAll();
+    assertTrue(
+        Poll.until(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return changes.passes() > before;
+              }
+            },
+            Harness.BOUND));
   }
 }

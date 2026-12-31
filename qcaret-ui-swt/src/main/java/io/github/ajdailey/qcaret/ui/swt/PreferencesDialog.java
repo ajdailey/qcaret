@@ -61,6 +61,7 @@ final class PreferencesDialog {
 
   private final Shell shell;
   private final PreferencesInput input;
+  private final FileChoosers choosers;
   private final List<CommandId> rows = new ArrayList<CommandId>();
   private final DialogTabs folder;
   private final Label message;
@@ -105,8 +106,9 @@ final class PreferencesDialog {
   private PreferencesViewTab view;
   private WorkspaceDefaultRow workspaceDefault;
 
-  PreferencesDialog(Shell parent, PreferencesInput input) {
+  PreferencesDialog(Shell parent, PreferencesInput input, FileChoosers choosers) {
     this.input = input;
+    this.choosers = choosers;
     shell = Dialogs.shell(parent, UiText.PREFERENCES_TITLE.text(), false);
     folder = Dialogs.tabs(shell);
     editor(tab(UiText.PREFERENCES_TAB_EDITOR));
@@ -227,7 +229,7 @@ final class PreferencesDialog {
     searchMaxLineChars = field(page, UiText.PREFERENCES_SEARCH_LINE_CHARS);
     backupDays = field(page, UiText.PREFERENCES_BACKUP_DAYS);
     excludedDirectories = field(page, UiText.PREFERENCES_EXCLUDED_DIRECTORIES);
-    workspaceDefault = new WorkspaceDefaultRow(page);
+    workspaceDefault = new WorkspaceDefaultRow(page, choosers);
     Dialogs.button(
             page,
             UiText.BUTTON_CLEAR_HISTORY.text(),

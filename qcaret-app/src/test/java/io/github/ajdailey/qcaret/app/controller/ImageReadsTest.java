@@ -99,21 +99,43 @@ class ImageReadsTest {
     }
   }
 
+  /** Waits until the hung read runs: its worker can start after the patience ended. */
+  private void awaitHeld() throws InterruptedException {
+    assertTrue(
+        ui.runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return held.holding();
+              }
+            },
+            Harness.BOUND),
+        "the read hangs");
+  }
+
+  /** Ends every worker, so no read can still start, and returns how many ran. */
+  private int allHungReads() {
+    held.release();
+    assertTrue(workers.close(Harness.BOUND));
+    return hungReads.get();
+  }
+
   @Test
   void aHungFolderIsSkippedAfterItsPatienceAndReportedWhenItAnswers() throws Exception {
     Recorder first =
         new Recorder(HUNG.resolve("a.png"), HUNG.resolve("b.png"), LOCAL.resolve("c.png"));
+    awaitHeld();
     ui.runLongTimers();
     first.await("ended");
     assertEquals(List.of("skipped 0", "skipped 1", "landed 2", "ended"), first.events);
     Recorder second = new Recorder(LOCAL.resolve("c.png"), HUNG.resolve("a.png"));
     second.await("ended");
     assertEquals(List.of("landed 0", "skipped 1", "ended"), second.events);
-    assertEquals(1, hungReads.get());
     assertEquals(1, turns.waiting());
     held.release();
     first.await("answered");
     second.await("answered");
+    assertEquals(1, allHungReads());
   }
 
   /** Typing overtakes a render every pause: each new walk waits for the folder's one read. */
@@ -126,9 +148,9 @@ class ImageReadsTest {
       walk.token.cancel();
     }
     Recorder last = new Recorder(HUNG.resolve("a.png"));
+    awaitHeld();
     ui.runLongTimers();
     last.await("ended");
-    assertEquals(1, hungReads.get());
     assertEquals(List.of("skipped 0", "ended"), last.events);
     for (Recorder walk : walks) {
       assertEquals(List.of("ended"), walk.events);
@@ -136,5 +158,6 @@ class ImageReadsTest {
     held.release();
     last.await("answered");
     assertEquals(List.of("ended"), walks.get(0).events);
+    assertEquals(1, allHungReads());
   }
 }

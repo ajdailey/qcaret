@@ -27,7 +27,7 @@ final class MarkdownPageStep {
   private final Workers workers;
   private final UiDispatcher ui;
   private final Owner owner;
-  private EmbeddedImages files;
+  private final EmbeddedImages files = new EmbeddedImages();
 
   private MarkdownPageStep(MarkdownRenderJob job, Workers workers, UiDispatcher ui, Owner owner) {
     this.job = job;
@@ -57,36 +57,25 @@ final class MarkdownPageStep {
     if (busy != null) {
       busy.setActive();
     }
-    step.files =
-        EmbeddedImages.load(
-            job,
-            reads,
-            new Runnable() {
-              @Override
-              public void run() {
-                if (busy != null) {
-                  busy.setIdle();
-                }
-                step.writeLater();
-              }
-            },
-            new Runnable() {
-              @Override
-              public void run() {
-                if (owner.current()) {
-                  owner.again();
-                }
-              }
-            });
-  }
-
-  /** Posts the write: the reads can end before {@link EmbeddedImages#load} returns. */
-  private void writeLater() {
-    ui.asyncExec(
+    step.files.load(
+        job.embeds(),
+        reads,
+        job.cancel,
         new Runnable() {
           @Override
           public void run() {
-            write();
+            if (busy != null) {
+              busy.setIdle();
+            }
+            step.write();
+          }
+        },
+        new Runnable() {
+          @Override
+          public void run() {
+            if (owner.current()) {
+              owner.again();
+            }
           }
         });
   }

@@ -1399,6 +1399,9 @@ theme that opens without QCaret or a network.
   preview does not load (see
   [Choose the preview renderer](#choose-the-preview-renderer)) shows as its alt
   text.
+- An image whose network share or drive does not answer also shows as its alt
+  text, and a message says that images are missing. Export again once the share
+  answers.
 - Remote images become links, and links stay as written.
 - Choosing the document's own file writes nothing and says so.
 
@@ -1414,6 +1417,8 @@ applies, a selection does not.
 - A table row, code line or image never splits across pages, a heading does not
   end a page, and a table continued on a new page repeats its header row.
 - A table wider than the page has its columns narrowed to fit.
+- An image whose network share or drive does not answer prints as a placeholder,
+  and a message says that images are missing.
 
 ## Hex view
 
@@ -2200,6 +2205,7 @@ or crash file if there is one.
 | A file opens read-only with a notice | It cannot be written back in its encoding. See [Files that open read-only](#files-that-open-read-only) |
 | `Browser preview unavailable; showing Basic` | The system web engine did not start, or the platform has none (Linux with GTK 4). On Windows, QCaret also uses Basic when it cannot set up the browser's data folder in the settings folder; **Help > Show Log** names the reason. Use the Basic renderer; restart QCaret to try Browser again |
 | `Still waiting for <name>; its tab appears when the file answers. Esc stops waiting` | The network share or drive that holds the file does not answer. The other tabs open without it, and the saved session keeps its tab. Check the connection to the share |
+| `<folder> does not answer; the dialog starts in your home folder` | The network share or drive that holds the folder does not answer. Choose a file elsewhere, or check the connection to the share |
 | **View > Always on Top** is disabled | Linux under Wayland or GTK 4: use the window manager's window menu (`Alt+Space`) |
 | A second launch opens its own window instead of a tab in the running QCaret | The running QCaret's handoff file in the settings folder is not owned by you or is open to other accounts, as with a portable copy in a shared folder. **Help > Show Log** names the reason. Make sure only your account can write to the settings folder |
 | `Settings file cannot be read` | QCaret keeps its running settings; the next save copies the file to `qcaret.conf.invalid`. Correct or delete `qcaret.conf` |

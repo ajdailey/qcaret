@@ -270,6 +270,7 @@ guards; the test methods hold the cases. `TabsProbe`, `OpenTabsProbe` and
 | `WheelZoomTest` | The wheel scrolling plain and zooming with `SWT.MOD1`; Reset Zoom |
 | `ViewDefaultsSurfaceTest` | The `ui.*` view defaults applied at attach |
 | `FilePollSurfaceTest` | `file.pollSeconds` reloading a clean buffer changed through a hard link, which no Linux directory watch reports |
+| `StartFolderSurfaceTest` | Every file and folder dialog waits for its start folder. Regression: SWT read the folder on the UI thread and froze the window on a share that did not answer |
 | `RecoverySurfaceTest` | The recovery dialog, its selection when a state arrives late, and a restored session. Regression: the skipped-files message opened as a modal dialog under the recovery dialog and blocked every window |
 | `RestoredPreviewImageTest` | A restored Markdown tab shows its image where Browser cannot run |
 | `NativeDialogsTest` | The class name `EventLoopWatchdog.NATIVE_DIALOGS` holds |

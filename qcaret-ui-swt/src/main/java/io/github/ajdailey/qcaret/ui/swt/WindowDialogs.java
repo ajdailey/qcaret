@@ -72,6 +72,7 @@ final class WindowDialogs {
   private final Shell shell;
   private final SwtUiDispatcher dispatcher;
   private final ClipboardService clipboard;
+  private final FileChoosers choosers;
   private final Sizes sizes;
   private TipDialog tipDialog;
   private PreferencesDialog preferencesDialog;
@@ -99,12 +100,19 @@ final class WindowDialogs {
    * @param shell the main window's shell
    * @param dispatcher the window's dispatcher
    * @param clipboard the clipboard the Keyboard Shortcuts window copies to
+   * @param choosers the window's file and folder dialogs
    * @param sizes the remembered sizes
    */
-  WindowDialogs(Shell shell, SwtUiDispatcher dispatcher, ClipboardService clipboard, Sizes sizes) {
+  WindowDialogs(
+      Shell shell,
+      SwtUiDispatcher dispatcher,
+      ClipboardService clipboard,
+      FileChoosers choosers,
+      Sizes sizes) {
     this.shell = shell;
     this.dispatcher = dispatcher;
     this.clipboard = clipboard;
+    this.choosers = choosers;
     this.sizes = sizes;
   }
 
@@ -164,7 +172,7 @@ final class WindowDialogs {
       preferencesDialog.shell().setActive();
       return;
     }
-    preferencesDialog = new PreferencesDialog(shell, input);
+    preferencesDialog = new PreferencesDialog(shell, input, choosers);
     preferencesInput = input;
     WindowViews.holdWhile(preferencesDialog.shell(), WindowViews.WHILE_OPEN);
     preferencesDialog.open();
@@ -207,7 +215,7 @@ final class WindowDialogs {
             return;
           }
           replacingPreferences = false;
-          PreferencesDialog next = new PreferencesDialog(shell, preferencesInput);
+          PreferencesDialog next = new PreferencesDialog(shell, preferencesInput, choosers);
           WindowViews.holdWhile(next.shell(), WindowViews.WHILE_OPEN);
           next.openOver(old);
           keepSize(next.shell(), "preferences");
@@ -312,7 +320,7 @@ final class WindowDialogs {
     if (searchDialog != null && !searchDialog.shell().isDisposed()) {
       searchDialog.shell().dispose();
     }
-    searchDialog = new SearchDialog(shell, form, run);
+    searchDialog = new SearchDialog(shell, form, choosers, run);
     searchDialog.open();
     rememberSize(searchDialog.shell(), "hyperSearch");
   }

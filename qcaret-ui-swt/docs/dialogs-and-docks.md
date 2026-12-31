@@ -124,6 +124,22 @@ an open Preferences in place ([live switch](theme-and-icons.md#live-switch)).
 - `setKeymap` changes the menu bar's keys in place and hands the keymap to
   every `EditorPane` and an open `ShortcutsWindow`.
 
+## File and folder dialogs
+
+Every native file and folder dialog opens through `FileChoosers`, the only class
+that sets a start folder (`ArchitectureTest.dialogFoldersOnlyInFileChoosers`).
+SWT reads that folder on the UI thread, so one on a network share that does not
+answer would freeze the window for a minute or more.
+`ApplicationController.withStartFolder` therefore looks at the folder on a
+worker first (`StartFolder`):
+
+| Case | Result |
+|---|---|
+| The folder answers, also when it does not exist | The dialog opens in it |
+| No answer within 1 s, or an earlier look still hangs | The dialog opens in the home folder, with `NOTICE_FOLDER_SILENT` |
+| Another dialog waits, the window closes, or the tab a Save As was asked for is not selected any more | No dialog; a save target counts as canceled, so a quit that asked for it stops |
+| No start folder, and the PDF dialog of Print | The dialog opens at once, where the system decides |
+
 ## Recovery dialog
 
 `RecoveryDialog` lists a dead instance's buffers over `RecoveryInput`: file,

@@ -27,6 +27,7 @@ import io.github.ajdailey.qcaret.app.view.TabInput;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
+import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.document.Document;
 import io.github.ajdailey.qcaret.core.document.LoadOptions;
@@ -38,6 +39,7 @@ import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.core.workspace.HomeFolder;
 import io.github.ajdailey.qcaret.core.workspace.NameFilter;
 import java.nio.charset.Charset;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -121,6 +123,7 @@ public final class ApplicationController {
         }
       };
   private boolean quitting;
+  private final StartFolder startFolder;
 
   /**
    * Creates a controller in a set of its own.
@@ -207,6 +210,20 @@ public final class ApplicationController {
     workspace.setFiles(
         new WorkspaceFiles(
             workspace, view, workers, ui, documents, recentFiles, set.session(), search));
+    startFolder =
+        new StartFolder(
+            workers,
+            ui,
+            HomeFolder.find(),
+            new Consumer<Path>() {
+              @Override
+              @WorkerThread
+              public void accept(Path folder) {
+                if (!Files.isDirectory(folder)) {
+                  LOG.debug("A dialog's start folder does not exist");
+                }
+              }
+            });
     workspace.setBrowse(
         new WorkspaceBrowse(
             workspace,
@@ -1353,6 +1370,61 @@ public final class ApplicationController {
   /** Closes this window, asking about its unsaved documents; the last window quits. */
   public void closeWindow() {
     set.requestClose(this);
+  }
+
+  /** Returns the check of the dialogs' start folders; for tests. */
+  StartFolder startFolder() {
+    return startFolder;
+  }
+
+  /**
+   * Opens a file or folder dialog once its start folder answered, else in the home folder with a
+   * notice ({@link StartFolder}). Every dialog that starts in a folder goes through here.
+   *
+   * @param folder the folder the dialog starts in, or null for none
+   * @param forTab true when the dialog acts on the selected tab: it does not open once another tab
+   *     is selected
+   * @param open opens the dialog; called on the UI thread
+   * @param dropped runs instead when no dialog opens: another one waits, the tab was left or the
+   *     window closes
+   */
+  public void withStartFolder(
+      final Path folder, final boolean forTab, final Consumer<Path> open, final Runnable dropped) {
+    final Document selected = documents.activeDocument();
+    if (folder != null) {
+      view.setActive();
+    }
+    boolean asked =
+        startFolder.ask(
+            folder,
+            new Consumer<Path>() {
+              @Override
+              public void accept(Path start) {
+                if (folder != null) {
+                  view.setIdle();
+                }
+                if (quitting || (forTab && documents.activeDocument() != selected)) {
+                  dropped.run();
+                } else {
+                  open.accept(start);
+                }
+              }
+            },
+            new Consumer<Path>() {
+              @Override
+              public void accept(Path silent) {
+                if (!quitting) {
+                  view.showNotice(
+                      UiText.NOTICE_FOLDER_SILENT.format(LogText.oneLine(silent.toString())));
+                }
+              }
+            });
+    if (!asked) {
+      if (folder != null) {
+        view.setIdle();
+      }
+      dropped.run();
+    }
   }
 
   /**

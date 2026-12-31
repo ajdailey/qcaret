@@ -59,6 +59,10 @@ final class PrintController {
   private final MainView view;
   private final AtomicBoolean progressPosted = new AtomicBoolean();
   private CancellationToken running;
+
+  /** The target of a job whose images are still read; null once its thread runs. */
+  private PrintTarget preparing;
+
   private boolean disposed;
 
   PrintController(DocumentController documents, Workers workers, UiDispatcher ui, MainView view) {
@@ -122,18 +126,61 @@ final class PrintController {
         new Consumer<PrintTarget>() {
           @Override
           public void accept(PrintTarget target) {
-            begin(
+            prepare(source, target);
+          }
+        });
+  }
+
+  /** Renders the document and reads its images, then starts the job; Cancel ends both at once. */
+  private void prepare(final MarkdownPrintSource source, final PrintTarget target) {
+    if (disposed) {
+      target.close();
+      return;
+    }
+    final CancellationToken cancel = new CancellationToken();
+    running = cancel;
+    preparing = target;
+    showProgress(UiText.PRINT_PREPARING.format(source.name()), 0, cancel);
+    MarkdownPrintPreparation.start(
+        source,
+        workers,
+        ui,
+        documents.imageReads(),
+        cancel,
+        new MarkdownPrintPreparation.Ready() {
+          @Override
+          public void ready(
+              final MarkdownPrintJob.Rendering rendering, final EmbeddedImages files) {
+            preparing = null;
+            launch(
                 source.name(),
                 target,
                 new Layout() {
                   @Override
                   @WorkerThread
-                  public Pages start(PrintTarget on, CancellationToken cancel) {
-                    return MarkdownPrintJob.start(source, on, cancel);
+                  public Pages start(PrintTarget on, CancellationToken token) {
+                    return MarkdownPrintJob.start(source.name(), rendering, files, on, token);
                   }
-                });
+                },
+                files.incomplete() ? UiText.PRINT_SENT_WITHOUT : UiText.PRINT_SENT,
+                cancel);
+          }
+
+          @Override
+          public void failed() {
+            endPreparation(UiText.PRINT_FAILED.format(source.name()));
           }
         });
+  }
+
+  /** Ends a job that has not started: closes its target and hides the progress. */
+  private void endPreparation(String notice) {
+    PrintTarget target = preparing;
+    if (target != null) {
+      preparing = null;
+      target.close();
+      finished(running, notice);
+    }
   }
 
   private static Layout sourceLayout(final PrintSource source, final boolean selection) {
@@ -167,33 +214,38 @@ final class PrintController {
     CancellationToken cancel = new CancellationToken();
     running = cancel;
     showProgress(UiText.PRINT_PREPARING.format(name), 0, cancel);
-    if (!launch(name, target, layout, cancel)) {
+    launch(name, target, layout, UiText.PRINT_SENT, cancel);
+  }
+
+  /** Starts the job's thread; {@code sent} is the notice of a job that ends well. */
+  private void launch(
+      final String name,
+      final PrintTarget target,
+      final Layout layout,
+      final UiText sent,
+      final CancellationToken cancel) {
+    boolean started =
+        workers.tryStart(
+            Workers.Kind.PRINT,
+            new Runnable() {
+              @Override
+              public void run() {
+                job(name, target, layout, sent, cancel);
+              }
+            });
+    if (!started) {
       target.close();
       finished(cancel, null);
     }
   }
 
-  private boolean launch(
-      final String name,
-      final PrintTarget target,
-      final Layout layout,
-      final CancellationToken cancel) {
-    return workers.tryStart(
-        Workers.Kind.PRINT,
-        new Runnable() {
-          @Override
-          public void run() {
-            job(name, target, layout, cancel);
-          }
-        });
-  }
-
   /** Runs a job and posts its outcome in every case; a canceled job shows no notice. */
   @WorkerThread
-  private void job(String name, PrintTarget target, Layout layout, CancellationToken cancel) {
+  private void job(
+      String name, PrintTarget target, Layout layout, UiText sent, CancellationToken cancel) {
     String notice = null;
     try {
-      notice = pages(name, target, layout, cancel);
+      notice = pages(name, target, layout, sent, cancel);
     } catch (CancellationException e) {
       LOG.debug("Print of {} canceled", LogText.oneLine(name));
     } catch (PrintTarget.PrintFailure e) {
@@ -218,7 +270,8 @@ final class PrintController {
 
   /** Prints the chosen pages and returns the notice for the outcome. */
   @WorkerThread
-  private String pages(String name, PrintTarget target, Layout layout, CancellationToken cancel) {
+  private String pages(
+      String name, PrintTarget target, Layout layout, UiText sent, CancellationToken cancel) {
     Pages pages = layout.start(target, cancel);
     int total = pages.count();
     int first = target.firstPage();
@@ -233,8 +286,7 @@ final class PrintController {
     }
     cancel.check();
     target.finish();
-    return UiText.PRINT_SENT.format(
-        name, UiText.count(last - first + 1, UiText.COUNT_PAGE, UiText.COUNT_PAGES));
+    return sent.format(name, UiText.count(last - first + 1, UiText.COUNT_PAGE, UiText.COUNT_PAGES));
   }
 
   /** Posts an update unless the last one has not shown yet. */
@@ -263,6 +315,9 @@ final class PrintController {
           @Override
           public void run() {
             cancel.cancel();
+            if (running == cancel) {
+              endPreparation(null);
+            }
           }
         });
   }
@@ -285,6 +340,7 @@ final class PrintController {
     disposed = true;
     if (running != null) {
       running.cancel();
+      endPreparation(null);
     }
   }
 }

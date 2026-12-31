@@ -115,10 +115,8 @@ import org.eclipse.swt.printing.PrinterData;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
-import org.eclipse.swt.widgets.DirectoryDialog;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
-import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Link;
 import org.eclipse.swt.widgets.Listener;
@@ -220,6 +218,7 @@ public final class MainWindow implements MainView {
   private Font font;
   private final TabStrip tabStrip;
   private final WindowDialogs dialogs;
+  private final FileChoosers choosers;
   private final FullScreen fullScreen;
   private ApplicationController controller;
   private MainMenuBar menuBar;
@@ -395,11 +394,13 @@ public final class MainWindow implements MainView {
             });
     tabs = tabStrip.folder();
     viewFocus = new ViewFocus(shell, tabs);
+    choosers = new FileChoosers(shell, this::startIn);
     dialogs =
         new WindowDialogs(
             shell,
             dispatcher,
             this,
+            choosers,
             new WindowDialogs.Sizes() {
               @Override
               public DialogSize size(String name) {
@@ -1257,23 +1258,17 @@ public final class MainWindow implements MainView {
     tabStrip.moveTab(source, index);
   }
 
+  /** Asks the controller, attached after the window is built, for a dialog's start folder. */
+  private void startIn(Path folder, boolean forTab, Consumer<Path> open, Runnable dropped) {
+    controller.withStartFolder(folder, forTab, open, dropped);
+  }
+
   @Override
   public void chooseFilesToOpen(Path directory, Consumer<List<Path>> chosen) {
     if (shell.isDisposed()) {
       return;
     }
-    FileDialog dialog = new FileDialog(shell, SWT.OPEN | SWT.MULTI);
-    if (directory != null) {
-      dialog.setFilterPath(directory.toString());
-    }
-    if (NativeDialogs.open(dialog) == null) {
-      return;
-    }
-    List<Path> paths = new ArrayList<Path>();
-    for (String name : dialog.getFileNames()) {
-      paths.add(Path.of(dialog.getFilterPath(), name));
-    }
-    chosen.accept(paths);
+    choosers.files(directory, chosen);
   }
 
   @Override
@@ -1282,14 +1277,7 @@ public final class MainWindow implements MainView {
       chosen.accept(null);
       return;
     }
-    FileDialog dialog = new FileDialog(shell, SWT.SAVE);
-    dialog.setOverwrite(true);
-    dialog.setFileName(name);
-    if (directory != null) {
-      dialog.setFilterPath(directory.toString());
-    }
-    String chosenPath = NativeDialogs.open(dialog);
-    chosen.accept(chosenPath == null ? null : Path.of(chosenPath));
+    choosers.saveTarget(directory, name, chosen);
   }
 
   @Override
@@ -2320,14 +2308,7 @@ public final class MainWindow implements MainView {
     if (shell.isDisposed()) {
       return;
     }
-    DirectoryDialog dialog = new DirectoryDialog(shell);
-    if (start != null) {
-      dialog.setFilterPath(start.toString());
-    }
-    String folder = NativeDialogs.open(dialog);
-    if (folder != null) {
-      chosen.accept(Path.of(folder));
-    }
+    choosers.folder(start, chosen);
   }
 
   @Override

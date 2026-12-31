@@ -39,9 +39,10 @@ import org.slf4j.LoggerFactory;
  * after it.
  *
  * <p>Each watch has a generation. {@link #pause}, {@link #resume} and {@link #accept} raise it on
- * the UI thread, and a result checked against an older generation is dropped, so a check that
- * overlaps a save or a reload never reports the document's own write. A paused watch is not
- * checked. A file that cannot be read is logged at DEBUG and checked again at the next poll.
+ * the UI thread; a result checked against an older generation is dropped and the file is checked
+ * again, so a check that overlaps a save or a reload never reports the document's own write. A
+ * paused watch is not checked. A file that cannot be read is logged at DEBUG and checked again at
+ * the next poll.
  *
  * <p>A directory event wakes a check while another program is still writing, and a truncate and a
  * write are separate events, so a changed file is reported once its stamp holds for {@value
@@ -473,7 +474,9 @@ final class ExternalChanges {
 
   /**
    * Posts a result to the listener, which sees it only while the watch is open and has the
-   * generation and baseline the check read, however late the file answered.
+   * generation and baseline the check read, however late the file answered. A result against an
+   * older one checks the file again: without that, a change found while an earlier result was on
+   * its way to the UI thread waits for the next poll.
    */
   private void post(final Found found) {
     final Watch watch = found.watch();
@@ -481,11 +484,15 @@ final class ExternalChanges {
         new Runnable() {
           @Override
           public void run() {
+            if (watch.paused || !watches.contains(watch)) {
+              return;
+            }
             if (watch.generation.get() == found.generation()
-                && watch.baseline == found.baseline()
-                && !watch.paused
-                && watches.contains(watch)) {
+                && watch.baseline == found.baseline()) {
               listener.found(watch, found.result());
+            } else {
+              // Compared with a baseline that is gone: what it found may still be news.
+              check(watch);
             }
           }
         });

@@ -71,6 +71,7 @@ permission skip where the user writes every file.
 | `RecoveryFileTest` | Recovery file round trip over every buffer size, surrogates, damage |
 | `RecoveryStoreTest` | Liveness by lock, age limits, claims of a dead instance's files. Regression: a sibling's claim deleted the directory before `recovery.lock` was taken |
 | `ErrorExitMarkerTest` | The marker's states and the crash file it names; no write through a link into a folder others can write |
+| `StartFolderTest` | A dialog's start folder that does not answer: the home folder and its notice, no second look, a second dialog and a left tab dropped |
 | `RecoveryHangTest` | Buffers whose original does not answer (`HeldReads`): recovery writes go on, the row, a restore and a snapshot tab on the recorded base. Regression: the recovery queue read originals and stopped behind a hung one |
 | `FileAnswersTest` | A read that answers, one given up and its late answer, closed workers |
 | `FolderRestoreTest` | A session's folders that do not answer: kept in the session, a folder chosen meanwhile. Regression: the next save dropped them |
@@ -132,7 +133,7 @@ permission skip where the user writes every file.
 | `SaveCleanupTest` | The trim and final-newline table |
 | `SaveCopyTest` | Save a Copy As: refusals, the document left dirty, a copy over another tab's file, cancel, and a quit waiting for a copy |
 | `OpenAllTest` | Open All in Recent Files and Recently Closed over open, missing and closed files |
-| `PrintControllerTest` | Print, Print Selection and Print Rendered Markdown on a platform worker: page ranges, selections, cancel, failures, a second job refused |
+| `PrintControllerTest` | Print, Print Selection and Print Rendered Markdown on a platform worker: page ranges, selections, cancel, failures, a second job refused, an image that does not answer |
 | `PrintLayoutTest` | Page breaks, wrapping, tabs, wide and control chars, line numbers, token state across pages |
 | `MarkdownPageLayoutTest` | Rendered Markdown pagination: where paragraphs, code, tables and headings break, repeated table headers |
 | `HexControllerTest` | The hex pane over an in-memory source: reads on demand, a stale read dropped, caret, Copy and its bound, Go to Offset, Find, a changed file |
@@ -210,7 +211,7 @@ permission skip where the user writes every file.
 | `MarkdownPreviewTest` | `MarkdownPreview` on real workers: when it renders, stale results dropped, scroll sync, link clicks, the Browser renderer's fallback. Regressions: a link to a file on another computer, also through a symbolic link, opened unasked; a hung image held a CPU pool thread at each edit |
 | `MarkdownFindTest` | Find, Replace and HyperSearch on a Markdown tab in Split and Preview |
 | `MarkdownHtmlWriterTest`, `MarkdownPageTest`, `InertTagsTest` | The Browser and export HTML, its content security policy, and `<meta`, `<link` and `<iframe` disarmed in the body. Regressions: each TOC copied the heading list; an image naming `/dev/zero` or a FIFO filled the heap or blocked the render |
-| `MarkdownExportTest` | File > Export as HTML: the page, images, refusals |
+| `MarkdownExportTest` | File > Export as HTML: the page, images, one that does not answer, refusals |
 | `MarkdownCommandsTest`, `MarkdownOpenModeTest` | View > Markdown View, Cycle Markdown View, Sync Scrolling; `markdown.openMode` and a picked mode kept |
 | `BrowserFallbackNoticeTest` | The Browser fallback notice once per window, and none on the user guide tab. Regression: a restored Preview tab showed Basic with no notice |
 | `HeadingJumpTest` | `file.md#id` from the command line, links, Open Path at Caret and Quick Open |

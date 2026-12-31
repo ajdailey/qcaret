@@ -19,28 +19,51 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * File > Export as HTML: writes a Markdown tab's text, unsaved edits included, as one HTML page
  * that opens offline, with the Light palette's stylesheet inline and local images as {@code data:}
- * URIs; remote images are links and links stay as written. The page parses, renders and writes
- * through {@link SafeSave} on a {@code qcaret-io-} worker under the busy cursor. The worker refuses
- * a target that is the document's own file under any path ({@link #sameFile}). Confined to the UI
- * thread.
+ * URIs; remote images are links and links stay as written. Three steps run under the busy cursor: a
+ * {@code qcaret-io-} worker parses the text and refuses a target that is the document's own file
+ * under any path ({@link #sameFile}); {@link ImageReads} reads the images, past those that do not
+ * answer; a worker writes the page through {@link SafeSave}. A quit waits for an export as for a
+ * Save a Copy As ({@link RunningCopies}). Confined to the UI thread.
  */
 final class MarkdownExport {
   private final Workers workers;
   private final UiDispatcher ui;
   private final MainView view;
   private final DocumentGrammars grammars;
+  private final Supplier<ImageReads> reads;
+  private final SaveCopy.Window window;
   private final MarkdownRenderer renderer = new MarkdownRenderer();
 
-  MarkdownExport(Workers workers, UiDispatcher ui, MainView view, DocumentGrammars grammars) {
+  /**
+   * Creates the export of one window.
+   *
+   * @param workers runs the first and the last step
+   * @param ui receives the steps' results
+   * @param view asks for the file
+   * @param grammars the grammars code is colored with
+   * @param reads gives what reads the images
+   * @param window counts the running export and shows its result
+   */
+  MarkdownExport(
+      Workers workers,
+      UiDispatcher ui,
+      MainView view,
+      DocumentGrammars grammars,
+      Supplier<ImageReads> reads,
+      SaveCopy.Window window) {
     this.workers = workers;
     this.ui = ui;
     this.view = view;
     this.grammars = grammars;
+    this.reads = reads;
+    this.window = window;
   }
 
   /** Asks for a file and writes the tab's page to it. */
@@ -68,47 +91,158 @@ final class MarkdownExport {
     return (dot > 0 ? name.substring(0, dot) : name) + ".html";
   }
 
+  /** Checks the target and lists the images; the rest follows on the UI thread. */
   private void write(final OpenDocument d, final Path target) {
     final Path own = d.file.path;
+    final Page page =
+        new Page(
+            d.name(),
+            own == null ? null : own.getParent(),
+            grammars.current(),
+            grammars.maxLineChars(),
+            target);
     final TextSnapshot text = d.document.text();
-    final String title = d.name();
-    final Path folder = own == null ? null : own.getParent();
-    final GrammarSet set = grammars.current();
-    final int maxLineChars = grammars.maxLineChars();
-    new BusyWork(ui, view) {
-      private IOException error;
-      private boolean refused;
+    boolean started =
+        new BusyWork(ui, view) {
+          private IOException error;
+          private boolean refused;
 
-      @Override
-      @WorkerThread
-      void work() {
-        try {
-          PathFormText.check(target.toString());
-          if (own != null && sameFile(target, own)) {
-            refused = true;
-            return;
+          @Override
+          @WorkerThread
+          void work() {
+            try {
+              PathFormText.check(target.toString());
+              if (own != null && sameFile(target, own)) {
+                refused = true;
+                return;
+              }
+              page.tree = renderer.parse(text, new CancellationToken());
+              page.images = MarkdownHtmlWriter.images(page.tree, page.folder);
+            } catch (IOException e) {
+              error = e;
+            }
           }
-          byte[] page = page(renderer, text, title, folder, set, maxLineChars);
-          SafeSave.save(target, null, bytes(page), new CancellationToken());
-        } catch (IOException e) {
-          error = e;
-        }
-      }
 
-      @Override
-      void finished(boolean completed) {
-        if (refused) {
-          view.showInfo(UiText.EXPORT_HTML_TITLE.text(), UiText.EXPORT_HTML_SOURCE.format(title));
-        } else if (error != null) {
-          view.showInfo(
-              UiText.EXPORT_HTML_TITLE.text(),
-              UiText.EXPORT_HTML_FAILED.format(
-                  String.valueOf(target.getFileName()), PathFormText.message(error)));
-        } else if (completed) {
-          view.showNotice(UiText.EXPORT_HTML_DONE.format(title, target));
-        }
+          @Override
+          void finished(boolean completed) {
+            if (refused) {
+              ended(page, false);
+              window
+                  .report()
+                  .showInfo(
+                      UiText.EXPORT_HTML_TITLE.text(),
+                      UiText.EXPORT_HTML_SOURCE.format(page.title));
+            } else if (error != null || !completed) {
+              failed(page, error);
+            } else {
+              readImages(page);
+            }
+          }
+        }.start(workers, Workers.Kind.IO);
+    if (started) {
+      window.writes().started(target);
+      if (window.copies() != null) {
+        window.copies().started(target);
       }
-    }.start(workers, Workers.Kind.IO);
+    }
+  }
+
+  /** One export on its way through the steps; each step sets what the next reads. */
+  private static final class Page {
+    final String title;
+    final Path folder;
+    final GrammarSet grammars;
+    final int maxLineChars;
+    final Path target;
+    final EmbeddedImages files = new EmbeddedImages();
+    MarkdownTree tree;
+    List<Path> images;
+
+    Page(String title, Path folder, GrammarSet grammars, int maxLineChars, Path target) {
+      this.title = title;
+      this.folder = folder;
+      this.grammars = grammars;
+      this.maxLineChars = maxLineChars;
+      this.target = target;
+    }
+
+    /** Builds the page in UTF-8. */
+    @WorkerThread
+    byte[] bytes() {
+      String body =
+          MarkdownHtmlWriter.export(
+                  tree, folder, grammars, maxLineChars, files, new CancellationToken())
+              .body();
+      return MarkdownPage.page(title, body, Palette.LIGHT).getBytes(StandardCharsets.UTF_8);
+    }
+  }
+
+  /** Reads the page's images under the busy cursor, past those that do not answer. */
+  private void readImages(final Page page) {
+    view.setActive();
+    page.files.loadOnce(
+        page.images,
+        reads.get(),
+        new Runnable() {
+          @Override
+          public void run() {
+            save(page);
+            view.setIdle();
+          }
+        });
+  }
+
+  private void save(final Page page) {
+    boolean started =
+        new BusyWork(ui, view) {
+          private IOException error;
+
+          @Override
+          @WorkerThread
+          void work() {
+            try {
+              SafeSave.save(
+                  page.target, null, MarkdownExport.bytes(page.bytes()), new CancellationToken());
+            } catch (IOException e) {
+              error = e;
+            }
+          }
+
+          @Override
+          void finished(boolean completed) {
+            if (error != null || !completed) {
+              failed(page, error);
+              return;
+            }
+            UiText done =
+                page.files.incomplete() ? UiText.EXPORT_HTML_DONE_WITHOUT : UiText.EXPORT_HTML_DONE;
+            MainView shown = window.report();
+            ended(page, false);
+            shown.showNotice(done.format(page.title, page.target));
+          }
+        }.start(workers, Workers.Kind.IO);
+    if (!started) {
+      ended(page, true);
+    }
+  }
+
+  /** Ends an export; {@code error} is null after an unchecked failure, which the log has. */
+  private void failed(Page page, IOException error) {
+    MainView shown = window.report();
+    if (error != null) {
+      shown.showInfo(
+          UiText.EXPORT_HTML_TITLE.text(),
+          UiText.EXPORT_HTML_FAILED.format(
+              String.valueOf(page.target.getFileName()), PathFormText.message(error)));
+    }
+    ended(page, true);
+  }
+
+  private void ended(Page page, boolean failure) {
+    window.writes().ended(page.target);
+    if (window.copies() != null) {
+      window.copies().ended(page.target, failure);
+    }
   }
 
   /**
@@ -126,31 +260,6 @@ final class MarkdownExport {
       return true;
     }
     return Files.exists(target) && Files.exists(own) && Files.isSameFile(target, own);
-  }
-
-  /**
-   * Builds the exported page.
-   *
-   * @param renderer parses the text
-   * @param text the Markdown source
-   * @param title the page title
-   * @param folder the document's folder, or null for an untitled document
-   * @param grammars the grammars code is colored with, or null
-   * @param maxLineChars a longer code line stays plain
-   * @return the page in UTF-8
-   */
-  @WorkerThread
-  static byte[] page(
-      MarkdownRenderer renderer,
-      CharSequence text,
-      String title,
-      Path folder,
-      GrammarSet grammars,
-      int maxLineChars) {
-    CancellationToken never = new CancellationToken();
-    MarkdownTree tree = renderer.parse(text, never);
-    String body = MarkdownHtmlWriter.export(tree, folder, grammars, maxLineChars, never).body();
-    return MarkdownPage.page(title, body, Palette.LIGHT).getBytes(StandardCharsets.UTF_8);
   }
 
   private static ContentWriter bytes(final byte[] page) {

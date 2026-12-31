@@ -3,7 +3,9 @@ package io.github.ajdailey.qcaret.ui.swt;
 import org.eclipse.swt.printing.PrintDialog;
 import org.eclipse.swt.printing.PrinterData;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Dialog;
 import org.eclipse.swt.widgets.DirectoryDialog;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.MessageBox;
 import org.eclipse.swt.widgets.Shell;
@@ -17,12 +19,36 @@ final class NativeDialogs {
   /** Shell data key: the number of native dialogs open over the shell. */
   private static final String OPEN = NativeDialogs.class.getName() + ".open";
 
+  /** Display data key: what chooses in place of the file and folder dialogs, for tests. */
+  private static final String CHOOSER = NativeDialogs.class.getName() + ".chooser";
+
   private NativeDialogs() {}
+
+  /** Chooses in place of a file or folder dialog, for tests. */
+  interface Chooser {
+    /**
+     * Chooses a path.
+     *
+     * @param dialog the dialog, set up to open
+     * @return what {@code open} would return
+     */
+    String choose(Dialog dialog);
+  }
+
+  /** Replaces the file and folder dialogs of a display. */
+  static void setChooser(Display display, Chooser chooser) {
+    display.setData(CHOOSER, chooser);
+  }
+
+  private static Chooser chooser(Dialog dialog) {
+    return dialog.getParent().getDisplay().getData(CHOOSER) instanceof Chooser c ? c : null;
+  }
 
   static String open(FileDialog dialog) {
     Shell top = enter(dialog.getParent());
     try {
-      return dialog.open();
+      Chooser chooser = chooser(dialog);
+      return chooser == null ? dialog.open() : chooser.choose(dialog);
     } finally {
       leave(top);
     }
@@ -31,7 +57,8 @@ final class NativeDialogs {
   static String open(DirectoryDialog dialog) {
     Shell top = enter(dialog.getParent());
     try {
-      return dialog.open();
+      Chooser chooser = chooser(dialog);
+      return chooser == null ? dialog.open() : chooser.choose(dialog);
     } finally {
       leave(top);
     }

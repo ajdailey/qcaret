@@ -13,14 +13,18 @@ import io.github.ajdailey.qcaret.core.markdown.MarkdownRenderer;
 import io.github.ajdailey.qcaret.core.markdown.RenderedMarkdown;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
- * The pages of File > Print Rendered Markdown, built on the job's thread: the source rendered as
- * the Basic preview renders it, code blocks colored, local images read, the pages laid out by
- * {@link MarkdownPageLayout}. Image files follow the preview's rules: an SVG, a file over {@link
- * MarkdownImages#MAX_FILE_BYTES} and a file that cannot be read print as a placeholder.
+ * The pages of File > Print Rendered Markdown: the source rendered as the Basic preview renders it,
+ * code blocks colored, and, on the job's thread, the pages laid out by {@link MarkdownPageLayout}
+ * with the images {@link MarkdownPrintPreparation} read before. Image files follow the preview's
+ * rules: an SVG, a file over {@link MarkdownImages#MAX_FILE_BYTES} and a file that cannot be read
+ * print as a placeholder.
  */
 final class MarkdownPrintJob implements PrintController.Pages {
   private final MarkdownPrintSheet sheet;
@@ -32,42 +36,77 @@ final class MarkdownPrintJob implements PrintController.Pages {
   }
 
   /**
-   * Renders a source, starts the job and lays out its pages.
+   * A rendered source and the image files it draws.
+   *
+   * @param content the rendering
+   * @param files the images to read, each once
+   */
+  record Rendering(MarkdownPreviewContent content, List<Path> files) {}
+
+  /**
+   * Renders a source. Reads no file.
    *
    * @param source the document
-   * @param target the job
-   * @param cancel checked per block, image and line
-   * @return the pages
+   * @param cancel checked per block and line
+   * @return the rendering
    * @throws java.util.concurrent.CancellationException when canceled
    */
   @WorkerThread
-  static MarkdownPrintJob start(
-      MarkdownPrintSource source, PrintTarget target, CancellationToken cancel) {
+  static Rendering render(MarkdownPrintSource source, CancellationToken cancel) {
     RenderedMarkdown rendered =
         new MarkdownRenderer().render(source.text(), source.folder(), cancel);
     List<int[]> tokens =
         MarkdownCodeTokens.of(rendered, source.grammars(), source.maxLineChars(), cancel);
     List<MarkdownImageRequest> images = MarkdownImages.requests(rendered);
+    Set<Path> files = new LinkedHashSet<Path>();
+    for (MarkdownImageRequest image : images) {
+      if (!svg(image.path())) {
+        files.add(image.path());
+      }
+    }
     MarkdownPreviewContent content =
         new MarkdownPreviewContent(rendered, tokens, MarkdownSpans.of(rendered, tokens), images);
     cancel.check();
-    MarkdownPrintSheet sheet = target.startMarkdown(source.name(), content);
-    for (MarkdownImageRequest image : images) {
-      cancel.check();
-      sheet.image(image, read(image.path()));
-    }
-    return new MarkdownPrintJob(sheet, MarkdownPageLayout.of(rendered, sheet, cancel));
+    return new Rendering(content, new ArrayList<Path>(files));
   }
 
-  /** Returns an image file's bytes, empty for one the preview does not decode. */
+  /**
+   * Starts the job and lays out its pages.
+   *
+   * @param name the document's name
+   * @param rendering the rendered document
+   * @param files its images, read before; any other prints as a placeholder
+   * @param target the job
+   * @param cancel checked per image and line
+   * @return the pages
+   * @throws java.util.concurrent.CancellationException when canceled
+   */
   @WorkerThread
-  private static byte[] read(Path path) {
-    Path file = path.getFileName();
-    if (file == null || file.toString().toLowerCase(Locale.ROOT).endsWith(".svg")) {
-      return new byte[0];
+  static MarkdownPrintJob start(
+      String name,
+      Rendering rendering,
+      EmbeddedImages files,
+      PrintTarget target,
+      CancellationToken cancel) {
+    cancel.check();
+    MarkdownPreviewContent content = rendering.content();
+    MarkdownPrintSheet sheet = target.startMarkdown(name, content);
+    for (MarkdownImageRequest image : content.images()) {
+      cancel.check();
+      sheet.image(image, bytes(files, image.path()));
     }
+    return new MarkdownPrintJob(sheet, MarkdownPageLayout.of(content.rendered(), sheet, cancel));
+  }
+
+  private static boolean svg(Path path) {
+    Path file = path.getFileName();
+    return file == null || file.toString().toLowerCase(Locale.ROOT).endsWith(".svg");
+  }
+
+  /** Returns an image's bytes, empty for one that was not read. */
+  private static byte[] bytes(EmbeddedImages files, Path path) {
     try {
-      return MarkdownImageFiles.DISK.read(path);
+      return files.read(path);
     } catch (IOException e) {
       return new byte[0];
     }

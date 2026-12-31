@@ -23,7 +23,8 @@ in turn on one thread: the first hung one would stop change detection for all.
 A result reaches `FileReload` on the UI thread only when the document's watch
 generation and baseline are unchanged, however late the file answers: a save or
 a reload pauses the watch and raises the generation, so the document's own
-write is never reported.
+write is never reported. A result against an older generation checks the file
+again, so a change found meanwhile does not wait for the next poll.
 
 A directory event wakes a check during another program's write, so a `CHANGED`
 result waits until the file's stamp holds for 100 ms, up to five waits, and is
