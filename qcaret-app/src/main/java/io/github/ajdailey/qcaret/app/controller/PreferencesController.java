@@ -353,7 +353,8 @@ final class PreferencesController implements PreferencesInput {
                 new Consumer<Boolean>() {
                   @Override
                   public void accept(Boolean removed) {
-                    if (!removed) {
+                    // The save's answer comes first; one that failed has shown the notice.
+                    if (!removed && uncleared == null) {
                       view.showNotice(UiText.PREFERENCES_HISTORY_NOT_REMOVED.text());
                     }
                   }

@@ -37,6 +37,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -811,6 +812,52 @@ class PreferencesControllerTest {
     } finally {
       Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rwx------"));
     }
+  }
+
+  /** Regression: the save and the check of damaged files each reported the same failure. */
+  @Test
+  void aFailedClearShowsOneNoticeForOnePress() throws Exception {
+    remember("needle");
+    flushed();
+    PreferencesInput input = input();
+    Path conf = temp.resolve("settings").resolve("qcaret.conf");
+    Files.delete(conf);
+    Files.writeString(Files.createDirectory(conf).resolve("blocker"), "x");
+    input.clearHistory();
+    harness.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return notRemovedNotices() > 0;
+          }
+        },
+        "the notice");
+    final boolean[] later = new boolean[1];
+    harness
+        .application
+        .settings()
+        .forgetMalformedHistory(
+            new Consumer<Boolean>() {
+              @Override
+              public void accept(Boolean removed) {
+                later[0] = true;
+              }
+            });
+    harness.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return later[0];
+          }
+        },
+        "a later check of the files");
+    harness.ui.runPending();
+    assertEquals(1, notRemovedNotices());
+  }
+
+  private int notRemovedNotices() {
+    return Collections.frequency(
+        harness.view.notices, UiText.PREFERENCES_HISTORY_NOT_REMOVED.text());
   }
 
   private int unreadableNotices() {
