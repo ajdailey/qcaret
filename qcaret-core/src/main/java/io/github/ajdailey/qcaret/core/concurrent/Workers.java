@@ -22,8 +22,8 @@ import java.util.function.LongSupplier;
  * Owns every thread QCaret starts: a fixed pool of platform threads for CPU-bound work ({@code
  * qcaret-cpu-N}), a second one for the CPU-bound steps of blocking tasks ({@code qcaret-bulk-N},
  * through {@link CpuSteps}) and a thread per blocking task, named by {@link Kind}, virtual except
- * {@link Kind#PRINT}. Nothing else creates a thread or an executor. The launcher creates one
- * instance and closes it at shutdown.
+ * {@link Kind#PRINT} and {@link Kind#COMPUTE}. Nothing else creates a thread or an executor. The
+ * launcher creates one instance and closes it at shutdown.
  *
  * <p>Every task runs inside a wrapper that passes an exception it ends with to the failure handler;
  * the same handler is each thread's uncaught exception handler. No task returns a {@code Future},
@@ -56,7 +56,13 @@ public final class Workers implements AutoCloseable {
      * A print job, on a platform thread: native print calls keep per-thread state (the macOS
      * graphics context, the Pango font map), and a virtual thread can change carrier between them.
      */
-    PRINT("qcaret-print-");
+    PRINT("qcaret-print-"),
+    /**
+     * A task that computes long on a file of others, such as an image decode. A platform thread: a
+     * virtual one gives its processor up only when it blocks, and saves and recovery writes need
+     * those processors.
+     */
+    COMPUTE("qcaret-compute-");
 
     private final String prefix;
 
@@ -71,6 +77,10 @@ public final class Workers implements AutoCloseable {
      */
     public String prefix() {
       return prefix;
+    }
+
+    private boolean platform() {
+      return this == PRINT || this == COMPUTE;
     }
   }
 
@@ -126,7 +136,7 @@ public final class Workers implements AutoCloseable {
     this.factories = new ThreadFactory[kinds.length];
     for (Kind kind : kinds) {
       factories[kind.ordinal()] =
-          kind == Kind.PRINT
+          kind.platform()
               ? Thread.ofPlatform()
                   .name(kind.prefix(), 1)
                   .daemon(true)
@@ -179,7 +189,7 @@ public final class Workers implements AutoCloseable {
    */
   public Thread start(Kind kind, Runnable task) {
     final Runnable guarded = guard(task);
-    final Workers owner = kind == Kind.PRINT ? null : this;
+    final Workers owner = kind.platform() ? null : this;
     final Thread[] self = new Thread[1];
     gate.readLock().lock();
     try {

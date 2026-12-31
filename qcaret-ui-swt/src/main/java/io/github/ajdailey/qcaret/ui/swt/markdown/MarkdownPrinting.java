@@ -144,7 +144,7 @@ public final class MarkdownPrinting {
    */
   public void image(MarkdownImageRequest request, byte[] bytes) {
     requests.put(request.offset(), request);
-    ImageData data = Pictures.load(bytes, memory, Pictures.OWN);
+    ImageData data = Pictures.load(bytes, memory, Pictures.OWN, Pictures.ON);
     if (data == null) {
       sizes.put(
           request.offset(),
@@ -331,7 +331,8 @@ public final class MarkdownPrinting {
                           ? new int[] {size.x, size.y}
                           : new int[] {width, height};
                     }
-                  });
+                  },
+                  Pictures.ON);
       if (data == null) {
         placeholder(requests.get(offset), left, top, size);
         continue;

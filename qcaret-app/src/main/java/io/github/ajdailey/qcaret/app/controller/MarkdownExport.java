@@ -138,7 +138,7 @@ final class MarkdownExport {
               readImages(page);
             }
           }
-        }.start(workers, Workers.Kind.IO);
+        }.start(workers, Workers.Kind.COMPUTE);
     if (started) {
       window.writes().started(target);
       if (window.copies() != null) {
@@ -221,7 +221,7 @@ final class MarkdownExport {
             ended(page, false);
             shown.showNotice(done.format(page.title, page.target));
           }
-        }.start(workers, Workers.Kind.IO);
+        }.start(workers, Workers.Kind.COMPUTE);
     if (!started) {
       ended(page, true);
     }

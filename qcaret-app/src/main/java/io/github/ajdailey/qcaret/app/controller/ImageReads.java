@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.app.controller;
 
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
+import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -138,6 +139,7 @@ final class ImageReads {
     private void read(final int index, final Path folder) {
       reading.put(folder, new ArrayList<Runnable>());
       answers.ask(
+          Workers.Kind.COMPUTE,
           patience,
           new Runnable() {
             @Override

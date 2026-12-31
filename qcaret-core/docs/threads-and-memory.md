@@ -15,6 +15,7 @@ The launcher creates one instance and closes it at shutdown.
 | CPU steps of blocking tasks (`CpuSteps`) | A second fixed pool of the same size and queue bound | `qcaret-bulk-N` |
 | Blocking (`start(Kind, Runnable)`) | A virtual thread per task | `qcaret-io-`, `qcaret-search-`, `qcaret-watch-`, `qcaret-ipc-`, `qcaret-lifecycle-`, `qcaret-watchdog-` |
 | Print job (`Kind.PRINT`) | A daemon platform thread per job: native print calls keep per-thread state, and a virtual thread can change carrier between them | `qcaret-print-` |
+| Long computing on a file of others (`Kind.COMPUTE`) | A daemon platform thread per task: a virtual thread gives its processor up only when it blocks, and saves and recovery writes need those processors | `qcaret-compute-` |
 
 - Every task runs inside a wrapper that passes an exception it ends with to the
   failure handler given to the constructor, which is also each thread's

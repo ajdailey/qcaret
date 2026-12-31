@@ -139,7 +139,7 @@ class MarkdownImagesTest {
     assertNull(pane.decoded.get(2));
     assertNull(pane.decoded.get(3));
     assertEquals(2, pane.decodes.get());
-    assertTrue(pane.threads.get(0).startsWith("qcaret-io-"), pane.threads.get(0));
+    assertTrue(pane.threads.get(0).startsWith("qcaret-compute-"), pane.threads.get(0));
     assertEquals(3, images.cachedBytes());
     Counting again = new Counting();
     images.show(MarkdownImages.requests(render("![a](a.png)")), again, MarkdownImageFiles.DISK);

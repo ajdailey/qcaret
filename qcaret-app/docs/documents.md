@@ -406,7 +406,7 @@ reservation renders nothing and posts `MARKDOWN_NO_MEMORY`.
 and writes the HTML page too while Browser draws. It reads no file: a hung one
 would hold a CPU pool thread that highlighting and Find need. A Browser render
 with image files stops before its page (`MarkdownPageStep`), `EmbeddedImages`
-reads them on `qcaret-io-` workers, and the page is written on the pool
+reads them on `qcaret-compute-` threads, and the page is written on the pool
 afterwards. Each render carries a generation, raised by every edit, switch,
 grammar reload and new render, and the revision it read; a result whose
 generation or revision is not current is dropped. A palette or
@@ -420,8 +420,8 @@ folders late every image is. Once a late read ends, the preview reads its
 skipped images. An image not tried at the limit leaves its folder alone; it is
 read once there is room (`OpenTurns.whenRoom`).
 
-`MarkdownImages` decodes the shown render's local images on `qcaret-io-`
-workers, one after another, each posted as it arrives; the next render, a
+`MarkdownImages` decodes the shown render's local images on `qcaret-compute-`
+threads (`Workers.Kind.COMPUTE`), one after another, each posted as it arrives; the next render, a
 switch to Source and a close cancel the rest. An SVG, a file over 16 MiB and an
 unreadable one post a placeholder. `MarkdownImageFiles.DISK` reads through
 `core.io.LocalFiles`: `LinkHops` walks the path and every symbolic link on it,
@@ -496,13 +496,13 @@ a `<link rel="preconnect">` or `<link rel="dns-prefetch">` makes, and a frame's
 File > Export as HTML (`MarkdownExport`, enabled for a Markdown tab) writes the
 page with the Light palette in three steps under the busy cursor:
 
-1. A `qcaret-io-` worker parses the text and refuses the document's own file as
+1. A `qcaret-compute-` thread parses the text and refuses the document's own file as
    the target, also through a link or another spelling of its path
    (`Files.isSameFile`).
 2. `ImageReads` reads the images. One that does not answer within the
    `OpenTurns` patience shows as its alt text, and the closing notice is
    `EXPORT_HTML_DONE_WITHOUT`.
-3. A worker writes the page through `SafeSave`; a failed write shows
+3. Another writes the page through `SafeSave`; a failed write shows
    `EXPORT_HTML_FAILED`.
 
 A quit waits for a running export as for a Save a Copy As (`RunningCopies`),

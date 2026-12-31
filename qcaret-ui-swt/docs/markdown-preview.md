@@ -268,9 +268,11 @@ out, at 1 px, decode again at its width.
 A file of some kilobytes can unpack to gigabytes. Decode a file of the user's
 only through `Pictures`:
 
-- Core `Picture` reads the size from the file's header (PNG, JPEG, GIF, BMP, ICO,
-  TIFF, WebP). A file it cannot read shows as a placeholder, also one whose
-  header claims more data than the file has, which SWT would allocate.
+- Core `Picture` reads the size from the file's header (PNG, JPEG, GIF, BMP,
+  TIFF, still WebP) and looks at no more than 1 MiB of it, whatever it claims. A
+  file it cannot read or finds unusual shows as a placeholder, also one of more
+  than 134 megapixels or whose header claims more data than the file has, which
+  SWT would allocate.
 - `Pictures` reserves the heap of the decode and the scaled copy from the
   `MemoryBudget`, behind `PictureMemory`, while it runs; a picture the budget
   cannot hold shows as a placeholder. `Picture` holds the bytes per pixel, measured with SWT 3.136:

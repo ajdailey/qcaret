@@ -6,8 +6,9 @@ package io.github.ajdailey.qcaret.app.editor;
  * {@code download} attribute to {@code data-<name>}. SWT does not give the address of a request for
  * a new window, which the preview can only refuse.
  *
- * <p>Attributes are read as a browser reads those of a start tag. Raw text and comments are read as
- * tags too; one that hides a tag from this class leads to a refused window.
+ * <p>Attributes are read as a browser reads those of a start tag, each char once. An open quote or
+ * comment takes the rest of the fragment, as in a browser. Raw text is read as tags too; one that
+ * hides a tag from this class leads to a refused window.
  */
 final class SameFrameLinks {
   private static final String[] NAMES = {"target", "formtarget", "download"};
@@ -35,7 +36,9 @@ final class SameFrameLinks {
     int open = html.indexOf('<');
     while (open >= 0) {
       int next = open + 1;
-      if (next < html.length() && Character.isLetter(html.charAt(next))) {
+      if (html.startsWith("!--", next)) {
+        next = end(html.indexOf("-->", next + 1), 3);
+      } else if (next < html.length() && Character.isLetter(html.charAt(next))) {
         next = tag(next);
       }
       open = html.indexOf('<', next);
@@ -56,9 +59,6 @@ final class SameFrameLinks {
       i = name(i + 1);
       rename(start, i);
       i = value(i);
-      if (i < 0) {
-        return at;
-      }
     }
     return i;
   }
@@ -72,7 +72,7 @@ final class SameFrameLinks {
     return i;
   }
 
-  /** Returns the end of the value after a name ending at {@code from}; -1 for an open quote. */
+  /** Returns the end of the value after a name ending at {@code from}. */
   private int value(int from) {
     int i = spaces(from);
     if (i == html.length() || html.charAt(i) != '=') {
@@ -84,13 +84,17 @@ final class SameFrameLinks {
     }
     char quote = html.charAt(i);
     if (quote == '"' || quote == '\'') {
-      int end = html.indexOf(quote, i + 1);
-      return end < 0 ? -1 : end + 1;
+      return end(html.indexOf(quote, i + 1), 1);
     }
     while (i < html.length() && html.charAt(i) != '>' && !space(html.charAt(i))) {
       i++;
     }
     return i;
+  }
+
+  /** Returns the index after a mark that was looked for; the fragment's end when there is none. */
+  private int end(int found, int length) {
+    return found < 0 ? html.length() : found + length;
   }
 
   private void rename(int start, int end) {

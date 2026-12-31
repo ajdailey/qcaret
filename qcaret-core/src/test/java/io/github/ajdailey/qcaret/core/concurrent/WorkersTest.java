@@ -51,6 +51,39 @@ class WorkersTest {
     assertTrue(names.contains("qcaret-cpu-1"), names.toString());
   }
 
+  /** Regression: image decodes on virtual threads held every processor, and no save ran. */
+  @Test
+  void tasksThatComputeLeaveTheProcessorsToASave() throws Exception {
+    final AtomicBoolean spin = new AtomicBoolean(true);
+    int cores = Runtime.getRuntime().availableProcessors();
+    final CountDownLatch spinners = new CountDownLatch(cores);
+    final CountDownLatch saved = new CountDownLatch(1);
+    try (Workers workers = new Workers(1, handler)) {
+      for (int i = 0; i < cores; i++) {
+        Thread thread =
+            workers.start(
+                Workers.Kind.COMPUTE,
+                new Runnable() {
+                  @Override
+                  public void run() {
+                    spinners.countDown();
+                    while (spin.get()) {
+                      Thread.onSpinWait();
+                    }
+                  }
+                });
+        assertFalse(thread.isVirtual());
+        assertTrue(thread.isDaemon());
+      }
+      assertTrue(spinners.await(60, TimeUnit.SECONDS));
+      workers.start(Workers.Kind.IO, saved::countDown);
+      assertTrue(saved.await(60, TimeUnit.SECONDS));
+      spin.set(false);
+    } finally {
+      spin.set(false);
+    }
+  }
+
   @Test
   void aPrintTaskRunsOnANamedPlatformThreadThatCloseWaitsFor() throws Exception {
     final CountDownLatch release = new CountDownLatch(1);

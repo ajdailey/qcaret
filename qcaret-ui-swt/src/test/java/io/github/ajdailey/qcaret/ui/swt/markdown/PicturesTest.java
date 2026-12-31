@@ -63,7 +63,7 @@ class PicturesTest {
   void aSmallFileOfAGiganticPictureIsNotDecoded() throws Exception {
     byte[] file = png(20000, 20000, 20000, 20000);
     assertTrue(file.length < 100_000, file.length + " bytes");
-    assertNull(Pictures.load(file, memory, Pictures.OWN));
+    assertNull(Pictures.load(file, memory, Pictures.OWN, Pictures.ON));
     assertEquals(0, memory.reserved().get());
   }
 
@@ -78,14 +78,15 @@ class PicturesTest {
               public int[] of(int width, int height) {
                 return new int[] {16000, 16000};
               }
-            }));
+            },
+            Pictures.ON));
     assertEquals(0, memory.reserved().get());
   }
 
   /** SWT unpacks what the header says, whatever follows. */
   @Test
   void theHeadersSizeBoundsTheData() throws Exception {
-    ImageData data = Pictures.load(png(20000, 20000, 10, 10), memory, Pictures.OWN);
+    ImageData data = Pictures.load(png(20000, 20000, 10, 10), memory, Pictures.OWN, Pictures.ON);
     if (data != null) {
       assertEquals(10, data.width);
       assertEquals(10, data.height);
@@ -96,13 +97,12 @@ class PicturesTest {
   @Test
   void everyFormatTheGuideNamesDecodes() {
     PaletteData palette = new PaletteData(0xff0000, 0xff00, 0xff);
-    for (int format :
-        new int[] {SWT.IMAGE_PNG, SWT.IMAGE_JPEG, SWT.IMAGE_BMP, SWT.IMAGE_TIFF, SWT.IMAGE_ICO}) {
+    for (int format : new int[] {SWT.IMAGE_PNG, SWT.IMAGE_JPEG, SWT.IMAGE_BMP, SWT.IMAGE_TIFF}) {
       ImageLoader loader = new ImageLoader();
       loader.data = new ImageData[] {new ImageData(32, 32, 24, palette)};
       ByteArrayOutputStream out = new ByteArrayOutputStream();
       loader.save(out, format);
-      ImageData data = Pictures.load(out.toByteArray(), memory, Pictures.OWN);
+      ImageData data = Pictures.load(out.toByteArray(), memory, Pictures.OWN, Pictures.ON);
       assertNotNull(data, "format " + format);
       assertEquals(32, data.width);
       assertEquals(32, data.height);
@@ -144,7 +144,7 @@ class PicturesTest {
       0,
       0x3B
     };
-    ImageData data = Pictures.load(gif, memory, Pictures.OWN);
+    ImageData data = Pictures.load(gif, memory, Pictures.OWN, Pictures.ON);
     assertNotNull(data);
     assertEquals(1, data.width);
     assertEquals(0, memory.reserved().get());
