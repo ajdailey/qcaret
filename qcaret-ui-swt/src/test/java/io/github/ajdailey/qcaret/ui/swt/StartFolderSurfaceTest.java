@@ -54,6 +54,7 @@ class StartFolderSurfaceTest {
   private MainWindow window;
   private ApplicationController controller;
   private final List<String> opened = new ArrayList<String>();
+  private final List<Path> chose = new ArrayList<Path>();
   private final AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
 
   @BeforeEach
@@ -290,7 +291,8 @@ class StartFolderSurfaceTest {
           public void accept(String notice) {
             throw new AssertionError("the main window does not show it: " + notice);
           }
-        });
+        },
+        chose::add);
   }
 
   /** Checks the line while the native dialog is open, after a Cancel and after a choice. */
@@ -309,10 +311,12 @@ class StartFolderSurfaceTest {
         });
     choose.notifyListeners(SWT.Selection, new Event());
     assertWhole(message);
+    chose.clear();
     answer[0] = temp.toString();
     choose.notifyListeners(SWT.Selection, new Event());
     assertEquals(2, looked[0]);
     assertEquals("", message.getText());
+    assertEquals(List.of(temp), chose);
   }
 
   private static void assertWhole(Label message) {
@@ -349,5 +353,34 @@ class StartFolderSurfaceTest {
     preferences.open();
     assertLine(preferences.message(), preferences.workspaceDefault().chooseButton());
     preferences.shell().dispose();
+  }
+
+  /**
+   * Windows goes to the folder it remembers when a dialog names none. Regression: the dialog of an
+   * untitled tab named none, so that folder was never looked at.
+   */
+  @Test
+  void aDialogWithoutAFolderStartsInTheLastDialogsFolder() {
+    final String[] answer = {temp.resolve("a.txt").toString()};
+    NativeDialogs.setChooser(
+        display,
+        new NativeDialogs.Chooser() {
+          @Override
+          public String choose(Dialog dialog) {
+            opened.add(((FileDialog) dialog).getFilterPath());
+            return answer[0];
+          }
+        });
+    Consumer<Path> ignore =
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path file) {}
+        };
+    window.chooseSaveTarget(null, "a.txt", ignore);
+    assertEquals(1, opened.size(), "no folder is known yet");
+    opened.clear();
+    answer[0] = null;
+    window.chooseSaveTarget(null, "a.txt", ignore);
+    awaitOpened(temp.toString());
   }
 }

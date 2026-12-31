@@ -1,7 +1,9 @@
 package io.github.ajdailey.qcaret.app.controller;
 
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
+import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
@@ -10,11 +12,20 @@ import java.util.function.Consumer;
 /**
  * Looks at the folder a file dialog starts in before the dialog opens. The system's dialogs read
  * their start folder on the UI thread, which a network share that does not answer blocks for a
- * minute or more. One dialog waits at a time. A folder still being looked at does not get a second
- * look: it counts as silent at once, as every folder does while {@value #MAX_LOOKS} looks hang.
- * Confined to the UI thread.
+ * minute or more. One per {@link WindowSet}: one dialog waits at a time. A folder still being
+ * looked at does not get a second look: it counts as silent at once, as every folder does while
+ * {@value #MAX_LOOKS} looks hang. Confined to the UI thread.
  */
 final class StartFolder {
+  /** Reads a folder from the disk. */
+  static final class Look implements Consumer<Path> {
+    @Override
+    @WorkerThread
+    public void accept(Path folder) {
+      Files.isDirectory(folder);
+    }
+  }
+
   /** The wait for the folder before the dialog starts in the home folder. */
   static final int ANSWER_MILLIS = 1000;
 

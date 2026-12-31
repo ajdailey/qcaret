@@ -395,7 +395,7 @@ public final class MainWindow implements MainView {
             });
     tabs = tabStrip.folder();
     viewFocus = new ViewFocus(shell, tabs);
-    choosers = new FileChoosers(shell, this::askStartFolder, this::showNotice);
+    choosers = new FileChoosers(shell, this::askStartFolder, this::showNotice, this::dialogChose);
     dialogs =
         new WindowDialogs(
             shell,
@@ -1257,6 +1257,11 @@ public final class MainWindow implements MainView {
    */
   void moveTab(CTabItem source, int index) {
     tabStrip.moveTab(source, index);
+  }
+
+  /** Tells the controller, attached after the window is built. */
+  private void dialogChose(Path folder) {
+    controller.dialogChose(folder);
   }
 
   /** Asks the controller, attached after the window is built. */

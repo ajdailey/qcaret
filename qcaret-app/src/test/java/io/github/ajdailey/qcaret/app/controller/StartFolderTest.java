@@ -175,6 +175,20 @@ class StartFolderTest {
     assertEquals(0, harness.view.active.get());
   }
 
+  /** The folder a dialog of another window ended in counts, and is looked at like any other. */
+  @Test
+  void theLastDialogsFolderIsLookedAtForADialogWithoutOne() throws Exception {
+    Path last = Files.createDirectories(temp.resolve("last"));
+    harness.application.windowSet().setDialogFolder(last);
+    harness.application.dialogChose(null);
+    hang();
+    ask(null, false);
+    assertEquals(List.of(), opened);
+    awaitOpened(1);
+    assertEquals(List.of(HomeFolder.find()), opened);
+    assertEquals(List.of(silent(last)), notices);
+  }
+
   @Test
   void aFolderThatAnswersIsUsedAlsoWhenItDoesNotExist() throws Exception {
     // Holds the timer back: the folder answers first.

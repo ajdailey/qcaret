@@ -22,6 +22,7 @@ final class FileChoosers {
   private final Shell shell;
   private final StartFolders folders;
   private final Consumer<String> notice;
+  private final Consumer<Path> chose;
 
   /** The dialog's line that names a silent folder; the window's notice ends by itself. */
   private Consumer<String> shown;
@@ -32,11 +33,13 @@ final class FileChoosers {
    * @param shell the window
    * @param folders asked before each dialog
    * @param notice shows a line in the window
+   * @param chose receives the folder each dialog ended in, not after a cancel
    */
-  FileChoosers(Shell shell, StartFolders folders, Consumer<String> notice) {
+  FileChoosers(Shell shell, StartFolders folders, Consumer<String> notice, Consumer<Path> chose) {
     this.shell = shell;
     this.folders = folders;
     this.notice = notice;
+    this.chose = chose;
   }
 
   /** Reports later whether a dialog opened from now on shows. */
@@ -86,6 +89,7 @@ final class FileChoosers {
     for (String name : dialog.getFileNames()) {
       paths.add(Path.of(dialog.getFilterPath(), name));
     }
+    chose.accept(Path.of(dialog.getFilterPath()));
     chosen.accept(paths);
   }
 
@@ -124,7 +128,12 @@ final class FileChoosers {
       dialog.setFilterPath(start.toString());
     }
     String chosen = NativeDialogs.open(dialog);
-    return chosen == null ? null : Path.of(chosen);
+    if (chosen == null) {
+      return null;
+    }
+    Path target = Path.of(chosen);
+    chose.accept(target.getParent());
+    return target;
   }
 
   /**
@@ -206,13 +215,17 @@ final class FileChoosers {
     }
   }
 
-  private static void openFolder(Shell parent, Path start, Consumer<String> chosen) {
+  private void openFolder(Shell parent, Path start, Consumer<String> chosen) {
     DirectoryDialog dialog = new DirectoryDialog(parent);
     if (start != null) {
       dialog.setFilterPath(start.toString());
     }
     String folder = NativeDialogs.open(dialog);
-    if (folder != null && !parent.isDisposed()) {
+    if (folder == null) {
+      return;
+    }
+    chose.accept(Path.of(folder));
+    if (!parent.isDisposed()) {
       chosen.accept(folder);
     }
   }

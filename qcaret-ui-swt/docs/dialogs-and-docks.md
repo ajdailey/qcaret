@@ -138,10 +138,18 @@ worker first (`StartFolder`):
 | The folder answers, also when it does not exist | The dialog opens in it |
 | No answer within 1 s, or an earlier look still hangs | The dialog opens in the home folder, with `NOTICE_FOLDER_SILENT` in the window that asks: the status bar, or the line above the buttons of HyperSearch and Preferences (`MessageLine`) |
 | Another file dialog waits, another dialog has opened since (`ModalShells.opened`), the window closes, or the tab a Save As was asked for is not selected any more | No dialog; a save target counts as canceled, so a quit that asked for it stops |
-| No start folder, and the PDF dialog of Print | The dialog opens at once, where the system decides |
+| No start folder | As above with the folder the last file dialog of any window ended in (`ApplicationController.dialogChose`) |
+| No start folder and no dialog ended in this run, and the PDF dialog of Print | The dialog opens at once, where the system decides |
 
 A dialog that showed before the request does not count: HyperSearch is modal, and
 its Browse opens a chooser over it.
+
+Windows remembers a folder of its own, which nothing can look at first:
+
+- A file dialog goes there only without a start folder, so the first dialog of a
+  run from an untitled tab can still freeze.
+- SWT's `DirectoryDialog` only suggests its start folder, so a folder chooser can
+  go to the remembered one in any case.
 
 ## Recovery dialog
 
