@@ -131,17 +131,34 @@ that sets a start folder (`ArchitectureTest.dialogFoldersOnlyInFileChoosers`).
 SWT reads that folder on the UI thread, so one on a network share that does not
 answer would freeze the window for a minute or more.
 `ApplicationController.withStartFolder` therefore looks at the folder on a
-worker first (`StartFolder`):
+worker first (`StartFolder`). It asks for a new name in the folder, as the system
+can answer for the folder itself from memory after its share died:
 
 | Case | Result |
 |---|---|
-| The folder answers, also when it does not exist | The dialog opens in it |
+| The folder answers | The dialog opens in it, or in the home folder when it is gone |
 | No answer within 1 s, or an earlier look still hangs | The dialog opens in the home folder, with `NOTICE_FOLDER_SILENT` in the window that asks: the status bar, or the line above the buttons of HyperSearch and Preferences (`MessageLine`) |
 | Another file dialog waits, another dialog has opened since (`ModalShells.opened`), the window closes, or the tab a Save As was asked for is not selected any more | No dialog; a save target counts as canceled, so a quit that asked for it stops |
-| No start folder, and the PDF dialog of Print | The dialog opens at once, where the system decides |
+| macOS: the folder the system remembers does not answer within 1 s | It is forgotten first (core `DialogMemory`), which can take another 1 s, as macOS goes there whatever start folder a dialog is given |
 
 A dialog that showed before the request does not count: HyperSearch is modal, and
 its Browse opens a chooser over it.
+
+The start folder is the first there is of (`DialogFolders`):
+
+1. the dialog's own: the document's folder, the workspace folder, the text of a
+   folder field;
+2. the last one of its kind: open, save (`save.directory`) or folder;
+3. the shown file's;
+4. the last one files were opened from in this run;
+5. the home folder.
+
+A dialog always gets one: without it, Windows goes to a folder it remembers,
+which nothing has looked at. Two dialogs are not covered:
+
+- SWT's `DirectoryDialog` only suggests its start folder on Windows, so a folder
+  chooser can still go to the remembered one.
+- The PDF dialog of Print (GTK 4) names no folder.
 
 ## Recovery dialog
 

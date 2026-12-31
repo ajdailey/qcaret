@@ -326,9 +326,10 @@ three with find-sec-bugs as removing CR and LF.
 
 `OsTraits` answers each question whose answer differs by operating system, one
 class per system. A value is a method; behavior that differs is the
-`DeviceNames`, `FileConfinement`, `FileUrls`, `ForegroundRights`, `RegularOpen`
-and `FolderTrust` seams that `deviceNames`, `fileConfinement`, `fileUrls`,
-`foregroundRights`, `regularOpen` and `folderTrust` return. `OsTraits.current()` is chosen once
+`DeviceNames`, `FileConfinement`, `FileUrls`, `ForegroundRights`,
+`DialogMemory`, `RegularOpen` and `FolderTrust` seams that `deviceNames`,
+`fileConfinement`, `fileUrls`, `foregroundRights`, `dialogMemory`, `regularOpen`
+and `folderTrust` return. `OsTraits.current()` is chosen once
 from `os.name`: a name starting `Windows` or `Mac`, ignoring case, picks that
 system, and any other name picks Linux. Only `core.util.os` reads `os.name` in
 core, app and the launcher (`ArchitectureTest.osNameOnlyInTheOsSeam`); tests
@@ -343,6 +344,7 @@ take another system's answers from `OsTraits.of(name)`.
 | `launcherDirectory` | `SettingsLocation` portable marker beside `bin/qcaret` | null | null | `<qcaret.home>/bin` |
 | `fileConfinement` | `PlatformSetup` | `WindowsFileConfinement`: WebView2's data in `<settings>\cache\webview2`, granted to the user ([below](#browser-data-folder)) | `MacFileConfinement`: nothing moves | `LinuxFileConfinement`: in explicit and portable mode, `user.home` in the settings directory |
 | `foregroundRights` | `Launcher.handOff` | `WindowsForegroundRights`: user32 `AllowSetForegroundWindow(ASFW_ANY)` | `NoForegroundRights` | `NoForegroundRights` |
+| `dialogMemory` | `StartFolder`, before a file dialog | `NoDialogMemory`: nothing | `MacDialogMemory` | `NoDialogMemory` |
 | `fileUrls` | `LinkTarget.fileUrl` | `WindowsFileUrls`: drive and `file://server/share` forms | `PosixFileUrls`: the path's bytes, escaped | `PosixFileUrls` |
 | `folderTrust` | `SafePaths.settingsDirectory`, `SettingsLinks` | `WindowsFolderTrust` ([rules](#settings-folder-trust)) | `PosixFolderTrust` | `PosixFolderTrust` |
 | `fontDirectories` | `FontFiles.installedFamilies` | `%WINDIR%\Fonts`, `%LOCALAPPDATA%\Microsoft\Windows\Fonts` | `/System/Library/Fonts`, `/Library/Fonts`, `~/Library/Fonts` | `~/.fonts`, the XDG data `fonts` folders |
@@ -360,6 +362,12 @@ and after a plain open, which a FIFO swapped in between can block:
 
 - when linking fails or the descriptor folder is missing;
 - for a path that cannot be passed to `open` as UTF-8 text.
+
+`MacDialogMemory` reads and removes the preference `NSOSPLastRootDirectory`,
+which Apple does not document, through CoreFoundation and `java.lang.foreign`.
+It takes the path from the bookmark data and must not resolve the bookmark:
+that reaches for the folder and hangs with it. A call that fails logs a WARN,
+and the dialog opens as before.
 
 `LinkHops.follow` walks a path one name at a time through its symbolic links
 (40 at most) and returns where it leads: `LOCAL`, or `NETWORK` or `DEVICE` with

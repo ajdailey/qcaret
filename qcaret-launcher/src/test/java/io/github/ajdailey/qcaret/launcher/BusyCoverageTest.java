@@ -129,7 +129,17 @@ class BusyCoverageTest {
         "setActive");
     row("controller.SaveAndReload#write", Shows.BUSY, null, "setActive");
     row(
-        "controller.StartFolder#ask",
+        "controller.StartFolder#lookAtFolder",
+        Shows.BUSY,
+        "controller.ApplicationController#withStartFolder",
+        "setActive");
+    row(
+        "controller.StartFolder#lookAtMemory",
+        Shows.BUSY,
+        "controller.ApplicationController#withStartFolder",
+        "setActive");
+    row(
+        "controller.StartFolder#forget",
         Shows.BUSY,
         "controller.ApplicationController#withStartFolder",
         "setActive");

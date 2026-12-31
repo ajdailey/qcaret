@@ -73,6 +73,11 @@ final class LinuxTraits implements OsTraits {
   }
 
   @Override
+  public DialogMemory dialogMemory() {
+    return NoDialogMemory.INSTANCE;
+  }
+
+  @Override
   public FolderTrust folderTrust() {
     return PosixFolderTrust.INSTANCE;
   }

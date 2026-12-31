@@ -48,6 +48,7 @@ import io.github.ajdailey.qcaret.app.view.RunMacroForm;
 import io.github.ajdailey.qcaret.app.view.SaveMacroForm;
 import io.github.ajdailey.qcaret.app.view.SearchForm;
 import io.github.ajdailey.qcaret.app.view.SequenceForm;
+import io.github.ajdailey.qcaret.app.view.StartFolders;
 import io.github.ajdailey.qcaret.app.view.StatisticsDisplay;
 import io.github.ajdailey.qcaret.app.view.StatisticsInput;
 import io.github.ajdailey.qcaret.app.view.StatusFields;
@@ -395,7 +396,7 @@ public final class MainWindow implements MainView {
             });
     tabs = tabStrip.folder();
     viewFocus = new ViewFocus(shell, tabs);
-    choosers = new FileChoosers(shell, this::askStartFolder, this::showNotice);
+    choosers = new FileChoosers(shell, this::askStartFolder, this::showNotice, this::dialogChose);
     dialogs =
         new WindowDialogs(
             shell,
@@ -1259,15 +1260,20 @@ public final class MainWindow implements MainView {
     tabStrip.moveTab(source, index);
   }
 
+  /** Tells the controller, attached after the window is built. */
+  private void dialogChose(StartFolders.Kind kind, Path folder) {
+    controller.dialogChose(kind, folder);
+  }
+
   /** Asks the controller, attached after the window is built. */
   private void askStartFolder(
       Path folder,
-      boolean forTab,
+      StartFolders.Kind kind,
       BooleanSupplier covered,
       Consumer<String> notice,
       Consumer<Path> open,
       Runnable dropped) {
-    controller.withStartFolder(folder, forTab, covered, notice, open, dropped);
+    controller.withStartFolder(folder, kind, covered, notice, open, dropped);
   }
 
   @Override

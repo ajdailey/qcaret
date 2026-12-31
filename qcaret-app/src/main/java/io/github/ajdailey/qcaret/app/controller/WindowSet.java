@@ -25,6 +25,7 @@ import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.document.Document;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.core.watch.CheckSlots;
+import io.github.ajdailey.qcaret.core.workspace.HomeFolder;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -105,6 +106,8 @@ public final class WindowSet {
   private final FileAnswers answers;
   private final ImageReads imageReads;
   private final CheckSlots checkSlots;
+  private final StartFolder startFolder;
+  private final DialogFolders dialogFolders;
   private final RecoveryController recovery;
   private final SessionController session;
   private final BrowserWindows browsers = new BrowserWindows();
@@ -317,6 +320,8 @@ public final class WindowSet {
     this.answers = new FileAnswers(turns, workers, ui);
     this.imageReads = new ImageReads(answers);
     this.checkSlots = new CheckSlots(workers);
+    this.dialogFolders = new DialogFolders(settings);
+    this.startFolder = new StartFolder(workers, ui, HomeFolder.find(), new StartFolder.Look());
     this.recovery =
         new RecoveryController(
             this,
@@ -557,6 +562,16 @@ public final class WindowSet {
   /** Returns the turns every access to a user's file that can hang takes. */
   OpenTurns turns() {
     return turns;
+  }
+
+  /** Returns the check of the dialogs' start folders. */
+  StartFolder startFolder() {
+    return startFolder;
+  }
+
+  /** Returns the folders the dialogs start in. */
+  DialogFolders dialogFolders() {
+    return dialogFolders;
   }
 
   /** Returns the bounded reads of files outside an open. */

@@ -442,7 +442,8 @@ class ConfigStoreTest {
                 List.of("/mock/favorite", "/mock/other"),
                 new ViewDefaults(true, true, true, false, false, true),
                 true,
-                new NumberSequence(-5, -10, 4, NumberSequence.Base.HEX_LOWER))
+                new NumberSequence(-5, -10, 4, NumberSequence.Base.HEX_LOWER),
+                "/mock/saved")
             .withDialog("preferences", new UiState.Size(640, 480));
     ShortcutOverrides shortcuts =
         ShortcutOverrides.NONE

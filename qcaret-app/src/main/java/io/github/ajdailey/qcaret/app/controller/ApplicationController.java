@@ -28,7 +28,6 @@ import io.github.ajdailey.qcaret.app.view.TabInput;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
-import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.document.Document;
 import io.github.ajdailey.qcaret.core.document.LoadOptions;
@@ -40,7 +39,6 @@ import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.core.workspace.HomeFolder;
 import io.github.ajdailey.qcaret.core.workspace.NameFilter;
 import java.nio.charset.Charset;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -124,7 +122,6 @@ public final class ApplicationController {
         }
       };
   private boolean quitting;
-  private final StartFolder startFolder;
   private final UnreachableFiles unreachable;
 
   /**
@@ -213,20 +210,6 @@ public final class ApplicationController {
         new WorkspaceFiles(
             workspace, view, workers, ui, documents, recentFiles, set.session(), search));
     unreachable = new UnreachableFiles(set, view);
-    startFolder =
-        new StartFolder(
-            workers,
-            ui,
-            HomeFolder.find(),
-            new Consumer<Path>() {
-              @Override
-              @WorkerThread
-              public void accept(Path folder) {
-                if (!Files.isDirectory(folder)) {
-                  LOG.debug("A dialog's start folder does not exist");
-                }
-              }
-            });
     workspace.setBrowse(
         new WorkspaceBrowse(
             workspace,
@@ -1388,51 +1371,60 @@ public final class ApplicationController {
 
   /** Returns the check of the dialogs' start folders; for tests. */
   StartFolder startFolder() {
-    return startFolder;
+    return set.startFolder();
   }
 
-  /** Implements {@link StartFolders#ask}, through {@link StartFolder}. */
+  /**
+   * Records where a file or folder dialog ended ({@link DialogFolders}).
+   *
+   * @param kind the dialog's kind
+   * @param folder the folder of what the user chose, or the folder chosen
+   */
+  public void dialogChose(StartFolders.Kind kind, Path folder) {
+    set.dialogFolders().chose(kind, folder);
+  }
+
+  /** Implements {@link StartFolders#ask}, through {@link DialogFolders} and {@link StartFolder}. */
   public void withStartFolder(
-      final Path folder,
-      final boolean forTab,
+      Path own,
+      final StartFolders.Kind kind,
       final BooleanSupplier covered,
       final Consumer<String> notice,
       final Consumer<Path> open,
       final Runnable dropped) {
+    Path shown = documents.activePath();
+    Path folder = set.dialogFolders().start(kind, own, shown == null ? null : shown.getParent());
     final Document selected = documents.activeDocument();
-    if (folder != null) {
-      view.setActive();
-    }
+    view.setActive();
     boolean asked =
-        startFolder.ask(
-            folder,
-            new Consumer<Path>() {
-              @Override
-              public void accept(Path start) {
-                if (folder != null) {
-                  view.setIdle();
-                }
-                boolean left = forTab && documents.activeDocument() != selected;
-                if (quitting || left || covered.getAsBoolean()) {
-                  dropped.run();
-                } else {
-                  open.accept(start);
-                }
-              }
-            },
-            new Consumer<Path>() {
-              @Override
-              public void accept(Path silent) {
-                if (!quitting && !covered.getAsBoolean()) {
-                  notice.accept(
-                      UiText.NOTICE_FOLDER_SILENT.format(LogText.oneLine(silent.toString())));
-                }
-              }
-            });
+        set.startFolder()
+            .ask(
+                folder,
+                view.system().dialogMemory(),
+                new Consumer<Path>() {
+                  @Override
+                  public void accept(Path start) {
+                    view.setIdle();
+                    boolean left =
+                        kind == StartFolders.Kind.SAVE && documents.activeDocument() != selected;
+                    if (quitting || left || covered.getAsBoolean()) {
+                      dropped.run();
+                    } else {
+                      open.accept(start);
+                    }
+                  }
+                },
+                new Consumer<Path>() {
+                  @Override
+                  public void accept(Path silent) {
+                    if (!quitting && !covered.getAsBoolean()) {
+                      notice.accept(
+                          UiText.NOTICE_FOLDER_SILENT.format(LogText.oneLine(silent.toString())));
+                    }
+                  }
+                });
     if (!asked) {
-      if (folder != null) {
-        view.setIdle();
-      }
+      view.setIdle();
       dropped.run();
     }
   }

@@ -141,11 +141,11 @@ user's file goes through one of these bounds, or runs once per user action:
 |---|---|
 | Opens, recovery originals, images, launch headings (`OpenTurns.MAX_ALL`) | 200 |
 | Checks for changes by other programs (`CheckSlots.MAX`) | 32 |
-| Start folders of file dialogs (`StartFolder.MAX_LOOKS`) | 8 |
+| Folders of file dialogs (`StartFolder`: `MAX_LOOKS` and one forget call on macOS) | 9 |
 | Watching folders (`FileMonitor`) | 2 |
-| Sum | 242 |
+| Sum | 243 |
 
-The other 14 are for the work of one action each, such as a save, a reload or a
+The other 13 are for the work of one action each, such as a save, a reload or a
 folder listing, and for the session and recovery files.
 
 ### One Open per load
@@ -274,6 +274,9 @@ worker while editing goes on, then calls `markSaved`.
 - Esc also gives up a running reload, which otherwise refuses every save of the
   document.
 - A file without write permission fails with `SAVE_FAILED`.
+- A save takes the text the tab holds when its dialog closes. `SAVE_RELOADED`
+  names a file whose reload replaced that text while the dialog was open
+  (`SaveTargets`).
 - Save, Save As, Save a Copy As, Export as HTML and the checksum list's Save
   As check the target's text with `PathFormText.check` (`SafePaths.checkForm`)
   on their worker before any disk access. A rejected path, such as a Windows
