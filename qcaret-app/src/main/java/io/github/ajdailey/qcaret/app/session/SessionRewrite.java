@@ -27,7 +27,9 @@ public final class SessionRewrite {
   private SessionRewrite() {}
 
   /**
-   * Rewrites the file without its retained searches; a file without any is left as it is. Blocking.
+   * Rewrites the file without its retained searches; a file without any is left as it is. A
+   * malformed file and its {@code .invalid} copy lose only their search lines ({@link
+   * SessionStore#forgetMalformedSearches}). Blocking.
    *
    * @param store the session file
    * @param owner true when this instance owns the session and holds the lock already
@@ -59,7 +61,8 @@ public final class SessionRewrite {
   private static Result strip(SessionStore store) {
     Session file = store.load();
     Session cleared = file.withoutSearches();
-    return cleared.equals(file) || store.save(cleared) ? Result.REMOVED : Result.FAILED;
+    boolean removed = cleared.equals(file) || store.save(cleared);
+    return removed && store.forgetMalformedSearches() ? Result.REMOVED : Result.FAILED;
   }
 
   private static void release(SessionLock lock) {

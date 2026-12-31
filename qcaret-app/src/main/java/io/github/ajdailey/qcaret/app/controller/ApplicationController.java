@@ -1281,6 +1281,11 @@ public final class ApplicationController {
     queueNotice(UiText.SESSION_KEPT.format(copy));
   }
 
+  /** Shows that this launch saves no session, since the earlier one could not be copied. */
+  public void noticeSessionNotKept() {
+    queueNotice(UiText.SESSION_NOT_KEPT.text());
+  }
+
   /**
    * Shows the notice about command-line names the launch did not open and logs it at WARN.
    *

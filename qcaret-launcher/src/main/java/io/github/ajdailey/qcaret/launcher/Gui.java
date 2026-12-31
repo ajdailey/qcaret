@@ -73,19 +73,20 @@ import org.slf4j.LoggerFactory;
  * releases it on any other end. A quit canceled at a prompt keeps it. When another instance holds
  * it, and for a launch whose handoff failed while a primary runs, the start reads Recent Files from
  * the file, and restores and saves no session. A lock file that cannot be created or locked leaves
- * the start restoring, with a WARN. At {@code -d 2} and above an {@link EventLoopWatchdog} logs
- * UI-thread stalls, at INFO for a stall that began before the "Main window open" line and at WARN
- * for a later one. A JVM shutdown hook ({@link ShutdownHook}) runs the quit when the process is
- * ended without it. On the primary instance with the debug log file attached, other processes' old
- * log files are deleted on a lifecycle worker ({@link FileLog#prune}). A primary's {@link
- * InstanceServer} accepts handoffs from the start of {@link #run} and, once the first window is
- * open and the session started, delivers handed launches to {@link WindowSet#receiveHandoff}; quit
- * closes it before the workers, and so does a run that ends before the first window. {@link
- * UiFailures} handles a failure of a UI-thread task and passes a browser failure to the Browser
- * preview panes ({@link PreviewFailures}); its quit writes the crash file and the {@link
- * ErrorExitMarker}, which the next start reads before the Display ({@link ErrorExitStart}). The
- * loop ends when every main window is disposed or that quit threw. After that quit, unless it
- * threw, the {@link ExitNotice} shows the error and the crash file. Then {@link
+ * the start restoring, with a WARN. A start after an internal error that cannot copy the session it
+ * skips releases the lock at once and saves no session. At {@code -d 2} and above an {@link
+ * EventLoopWatchdog} logs UI-thread stalls, at INFO for a stall that began before the "Main window
+ * open" line and at WARN for a later one. A JVM shutdown hook ({@link ShutdownHook}) runs the quit
+ * when the process is ended without it. On the primary instance with the debug log file attached,
+ * other processes' old log files are deleted on a lifecycle worker ({@link FileLog#prune}). A
+ * primary's {@link InstanceServer} accepts handoffs from the start of {@link #run} and, once the
+ * first window is open and the session started, delivers handed launches to {@link
+ * WindowSet#receiveHandoff}; quit closes it before the workers, and so does a run that ends before
+ * the first window. {@link UiFailures} handles a failure of a UI-thread task and passes a browser
+ * failure to the Browser preview panes ({@link PreviewFailures}); its quit writes the crash file
+ * and the {@link ErrorExitMarker}, which the next start reads before the Display ({@link
+ * ErrorExitStart}). The loop ends when every main window is disposed or that quit threw. After that
+ * quit, unless it threw, the {@link ExitNotice} shows the error and the crash file. Then {@link
  * BrowserPreview#awaitClosedBrowsers} lets closed browsers finish their first page, the Display is
  * disposed and {@link #run} returns.
  */
@@ -253,14 +254,25 @@ final class Gui {
       }
       final ErrorExitMarker marker = new ErrorExitMarker(config.location());
       boolean owns = request.ownsSession(without);
-      ErrorExitStart errorExit =
-          ErrorExitStart.begin(
-              marker, owns, config.location().directory(), System.currentTimeMillis());
+      boolean opensWindows = request.restoresWindows(preferences.options().sessionRestore());
       ViewDefaults absent = preferences.state().view();
       Session session = without ? sessions.load(absent).recentOnly() : sessions.load(absent);
+      ErrorExitStart errorExit =
+          ErrorExitStart.begin(
+              marker,
+              owns,
+              opensWindows,
+              config.location().directory(),
+              session,
+              System.currentTimeMillis());
+      if (errorExit.session().failed()) {
+        // Clear History takes the lock for its rewrite, which needs it free in this process too.
+        releaseSession();
+        sessionLock = null;
+      }
       if (errorExit.skipped()) {
         session = session.withoutWindows();
-      } else if (owns && !request.restoresWindows(preferences.options().sessionRestore())) {
+      } else if (owns && !opensWindows) {
         LOG.info("session.restore is off; the session's windows are not opened");
         ErrorExitStart.moveSnapshots(config.location().directory(), System.currentTimeMillis());
         session = session.withoutWindows();
@@ -414,7 +426,7 @@ final class Gui {
     views.add(slot, controller);
     previews.add(slot);
     controller.loadGrammars();
-    boolean restore = start.ownsSession(without);
+    boolean restore = start.ownsSession(without) && !errorExit.session().failed();
     WindowState remembered =
         restore && !session.windows().isEmpty()
             ? session.windows().get(0).bounds()
@@ -451,8 +463,10 @@ final class Gui {
     if (errorExit.notice()) {
       controller.noticeErrorExit(errorExit.skipped(), errorExit.crashFile());
     }
-    if (errorExit.sessionCopy() != null) {
-      controller.noticeSessionKept(errorExit.sessionCopy());
+    if (errorExit.session().failed()) {
+      controller.noticeSessionNotKept();
+    } else if (errorExit.session().copy() != null) {
+      controller.noticeSessionKept(errorExit.session().copy());
     }
     controller.startSession(sessions, session, restore, start);
     if (message != null) {

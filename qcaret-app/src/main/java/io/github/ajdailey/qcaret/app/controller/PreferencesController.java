@@ -349,6 +349,15 @@ final class PreferencesController implements PreferencesInput {
           public void run() {
             noticeUnreadable();
             removeHistory();
+            settings.forgetMalformedHistory(
+                new Consumer<Boolean>() {
+                  @Override
+                  public void accept(Boolean removed) {
+                    if (!removed) {
+                      view.showNotice(UiText.PREFERENCES_HISTORY_NOT_REMOVED.text());
+                    }
+                  }
+                });
           }
         });
   }

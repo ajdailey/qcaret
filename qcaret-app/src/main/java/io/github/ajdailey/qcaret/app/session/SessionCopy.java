@@ -4,11 +4,14 @@ import io.github.ajdailey.qcaret.core.io.AtomicFiles;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.io.SettingsLinks;
 import io.github.ajdailey.qcaret.core.text.LogText;
+import io.github.ajdailey.qcaret.core.util.Streams;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
+import java.nio.file.NotDirectoryException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -40,31 +43,60 @@ public final class SessionCopy {
   private SessionCopy() {}
 
   /**
-   * Copies the saved session, then deletes the copies past the newest {@link #KEEP}; a failed
-   * delete logs at DEBUG.
+   * What {@link #keep} did.
+   *
+   * @param copy the copy, or null when there is none
+   * @param failed true when a session with tabs could not be copied; the caller must not save over
+   *     it
+   */
+  public record Result(Path copy, boolean failed) {
+    /** No copy, and none needed. */
+    public static final Result NONE = new Result(null, false);
+  }
+
+  /**
+   * Copies the saved session when it has tabs, then deletes the copies past the newest {@link
+   * #KEEP}, never the one just written. A failed copy logs one WARN, a failed delete logs at DEBUG.
    *
    * @param settings the settings directory
+   * @param session the session loaded from it
    * @param time the start's time
    * @param pid the process id
-   * @return the copy, or null when no session is saved
-   * @throws IOException when the session cannot be read or the copy cannot be written
+   * @return the copy, or why there is none
    */
-  public static Path keep(Path settings, Instant time, long pid) throws IOException {
-    byte[] session;
-    try (InputStream in = SettingsLinks.open(SafePaths.child(settings, SessionStore.FILE))) {
-      session = in.readAllBytes();
-    } catch (NoSuchFileException e) {
-      return null;
+  public static Result keep(Path settings, Session session, Instant time, long pid) {
+    if (!hasTabs(session)) {
+      return Result.NONE;
     }
-    Path folder = SafePaths.settingsDirectory(SafePaths.child(settings, FOLDER));
-    Path copy = SafePaths.child(folder, "session-" + TIME.format(time) + "-" + pid + ".conf");
-    AtomicFiles.writeOwnerOnly(copy, session);
+    Path folder;
+    Path copy;
     try {
-      deletePast(folder, KEEP);
+      byte[] content;
+      try (InputStream in = SettingsLinks.open(SafePaths.child(settings, SessionStore.FILE))) {
+        content = Streams.readLimited(in, SessionStore.MAX_BYTES);
+      }
+      folder = SafePaths.settingsDirectory(SafePaths.child(settings, FOLDER));
+      copy = SafePaths.child(folder, "session-" + TIME.format(time) + "-" + pid + ".conf");
+      AtomicFiles.writeOwnerOnly(copy, content);
+    } catch (IOException e) {
+      LOG.warn("Cannot keep a copy of the session: {}", LogText.reason(e));
+      return new Result(null, true);
+    }
+    try {
+      deletePast(folder, KEEP - 1, copy);
     } catch (IOException e) {
       LOG.debug("Cannot delete old session copies: {}", LogText.reason(e));
     }
-    return copy;
+    return new Result(copy, false);
+  }
+
+  private static boolean hasTabs(Session session) {
+    for (Session.Window window : session.windows()) {
+      if (!window.tabs().isEmpty()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -74,22 +106,17 @@ public final class SessionCopy {
    * @throws IOException when a copy cannot be deleted; the others are deleted
    */
   public static void deleteAll(Path settings) throws IOException {
-    deletePast(SafePaths.child(settings, FOLDER), 0);
+    deletePast(SafePaths.child(settings, FOLDER), 0, null);
   }
 
-  private static void deletePast(Path folder, int keep) throws IOException {
-    List<String> names = new ArrayList<String>();
+  /** Deletes the copies past the newest {@code keep}, leaving {@code spared} out of the count. */
+  private static void deletePast(Path folder, int keep, Path spared) throws IOException {
+    List<String> names;
     try (DirectoryStream<Path> entries = Files.newDirectoryStream(folder)) {
-      for (Path entry : entries) {
-        Path name = entry.getFileName();
-        if (name != null && NAME.matcher(name.toString()).matches()) {
-          names.add(name.toString());
-        }
-      }
-    } catch (NoSuchFileException e) {
+      names = copies(entries, spared);
+    } catch (NoSuchFileException | NotDirectoryException e) {
       return;
     }
-    Collections.sort(names);
     IOException failure = null;
     for (int i = 0; i < names.size() - keep; i++) {
       try {
@@ -101,5 +128,29 @@ public final class SessionCopy {
     if (failure != null) {
       throw failure;
     }
+  }
+
+  /**
+   * Returns the names of the copies among a folder's entries, oldest first.
+   *
+   * @param entries the entries
+   * @param spared an entry to leave out, or null
+   * @return the names
+   * @throws IOException when the folder cannot be read to its end
+   */
+  static List<String> copies(Iterable<Path> entries, Path spared) throws IOException {
+    List<String> names = new ArrayList<String>();
+    try {
+      for (Path entry : entries) {
+        Path name = entry.getFileName();
+        if (name != null && !entry.equals(spared) && NAME.matcher(name.toString()).matches()) {
+          names.add(name.toString());
+        }
+      }
+    } catch (DirectoryIteratorException e) {
+      throw e.getCause();
+    }
+    Collections.sort(names);
+    return names;
   }
 }

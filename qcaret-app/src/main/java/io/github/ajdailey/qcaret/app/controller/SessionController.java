@@ -538,7 +538,7 @@ final class SessionController implements DocumentController.FileMemory {
               @Override
               public void run() {
                 final SessionRewrite.Result result =
-                    withoutCopies(capture == null ? removeSearches(own) : written(write(capture)));
+                    withoutCopies(capture == null ? removeSearches(own) : rewritten(capture));
                 ui.asyncExec(
                     new Runnable() {
                       @Override
@@ -570,7 +570,11 @@ final class SessionController implements DocumentController.FileMemory {
     }
   }
 
-  private static SessionRewrite.Result written(boolean ok) {
+  /** Writes a capture without searches; the first save can have made an {@code .invalid} copy. */
+  @WorkerThread
+  private SessionRewrite.Result rewritten(Capture capture) {
+    SessionStore sessions = store;
+    boolean ok = write(capture) && (sessions == null || sessions.forgetMalformedSearches());
     return ok ? SessionRewrite.Result.REMOVED : SessionRewrite.Result.FAILED;
   }
 

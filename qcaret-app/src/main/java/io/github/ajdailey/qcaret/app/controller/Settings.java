@@ -264,6 +264,46 @@ public final class Settings {
   }
 
   /**
+   * Saves what is queued, then removes the search history from a malformed settings file and its
+   * copy on a worker.
+   *
+   * @param done receives on the UI thread whether neither holds history; not called when the
+   *     workers are closed
+   */
+  void forgetMalformedHistory(final Consumer<Boolean> done) {
+    boolean started =
+        workers.tryStart(
+            Workers.Kind.LIFECYCLE,
+            new Runnable() {
+              @Override
+              public void run() {
+                final boolean ok = withoutMalformedHistory();
+                ui.asyncExec(
+                    new Runnable() {
+                      @Override
+                      public void run() {
+                        done.accept(ok);
+                      }
+                    });
+              }
+            });
+    if (!started) {
+      LOG.debug("Malformed settings not cleared: workers are closed");
+    }
+  }
+
+  @WorkerThread
+  private boolean withoutMalformedHistory() {
+    saveLock.lock();
+    try {
+      drain();
+      return config.forgetMalformedHistory();
+    } finally {
+      saveLock.unlock();
+    }
+  }
+
+  /**
    * Reports, once per run, that a refresh found the file unreadable or malformed while saving is
    * on.
    *

@@ -20,7 +20,6 @@ import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.recovery.RecoveryStore;
 import io.github.ajdailey.qcaret.app.recovery.RecoveryTexts;
 import io.github.ajdailey.qcaret.app.session.Session;
-import io.github.ajdailey.qcaret.app.session.SessionCopy;
 import io.github.ajdailey.qcaret.app.session.SessionLockMain;
 import io.github.ajdailey.qcaret.app.session.SessionRewrite;
 import io.github.ajdailey.qcaret.app.session.SessionStore;
@@ -34,7 +33,6 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -914,12 +912,19 @@ class WindowSessionTest {
     assertTrue(Files.readString(settings.resolve(SessionStore.FILE)).contains(".search."));
   }
 
+  /** Copies the session file as a start after an internal error does. */
+  private Path sessionCopy() throws IOException {
+    Path logs = Files.createDirectories(settings.resolve("logs"));
+    return Files.copy(
+        settings.resolve(SessionStore.FILE), logs.resolve("session-19700101T000000000Z-7.conf"));
+  }
+
   @Test
   void clearHistoryRemovesRetainedSearchesFromTheFileAtOnce() throws Exception {
     Windows windows = start(true);
     saveSessionWithSearch(windows);
     int sets = windows.first().search().setCount();
-    Path copy = SessionCopy.keep(settings, Instant.EPOCH, 7);
+    Path copy = sessionCopy();
     assertTrue(Files.readString(copy).contains(".search."));
 
     assertEquals(SessionRewrite.Result.REMOVED, forget(windows));
@@ -928,6 +933,29 @@ class WindowSessionTest {
     assertFalse(Files.exists(copy), "a copy holds the searches too");
     assertEquals(sets, windows.first().search().setCount());
     assertEquals(List.of(), captured(windows).windows().get(0).searches());
+  }
+
+  /** Regression: the owner's save kept a malformed file's searches in the invalid copy. */
+  @Test
+  void clearHistoryReachesTheMalformedSessionTheOwnersSaveKept() throws Exception {
+    Files.writeString(
+        settings.resolve(SessionStore.FILE),
+        "window.0.tab.0.path=\\uZZZZ\nwindow.0.search.0.text=needle\n");
+    Windows windows = start(true);
+    assertEquals(SessionRewrite.Result.REMOVED, forget(windows));
+    assertNoSearchInFile();
+    assertEquals(
+        "window.0.tab.0.path=\\uZZZZ\n",
+        Files.readString(settings.resolve(SessionStore.FILE + ".invalid")));
+  }
+
+  @Test
+  void clearHistoryReportsALogsFolderThatIsAFileAsNothingToDelete() throws Exception {
+    Windows windows = start(true);
+    saveSessionWithSearch(windows);
+    Files.writeString(settings.resolve("logs"), "mock");
+    assertEquals(SessionRewrite.Result.REMOVED, forget(windows));
+    assertNoSearchInFile();
   }
 
   @Test
@@ -1009,7 +1037,7 @@ class WindowSessionTest {
     SessionStore store = store();
     windows.first().startSession(store, store.load(), false);
     windows.settle("start");
-    Path copy = SessionCopy.keep(settings, Instant.EPOCH, 7);
+    Path copy = sessionCopy();
     try (SessionLockMain.Child child = new SessionLockMain.Child(settings)) {
       assertEquals(SessionLockMain.HOLDING, child.said());
       assertEquals(SessionRewrite.Result.OWNED_ELSEWHERE, forget(windows));

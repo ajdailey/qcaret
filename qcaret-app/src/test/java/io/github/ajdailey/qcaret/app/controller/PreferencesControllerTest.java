@@ -834,6 +834,47 @@ class PreferencesControllerTest {
     assertEquals(1, unreadableNotices());
   }
 
+  /** Regression: the malformed file, then its invalid copy, kept the history without a notice. */
+  @Test
+  void clearHistoryReachesAMalformedSettingsFileAndItsCopy() throws Exception {
+    Path conf = temp.resolve("settings").resolve("qcaret.conf");
+    Path invalid = temp.resolve("settings").resolve("qcaret.conf.invalid");
+    String kept = "workspace.default=C:\\users\nsearch.regex=true\n";
+    String malformed = kept + "search.history.text.0=needle\n";
+    Files.writeString(conf, malformed);
+    Files.writeString(invalid, malformed);
+    input().clearHistory();
+    harness.await(
+        new SpacedRead(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                try {
+                  return kept.equals(Files.readString(conf))
+                      && kept.equals(Files.readString(invalid));
+                } catch (IOException e) {
+                  return false;
+                }
+              }
+            }),
+        "both files without history");
+  }
+
+  @Test
+  void clearHistorySaysSoWhenAMalformedSettingsFileCannotBeCleared() throws Exception {
+    // A folder in the copy's place cannot be read or replaced.
+    Files.createDirectory(temp.resolve("settings").resolve("qcaret.conf.invalid"));
+    input().clearHistory();
+    harness.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return harness.view.notices.contains(UiText.PREFERENCES_HISTORY_NOT_REMOVED.text());
+          }
+        },
+        "the notice");
+  }
+
   @Test
   void aMissingFileShowsNoUnreadableNotice() throws Exception {
     assertFalse(Files.exists(temp.resolve("settings").resolve("qcaret.conf")));

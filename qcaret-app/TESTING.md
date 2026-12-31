@@ -58,7 +58,8 @@ permission skip where the user writes every file.
 | Class | Covers |
 |---|---|
 | `SessionStoreTest` | Session file round trip, limits, malformed, oversized and unknown-version files, failed writes, no write through a link into a folder others can write |
-| `SessionCopyTest` | One copy per start, the newest 10 kept, no copy without a session, and every copy deleted for Clear History with the crash files left |
+| `SessionCopyTest` | One copy per start, the newest 10 kept, no copy without tabs, a failed copy reported, every copy deleted for Clear History. Regression: a clock set back deleted the copy just made |
+| `SessionRewriteTest` | Clear History on a malformed session file and its `.invalid` copy: only the search lines go, and a file that cannot be cleared is reported |
 | `SessionOverflowTest` | Each save limit reached by one entry past it: the count left out and the file holding exactly the limit |
 | `StartWithFilesTest` | A start with files and `session.snapshot` on: the files open after the restore, and their unsaved buffers return at the next start. Regressions: the window title named each restored tab before the named file; an open ending before the launch open wrote its own title |
 | `SessionLockTest` | The session lock held by a child JVM and by this one, and refused as a user file |

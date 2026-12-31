@@ -157,10 +157,10 @@ caller's batch line keeps the pipe open until QCaret exits
    takes Recent Files and per-file state, or Recent Files only when it runs
    `BESIDE` or another instance holds the lock
    ([session lock](../qcaret-app/docs/sessions-and-recovery.md#session-lock),
-   which also says when a quit releases it). It then reads the error-exit start
-   (`ErrorExitStart`), `qcaret_session.conf` and the theme file
-   `ui.editorColors` names. With `session.restore` off and no `--session` the
-   owning start opens none of the saved windows
+   which also says when a quit releases it). It then reads
+   `qcaret_session.conf`, the error-exit start (`ErrorExitStart`) and the theme
+   file `ui.editorColors` names. With `session.restore` off and no `--session`
+   the owning start opens none of the saved windows
    ([session restore preference](../qcaret-app/docs/sessions-and-recovery.md#session-restore-preference)).
 3. `Display.setAppName("QCaret")`, then the Display. A start that names
    nothing takes the files of the open-document events

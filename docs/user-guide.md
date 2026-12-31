@@ -1791,10 +1791,14 @@ open, and **Recover Unsaved Buffers** offers the unsaved buffers. Settings,
 Recent Files and file positions are kept. To report the error, see
 [Report an issue](#report-an-issue).
 
-That start keeps the earlier session, with its windows, tabs and bookmarks, as
-`logs/session-<time>-<pid>.conf` in the settings folder, and a notice names the
-file. QCaret keeps the newest 10, and **Clear History** in Preferences deletes
-them.
+That start keeps the earlier session, if it has tabs, with its windows, tabs and
+bookmarks, as `logs/session-<time>-<pid>.conf` in the settings folder, and a
+notice names the file. QCaret keeps the newest 10, and **Clear History** in
+Preferences deletes them.
+
+If QCaret cannot write that file, a notice says so, and QCaret does not save the
+windows, tabs and Recent Files of this run. When you exit, it asks about each
+unsaved document, and the next start restores the earlier session.
 
 **Warning:** Before you go back to the earlier session, save every document, the
 recovered ones too. Going back drops the session that QCaret saves when it

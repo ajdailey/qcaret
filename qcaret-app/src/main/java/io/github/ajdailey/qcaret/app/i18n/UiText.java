@@ -425,6 +425,8 @@ public enum UiText {
   SESSION_ERROR_EXIT_LOG_FILE,
   /** The copy of the session a start after an internal error skipped; file path. */
   SESSION_KEPT,
+  /** The session a start after an internal error skipped could not be copied, so it stays. */
+  SESSION_NOT_KEPT,
   /** Message box after a quit for UI-thread failures; error line, crash file path. */
   ERROR_EXIT_BOX,
   /** Message box after a quit for UI-thread failures with no crash file; error line. */

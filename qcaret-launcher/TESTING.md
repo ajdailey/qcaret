@@ -17,8 +17,8 @@ reads `RECENT.linesSince(mark)`, so the result does not depend on class order.
 | `GuiTest` (`swt`) | The composed application: `--window-*` options and the placement per launch mode, a saved theme, a `BESIDE` launch, a quit during a read, a listener that throws, when the quit releases `SessionLock` |
 | `UiFailuresTest` | Which failures keep running and which quit, a browser failure reaching the `BrowserFailures`, the crash file and marker, and a quit that throws or cannot write them |
 | `CrashLogTest` | The crash file's name, and a write keeping the newest 10 crash files and leaving other files |
-| `ErrorExitStartTest` | What a start does with the marker, with and without the session |
-| `ErrorExitGuiTest` (`swt`) | An `Error` from UI tasks through the composed application: status 4, one recovery file and one crash file, the next starts, the skipped session kept as a copy that restores once copied back |
+| `ErrorExitStartTest` | What a start does with the marker, with and without the session, and when the session cannot be copied |
+| `ErrorExitGuiTest` (`swt`) | An `Error` from UI tasks through the composed application: status 4, one recovery file and one crash file, the next starts, the skipped session kept as a copy that restores once copied back, or restored by the next start when no copy could be made |
 | `StartWithFilesGuiTest` (`swt`) | A start with files over a saved session, as the session's owner and with the session lock held elsewhere, and with files from open-document events |
 | `SessionRestoreGuiTest` (`swt`) | `session.restore` off and on, with and without `--session` |
 | `BusyCoverageTest` | Every `Workers` submission site in `qcaret-app` listed with what the user sees while it runs. A new site fails until it is listed in `SITES` |

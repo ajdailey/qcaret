@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.app.session;
 
 import io.github.ajdailey.qcaret.app.config.InstallPaths;
+import io.github.ajdailey.qcaret.app.config.MalformedFile;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.config.ViewDefaults;
@@ -20,6 +21,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -86,6 +88,12 @@ public final class SessionStore {
   static final String FILE_KEY = "file.";
   static final String WINDOW = "window.";
   static final String DROPPED_COMMENTS = "droppedComments";
+
+  /** A line of a malformed file holding a known key other than a retained search's. */
+  private static final Pattern NO_SEARCH =
+      Pattern.compile(
+          "(?s)(?!.*window\\.\\d+\\.search)[ \\t\\f]*"
+              + "(version|droppedComments|(recent|file|window\\.\\d+)\\.[\\w.]+)[ \\t\\f]*[=:]");
 
   private final SettingsLocation location;
   private final InstallPaths paths;
@@ -215,6 +223,34 @@ public final class SessionStore {
         LOG.warn("Cannot save {}: {}", FILE, LogText.reason(e));
       }
       return Write.FAILED;
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  /**
+   * Removes the retained searches from {@code qcaret_session.conf.invalid} and, when the last load
+   * found it malformed, from the session file ({@link MalformedFile}). A failure logs one WARN.
+   * Blocking.
+   *
+   * @return false when either file may still hold searches
+   */
+  public boolean forgetMalformedSearches() {
+    lock.lock();
+    try {
+      Path dir = location.directory();
+      MalformedFile.retainLines(SafePaths.child(dir, FILE + INVALID_SUFFIX), MAX_BYTES, NO_SEARCH);
+      if (keepInvalid) {
+        MalformedFile.retainLines(SafePaths.child(dir, FILE), MAX_BYTES, NO_SEARCH);
+      }
+      return true;
+    } catch (IOException e) {
+      LOG.warn(
+          "Cannot remove the searches from a malformed {} or {}: {}",
+          FILE,
+          FILE + INVALID_SUFFIX,
+          LogText.reason(e));
+      return false;
     } finally {
       lock.unlock();
     }

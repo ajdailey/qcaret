@@ -194,6 +194,7 @@ class BusyCoverageTest {
       "controller.MarkdownFileLinks#open",
       "controller.QuickOpen#matchOnWorker",
       "controller.SessionController#forgetSearches",
+      "controller.Settings#forgetMalformedHistory",
       "controller.Settings#refresh",
       "controller.TextChecksum#textChanged",
       "controller.WindowSet#loadChoices",

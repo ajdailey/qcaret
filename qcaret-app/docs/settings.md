@@ -163,6 +163,9 @@ recovery](sessions-and-recovery.md#clear-history)). A failed save shows
 `PREFERENCES_HISTORY_NOT_REMOVED`: the lists stay empty for the run and the
 entries stay in the file. The next press must save through `Settings.setFrom`:
 `set` would write nothing, since the running settings already match.
+`Settings.forgetMalformedHistory` then removes the history lines from
+`qcaret.conf.invalid` and from a malformed `qcaret.conf`, with every line that
+is not a `key=value` entry; a failure shows the same notice.
 
 ## Key binding overrides
 

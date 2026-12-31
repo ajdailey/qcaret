@@ -147,8 +147,21 @@ without windows does. Before the Display it moves every file in `snapshot/` to
 recovery dialog lists them: only the skipped tabs named those buffers, and the
 next snapshot quit would delete them. It owns the session, so the save its
 restore arms replaces the skipped windows 2 s after the start. `SessionCopy`
-first copies the session file to `logs/session-<time>-<pid>.conf`, the newest
-10 kept, and `SESSION_KEPT` names it; a failed copy logs one WARN.
+first copies the session file, when it has tabs, to
+`logs/session-<time>-<pid>.conf`, the newest 10 kept, and `SESSION_KEPT` names
+it.
+
+When the copy fails, the start logs one WARN, shows `SESSION_NOT_KEPT` and does
+not own the session:
+
+- The session file and `snapshot/` stay as they are, and the marker is deleted,
+  so the next start restores both.
+- `Gui` releases the session lock at once: Clear History takes it for its
+  rewrite.
+- A quit asks about each unsaved document, whatever `session.snapshot` says.
+
+With `session.restore` off and no `--session`, a failed copy only logs the WARN:
+every start replaces the session's windows then.
 
 The notice goes to the first window's status bar before the restore.
 
@@ -178,7 +191,11 @@ of every capture (`SearchController.forgetHistory`). `forgetSearches` removes
 them from the file at once: an owner writes a new capture, and any other
 instance rewrites it without searches through `SessionRewrite`, which holds the
 session lock for the rewrite. Both delete the copies `SessionCopy` kept, since
-a copy holds the searches; a failed delete gives `FAILED`. While another
+a copy holds the searches; a failed delete gives `FAILED`. A malformed session
+file and `qcaret_session.conf.invalid` keep only the lines with a known key
+outside `window.W.search.`, so their windows can still be saved by hand
+(`MalformedFile`); one over 4 MiB or in UTF-16 is left as it is and gives
+`FAILED`. While another
 instance holds the lock, the non-owner writes nothing and the owner's last save
 stands, retained searches included.
 

@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -57,6 +58,12 @@ public final class ConfigStore {
   static final String INVALID_SUFFIX = ".invalid";
 
   private static final Logger LOG = LoggerFactory.getLogger(ConfigStore.class);
+
+  /** A line of a malformed file, after a UTF-8 BOM or not, holding a key outside the history. */
+  private static final Pattern NO_HISTORY =
+      Pattern.compile(
+          "(?s)(?!.*search\\.history\\.)(\u00ef\u00bb\u00bf)?[ \\t\\f]*"
+              + "[A-Za-z][\\w.-]*[ \\t\\f]*[=:]");
 
   private final SettingsLocation location;
   private final InstallPaths paths;
@@ -214,6 +221,35 @@ public final class ConfigStore {
       return true;
     } catch (IOException e) {
       saveFailed(e);
+      return false;
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  /**
+   * Removes the search history from {@code qcaret.conf.invalid} and from a malformed {@code
+   * qcaret.conf} ({@link MalformedFile}). A failure logs one WARN. Blocking.
+   *
+   * @return false when either file may still hold history
+   */
+  public boolean forgetMalformedHistory() {
+    lock.lock();
+    try {
+      Path dir = location.directory();
+      Path file = SafePaths.child(dir, SettingsLocation.SETTINGS_FILE);
+      Path invalid = SafePaths.child(dir, SettingsLocation.SETTINGS_FILE + INVALID_SUFFIX);
+      MalformedFile.retainLines(invalid, MAX_BYTES, NO_HISTORY);
+      if (read(file) == null && keepInvalid) {
+        MalformedFile.retainLines(file, MAX_BYTES, NO_HISTORY);
+      }
+      return true;
+    } catch (IOException e) {
+      LOG.warn(
+          "Cannot remove the search history from a malformed {} or {}: {}",
+          SettingsLocation.SETTINGS_FILE,
+          SettingsLocation.SETTINGS_FILE + INVALID_SUFFIX,
+          LogText.reason(e));
       return false;
     } finally {
       lock.unlock();

@@ -17,6 +17,7 @@ import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.log.LogFiles;
 import io.github.ajdailey.qcaret.app.recovery.RecoveryStore;
 import io.github.ajdailey.qcaret.app.session.Session;
+import io.github.ajdailey.qcaret.app.session.SessionLock;
 import io.github.ajdailey.qcaret.app.session.SessionStore;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.ui.swt.MainWindow;
@@ -116,6 +117,7 @@ class ErrorExitGuiTest {
         String text = label.getText();
         if (text.equals(SKIPPED)
             || text.equals(SHORT)
+            || text.equals(UiText.SESSION_NOT_KEPT.text())
             || text.startsWith(SKIPPED_FILE)
             || text.startsWith(SHORT_FILE)) {
           return text;
@@ -305,6 +307,60 @@ class ErrorExitGuiTest {
     assertEquals(0, run(request(List.of(), SessionMode.DEFAULT), restoring));
     assertEquals(a, restoring.active);
     assertEquals(1, sessionCopies().size());
+  }
+
+  /** Regression: the session was replaced although its copy had failed. */
+  @Test
+  void aSessionThatCannotBeCopiedReturnsWithItsUnsavedTextAtTheNextStart() throws Exception {
+    Files.writeString(settings.resolve("qcaret.conf"), "session.snapshot=true\n");
+    Probe snapshot =
+        new Probe(0) {
+          @Override
+          void done(ApplicationController controller) {
+            controller.documents().activeEditor().type(TYPED);
+            controller.requestQuit();
+          }
+        };
+    assertEquals(0, run(request(List.of(a), SessionMode.DEFAULT), snapshot));
+    String before = Files.readString(settings.resolve(SessionStore.FILE));
+    Files.writeString(settings.resolve(FileLog.FOLDER), "mock file in the folder's place");
+    // A notice shown before leaves the status bar to this start's own.
+    assertTrue(marker().markShown());
+
+    final boolean[] free = new boolean[1];
+    Probe skipping =
+        new Probe(0) {
+          @Override
+          void done(ApplicationController controller) {
+            try (SessionLock lock =
+                SessionLock.acquire(new SettingsLocation(SettingsMode.EXPLICIT, settings))) {
+              free[0] = lock != null;
+            } catch (IOException e) {
+              free[0] = false;
+            }
+            controller.requestQuit();
+          }
+        };
+    assertEquals(0, run(request(List.of(b), SessionMode.DEFAULT), skipping));
+    assertEquals(UiText.SESSION_NOT_KEPT.text(), skipping.notice);
+    assertEquals(b, skipping.active);
+    assertEquals(0, skipping.offered);
+    assertEquals(before, Files.readString(settings.resolve(SessionStore.FILE)));
+    assertTrue(free[0], "Clear History needs the session lock free");
+
+    final String[] text = new String[1];
+    Probe restoring =
+        new Probe(0) {
+          @Override
+          void done(ApplicationController controller) {
+            text[0] = controller.documents().activeEditor().document().text().toString();
+            controller.quit();
+          }
+        };
+    assertEquals(0, run(request(List.of(), SessionMode.DEFAULT), restoring));
+    assertNull(restoring.notice);
+    assertEquals(a, restoring.active);
+    assertTrue(text[0].contains(TYPED));
   }
 
   private List<Path> sessionCopies() throws IOException {
