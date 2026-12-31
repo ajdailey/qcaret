@@ -125,6 +125,14 @@ class ReparsePointsTest {
     assertFalse(WindowsRegularOpen.inPlace(link, new Reparse(false)));
   }
 
+  /** On POSIX the same attributes are a FIFO's or a device's. */
+  @Test
+  void onlyOnWindowsDoesAnEntryThatIsOtherCountAsAFile() {
+    assertTrue(WindowsRegularOpen.INSTANCE.isRegular(file, new Reparse(false)));
+    RegularOpen posix = new PosixRegularOpen(PosixRegularOpen.Constants.LINUX, "no.such.package.");
+    assertFalse(posix.isRegular(file, new Reparse(false)));
+  }
+
   @Test
   void onlyARegularFileItselfIsRegular() throws Exception {
     RegularOpen open = OsTraits.current().regularOpen();

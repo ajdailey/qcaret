@@ -4,6 +4,7 @@ import io.github.ajdailey.qcaret.app.log.LogFiles;
 import io.github.ajdailey.qcaret.core.io.FolderEntries;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.text.LogText;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -153,7 +154,7 @@ final class FileLog implements LogFiles {
     try {
       BasicFileAttributes attributes =
           Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-      if (!attributes.isRegularFile()
+      if (!OsTraits.current().regularOpen().isRegular(file, attributes)
           || !attributes.lastModifiedTime().toInstant().isBefore(cutoff)) {
         return false;
       }

@@ -177,7 +177,7 @@ final class EndpointCheck {
     if (attributes.isSymbolicLink()) {
       return "instance.endpoint is a symbolic link";
     }
-    if (!attributes.isRegularFile()) {
+    if (!OsTraits.current().regularOpen().isRegular(file, attributes)) {
       return "instance.endpoint is not a regular file";
     }
     Set<String> views = file.getFileSystem().supportedFileAttributeViews();

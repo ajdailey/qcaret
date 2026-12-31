@@ -118,7 +118,8 @@ public final class FileIndex {
             @WorkerThread
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
               token.check();
-              boolean candidate = attrs.isRegularFile() || attrs.isSymbolicLink();
+              boolean candidate =
+                  attrs.isSymbolicLink() || OsTraits.current().regularOpen().isRegular(file, attrs);
               if (!candidate
                   || rules.skips(file, false)
                   || (attrs.isSymbolicLink() && !listsLink(file, names))) {

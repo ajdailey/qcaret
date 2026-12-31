@@ -11,6 +11,7 @@ import io.github.ajdailey.qcaret.core.io.HiddenFiles;
 import io.github.ajdailey.qcaret.core.text.EncodingDetection;
 import io.github.ajdailey.qcaret.core.text.EncodingDetector;
 import io.github.ajdailey.qcaret.core.text.TextEncoding;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -194,11 +195,11 @@ public final class FileSearch {
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
               token.check();
               Path name = file.getFileName();
-              if (!attrs.isRegularFile()
-                  || name == null
+              if (name == null
                   || !options.filter().acceptsFile(name)
                   || (!options.filter().hidden() && HiddenFiles.hidden(file))
-                  || searchedElsewhere.contains(file)) {
+                  || searchedElsewhere.contains(file)
+                  || !OsTraits.current().regularOpen().isRegular(file, attrs)) {
                 return FileVisitResult.CONTINUE;
               }
               if (sink.room() <= 0) {

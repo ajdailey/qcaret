@@ -101,7 +101,7 @@ public final class SafePaths {
     Path absolute = path.toAbsolutePath().normalize();
     if (Files.exists(absolute)) {
       Path real = absolute.toRealPath();
-      if (!Files.isRegularFile(real, LinkOption.NOFOLLOW_LINKS)) {
+      if (!OsTraits.current().regularOpen().isRegular(real)) {
         throw new IOException(real + " is not a regular file");
       }
       checkNotHeld(real);

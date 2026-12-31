@@ -26,11 +26,15 @@ final class WindowsRegularOpen implements RegularOpen {
   @Override
   public boolean isRegular(Path file) {
     try {
-      BasicFileAttributes attributes = attributes(file);
-      return attributes.isRegularFile() || inPlace(file, attributes);
+      return isRegular(file, attributes(file));
     } catch (IOException e) {
       return false;
     }
+  }
+
+  @Override
+  public boolean isRegular(Path file, BasicFileAttributes attributes) {
+    return attributes.isRegularFile() || inPlace(file, attributes);
   }
 
   /**
@@ -50,8 +54,9 @@ final class WindowsRegularOpen implements RegularOpen {
 
   /**
    * Returns the options that open a file without following a link. For a reparse point in its own
-   * place there are none: {@code NOFOLLOW_LINKS} opens such a point itself, so the bytes would not
-   * be the file's. {@link #isRegular} after the open then refuses a link swapped in.
+   * place there are none: {@code NOFOLLOW_LINKS} opens the point itself, and whether the bytes read
+   * are then the file's depends on what made it. Data Deduplication gives them. {@link #isRegular}
+   * after the open refuses a link swapped in.
    */
   private static List<OpenOption> noFollow(Path file) {
     boolean inPlace;

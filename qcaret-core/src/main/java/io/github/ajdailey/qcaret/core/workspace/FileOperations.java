@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.core.workspace;
 
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
+import io.github.ajdailey.qcaret.core.util.os.ReparsePoints;
 import java.io.IOException;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
@@ -143,12 +144,14 @@ public final class FileOperations {
   @WorkerThread
   public static boolean plainDirectory(Path path) throws IOException {
     return descends(
-        Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS));
+        path, Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS));
   }
 
-  /** A junction is a directory that is also "other"; a link is never a directory here. */
-  private static boolean descends(BasicFileAttributes attrs) {
-    return attrs.isDirectory() && !attrs.isOther() && !attrs.isSymbolicLink();
+  /** A junction is a directory that leads away; a link is never a directory here. */
+  private static boolean descends(Path path, BasicFileAttributes attrs) {
+    return attrs.isDirectory()
+        && !attrs.isSymbolicLink()
+        && (!attrs.isOther() || !ReparsePoints.leadsAway(path));
   }
 
   /**
@@ -174,7 +177,7 @@ public final class FileOperations {
             if (dir.equals(folder)) {
               return FileVisitResult.CONTINUE;
             }
-            if (!descends(attrs)) {
+            if (!descends(dir, attrs)) {
               counts[0]++;
               return FileVisitResult.SKIP_SUBTREE;
             }
@@ -227,7 +230,7 @@ public final class FileOperations {
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs)
                 throws IOException {
               token.check();
-              if (descends(attrs)) {
+              if (descends(dir, attrs)) {
                 return FileVisitResult.CONTINUE;
               }
               at[0] = dir;

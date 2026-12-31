@@ -334,9 +334,9 @@ class FileReplaceTest {
             left.add(failure);
           }
         };
+    close(backup);
+    close(run);
     try {
-      close(backup);
-      close(run);
       assertEquals(1, ReplaceBackups.entries(backups.directory(), skipped).size());
       assertEquals(1, left.size());
       List<ReplaceBackups.Run> runs = ReplaceBackups.list(root, skipped);

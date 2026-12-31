@@ -75,6 +75,10 @@ user. The settings folder itself may be a link.
   link: a junction, and also a folder of a cloud client or a file on a
   deduplicated volume. `ReparsePoints.leadsAway` tells them apart by where the
   entry leads. Do not refuse an entry for `isOther` alone.
+- `Files.isRegularFile` with `NOFOLLOW_LINKS` is false for a deduplicated file.
+  To ask whether an entry is a regular file itself, call
+  `RegularOpen.isRegular`, in a folder walk with the walk's attributes. A check
+  that follows links needs none of this.
 - List a folder with `FolderEntries.list`: a `DirectoryStream` that fails partway
   throws the unchecked `DirectoryIteratorException`, which passes a handler of
   `IOException`.
@@ -374,7 +378,7 @@ take another system's answers from `OsTraits.of(name)`.
 | `hidden` | `HiddenFiles` | the entry's own DOS hidden attribute, not a junction's or link's target's | `Files.isHidden` | `Files.isHidden` |
 | `runsInsteadOfOpening` | `WorkspaceController` Open in Default Application | `RunnableTypes.windows` with `PATHEXT` | `RunnableTypes.mac`, or the execute bit | the execute bit |
 | `watchServiceByDefault` | `ExternalChanges`, for the `FileMonitor` it creates | true | false: the JDK 21 `WatchService` scans each directory every 2 s | true |
-| `regularOpen` | `DocumentFiles`, `LocalFiles`; `openNoFollow` for `SettingsLinks.open` and `EditorConfig`; `openNoFollowHeld` for `EndpointCheck`; `openAppend` for `LogFileHandler`; `isRegular` for `RealFolders` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace); `openNoFollow` refuses a link, then opens with `NOFOLLOW_LINKS`, which the JDK refuses for a link swapped in, or without it for a reparse point in its own place, whose bytes it would not read; `openNoFollowHeld` adds `NOSHARE_DELETE`; `openAppend` creates the file and refuses a link | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>`; `openNoFollow` adds `O_NOFOLLOW`, and `openNoFollowHeld` is the same open; `openAppend` creates a missing file `rw-------`, then opens with `O_WRONLY`, `O_APPEND` and `O_NOFOLLOW` | as macOS, through `/proc/self/fd/<n>` |
+| `regularOpen` | `DocumentFiles`, `LocalFiles`; `openNoFollow` for `SettingsLinks.open` and `EditorConfig`; `openNoFollowHeld` for `EndpointCheck`; `openAppend` for `LogFileHandler`; `isRegular` for `RealFolders`, `SafePaths.userFile`, `EditorConfig`, `EndpointCheck`, the log clean-up and the walks of `FileIndex` and `FileSearch` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace); `openNoFollow` refuses a link, then opens with `NOFOLLOW_LINKS`, which the JDK refuses for a link swapped in, or without it for a reparse point in its own place, then the type again; `openNoFollowHeld` adds `NOSHARE_DELETE`; `openAppend` creates the file and refuses a link | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>`; `openNoFollow` adds `O_NOFOLLOW`, and `openNoFollowHeld` is the same open; `openAppend` creates a missing file `rw-------`, then opens with `O_WRONLY`, `O_APPEND` and `O_NOFOLLOW` | as macOS, through `/proc/self/fd/<n>` |
 
 `PosixRegularOpen` links libc `open` and `close` through `java.lang.foreign` by
 reflection, once per process. The open returns at once for a FIFO; a regular

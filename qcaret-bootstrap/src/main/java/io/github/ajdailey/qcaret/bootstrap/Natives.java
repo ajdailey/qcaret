@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystem;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileAttribute;
@@ -205,13 +206,20 @@ final class Natives {
     }
   }
 
+  /**
+   * Verifies a library. A link is never followed. On Windows a file on a deduplicated volume is a
+   * reparse point, no regular file to the JDK until it is followed.
+   */
   private static boolean matches(Path file, byte[] expected) throws IOException {
-    if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+    boolean itself = Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS);
+    if (!itself && (Files.isSymbolicLink(file) || !Files.isRegularFile(file))) {
       return false;
     }
+    OpenOption[] options =
+        itself ? new OpenOption[] {LinkOption.NOFOLLOW_LINKS} : new OpenOption[0];
     MessageDigest digest = sha256();
     byte[] buffer = new byte[BUFFER];
-    try (InputStream in = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+    try (InputStream in = Files.newInputStream(file, options)) {
       int n = in.read(buffer);
       while (n >= 0) {
         digest.update(buffer, 0, n);

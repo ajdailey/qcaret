@@ -361,8 +361,8 @@ class PlantedEntriesTest {
     dead("12-345-1");
     Path own = dead("12-345-2");
     Path foreign = Files.createDirectory(recovery.resolve("keep"));
+    close(foreign);
     try {
-      close(foreign);
       RecoveryStore store = store("9-9-9");
       List<RecoveryStore.Claim> claims = claimDead(store);
       assertEquals(2, claims.size());
