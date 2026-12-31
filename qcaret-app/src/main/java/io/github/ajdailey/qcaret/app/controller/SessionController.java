@@ -628,16 +628,17 @@ final class SessionController implements DocumentController.FileMemory {
       ApplicationController window, WindowState bounds, boolean buffers) {
     DocumentController documents = window.documents();
     WorkspaceController workspace = window.workspace();
+    FolderRestore.Folders folders = workspace.browse().sessionFolders();
     SearchController search = window.search();
     MainView view = window.view();
     return new Session.Window(
         bounds,
         documents.sessionTabs(buffers),
         documents.sessionActive(buffers),
-        workspace.root() == null ? "" : workspace.root().toString(),
-        workspace.shown(),
+        folders.workspace(),
+        folders.browser(),
         SessionText.numbers(view.sideWeights()),
-        workspace.listings().expandedDirectories(),
+        folders.expanded(),
         search.resultsShown(),
         SessionText.numbers(view.dockWeights()),
         search.retained(),
@@ -647,7 +648,7 @@ final class SessionController implements DocumentController.FileMemory {
             .withOutline(window.outline().shown()),
         SessionText.numbers(view.resultsWeights()),
         new Session.Browse(
-            workspace.listings().browsed() == null ? "" : workspace.listings().browsed().toString(),
+            folders.browsed(),
             workspace.browse().options().filter().text(),
             workspace.browse().options().hidden()),
         window.alwaysOnTop().saved());

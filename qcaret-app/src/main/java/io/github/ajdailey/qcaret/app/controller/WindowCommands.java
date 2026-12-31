@@ -8,6 +8,7 @@ import io.github.ajdailey.qcaret.core.document.Document;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * One window's part in the multiple windows: the command line's files, tab moves out of it, the
@@ -62,7 +63,22 @@ final class WindowCommands implements Opening.Ended {
    *
    * @param source {@link Opening.Source#LAUNCH} or {@link Opening.Source#HANDOFF}
    */
-  void open(StartupRequest request, boolean untitled, Opening.Source source) {
+  void open(StartupRequest request, final boolean untitled, final Opening.Source source) {
+    LaunchHeadings.split(
+        set.answers(),
+        window.view(),
+        request,
+        new Consumer<StartupRequest>() {
+          @Override
+          public void accept(StartupRequest split) {
+            if (!window.isQuitting()) {
+              openSplit(split, untitled, source);
+            }
+          }
+        });
+  }
+
+  private void openSplit(StartupRequest request, boolean untitled, Opening.Source source) {
     documents.openFiles(request.files(), source);
     if (untitled && request.files().isEmpty() && documents.count() == 0) {
       documents.newDocument();

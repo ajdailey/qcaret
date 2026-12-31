@@ -74,7 +74,9 @@ public final class RecoveryStore {
     /** The file is gone. */
     MISSING,
     /** The file exists and cannot be read. */
-    UNREADABLE
+    UNREADABLE,
+    /** The file was not compared yet, or does not answer. */
+    UNKNOWN
   }
 
   /**
@@ -83,7 +85,8 @@ public final class RecoveryStore {
    * @param file the recovery file
    * @param header its header; null when the header does not parse
    * @param damaged true when the file is not complete or its trailer digest does not match
-   * @param original how the original file stands
+   * @param original {@link Original#UNKNOWN} until {@link #original} compares the file; {@link
+   *     Original#NONE} for a buffer without a file or a damaged entry
    * @param unreadable true when the recovery file cannot be read; header is then null
    */
   public record Entry(
@@ -284,7 +287,7 @@ public final class RecoveryStore {
    * and the directory stays locked until its claim closes, so a second start lists it only then. A
    * file that cannot be read is listed as unreadable and logged; the directory's other files are
    * listed as usual. The locks are taken under {@value #GATE}; when it stays held, nothing is
-   * claimed and the next start lists the directories.
+   * claimed and the next start lists the directories. No original file is read.
    *
    * @param oldest the modification time, in milliseconds, before which a file is deleted
    * @return the claims
@@ -397,7 +400,8 @@ public final class RecoveryStore {
   private static Entry entry(Path file) throws IOException {
     try {
       RecoveryFile.Header header = RecoveryFile.check(file);
-      return new Entry(file, header, false, original(header), false);
+      Original original = header.path().isEmpty() ? Original.NONE : Original.UNKNOWN;
+      return new Entry(file, header, false, original, false);
     } catch (RecoveryFile.DamagedException e) {
       LOG.warn(
           "Damaged recovery file {}: {}",
@@ -413,9 +417,15 @@ public final class RecoveryStore {
     }
   }
 
-  /** Compares the original file with the base the header recorded; a failure hides no buffer. */
+  /**
+   * Compares the original file with the base its header recorded. Reads the user's file, which can
+   * block without end on a network drive; {@link #claimDead} does not call it.
+   *
+   * @param header the recovery file's header
+   * @return how the file stands, never {@link Original#UNKNOWN}
+   */
   @WorkerThread
-  private static Original original(RecoveryFile.Header header) {
+  public static Original original(RecoveryFile.Header header) {
     if (header.path().isEmpty()) {
       return Original.NONE;
     }

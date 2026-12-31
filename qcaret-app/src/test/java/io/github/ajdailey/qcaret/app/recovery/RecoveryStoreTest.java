@@ -174,7 +174,9 @@ class RecoveryStoreTest {
     writer.close(true);
     RecoveryStore own = own();
     List<RecoveryStore.Claim> claims = own.claimDead(0);
-    RecoveryStore.Original original = claims.get(0).entries().get(0).original();
+    assertEquals(RecoveryStore.Original.UNKNOWN, claims.get(0).entries().get(0).original());
+    RecoveryStore.Original original =
+        RecoveryStore.original(claims.get(0).entries().get(0).header());
     RecoveryStore.deleteFile(claims.get(0).entries().get(0).file());
     claims.get(0).close();
     own.close(false);
@@ -211,7 +213,8 @@ class RecoveryStoreTest {
       assertEquals(1, claims.size());
       List<RecoveryStore.Entry> entries = claims.get(0).entries();
       assertEquals(2, entries.size());
-      assertEquals(RecoveryStore.Original.UNREADABLE, entries.get(0).original());
+      assertEquals(
+          RecoveryStore.Original.UNREADABLE, RecoveryStore.original(entries.get(0).header()));
       assertEquals(RecoveryStore.Original.NONE, entries.get(1).original());
       claims.get(0).close();
     } finally {

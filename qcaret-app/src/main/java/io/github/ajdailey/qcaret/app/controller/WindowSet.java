@@ -98,6 +98,8 @@ public final class WindowSet {
   private final GrammarLibrary grammars;
   private final Keymap defaultKeymap;
   private final boolean rememberWindow;
+  private final OpenTurns turns;
+  private final FileAnswers answers;
   private final RecoveryController recovery;
   private final SessionController session;
   private final BrowserWindows browsers = new BrowserWindows();
@@ -259,6 +261,8 @@ public final class WindowSet {
             },
             config.location().directory().resolve("grammars"));
     Options options = preferences.options();
+    this.turns = new OpenTurns(ui);
+    this.answers = new FileAnswers(turns, workers, ui);
     this.recovery =
         new RecoveryController(
             this,
@@ -492,6 +496,16 @@ public final class WindowSet {
 
   MemoryBudget budget() {
     return budget;
+  }
+
+  /** Returns the turns every access to a user's file that can hang takes. */
+  OpenTurns turns() {
+    return turns;
+  }
+
+  /** Returns the bounded reads of files outside an open. */
+  FileAnswers answers() {
+    return answers;
   }
 
   List<Path> recentPaths() {

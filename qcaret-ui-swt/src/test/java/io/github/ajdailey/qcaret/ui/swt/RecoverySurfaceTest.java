@@ -20,6 +20,8 @@ import io.github.ajdailey.qcaret.app.session.Session;
 import io.github.ajdailey.qcaret.app.session.SessionStore;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
+import io.github.ajdailey.qcaret.app.view.RecoveryInput;
+import io.github.ajdailey.qcaret.app.view.RecoveryRow;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.document.Document;
@@ -168,6 +170,44 @@ class RecoverySurfaceTest {
         },
         "the dialog");
     return window.recoveryDialog();
+  }
+
+  /** Regression: a changed state selected every row again, so Discard took rows not chosen. */
+  @Test
+  void aLateStateKeepsTheSelection() {
+    final String[] state = {"mock waiting"};
+    final List<Integer> discarded = new ArrayList<Integer>();
+    RecoveryDialog dialog =
+        new RecoveryDialog(
+            window.shell(),
+            new RecoveryInput() {
+              @Override
+              public List<RecoveryRow> rows() {
+                return List.of(
+                    new RecoveryRow("a.txt", "", state[0], false),
+                    new RecoveryRow("b.txt", "", state[0], false));
+              }
+
+              @Override
+              public void restore(int[] rows) {}
+
+              @Override
+              public void discard(int[] rows) {
+                for (int row : rows) {
+                  discarded.add(row);
+                }
+              }
+
+              @Override
+              public void later() {}
+            });
+    dialog.select(1);
+    state[0] = "mock answered";
+    dialog.refresh();
+    dialog.discard();
+    assertEquals(List.of(1), discarded);
+    assertEquals("mock answered", dialog.state(0));
+    dialog.shell().dispose();
   }
 
   @Test

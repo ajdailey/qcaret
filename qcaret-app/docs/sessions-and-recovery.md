@@ -85,6 +85,14 @@ resolves its real path; the browser keeps the visibility `ui.workspaceBrowser`
 gave it. A missing, relative or non-directory folder leaves none, with one WARN
 per run.
 
+### Folders that do not answer
+
+A `qcaret-io-` worker resolves a session window's workspace and browsed folders
+(`WorkspaceBrowse.restoreFolders`). Until it answers, `FolderRestore` gives
+every save the saved folders, expanded directories and browser visibility, so
+one on a drive that does not answer stays in the session. A folder the user
+chose meanwhile wins over the late answer.
+
 ### Save timing
 
 A change arms one 2 s timer, and changes before it fires share it. The timer
@@ -248,7 +256,12 @@ old one, and a second start lists the live instance's buffers as a crash's.
 `RecoveryController` runs one queue on `qcaret-io-` workers under `runLock`, so
 a write cannot land after the delete that follows it. One controller and one
 instance directory serve every window: `WindowSet.dirtyBuffers` lists them, and
-a buffer id is unique in the instance. `RecoveryOffer` holds the dialog's rows;
+a buffer id is unique in the instance. The queue reads and writes in the
+settings folder only. Do not read an original file in it: one on a drive that
+does not answer would hold `runLock`, and no recovery file or quit snapshot
+would be written until it answers. `RecoveryOriginals` reads the originals
+through `FileAnswers`, each on its own worker with the patience of `OpenTurns`:
+5 s, then 250 ms while a file is late. `RecoveryOffer` holds the dialog's rows;
 the dialog shows in the window activated last.
 
 | Event | Effect on the buffer's file |
@@ -262,17 +275,18 @@ the dialog shows in the window activated last.
 | Damaged file | Listed, not restorable, kept; Discard is the user's choice |
 | Recovery file cannot be read | Listed as "Recovery file cannot be read" with a WARN, kept; Restore reads it again; the directory's other files are listed as usual |
 | Original cannot be read | Listed as `UNREADABLE`, restorable; the other files of the instance are unaffected |
+| Original does not answer | Listed as `UNKNOWN` ("Does not answer"), restorable; a late answer updates the row |
 | `recovery.keepDays` | Older files in dead directories go at start |
 
 `addRecovered` opens the buffer dirty and writes nothing. A buffer with no
 session tab takes its file's remembered Markdown pick, else
 `markdown.openMode`, as an open does (`DocumentSessions.applyRecovered`). When
 the original still holds the buffer's base, the document takes the file's
-current baseline. When it holds other bytes or cannot be read, the document
-keeps the recorded base, so `ExternalChanges` shows the change prompt and a
+current baseline. When it holds other bytes, cannot be read or does not answer,
+the document keeps the recorded base, so `ExternalChanges` shows the change prompt and a
 save asks first. A missing original leaves no baseline, and a save creates the
 file. The recorded base's stamp carries a file key no file has
-(`RecoveryController.RECORDED_KEY`). Do not use a null key: Windows gives no
+(`RecoveryOriginals.RECORDED_KEY`). Do not use a null key: Windows gives no
 file key, so the stamp would equal an unreadable original's and `SafeSave`
 would replace it without asking. A clean tab of the file gives way, in the
 window holding it; a dirty one keeps its text and the row stays. Any other

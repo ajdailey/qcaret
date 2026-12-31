@@ -127,7 +127,8 @@ an open Preferences in place ([live switch](theme-and-icons.md#live-switch)).
 ## Recovery dialog
 
 `RecoveryDialog` lists a dead instance's buffers over `RecoveryInput`: file,
-write time and how the original stands, all rows selected. Restore and Discard
+write time and how the original stands, all rows selected. A state that arrives
+late keeps the selection. Restore and Discard
 act on the selected rows; Later and closing the dialog keep the rest for the
 next start. It is modeless and closes when no row is left.
 

@@ -3034,7 +3034,8 @@ public final class DocumentController {
    * @param header the file's header
    * @param document the document, clean and not yet bound to a thread
    * @param layout its rows without wrap
-   * @param real the file's real path, or null for an untitled buffer
+   * @param real the file's real path, the path as given while the file does not answer, or null for
+   *     an untitled buffer
    * @param given the path the user opened, or null for an untitled buffer
    * @param base what the buffer matched on disk; null for a missing file
    * @param reserved bytes reserved for the document
@@ -3046,7 +3047,12 @@ public final class DocumentController {
       Path real,
       Path given,
       FileBaseline base,
-      long reserved) {}
+      long reserved) {
+    /** Returns the buffer with its file's real path and baseline. */
+    Recovered withFile(Path file, FileBaseline baseline) {
+      return new Recovered(header, document, layout, file, given, baseline, reserved);
+    }
+  }
 
   /** A session's tab on its way through the opener. */
   private record Restoring(Session.Tab tab, Consumer<String> failed, Runnable done) {}

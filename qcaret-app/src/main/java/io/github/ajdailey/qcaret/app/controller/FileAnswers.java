@@ -1,0 +1,117 @@
+package io.github.ajdailey.qcaret.app.controller;
+
+import io.github.ajdailey.qcaret.app.view.UiDispatcher;
+import io.github.ajdailey.qcaret.core.concurrent.Workers;
+
+/**
+ * Reads a user's file outside an open, each read on a {@code qcaret-io-} worker of its own in a
+ * {@link OpenTurns.Turn}, since a read on a drive that does not answer cannot be ended. Confined to
+ * the UI thread apart from the reads.
+ */
+final class FileAnswers {
+  /** Receives the outcome of a read on the UI thread. */
+  interface Answer {
+    /**
+     * The read ended.
+     *
+     * @param late true when {@link #unanswered} ran before
+     */
+    void answered(boolean late);
+
+    /** The read did not answer in time, or the workers are closed; an answer can still come. */
+    void unanswered();
+  }
+
+  private final OpenTurns turns;
+  private final Workers workers;
+  private final UiDispatcher ui;
+
+  /** Shared by the reads that belong to no request. */
+  private OpenTurns.Patience single;
+
+  /** Runs on the worker before each read; a test seam, null otherwise. */
+  private volatile Runnable beforeRead;
+
+  FileAnswers(OpenTurns turns, Workers workers, UiDispatcher ui) {
+    this.turns = turns;
+    this.workers = workers;
+    this.ui = ui;
+    this.single = turns.patience();
+  }
+
+  /** Creates the patience of one request. */
+  OpenTurns.Patience patience() {
+    return turns.patience();
+  }
+
+  void setBeforeRead(Runnable hook) {
+    beforeRead = hook;
+  }
+
+  /**
+   * Starts a read that belongs to no request. Its patience is the short one while any file is late,
+   * so buffers read one after another on one hung drive wait the long one once.
+   *
+   * @param read the read; runs on the worker
+   * @param answer receives the outcome
+   */
+  void ask(Runnable read, Answer answer) {
+    if (turns.waiting() == 0) {
+      single = turns.patience();
+    }
+    ask(single, read, answer);
+  }
+
+  /**
+   * Starts a read.
+   *
+   * @param patience the patience of the request the read belongs to
+   * @param read the read; runs on the worker
+   * @param answer receives the outcome
+   */
+  void ask(OpenTurns.Patience patience, final Runnable read, final Answer answer) {
+    final OpenTurns.Turn[] turn = new OpenTurns.Turn[1];
+    turn[0] =
+        turns.turn(
+            patience,
+            new Runnable() {
+              @Override
+              public void run() {
+                if (!start(turn[0], read, answer)) {
+                  turn[0].end();
+                  answer.unanswered();
+                }
+              }
+            },
+            answer::unanswered);
+    turn[0].take();
+  }
+
+  private boolean start(final OpenTurns.Turn turn, final Runnable read, final Answer answer) {
+    final Runnable ended =
+        new Runnable() {
+          @Override
+          public void run() {
+            boolean late = turn.late();
+            turn.end();
+            answer.answered(late);
+          }
+        };
+    return workers.tryStart(
+        Workers.Kind.IO,
+        new Runnable() {
+          @Override
+          public void run() {
+            try {
+              Runnable hook = beforeRead;
+              if (hook != null) {
+                hook.run();
+              }
+              read.run();
+            } finally {
+              ui.asyncExec(ended);
+            }
+          }
+        });
+  }
+}

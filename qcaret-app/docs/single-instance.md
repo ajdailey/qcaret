@@ -58,7 +58,8 @@ S: OK | ERR
   token, compared with `MessageDigest.isEqual`; the token itself is never sent.
 - Paths, encoding names and headings travel as base64url of their UTF-8 bytes,
   so a file name holding a line break cannot split a line.
-- The client sends the heading field only for a file with a heading. A primary
+- The client sends the heading field only for a file with a heading. A launch
+  sends `file.md#id` whole, and the primary splits it. A primary
   that reads five fields refuses a request holding one and takes any other.
 - The server proves the token first, so a client sends no file to a process
   without it; a peer that fails `AUTH` gets no reply.

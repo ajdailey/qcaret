@@ -270,7 +270,7 @@ guards; the test methods hold the cases. `TabsProbe`, `OpenTabsProbe` and
 | `WheelZoomTest` | The wheel scrolling plain and zooming with `SWT.MOD1`; Reset Zoom |
 | `ViewDefaultsSurfaceTest` | The `ui.*` view defaults applied at attach |
 | `FilePollSurfaceTest` | `file.pollSeconds` reloading a clean buffer changed through a hard link, which no Linux directory watch reports |
-| `RecoverySurfaceTest` | The recovery dialog and a restored session. Regression: the skipped-files message opened as a modal dialog under the recovery dialog and blocked every window |
+| `RecoverySurfaceTest` | The recovery dialog, its selection when a state arrives late, and a restored session. Regression: the skipped-files message opened as a modal dialog under the recovery dialog and blocked every window |
 | `RestoredPreviewImageTest` | A restored Markdown tab shows its image where Browser cannot run |
 | `NativeDialogsTest` | The class name `EventLoopWatchdog.NATIVE_DIALOGS` holds |
 | `ModalShellsTest` | `ModalShells`' owner and waits, `ModalStackingCheck.violation`, and a prompt waiting for another window's modal. Ownership and visibility only: Xvfb has no window manager to stack windows |
