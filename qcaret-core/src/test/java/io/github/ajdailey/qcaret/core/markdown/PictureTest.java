@@ -4,10 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 /** Sizes read from image headers written by hand, and claims a decode would allocate refused. */
 class PictureTest {
@@ -60,24 +66,24 @@ class PictureTest {
     assertNull(Picture.read(png("00 00 00 00", "08", "00 00 00 00")));
     assertNull(Picture.read(png("7F FF FF FF", "08", "00 00 00 00")), "no toolkit draws it");
     assertNull(Picture.read(png("00 00 00 03", "08", "7F FF FF FF")), "a chunk past the file");
+    byte[] last = png("00 00 00 03", "08", "00 00 00 00");
+    last[last.length - 12] = 0x7F;
+    assertNull(Picture.read(last), "the last chunk past the file");
   }
 
   @Test
-  void aJpegGivesItsLargestFrameHeader() {
-    String frame = "FF C0 00 0B 08 00 02 00 03 01 00 00 00 ";
-    String larger = "FF C2 00 0B 08 01 00 01 00 01 00 00 00 ";
+  void aJpegGivesItsOneFrameHeader() {
     String table = "FF C4 00 03 00 ";
-    size(
-        3,
-        2,
-        6 * Picture.JPEG_BYTES,
-        Picture.read(bytes("FF D8 " + table + frame + "FF DA 00 00")));
-    size(
-        256,
-        256,
-        65536 * Picture.JPEG_BYTES,
-        Picture.read(bytes("FF D8 " + frame + larger + "FF DA 00 00")));
-    assertNull(Picture.read(bytes("FF D8 " + table + "FF DA 00 00")), "no frame header");
+    String frame = "FF C0 00 0B 08 00 02 00 03 01 00 00 00 ";
+    String color = "FF C2 00 11 08 00 02 00 03 03 01 11 00 02 11 00 03 11 00 ";
+    String end = "FF DA 00 00";
+    size(3, 2, 6 * 7, Picture.read(bytes("FF D8 " + table + "FF " + frame + end)));
+    size(3, 2, 6 * 13, Picture.read(bytes("FF D8 " + color + end)));
+    assertNull(Picture.read(bytes("FF D8 " + frame + color + end)), "two frames");
+    assertNull(Picture.read(bytes("FF D8 " + table + end)), "no frame");
+    assertNull(
+        Picture.read(bytes("FF D8 FF C0 00 0B 08 00 02 00 03 0A 00 00 00 " + end)),
+        "10 components");
   }
 
   /** An animation would unpack every frame, and only the first shows. */
@@ -109,15 +115,6 @@ class PictureTest {
     assertNull(Picture.read(padded(table, 80)), "a color table past the largest");
   }
 
-  @Test
-  void anIcoGivesTheSumOfItsImages() {
-    String entry = "00 00 00 00 00 00 00 00 28 00 00 00 ";
-    String image = "28 00 00 00 20 00 00 00 40 00 00 00 01 00 18 00 ";
-    byte[] head =
-        bytes("00 00 01 00 02 00 " + entry + "26 00 00 00 " + entry + "26 00 00 00 " + image);
-    size(32, 64, 2 * 2048 * Picture.BYTES, Picture.read(padded(head, 80)));
-  }
-
   private static byte[] tiff(String strips, String next) {
     return padded(
         bytes(
@@ -139,18 +136,56 @@ class PictureTest {
   }
 
   @Test
-  void aWebpGivesItsCanvasTimesItsFrames() {
+  void onlyAStillWebpIsRead() {
     String start = "'RIFF' 00 00 00 00 'WEBP' ";
-    size(
-        3,
-        2,
-        2 * 6 * Picture.BYTES,
-        Picture.read(
-            bytes(
-                start
-                    + "'VP8X' 0A 00 00 00 00 00 00 00 02 00 00 01 00 00 "
-                    + "'ANMF' 00 00 00 00 'ANMF' 00 00 00 00")));
-    size(3, 2, 6 * Picture.BYTES, Picture.read(bytes(start + "'VP8L' 00 00 00 00 2F 02 40 00 00")));
+    String canvas = " 00 00 00 02 00 00 01 00 00";
+    size(3, 2, 60, Picture.read(bytes(start + "'VP8X' 0A 00 00 00 10" + canvas)));
+    assertNull(Picture.read(bytes(start + "'VP8X' 0A 00 00 00 02" + canvas)), "animated");
+    size(3, 2, 60, Picture.read(bytes(start + "'VP8L' 00 00 00 00 2F 02 40 00 00")));
+  }
+
+  /** Regression: 65,535 tags that share 15 MiB of values took 20 minutes to read. */
+  @Test
+  void theWorkIsBoundedWhateverAFileClaims() {
+    final int size = 15 << 20;
+    ByteBuffer tags = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);
+    tags.put(bytes("'II' 2A 00 08 00 00 00 FF FF"));
+    ByteBuffer strips = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);
+    strips.put(bytes("'II' 2A 00 08 00 00 00 01 00"));
+    strips.putShort((short) 273).putShort((short) 3).putInt((size - 100) / 2).putInt(100);
+    for (int i = 0; i < 65535; i++) {
+      tags.putShort((short) (i + 1)).putShort((short) 3).putInt(1 << 20).putInt(800000);
+    }
+    ByteBuffer chunks = ByteBuffer.allocate(size);
+    chunks.put(
+        bytes("89 'PNG' 0D 0A 1A 0A 00 00 00 0D 'IHDR' 00 00 00 01 00 00 00 01 08 02 00 00"));
+    chunks.position(33);
+    while (chunks.remaining() >= 12) {
+      chunks.putInt(0).put(bytes("'tEXt'")).putInt(0);
+    }
+    byte[] fill = new byte[size];
+    Arrays.fill(fill, (byte) 0xFF);
+    fill[1] = (byte) 0xD8;
+    byte[] blocks = new byte[size];
+    Arrays.fill(blocks, (byte) 1);
+    System.arraycopy(bytes("'GIF89a' 01 00 01 00 00 00 00 21 FE"), 0, blocks, 0, 15);
+    for (final byte[] file : List.of(tags.array(), strips.array(), chunks.array(), fill, blocks)) {
+      assertTimeoutPreemptively(
+          Duration.ofSeconds(30),
+          new Executable() {
+            @Override
+            public void execute() {
+              assertNull(Picture.read(file));
+            }
+          });
+    }
+  }
+
+  @Test
+  void aTiffsTagsAscend() {
+    byte[] file = tiff("01 00 00 00 06 00 00 00", "00 00 00 00");
+    file[22] = 0;
+    assertNull(Picture.read(file), "the width twice");
   }
 
   @Test

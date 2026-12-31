@@ -62,7 +62,8 @@ This module runs work on these `Workers` pools:
 | Thread prefix | Work |
 |---|---|
 | `qcaret-cpu-` | Matching (find, HyperSearch in documents, Quick Open, Go to Symbol), line transforms, rewraps and folds, highlighting, overview marks, comparisons, Markdown renders, statistics, text checksums |
-| `qcaret-io-` | Path resolution, loads, saves, reloads, directory listings, stamp checks, recovery writes, theme and font files, checksum file lists, image decodes, Export as HTML, macro files |
+| `qcaret-io-` | Path resolution, loads, saves, reloads, directory listings, stamp checks, recovery writes, theme and font files, checksum file lists, macro files |
+| `qcaret-compute-` | Image reads and decodes, Export as HTML, on platform threads |
 | `qcaret-search-` | HyperSearch folder walks, the workspace file index, replace runs and restores across files |
 | `qcaret-bulk-` | The CPU steps of blocking tasks (`CpuSteps`): decode, encode and digest blocks, a load's text build and layout, replace matching, save cleanup, grammar parsing |
 | `qcaret-watch-` | External change checks |

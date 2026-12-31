@@ -73,13 +73,29 @@ final class FileAnswers {
   }
 
   /**
+   * Starts a read on a {@code qcaret-io-} worker.
+   *
+   * @param patience the patience of the request the read belongs to
+   * @param read the read
+   * @param answer receives the outcome
+   */
+  void ask(OpenTurns.Patience patience, Runnable read, Answer answer) {
+    ask(Workers.Kind.IO, patience, read, answer);
+  }
+
+  /**
    * Starts a read.
    *
+   * @param kind names the thread
    * @param patience the patience of the request the read belongs to
    * @param read the read; runs on the worker
    * @param answer receives the outcome
    */
-  void ask(OpenTurns.Patience patience, final Runnable read, final Answer answer) {
+  void ask(
+      final Workers.Kind kind,
+      OpenTurns.Patience patience,
+      final Runnable read,
+      final Answer answer) {
     final OpenTurns.Turn[] turn = new OpenTurns.Turn[1];
     turn[0] =
         turns.turn(
@@ -88,7 +104,7 @@ final class FileAnswers {
             new Runnable() {
               @Override
               public void run() {
-                if (!start(turn[0], read, answer)) {
+                if (!start(kind, turn[0], read, answer)) {
                   turn[0].end();
                   answer.unanswered(true);
                 }
@@ -108,7 +124,8 @@ final class FileAnswers {
     turn[0].take();
   }
 
-  private boolean start(final OpenTurns.Turn turn, final Runnable read, final Answer answer) {
+  private boolean start(
+      Workers.Kind kind, final OpenTurns.Turn turn, final Runnable read, final Answer answer) {
     final Runnable ended =
         new Runnable() {
           @Override
@@ -119,7 +136,7 @@ final class FileAnswers {
           }
         };
     return workers.tryStart(
-        Workers.Kind.IO,
+        kind,
         new Runnable() {
           @Override
           public void run() {
