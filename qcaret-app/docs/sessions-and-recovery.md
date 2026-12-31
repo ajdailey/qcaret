@@ -94,6 +94,8 @@ the restore too, writes them as they were saved, in their place.
   tab keeps its carets, scroll and split, and without bookmarks, comments and
   folds in the entry its Markdown and hex mode too; with unsaved changes it takes
   the bookmarks, comments and folds only.
+- Of two entries of one file in a window, the tab has the second one's state and
+  the marks of both.
 - When a takeover fails, the entry stays, with a notice.
 - Closing a tab never removes a kept entry. A closing window hands its entries
   to another one.

@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.app.controller;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -267,6 +268,86 @@ class EntryTakeoverTest {
     assertEquals(3, line(documents, document));
     assertEquals(scrolled, view.scrolledTo);
     assertEquals(focusedCalls, view.focused);
+  }
+
+  /** Restores an entry in a window and waits for its end. */
+  private void restore(DocumentController documents, Session.Tab entry) throws Exception {
+    final boolean[] done = new boolean[1];
+    documents.restore(
+        entry,
+        windows.set.turns().patience(),
+        new Consumer<String>() {
+          @Override
+          public void accept(String name) {
+            throw new AssertionError(name);
+          }
+        },
+        noOp(),
+        new Runnable() {
+          @Override
+          public void run() {
+            done[0] = true;
+          }
+        });
+    windows.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return done[0];
+          }
+        },
+        "the entry");
+    windows.settle("the entry");
+  }
+
+  private Session.Tab plain(String selections, String bookmarks) {
+    return new Session.Tab(
+        h.toString(),
+        "",
+        "",
+        "ISO-8859-1",
+        "",
+        false,
+        4,
+        false,
+        List.of(new Session.View(selections, 0, "")),
+        0,
+        false,
+        "",
+        bookmarks,
+        List.of(),
+        false,
+        "",
+        "");
+  }
+
+  @Test
+  void aFileTwiceInASessionTakesTheSecondEntrysStateAndTheMarksOfBoth() throws Exception {
+    DocumentController documents = documents(windows.first());
+    Session.Tab one = plain("0,0", "1");
+    Session.Tab two = plain("15,15", "2");
+    documents.beginRestore(List.of(one, two), 0);
+    restore(documents, one);
+    restore(documents, two);
+    Document document = opened(windows.first());
+    assertEquals(3, line(documents, document));
+    assertArrayEquals(new int[] {1, 2}, documents.bookmarksOf(document).lines());
+  }
+
+  @Test
+  void aSessionTabOfAFileInAnotherWindowShowsNothingThere() throws Exception {
+    ApplicationController first = windows.first();
+    windows.open(first, h);
+    windows.open(first, Files.writeString(temp.resolve("a.txt"), "a\n").toRealPath());
+    int shown = first.documents().activeIndex();
+    int raised = windows.view(first).raised;
+    ApplicationController second = windows.second();
+    Session.Tab entry = plain("0,0", "1");
+    second.documents().beginRestore(List.of(entry), 0);
+    restore(second.documents(), entry);
+    assertEquals(shown, first.documents().activeIndex());
+    assertEquals(raised, windows.view(first).raised);
+    assertArrayEquals(new int[] {1}, first.documents().bookmarksOf(opened(first)).lines());
   }
 
   private void awaitTab(final DocumentController documents) throws InterruptedException {

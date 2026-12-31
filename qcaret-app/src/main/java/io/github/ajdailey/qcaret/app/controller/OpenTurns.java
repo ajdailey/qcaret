@@ -7,8 +7,6 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -23,9 +21,9 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <ul>
  *   <li>Turns start side by side up to {@link #MAX_WAITING}, then one at a time, each for its
- *       patience, those of a folder without a late file first.
- *   <li>From {@link #MAX_BACKGROUND} on, a file the user did not ask for is not tried when its
- *       folder has a late file or is not known.
+ *       patience, those last that lie where nothing answered ({@link SilentFolders}).
+ *   <li>From {@link #MAX_BACKGROUND} on, a file the user did not ask for is not tried when it lies
+ *       where nothing answered or is not known.
  *   <li>From {@link #MAX_ALL} on, no file is tried.
  * </ul>
  *
@@ -43,7 +41,7 @@ final class OpenTurns {
   /** The files running or late, over all windows, from which turns start one at a time. */
   static final int MAX_WAITING = 64;
 
-  /** The files running or late past which a folder with a late one gets no background worker. */
+  /** The files running or late past which a silent folder gets no background worker. */
   static final int MAX_BACKGROUND = 128;
 
   /** The files running or late past which none is tried. */
@@ -71,13 +69,14 @@ final class OpenTurns {
   }
 
   /**
-   * The patience the files of one request share, long for the first late one, then short, and the
-   * whether the user asked for them.
+   * What the files of one request share: the patience, long for the first late one, then short,
+   * whether the user asked for them, and the folders where nothing answered.
    */
   static final class Patience {
     private final Duration first;
     private final Duration later;
     private final boolean background;
+    private final SilentFolders folders = new SilentFolders();
     private boolean unanswered;
     private int notTried;
 
@@ -90,6 +89,11 @@ final class OpenTurns {
     /** Returns the wait for the request's next file. */
     int millis() {
       return (int) (unanswered ? later : first).toMillis();
+    }
+
+    /** Reports whether nothing answered where a file lies ({@link SilentFolders}). */
+    boolean silent(Path file) {
+      return folders.silent(file);
     }
 
     /** Counts the request's files that were not tried. */
@@ -112,7 +116,7 @@ final class OpenTurns {
 
   /** One file's turn, from its start until its worker ends. */
   final class Turn {
-    private final Path folder;
+    private final Path file;
     private final Patience patience;
     private final Runnable start;
     private final Late late;
@@ -136,8 +140,8 @@ final class OpenTurns {
     private volatile boolean answered;
     private long seen;
 
-    private Turn(Path folder, Patience patience, Runnable start, Late late) {
-      this.folder = folder;
+    private Turn(Path file, Patience patience, Runnable start, Late late) {
+      this.file = file;
       this.patience = patience;
       this.start = start;
       this.late = late;
@@ -180,14 +184,23 @@ final class OpenTurns {
       }
     }
 
+    private void answers() {
+      if (file != null) {
+        patience.folders.answered(file);
+      }
+    }
+
     /** The file's worker ended, or the turn never started one. */
     void end() {
       switch (state) {
         case QUEUED -> queue.remove(this);
-        case RUNNING -> running--;
+        case RUNNING -> {
+          running--;
+          answers();
+        }
         case LATE -> {
           waiting--;
-          leaves(folder);
+          answers();
         }
         default -> {
           return;
@@ -201,9 +214,6 @@ final class OpenTurns {
 
   private final UiDispatcher ui;
   private final Deque<Turn> queue = new ArrayDeque<Turn>();
-
-  /** The late files of each folder that has some. */
-  private final Map<Path, Integer> folders = new HashMap<Path, Integer>();
 
   private int running;
   private int waiting;
@@ -257,7 +267,7 @@ final class OpenTurns {
    * @return the turn
    */
   Turn turn(Path file, Patience patience, Runnable start, Late late) {
-    return new Turn(file == null ? null : file.getParent(), patience, start, late);
+    return new Turn(file, patience, start, late);
   }
 
   /** Starts queued turns while the limits allow. */
@@ -283,10 +293,10 @@ final class OpenTurns {
     }
   }
 
-  /** Takes the first queued turn whose folder has no late file, else the first one. */
+  /** Takes the first queued turn whose file does not lie where nothing answers, else the first. */
   private Turn next() {
     for (Turn turn : queue) {
-      if (!folders.containsKey(turn.folder)) {
+      if (turn.file == null || !turn.patience.silent(turn.file)) {
         queue.remove(turn);
         return turn;
       }
@@ -296,7 +306,7 @@ final class OpenTurns {
 
   private boolean mayTry(Turn turn) {
     int held = running + waiting;
-    boolean suspect = turn.folder == null || folders.containsKey(turn.folder);
+    boolean suspect = turn.file == null || turn.patience.silent(turn.file);
     return held < (turn.patience.background && suspect ? MAX_BACKGROUND : MAX_ALL);
   }
 
@@ -333,14 +343,8 @@ final class OpenTurns {
     turn.state = State.LATE;
     running--;
     waiting++;
-    if (turn.folder != null) {
-      folders.merge(turn.folder, 1, Integer::sum);
-    }
-  }
-
-  private void leaves(Path folder) {
-    if (folder != null && folders.merge(folder, -1, Integer::sum) == 0) {
-      folders.remove(folder);
+    if (turn.file != null) {
+      turn.patience.folders.late(turn.file);
     }
   }
 

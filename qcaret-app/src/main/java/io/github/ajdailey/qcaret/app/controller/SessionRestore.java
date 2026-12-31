@@ -24,9 +24,10 @@ import org.slf4j.LoggerFactory;
  * Restores the saved windows for {@link SessionController}: the first into the window already open,
  * each further one into a new window at its saved bounds, and their tabs one after another in saved
  * order. A tab whose file does not answer ({@link OpenTurns}) is left behind and opens later at its
- * place, and the other files of its folder open after those of every other folder, at their places
- * too: a drive that hangs costs a patience for each file. Until a tab opened or its file failed,
- * every save writes it as it was: {@link UnrestoredTabs} holds the tabs of the open windows, {@link
+ * place. The tabs that lie where nothing answered ({@link OpenTurns.Patience#silent}) open after
+ * those of every window, at their places too: a drive that hangs costs a patience for each file. A
+ * window's saved active tab does not wait for that. Until a tab opened or its file failed, every
+ * save writes it as it was: {@link UnrestoredTabs} holds the tabs of the open windows, {@link
  * #pending} the windows still to come.
  *
  * <p>A window can close during the restore; its waiting tabs go to the window activated last.
@@ -57,9 +58,6 @@ final class SessionRestore {
     }
   }
 
-  /** A tab left for the end and the window its place is in, which ends its restore after it. */
-  private record Held(Session.Tab tab, ApplicationController window) {}
-
   private final WindowSet set;
   private final RecoveryController recovery;
   private final UiDispatcher ui;
@@ -69,14 +67,8 @@ final class SessionRestore {
   private final OpenTurns.Patience patience;
   private final List<String> skipped = new ArrayList<String>();
 
-  /** The folders with a file that did not answer in time. */
-  private final Set<Path> silent = new HashSet<Path>();
-
-  /** The tabs of those folders, which open after the last window's, and the window of each. */
-  private final Deque<Held> held = new ArrayDeque<Held>();
-
-  /** The window of the held tab opened last. */
-  private ApplicationController opened;
+  /** The tabs that open after the last window's. */
+  private final Deque<Session.Tab> held = new ArrayDeque<Session.Tab>();
 
   private int windowIndex = -1;
   private int tabIndex;
@@ -199,8 +191,8 @@ final class SessionRestore {
 
   /** Reports whether the restore has yet to open a tab. */
   private boolean toCome(Session.Tab tab) {
-    for (Held waits : held) {
-      if (waits.tab() == tab) {
+    for (Session.Tab waits : held) {
+      if (waits == tab) {
         return true;
       }
     }
@@ -243,49 +235,31 @@ final class SessionRestore {
   private Session.Tab nextTab() {
     while (windowIndex < loaded.windows().size()) {
       while (tabIndex < saved().size()) {
-        Session.Tab tab = saved().get(tabIndex++);
-        Path folder = folder(tab);
-        if (folder == null || !silent.contains(folder)) {
+        int index = tabIndex++;
+        Session.Tab tab = saved().get(index);
+        if (index == loaded.windows().get(windowIndex).active() || !silent(tab)) {
           return tab;
         }
-        held.add(new Held(tab, window));
+        held.add(tab);
       }
-      ended(window);
+      if (window != null && set.windows().contains(window)) {
+        window.documents().restoreEnded();
+      }
       windowIndex++;
       tabIndex = 0;
       if (windowIndex < loaded.windows().size()) {
         restoreWindow(loaded.windows().get(windowIndex));
       }
     }
-    ended(opened);
-    opened = null;
-    if (held.isEmpty()) {
-      return null;
-    }
-    Held next = held.remove();
-    opened = next.window();
-    return next.tab();
+    return held.poll();
   }
 
-  /** Ends a window's restore unless tabs of it are held; one that closed has none. */
-  private void ended(ApplicationController ending) {
-    if (ending == null || !set.windows().contains(ending)) {
-      return;
-    }
-    for (Held waits : held) {
-      if (waits.window() == ending) {
-        return;
-      }
-    }
-    ending.documents().restoreEnded();
-  }
-
-  /** Returns the folder of a saved tab's file; null for an unsaved buffer and a bad path. */
-  private static Path folder(Session.Tab tab) {
+  /** Reports whether nothing answered where a tab's file lies; an unsaved buffer never waits. */
+  private boolean silent(Session.Tab tab) {
     try {
-      return tab.buffer().isEmpty() ? Path.of(tab.path()).getParent() : null;
+      return tab.buffer().isEmpty() && patience.silent(Path.of(tab.path()));
     } catch (InvalidPathException e) {
-      return null;
+      return false;
     }
   }
 
@@ -371,7 +345,7 @@ final class SessionRestore {
     }
   }
 
-  private void openFile(final Session.Tab tab, ApplicationController owner, final Runnable on) {
+  private void openFile(Session.Tab tab, ApplicationController owner, Runnable on) {
     owner
         .documents()
         .restore(
@@ -383,13 +357,7 @@ final class SessionRestore {
                 skip(name);
               }
             },
-            new Runnable() {
-              @Override
-              public void run() {
-                silent.add(folder(tab));
-                on.run();
-              }
-            },
+            on,
             on);
   }
 

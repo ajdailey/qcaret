@@ -192,6 +192,89 @@ class ManyHungFilesTest {
     assertEquals(files.get(141), run.documents().activePath(), "the saved tab");
   }
 
+  /** A share with a folder for each file counts as one place that does not answer. */
+  @Test
+  void aShareWithAFolderForEachFileKeepsTheLimit() throws Exception {
+    Files.createDirectories(temp.resolve("settings"));
+    List<Path> files = new ArrayList<Path>();
+    files.add(Files.writeString(temp.resolve("a.txt"), "a\n").toRealPath());
+    for (int i = 0; i < OpenTurns.MAX_BACKGROUND + 5; i++) {
+      Path folder = Files.createDirectories(temp.resolve("share").resolve("d" + i));
+      files.add(Files.writeString(folder.resolve("h" + i + ".txt"), i + "\n").toRealPath());
+    }
+    HungRun first = start(new HungDrive());
+    first.awaitRestore();
+    first.documents().open(files);
+    awaitCount(first, files.size());
+    first.documents().select(0);
+    first.windows.first().requestQuit();
+    first.awaitQuit();
+    HungRun run = start(drive);
+    expireAll(run, files.size());
+    assertEquals(OpenTurns.MAX_BACKGROUND, drive.blocked());
+    assertTrue(run.windows.views.get(0).notices.contains(UiText.SESSION_NOT_TRIED.format(5)));
+    assertEquals(files.size(), run.documents().sessionTabs(true).size());
+  }
+
+  /** Runs out the patience of each hung file until the restore ends. */
+  private void expireAll(final HungRun run, int most) throws InterruptedException {
+    for (int i = 0; i < most && run.windows.set.session().restoring(); i++) {
+      final int late = run.windows.set.turns().waiting();
+      run.windows.await(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return drive.blocked() > late || !run.windows.set.session().restoring();
+            }
+          },
+          "file " + late);
+      run.expire();
+    }
+    run.awaitRestore();
+  }
+
+  @Test
+  void openingThreeHundredHungFilesAtOnceHoldsABoundedNumberOfThreads() throws Exception {
+    Files.createDirectories(temp.resolve("settings"));
+    List<Path> files = new ArrayList<Path>();
+    for (int i = 0; i < 300; i++) {
+      files.add(Files.writeString(temp.resolve("h" + i + ".txt"), i + "\n"));
+    }
+    HungRun run = start(drive);
+    run.awaitRestore();
+    run.documents().open(files);
+    run.awaitBlocked(drive, OpenTurns.MAX_WAITING);
+    assertEquals(OpenTurns.MAX_WAITING, drive.blocked());
+    final OpenTurns turns = run.windows.set.turns();
+    for (int i = OpenTurns.MAX_WAITING; i <= OpenTurns.MAX_ALL; i++) {
+      run.expire();
+      run.awaitBlocked(drive, Math.min(i + 1, OpenTurns.MAX_ALL));
+    }
+    assertEquals(OpenTurns.MAX_ALL, turns.waiting());
+    assertEquals(OpenTurns.MAX_ALL, drive.blocked());
+    int refused = 0;
+    for (String notice : run.windows.views.get(0).notices) {
+      refused += notice.contains(UiText.OPEN_TOO_MANY_SILENT.text()) ? 1 : 0;
+    }
+    assertEquals(100, refused);
+  }
+
+  @Test
+  void openingThreeHundredFilesAtOnceKeepsEachAndTheirOrder() throws Exception {
+    Files.createDirectories(temp.resolve("settings"));
+    List<Path> files = new ArrayList<Path>();
+    List<String> names = new ArrayList<String>();
+    for (int i = 0; i < 300; i++) {
+      files.add(Files.writeString(temp.resolve("f" + i + ".txt"), i + "\n").toRealPath());
+      names.add(files.get(i).toString());
+    }
+    HungRun run = start(new HungDrive());
+    run.awaitRestore();
+    run.documents().open(files);
+    awaitCount(run, 300);
+    assertEquals(names, run.documents().labels());
+  }
+
   private static List<String> paths(List<Session.Tab> tabs) {
     List<String> paths = new ArrayList<String>();
     for (Session.Tab tab : tabs) {
@@ -236,11 +319,11 @@ class ManyHungFilesTest {
     run.documents().open(List.of(Files.writeString(temp.resolve("b.txt"), "b\n")));
     run.windows.ui.runPending();
     assertEquals(tabs, run.documents().count());
-    assertEquals(
-        List.of(
-            UiText.OPEN_TITLE.text()
-                + ": "
-                + UiText.OPEN_FAILED.format("b.txt", UiText.OPEN_TOO_MANY_SILENT.text())),
-        run.windows.views.get(0).infos);
+    assertTrue(
+        run.windows
+            .views
+            .get(0)
+            .notices
+            .contains(UiText.OPEN_FAILED.format("b.txt", UiText.OPEN_TOO_MANY_SILENT.text())));
   }
 }

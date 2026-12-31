@@ -153,11 +153,11 @@ class OpenTurnsTest {
   @Test
   void pastEachLimitAFileIsNotTriedUntilAnotherEnds() {
     late(OpenTurns.MAX_BACKGROUND - 1);
-    OpenTurns.Turn last = take("a/last", turns.backgroundPatience());
+    OpenTurns.Patience background = turns.backgroundPatience();
+    OpenTurns.Turn last = take("a/last", background);
     assertTrue(events.contains("start a/last"));
     expire();
     assertEquals(OpenTurns.MAX_BACKGROUND, turns.waiting());
-    OpenTurns.Patience background = turns.backgroundPatience();
     take("a/session", background);
     assertFalse(events.contains("not tried a/session"), "a later UI turn");
     ui.runPending();

@@ -106,15 +106,17 @@ end. `OpenTurns`, one per `WindowSet`, bounds the wait:
 - The request or restore goes on. `WaitingFiles` names the late files in a
   resting notice until the last one answers; other notices cover it for their
   time.
-- A restore opens the other files of a folder with a late one after those of
-  every other folder. The tabs keep their places.
+- A restore opens the files that lie where nothing answered after all others. The
+  tabs keep their places. The nearest folder above a file that holds a late or
+  answered file of the request decides (`SilentFolders`), so a share with one
+  folder for each file counts as one place.
 - With 64 files running or late over all windows, further ones are tried one at a
   time.
-- With 128, a session's file is not tried when its folder has a late one. Its
+- With 128, a session's file is not tried when it lies there. Its
   entry stays in the session, and one notice gives the count. The reads QCaret
   starts itself (`FileAnswers`: recovery originals, images) end unanswered.
-- With 200, no file is tried. One the user opens fails with
-  `OPEN_TOO_MANY_SILENT`.
+- With 200, no file is tried. One the user opens fails with a notice
+  (`OPEN_TOO_MANY_SILENT`).
 - A late file takes its place in the tab order. `Opening.mayShow` decides
   whether it shows: in a window that shows no tab, and as the only file of its
   request while the window still shows the tab it showed at the open. A late

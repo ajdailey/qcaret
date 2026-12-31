@@ -284,14 +284,14 @@ public final class DocumentController {
     }
 
     /**
-     * Ends the open at the tab another window has, which shows it. A late file leaves that window
-     * as it is.
+     * Ends the open at the tab another window has, which shows it. A late file and a session's
+     * leave that window as it is.
      */
     private boolean openElsewhere(Path path) {
       if (reopened != null || elsewhere == null) {
         return false;
       }
-      if (!opening.isLate(part)) {
+      if (restoring == null && !opening.isLate(part)) {
         shownElsewhere = elsewhere.show(DocumentController.this, path, then);
       } else {
         Document document = elsewhere.documentAt(path);
@@ -310,8 +310,12 @@ public final class DocumentController {
         return;
       }
       if (holder.unrestored.restored(d)) {
-        // Two entries of one file: the tab keeps the first one's state and adds the marks.
-        holder.sessions.addMarks(d, restoring.entry().tab());
+        // Two entries of one file: the second one's state holds, with the marks of both.
+        if (holder == DocumentController.this && !opening.isLate(part) && !d.document.isDirty()) {
+          sessions.applyTab(d, restoring.entry().tab());
+        } else {
+          holder.sessions.addMarks(d, restoring.entry().tab());
+        }
       } else if (restoring.entry().waits()) {
         takeOver(holder, d, restoring.entry(), false);
       }
@@ -596,7 +600,9 @@ public final class DocumentController {
         return;
       }
       LOG.debug("Open failed: {}", LogText.oneLine(String.valueOf(path)));
-      if (opening.mayShow(part, active)) {
+      // Files not tried come in numbers: no message box each.
+      boolean box = !(error instanceof DocumentOpener.NotTriedException);
+      if (box && opening.mayShow(part, active)) {
         view.showInfo(UiText.OPEN_TITLE.text(), OpenFailure.text(path, error));
       } else {
         view.queueNotice(OpenFailure.text(path, error));
