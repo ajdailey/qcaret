@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.app.controller;
 import io.github.ajdailey.qcaret.app.config.WindowState;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.session.Session;
+import io.github.ajdailey.qcaret.app.session.SessionCopy;
 import io.github.ajdailey.qcaret.app.session.SessionLock;
 import io.github.ajdailey.qcaret.app.session.SessionRewrite;
 import io.github.ajdailey.qcaret.app.session.SessionStore;
@@ -13,6 +14,7 @@ import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.document.Document;
 import io.github.ajdailey.qcaret.core.text.LogText;
+import java.io.IOException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -518,7 +520,8 @@ final class SessionController implements DocumentController.FileMemory {
   /**
    * Removes the retained searches from the session file now: an owner writes a new capture, which
    * {@link SearchController#forgetHistory} left them out of, and restores the windows still to come
-   * without theirs; any other instance goes through {@link SessionRewrite}.
+   * without theirs; any other instance goes through {@link SessionRewrite}. Either deletes the
+   * copies {@link SessionCopy} kept.
    *
    * @param done receives the result on the UI thread
    */
@@ -535,7 +538,7 @@ final class SessionController implements DocumentController.FileMemory {
               @Override
               public void run() {
                 final SessionRewrite.Result result =
-                    capture == null ? removeSearches(own) : written(write(capture));
+                    withoutCopies(capture == null ? removeSearches(own) : written(write(capture)));
                 ui.asyncExec(
                     new Runnable() {
                       @Override
@@ -548,6 +551,22 @@ final class SessionController implements DocumentController.FileMemory {
     if (!started) {
       LOG.debug("Session searches not removed: workers are closed");
       done.accept(SessionRewrite.Result.FAILED);
+    }
+  }
+
+  /** Deletes the session copies; a failure turns a removal into {@code FAILED}. */
+  @WorkerThread
+  private SessionRewrite.Result withoutCopies(SessionRewrite.Result result) {
+    SessionStore sessions = store;
+    if (sessions == null) {
+      return result;
+    }
+    try {
+      SessionCopy.deleteAll(sessions.location().directory());
+      return result;
+    } catch (IOException e) {
+      LOG.warn("Cannot delete the session copies: {}", LogText.reason(e));
+      return result == SessionRewrite.Result.REMOVED ? SessionRewrite.Result.FAILED : result;
     }
   }
 

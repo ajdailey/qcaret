@@ -451,6 +451,9 @@ final class Gui {
     if (errorExit.notice()) {
       controller.noticeErrorExit(errorExit.skipped(), errorExit.crashFile());
     }
+    if (errorExit.sessionCopy() != null) {
+      controller.noticeSessionKept(errorExit.sessionCopy());
+    }
     controller.startSession(sessions, session, restore, start);
     if (message != null) {
       controller.noticeUnopenedNames(message);

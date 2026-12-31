@@ -153,7 +153,9 @@ every file in `snapshot/` to `recovery/snapshot-<ms>/`
 (`RecoveryStore.moveSnapshotsToRecovery`), where the recovery dialog lists
 them: only the skipped tabs named those buffers, and the next snapshot quit
 would delete them. It owns the session, so the save its restore arms replaces
-the skipped windows 2 s after the start.
+the skipped windows 2 s after the start. `SessionCopy` first copies the session
+file to `logs/session-<time>-<pid>.conf`, the newest 10 kept, and
+`SESSION_KEPT` names it; a failed copy logs one WARN.
 
 The notice goes to the first window's status bar before the restore.
 
@@ -180,10 +182,11 @@ Files and per-file state carry on. An error exit takes precedence and shows its 
 Clear History leaves the result sets in the dock for the run and keeps them out
 of every capture (`SearchController.forgetHistory`). `forgetSearches` removes
 them from the file at once: an owner writes a new capture, and any other
-instance rewrites it without searches through `SessionRewrite`, which holds
-the session lock for the rewrite. While another instance holds the lock, the
-non-owner writes nothing and the owner's last save stands, retained searches
-included.
+instance rewrites it without searches through `SessionRewrite`, which holds the
+session lock for the rewrite. Both delete the copies `SessionCopy` kept, since
+a copy holds the searches; a failed delete gives `FAILED`. While another
+instance holds the lock, the non-owner writes nothing and the owner's last save
+stands, retained searches included.
 
 | `SessionRewrite.Result` | Notice |
 |---|---|

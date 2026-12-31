@@ -26,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -284,6 +285,37 @@ class ErrorExitGuiTest {
     assertNull(restoring.active);
     assertEquals(ErrorExitMarker.State.ABSENT, marker().read());
     assertFalse(sessionTabs().contains(a.toString()));
+  }
+
+  /** Regression: the save of the start that skipped the session replaced its tabs for good. */
+  @Test
+  void theSessionAnErrorExitSkipsIsKeptAndRestoresOnceCopiedBack() throws Exception {
+    saveSessionWithA();
+    Path session = settings.resolve(SessionStore.FILE);
+    String before = Files.readString(session);
+    assertTrue(marker().write());
+    assertEquals(0, run(request(List.of(b), SessionMode.RESTORE), new Probe(0)));
+    assertEquals(List.of(b.toString()), sessionTabs());
+    List<Path> copies = sessionCopies();
+    assertEquals(1, copies.size());
+    assertEquals(before, Files.readString(copies.get(0)));
+
+    Files.copy(copies.get(0), session, StandardCopyOption.REPLACE_EXISTING);
+    Probe restoring = new Probe(0);
+    assertEquals(0, run(request(List.of(), SessionMode.DEFAULT), restoring));
+    assertEquals(a, restoring.active);
+    assertEquals(1, sessionCopies().size());
+  }
+
+  private List<Path> sessionCopies() throws IOException {
+    List<Path> found = new ArrayList<Path>();
+    try (DirectoryStream<Path> files =
+        Files.newDirectoryStream(settings.resolve(FileLog.FOLDER), "session-*.conf")) {
+      for (Path file : files) {
+        found.add(file);
+      }
+    }
+    return found;
   }
 
   @Test

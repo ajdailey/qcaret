@@ -1758,6 +1758,15 @@ open, and **Recover Unsaved Buffers** offers the unsaved buffers. Settings,
 Recent Files and file positions are kept. To report the error, see
 [Report an issue](#report-an-issue).
 
+That start keeps the earlier session, with its windows, tabs and bookmarks, as
+`logs/session-<time>-<pid>.conf` in the settings folder, and a notice names the
+file. QCaret keeps the newest 10, and **Clear History** in Preferences deletes
+them. To go back to the earlier session:
+
+1. Quit QCaret. Otherwise it saves its own windows over the session.
+2. Copy the file over `qcaret_session.conf` in the settings folder.
+3. Start QCaret.
+
 ## Customize QCaret
 
 ### Change preferences
@@ -1812,9 +1821,10 @@ until **OK** or **Apply**.
 | Shortcuts | The command list | Built-in keys | [Change key bindings](#change-key-bindings) |
 
 **Clear History** removes the saved search texts, replacements, folders and
-masks, and the searches kept in the session. When another QCaret window owns the
-session, its saved searches stay and a notice says so: close that window, then
-click **Clear History** again.
+masks, the searches kept in the session, and the session copies that QCaret
+keeps [after an internal error](#after-an-internal-error). When another QCaret
+window owns the session, its saved searches stay and a notice says so: close
+that window, then click **Clear History** again.
 
 When `qcaret.conf` cannot be read, Preferences keeps the running settings and a
 notice says so. The next save first copies the file to `qcaret.conf.invalid`.
@@ -1964,7 +1974,7 @@ does too. On macOS the app bundle is signed and cannot hold settings; use
 | `qcaret_session.conf` | The session: windows, tabs, docks and Recent Files |
 | `recovery` | Recovery files of unsaved buffers ([Recover unsaved changes after a crash](#recover-unsaved-changes-after-a-crash)) |
 | `snapshot` | Unsaved buffers kept at exit when Quit without asking is on |
-| `logs` | Debug log files and crash files ([Logs and troubleshooting](#logs-and-troubleshooting)) |
+| `logs` | Debug log files, crash files and session copies ([Logs and troubleshooting](#logs-and-troubleshooting)) |
 | `macros` | [Macro files](#macro-files) |
 | `themes` | Theme files ([Create a theme file](#create-a-theme-file)) |
 | `grammars` | User grammars ([Add a user grammar](#add-a-user-grammar)) |

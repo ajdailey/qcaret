@@ -20,6 +20,7 @@ import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.recovery.RecoveryStore;
 import io.github.ajdailey.qcaret.app.recovery.RecoveryTexts;
 import io.github.ajdailey.qcaret.app.session.Session;
+import io.github.ajdailey.qcaret.app.session.SessionCopy;
 import io.github.ajdailey.qcaret.app.session.SessionLockMain;
 import io.github.ajdailey.qcaret.app.session.SessionRewrite;
 import io.github.ajdailey.qcaret.app.session.SessionStore;
@@ -33,6 +34,7 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -917,10 +919,13 @@ class WindowSessionTest {
     Windows windows = start(true);
     saveSessionWithSearch(windows);
     int sets = windows.first().search().setCount();
+    Path copy = SessionCopy.keep(settings, Instant.EPOCH, 7);
+    assertTrue(Files.readString(copy).contains(".search."));
 
     assertEquals(SessionRewrite.Result.REMOVED, forget(windows));
 
     assertNoSearchInFile();
+    assertFalse(Files.exists(copy), "a copy holds the searches too");
     assertEquals(sets, windows.first().search().setCount());
     assertEquals(List.of(), captured(windows).windows().get(0).searches());
   }
@@ -1004,10 +1009,12 @@ class WindowSessionTest {
     SessionStore store = store();
     windows.first().startSession(store, store.load(), false);
     windows.settle("start");
+    Path copy = SessionCopy.keep(settings, Instant.EPOCH, 7);
     try (SessionLockMain.Child child = new SessionLockMain.Child(settings)) {
       assertEquals(SessionLockMain.HOLDING, child.said());
       assertEquals(SessionRewrite.Result.OWNED_ELSEWHERE, forget(windows));
       assertEquals(owned, Files.readString(file));
+      assertFalse(Files.exists(copy), "no lock guards a copy");
     }
 
     // Windows releases a killed process's lock shortly after it ends.

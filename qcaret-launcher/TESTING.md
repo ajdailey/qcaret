@@ -18,7 +18,7 @@ reads `RECENT.linesSince(mark)`, so the result does not depend on class order.
 | `UiFailuresTest` | Which failures keep running and which quit, the limit of 10 failures within 1 s, a browser failure reaching the `BrowserFailures`, the crash file and marker, and a quit that throws or cannot write them |
 | `CrashLogTest` | The crash file's name, and a write keeping the newest 10 crash files and leaving other files |
 | `ErrorExitStartTest` | What a start does with the marker: a restoring start skips the windows, shows the notice and deletes the marker; a start without the session shows a short notice once; without the marker nothing changes |
-| `ErrorExitGuiTest` (`swt`) | An `Error` from UI tasks through the composed application: status 4, the marker, one recovery file, one crash file and one exit notice; the next starts, with and without the session; a quit that throws |
+| `ErrorExitGuiTest` (`swt`) | An `Error` from UI tasks through the composed application: status 4, the marker, one recovery file, one crash file and one exit notice; the next starts, with and without the session; a quit that throws; the skipped session kept as a copy that restores once copied back |
 | `StartWithFilesGuiTest` (`swt`) | A start with files over a saved session, as the session's owner and with the session lock held elsewhere, and with files from open-document events |
 | `SessionRestoreGuiTest` (`swt`) | `session.restore` off and on, with and without `--session` |
 | `BusyCoverageTest` | Every `Workers` submission site in `qcaret-app` listed with what the user sees while it runs: an unlisted or vanished site fails, and so does a busy-cursor or progress row whose call its operation does not make |
