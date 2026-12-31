@@ -545,15 +545,25 @@ public final class RecoveryStore {
   // Snapshots.
 
   /**
-   * Writes a buffer's snapshot file. A file of that name this store did not write is not replaced:
-   * it can hold text no tab has opened.
+   * Writes the snapshot files of one quit; the folder is created and checked once, before the
+   * first. A file this store did not write is not replaced: it can hold text no tab has opened.
    *
-   * @param header the header
-   * @param text the buffer's text
-   * @throws IOException when the write fails
+   * @param headers the headers
+   * @param texts the buffers' texts, in the headers' order
+   * @param done runs after each file
+   * @throws IOException when a write fails; the files written before it stay
    */
-  public void writeSnapshot(RecoveryFile.Header header, TextSnapshot text) throws IOException {
+  public void writeSnapshots(
+      List<RecoveryFile.Header> headers, List<TextSnapshot> texts, Runnable done)
+      throws IOException {
     SafePaths.settingsDirectory(snapshots);
+    for (int i = 0; i < headers.size(); i++) {
+      writeSnapshot(headers.get(i), texts.get(i));
+      done.run();
+    }
+  }
+
+  private void writeSnapshot(RecoveryFile.Header header, TextSnapshot text) throws IOException {
     Path file = file(snapshots, header.id());
     if (!written.contains(header.id()) && Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
       throw new IOException("A snapshot of an earlier run has the name " + file.getFileName());
@@ -582,6 +592,21 @@ public final class RecoveryStore {
    */
   public static void deleteFile(Path file) throws IOException {
     Files.deleteIfExists(file);
+  }
+
+  /**
+   * Moves the snapshot files of earlier runs as {@link #moveSnapshotsToRecovery} does. The files
+   * this store wrote stay: they hold the text of open tabs.
+   *
+   * @param directory the directory's name, a plain file name
+   * @param except the ids of the other buffers whose files stay
+   * @return the number of files moved
+   * @throws IOException as {@link #moveSnapshotsToRecovery} does
+   */
+  public int moveSnapshots(String directory, Set<String> except) throws IOException {
+    Set<String> stay = new HashSet<String>(except);
+    stay.addAll(written);
+    return moveSnapshotsToRecovery(settings, directory, stay);
   }
 
   /**

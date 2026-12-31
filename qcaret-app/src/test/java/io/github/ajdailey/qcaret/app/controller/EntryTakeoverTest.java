@@ -203,6 +203,72 @@ class EntryTakeoverTest {
     assertEquals(3, document.text().lineAt(first));
   }
 
+  /** The carets, the scroll, the split, the focus and the view modes are the user's. */
+  @Test
+  void aLateEntryWithoutMarksLeavesTheViewOfTheUsersTab() throws Exception {
+    HungDrive hung = new HungDrive("h");
+    windows.set.turns().setResolver(hung);
+    Session.Tab entry =
+        new Session.Tab(
+            h.toString(),
+            "",
+            "",
+            "ISO-8859-1",
+            "",
+            false,
+            4,
+            false,
+            List.of(new Session.View("6,6", 2, ""), new Session.View("10,12", 1, "")),
+            1,
+            true,
+            "30,70",
+            "",
+            List.of(),
+            false,
+            "preview",
+            "hex");
+    final DocumentController documents = documents(windows.first());
+    documents.beginRestore(List.of(entry), -1);
+    documents.restore(
+        entry,
+        windows.set.turns().patience(),
+        new Consumer<String>() {
+          @Override
+          public void accept(String name) {
+            throw new AssertionError(name);
+          }
+        },
+        noOp(),
+        noOp());
+    windows.ui.runLongTimers();
+    windows.ui.runPending();
+    windows.set.turns().setResolver(new HungDrive());
+    windows.first().open(request(new FileRequest(h, 4, 1, false, null)), false);
+    awaitTab(documents);
+    Document document = opened(windows.first());
+    documents.split(true);
+    EditorController focused = documents.editorOf(document);
+    FakeView.FakeEditor view = (FakeView.FakeEditor) focused.view();
+    int scrolled = view.scrolledTo;
+    int focusedCalls = view.focused;
+    Session.Tab before = saved(windows.first());
+    hung.back();
+    windows.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return documents.unrestored().waiting().isEmpty();
+          }
+        },
+        "the entry");
+    windows.settle("the entry");
+    assertEquals(before, saved(windows.first()));
+    assertEquals(focused, documents.editorOf(document));
+    assertEquals(3, line(documents, document));
+    assertEquals(scrolled, view.scrolledTo);
+    assertEquals(focusedCalls, view.focused);
+  }
+
   private void awaitTab(final DocumentController documents) throws InterruptedException {
     windows.await(
         new BooleanSupplier() {

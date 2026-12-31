@@ -417,6 +417,8 @@ public enum UiText {
   SESSION_SKIPPED,
   /** The names the skipped-files notice lists and how many more it left out. */
   SESSION_SKIPPED_MORE,
+  /** The count of session files not tried, since too many files do not answer. */
+  SESSION_NOT_TRIED,
   /** Comments the last save left out and how many a session holds. */
   SESSION_COMMENTS_DROPPED,
   /** Snapshot write failed; the quit asks about each buffer. */
@@ -1102,6 +1104,8 @@ public enum UiText {
   BROWSE_REFUSED,
   /** Reason of an open ended by an internal failure, such as running out of memory. */
   OPEN_STOPPED,
+  /** Reason of an open not tried, since too many files do not answer. */
+  OPEN_TOO_MANY_SILENT,
   /** The file is the running instance's lock. */
   INSTANCE_LOCK_REFUSED,
   /** The file is a recovery directory's lock, held by this process. */

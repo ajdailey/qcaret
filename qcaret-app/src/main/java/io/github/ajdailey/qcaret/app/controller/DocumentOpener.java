@@ -50,7 +50,8 @@ import java.util.function.LongConsumer;
  *
  * <p>Each open takes an {@link OpenTurns.Turn}. One whose file does not answer in time reaches
  * {@link Listener#late} and leaves the activity count and the progress; its worker stays until the
- * system answers. {@link #cancelLate} gives it up.
+ * system answers. {@link #cancelLate} gives it up. One not tried since too many files do not answer
+ * reaches {@link Listener#failed} with a {@link NotTriedException}.
  *
  * <p>An open still running {@value #PROGRESS_DELAY_MILLIS} ms after it started shows through {@link
  * Progress#progress}, with every other running open, until the last ends or {@link #cancelLoads}
@@ -61,6 +62,15 @@ import java.util.function.LongConsumer;
  * while its path resolves; what its worker delivers later is dropped and its reservation released.
  */
 public final class DocumentOpener {
+  /** An open was not tried, since too many files do not answer. */
+  static final class NotTriedException extends IOException {
+    private static final long serialVersionUID = 1L;
+
+    NotTriedException() {
+      super(UiText.OPEN_TOO_MANY_SILENT.text());
+    }
+  }
+
   /** Receives one open's results on the UI thread. */
   public interface Listener {
     /**
@@ -274,6 +284,7 @@ public final class DocumentOpener {
     shown.started(load);
     load.turn =
         turns.turn(
+            path,
             patience,
             new Runnable() {
               @Override
@@ -290,6 +301,14 @@ public final class DocumentOpener {
                 setIdle(load);
                 shown.ended(load);
                 load.listener.late(load.path);
+              }
+
+              @Override
+              public void notTried() {
+                if (!load.over) {
+                  over(load);
+                  load.listener.failed(load.path, new NotTriedException(), false);
+                }
               }
             });
     load.turn.take();

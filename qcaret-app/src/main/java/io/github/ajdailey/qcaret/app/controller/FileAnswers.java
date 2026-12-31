@@ -36,12 +36,12 @@ final class FileAnswers {
     this.turns = turns;
     this.workers = workers;
     this.ui = ui;
-    this.single = turns.patience();
+    this.single = turns.backgroundPatience();
   }
 
-  /** Creates the patience of one request. */
+  /** Creates the patience of one request the user did not make. */
   OpenTurns.Patience patience() {
-    return turns.patience();
+    return turns.backgroundPatience();
   }
 
   void setBeforeRead(Runnable hook) {
@@ -57,7 +57,7 @@ final class FileAnswers {
    */
   void ask(Runnable read, Answer answer) {
     if (turns.waiting() == 0) {
-      single = turns.patience();
+      single = turns.backgroundPatience();
     }
     ask(single, read, answer);
   }
@@ -73,6 +73,7 @@ final class FileAnswers {
     final OpenTurns.Turn[] turn = new OpenTurns.Turn[1];
     turn[0] =
         turns.turn(
+            null,
             patience,
             new Runnable() {
               @Override
@@ -83,7 +84,17 @@ final class FileAnswers {
                 }
               }
             },
-            answer::unanswered);
+            new OpenTurns.Late() {
+              @Override
+              public void late() {
+                answer.unanswered();
+              }
+
+              @Override
+              public void notTried() {
+                answer.unanswered();
+              }
+            });
     turn[0].take();
   }
 

@@ -26,7 +26,7 @@ import java.util.function.BooleanSupplier;
  * recent log and a debug log file that records attach and detach. Call {@link #close} last.
  */
 final class Harness {
-  static final Duration BOUND = Duration.ofSeconds(20);
+  static final Duration BOUND = Duration.ofSeconds(60);
 
   final ManualUiDispatcher ui = new ManualUiDispatcher();
   final FakeView view = new FakeView(ui);

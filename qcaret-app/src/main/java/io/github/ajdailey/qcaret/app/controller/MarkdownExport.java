@@ -193,6 +193,7 @@ final class MarkdownExport {
   }
 
   private void save(final Page page) {
+    final WriteLocks locks = window.writes().locks();
     boolean started =
         new BusyWork(ui, view) {
           private IOException error;
@@ -200,7 +201,7 @@ final class MarkdownExport {
           @Override
           @WorkerThread
           void work() {
-            try {
+            try (WriteLocks.Held held = locks.take(page.target)) {
               SafeSave.save(
                   page.target, null, MarkdownExport.bytes(page.bytes()), new CancellationToken());
             } catch (IOException e) {

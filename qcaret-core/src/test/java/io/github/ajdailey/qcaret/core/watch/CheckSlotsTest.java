@@ -73,6 +73,22 @@ class CheckSlotsTest {
   }
 
   @Test
+  void hungFilesOfManyFoldersLeaveSlotsForTheOthers() throws Exception {
+    int folders = CheckSlots.MAX - CheckSlots.MAX_FURTHER - 1;
+    for (int i = 0; i < folders * CheckSlots.MAX_PER_FOLDER; i++) {
+      slots.submit(HUNG.resolve("d" + i / CheckSlots.MAX_PER_FOLDER).resolve("f" + i), hung());
+    }
+    assertTrue(started.tryAcquire(CheckSlots.MAX - 1, 60, TimeUnit.SECONDS));
+    CountDownLatch done = new CountDownLatch(2);
+    slots.submit(LOCAL.resolve("a.txt"), counted(done));
+    slots.submit(LOCAL.resolve("b.txt"), counted(done));
+    assertTrue(done.await(60, TimeUnit.SECONDS));
+    release.countDown();
+    int left = folders * CheckSlots.MAX_PER_FOLDER - CheckSlots.MAX + 1;
+    assertTrue(started.tryAcquire(left, 60, TimeUnit.SECONDS));
+  }
+
+  @Test
   void aFolderWithAFreeSlotGoesOnPastAHungFile() throws Exception {
     slots.submit(LOCAL.resolve("link.txt"), hung());
     CountDownLatch done = new CountDownLatch(20);

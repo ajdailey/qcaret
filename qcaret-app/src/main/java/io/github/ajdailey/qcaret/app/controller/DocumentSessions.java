@@ -141,6 +141,10 @@ final class DocumentSessions {
 
   private void applyModes(OpenDocument d, Session.Tab tab) {
     hex.restore(d, tab.hex());
+    applyReadOnly(d, tab);
+  }
+
+  private static void applyReadOnly(OpenDocument d, Session.Tab tab) {
     if (tab.readOnly() && !d.document.isReadOnly()) {
       d.document.clearPreedit();
       d.document.setReadOnly(true);
@@ -148,37 +152,64 @@ final class DocumentSessions {
     }
   }
 
+  /** Reports whether a session tab holds bookmarks, comments or folds. */
+  private static boolean holdsMarks(Session.Tab tab) {
+    for (Session.View saved : tab.views()) {
+      if (!saved.folds().isEmpty()) {
+        return true;
+      }
+    }
+    return !tab.bookmarks().isEmpty() || !tab.comments().isEmpty();
+  }
+
   /**
-   * Applies a session tab to a tab the user opened for its file earlier: all but the carets and the
-   * scroll, which are the user's. One with unsaved changes takes the bookmarks, comments and folds
-   * only.
+   * Applies a session tab to a tab the user opened for its file earlier: the tab settings, the
+   * grammar and the read-only flag, and when it holds bookmarks, comments or folds, those, the
+   * split and the Markdown and hex mode. The carets, the scroll and a split of the tab are the
+   * user's. One with unsaved changes takes the bookmarks, comments and folds only.
    */
   void applyOver(OpenDocument d, Session.Tab tab) {
+    boolean clean = !d.document.isDirty();
+    if (clean) {
+      d.setTabSettings(tab.tabWidth(), tab.insertSpaces());
+      grammars.restore(d, tab.language());
+      applyReadOnly(d, tab);
+      view.documentStateChanged();
+    }
+    if (!holdsMarks(tab)) {
+      return;
+    }
+    if (clean && !tab.markdown().isEmpty()) {
+      markdown.restore(d, tab.markdown());
+    }
     EditorController shown = d.editor;
     SelectionSet carets = shown.selections().selections();
     int top = shown.topLine();
-    boolean clean = !d.document.isDirty();
-    if (clean) {
-      applySettings(d, tab);
-    }
     applyMarks(d, tab);
-    if (clean) {
+    boolean splits = clean && d.editors.size() == 1 && tab.views().size() > 1;
+    if (splits) {
       applySplit(d, tab);
     }
-    List<EditorController> editors = clean ? d.editors : List.of(shown);
+    List<EditorController> editors = splits ? d.editors : List.of(shown);
     for (int i = 0; i < Math.min(tab.views().size(), editors.size()); i++) {
       Session.View saved = tab.views().get(i);
       int[] folds = SessionText.numbers(saved.folds());
       if (editors.get(i) == shown) {
-        shown.restoreView(carets, top, folds);
+        if (folds.length > 0) {
+          shown.restoreView(carets, top, folds);
+        }
       } else {
         SelectionSet set = SessionText.selections(saved.selections(), d.document.text().length());
         editors.get(i).restoreView(set, saved.top(), folds);
       }
     }
     d.editor = shown;
-    if (clean) {
-      applyModes(d, tab);
+    if (splits) {
+      // The split focused the view it added.
+      shown.view().focus();
+    }
+    if (clean && !tab.hex().isEmpty()) {
+      hex.restore(d, tab.hex());
     }
     view.documentStateChanged();
   }

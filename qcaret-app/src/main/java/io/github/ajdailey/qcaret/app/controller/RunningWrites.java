@@ -9,10 +9,16 @@ import java.util.List;
  * window, from the start of the write until its result reaches the UI thread. A workspace Rename or
  * Delete refuses an entry with one under it: the write would fail and could leave a {@code
  * .qcaret-tmp} file in the renamed folder. Targets compare as the user named them. Confined to the
- * UI thread.
+ * UI thread, apart from the {@link #locks}, which each write holds on its worker.
  */
 final class RunningWrites {
   private final List<Path> targets = new ArrayList<Path>();
+  private final WriteLocks locks = new WriteLocks();
+
+  /** Returns the locks the writes hold on their workers. */
+  WriteLocks locks() {
+    return locks;
+  }
 
   /**
    * A write started.

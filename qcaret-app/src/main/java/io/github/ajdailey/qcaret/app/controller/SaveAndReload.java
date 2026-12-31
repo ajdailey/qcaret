@@ -22,7 +22,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Objects;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -377,7 +376,6 @@ final class SaveAndReload {
     final CancellationToken token = new CancellationToken();
     final RunningWrites writes = window.writes();
     final Path from = d.file.target();
-    final ReentrantLock writing = d.file.writingLock(target);
     d.file.saving = token;
     d.file.accessing(token);
     if (d.file.watch != null) {
@@ -395,8 +393,7 @@ final class SaveAndReload {
                 Path written = target;
                 // A canceled in-place write runs to its end. The next save of the file waits for
                 // it, and its result reaches the UI thread after that write's result.
-                writing.lock();
-                try {
+                try (WriteLocks.Held held = writes.locks().take(target)) {
                   try {
                     PathFormText.check(target.toString());
                     FileStamp expected = sameFile(target, known) ? baseline : null;
@@ -430,8 +427,6 @@ final class SaveAndReload {
                     // After the post: an idle view has no result on its way.
                     view.setIdle();
                   }
-                } finally {
-                  writing.unlock();
                 }
               }
             });

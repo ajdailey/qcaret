@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
 
@@ -261,12 +262,22 @@ class WorkersTest {
             }
           }
         };
-    assertFalse(workers.runWithin(Workers.Kind.LIFECYCLE, hangs, Duration.ofMillis(20)));
+    // Two steps seen during the wait, then none.
+    final int[] asked = new int[1];
+    LongSupplier steps =
+        new LongSupplier() {
+          @Override
+          public long getAsLong() {
+            return Math.min(asked[0]++, 2);
+          }
+        };
+    assertFalse(workers.runWithin(Workers.Kind.LIFECYCLE, hangs, Duration.ofMillis(20), steps));
+    assertEquals(4, asked[0]);
     back.countDown();
-    assertTrue(workers.runWithin(Workers.Kind.LIFECYCLE, hangs, Duration.ofSeconds(30)));
+    assertTrue(workers.runWithin(Workers.Kind.LIFECYCLE, hangs, Duration.ofSeconds(30), steps));
     assertTrue(workers.close(Workers.CLOSE_BOUND));
     assertEquals(2, ran.get());
-    assertTrue(workers.runWithin(Workers.Kind.LIFECYCLE, hangs, Duration.ZERO));
+    assertTrue(workers.runWithin(Workers.Kind.LIFECYCLE, hangs, Duration.ZERO, steps));
     assertEquals(3, ran.get());
   }
 }

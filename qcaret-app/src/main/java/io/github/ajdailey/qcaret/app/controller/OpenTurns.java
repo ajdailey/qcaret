@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -16,10 +18,18 @@ import java.util.concurrent.atomic.AtomicLong;
  * buffer. A file without an answer for its {@link Patience} is late: {@link Late#late} runs once,
  * the request goes on, and the file delivers when it answers.
  *
- * <p>With {@link #MAX_WAITING} files late, turns start one at a time, and the one that does not
- * answer is not late: it holds the turns behind it until it or another file ends. The JDK backs
- * blocked virtual threads with at most 256 platform threads, and saves and recovery files need some
- * of them.
+ * <p>The JDK backs blocked virtual threads with at most 256 platform threads, and with all of them
+ * blocked the whole program stops. The files running or late, over all windows, bound the workers:
+ *
+ * <ul>
+ *   <li>Turns start side by side up to {@link #MAX_WAITING}, then one at a time, each for its
+ *       patience, those of a folder without a late file first.
+ *   <li>From {@link #MAX_BACKGROUND} on, a file the user did not ask for is not tried when its
+ *       folder has a late file or is not known.
+ *   <li>From {@link #MAX_ALL} on, no file is tried.
+ * </ul>
+ *
+ * <p>{@link Late#notTried} runs in place of the start of a file that is not tried.
  *
  * <p>Confined to the UI thread apart from {@link Turn#progress} and {@link Turn#answered}.
  */
@@ -30,8 +40,14 @@ final class OpenTurns {
   /** The wait for each file after one that did not answer. */
   static final Duration LATER_PATIENCE = Duration.ofMillis(250);
 
-  /** Most files late at once, over all windows. */
+  /** The files running or late, over all windows, from which turns start one at a time. */
   static final int MAX_WAITING = 64;
+
+  /** The files running or late past which a folder with a late one gets no background worker. */
+  static final int MAX_BACKGROUND = 128;
+
+  /** The files running or late past which none is tried. */
+  static final int MAX_ALL = 200;
 
   /** Validates a user file's path on a worker. */
   interface Resolver {
@@ -45,19 +61,28 @@ final class OpenTurns {
     Path resolve(Path path) throws IOException;
   }
 
-  /** Receives the end of a file's patience on the UI thread. */
+  /** Receives on the UI thread that a request goes on without a file; at most one call. */
   interface Late {
     /** The file did not answer in time; the request goes on without it. */
     void late();
+
+    /** Too many files do not answer: no worker started, and none will. */
+    void notTried();
   }
 
-  /** The patience the files of one request share: long for the first late one, then short. */
+  /**
+   * The patience the files of one request share, long for the first late one, then short, and the
+   * whether the user asked for them.
+   */
   static final class Patience {
     private final Duration first;
     private final Duration later;
+    private final boolean background;
     private boolean unanswered;
+    private int notTried;
 
-    private Patience(Duration first, Duration later) {
+    private Patience(Duration first, Duration later, boolean background) {
+      this.background = background;
       this.first = first;
       this.later = later;
     }
@@ -65,6 +90,11 @@ final class OpenTurns {
     /** Returns the wait for the request's next file. */
     int millis() {
       return (int) (unanswered ? later : first).toMillis();
+    }
+
+    /** Counts the request's files that were not tried. */
+    int notTried() {
+      return notTried;
     }
 
     /** Records a file that did not answer: the waits after it are short. */
@@ -82,6 +112,7 @@ final class OpenTurns {
 
   /** One file's turn, from its start until its worker ends. */
   final class Turn {
+    private final Path folder;
     private final Patience patience;
     private final Runnable start;
     private final Late late;
@@ -105,7 +136,8 @@ final class OpenTurns {
     private volatile boolean answered;
     private long seen;
 
-    private Turn(Patience patience, Runnable start, Late late) {
+    private Turn(Path folder, Patience patience, Runnable start, Late late) {
+      this.folder = folder;
       this.patience = patience;
       this.start = start;
       this.late = late;
@@ -113,7 +145,7 @@ final class OpenTurns {
 
     /**
      * Starts the file's worker now, or once the limit allows. {@link #end} can run before this
-     * returns.
+     * returns; {@link Late} cannot.
      */
     void take() {
       queue.add(this);
@@ -153,7 +185,10 @@ final class OpenTurns {
       switch (state) {
         case QUEUED -> queue.remove(this);
         case RUNNING -> running--;
-        case LATE -> waiting--;
+        case LATE -> {
+          waiting--;
+          leaves(folder);
+        }
         default -> {
           return;
         }
@@ -166,6 +201,10 @@ final class OpenTurns {
 
   private final UiDispatcher ui;
   private final Deque<Turn> queue = new ArrayDeque<Turn>();
+
+  /** The late files of each folder that has some. */
+  private final Map<Path, Integer> folders = new HashMap<Path, Integer>();
+
   private int running;
   private int waiting;
   private boolean pumping;
@@ -192,9 +231,14 @@ final class OpenTurns {
     resolver = value;
   }
 
-  /** Creates the patience of one request. */
+  /** Creates the patience of a request of the user's. */
   Patience patience() {
-    return new Patience(first, later);
+    return new Patience(first, later, false);
+  }
+
+  /** Creates the patience of a request the user did not make, such as a session's. */
+  Patience backgroundPatience() {
+    return new Patience(first, later, true);
   }
 
   /** Replaces {@link #PATIENCE} and {@link #LATER_PATIENCE} from now on; for tests. */
@@ -206,16 +250,17 @@ final class OpenTurns {
   /**
    * Creates a turn; {@link Turn#take} starts it.
    *
+   * @param file the file, or null when it is not known
    * @param patience the request's patience
    * @param start starts the file's worker on the UI thread; it must lead to one {@link Turn#end}
-   * @param late runs when the file does not answer in time
+   * @param late runs when the file does not answer in time or is not tried
    * @return the turn
    */
-  Turn turn(Patience patience, Runnable start, Late late) {
-    return new Turn(patience, start, late);
+  Turn turn(Path file, Patience patience, Runnable start, Late late) {
+    return new Turn(file == null ? null : file.getParent(), patience, start, late);
   }
 
-  /** Starts queued turns in order while the limit allows. */
+  /** Starts queued turns while the limits allow. */
   private void pump() {
     if (pumping) {
       return;
@@ -223,15 +268,48 @@ final class OpenTurns {
     pumping = true;
     try {
       while (!queue.isEmpty() && (running == 0 || running + waiting < MAX_WAITING)) {
-        Turn next = queue.remove();
-        next.state = State.RUNNING;
-        running++;
-        ui.timerExec(next.patience.millis(), next.timer);
-        next.start.run();
+        Turn next = next();
+        if (mayTry(next)) {
+          next.state = State.RUNNING;
+          running++;
+          ui.timerExec(next.patience.millis(), next.timer);
+          next.start.run();
+        } else {
+          refuse(next);
+        }
       }
     } finally {
       pumping = false;
     }
+  }
+
+  /** Takes the first queued turn whose folder has no late file, else the first one. */
+  private Turn next() {
+    for (Turn turn : queue) {
+      if (!folders.containsKey(turn.folder)) {
+        queue.remove(turn);
+        return turn;
+      }
+    }
+    return queue.remove();
+  }
+
+  private boolean mayTry(Turn turn) {
+    int held = running + waiting;
+    boolean suspect = turn.folder == null || folders.containsKey(turn.folder);
+    return held < (turn.patience.background && suspect ? MAX_BACKGROUND : MAX_ALL);
+  }
+
+  private void refuse(final Turn turn) {
+    turn.state = State.ENDED;
+    turn.patience.notTried++;
+    ui.asyncExec(
+        new Runnable() {
+          @Override
+          public void run() {
+            turn.late.notTried();
+          }
+        });
   }
 
   private void expire(Turn turn) {
@@ -242,8 +320,6 @@ final class OpenTurns {
     if (steps != turn.seen) {
       turn.seen = steps;
       ui.timerExec((int) turn.patience.first.toMillis(), turn.timer);
-    } else if (waiting >= MAX_WAITING) {
-      ui.timerExec((int) turn.patience.later.toMillis(), turn.timer);
     } else {
       turn.patience.unanswered();
       goOnWithout(turn);
@@ -257,6 +333,15 @@ final class OpenTurns {
     turn.state = State.LATE;
     running--;
     waiting++;
+    if (turn.folder != null) {
+      folders.merge(turn.folder, 1, Integer::sum);
+    }
+  }
+
+  private void leaves(Path folder) {
+    if (folder != null && folders.merge(folder, -1, Integer::sum) == 0) {
+      folders.remove(folder);
+    }
   }
 
   /** Counts the late files. */

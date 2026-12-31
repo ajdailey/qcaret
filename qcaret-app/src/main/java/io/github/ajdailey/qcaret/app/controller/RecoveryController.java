@@ -9,6 +9,7 @@ import io.github.ajdailey.qcaret.app.session.SessionText;
 import io.github.ajdailey.qcaret.app.view.RecoveryInput;
 import io.github.ajdailey.qcaret.app.view.RecoveryRow;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
+import io.github.ajdailey.qcaret.core.buffer.TextSnapshot;
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
@@ -95,6 +96,9 @@ final class RecoveryController implements RecoveryInput {
   /** Restored buffers' old files, kept until the new file is written. */
   private final Map<String, Path> replaced = new HashMap<String, Path>();
 
+  /** Buffers whose file outlives their document, for the next start. */
+  private final Set<String> staying = new HashSet<String>();
+
   private final Map<String, String> created = new HashMap<String, String>();
 
   /** Buffers whose file a rename moved; the next interval writes them with the new path. */
@@ -118,14 +122,20 @@ final class RecoveryController implements RecoveryInput {
   /** Serializes the queue's tasks; the UI thread never takes it. */
   private final ReentrantLock runLock = new ReentrantLock();
 
+  /** Counts the ended tasks and the snapshot files written. */
+  private final AtomicLong steps = new AtomicLong();
+
+  /** Runs on the worker after each of the queue's tasks; a test seam, null otherwise. */
+  private volatile Runnable afterTask;
+
   /** Guarded by {@link #runLock}. */
   private RecoveryStore store;
 
   /** Guarded by {@link #runLock}. */
   private final List<RecoveryStore.Claim> claims = new ArrayList<RecoveryStore.Claim>();
 
-  /** Guarded by {@link #runLock}. */
-  private boolean writeFailed;
+  /** The buffers whose last write failed; guarded by {@link #runLock}. */
+  private final Set<String> unwritten = new HashSet<String>();
 
   private int intervalSeconds;
   private int keepDays;
@@ -205,7 +215,7 @@ final class RecoveryController implements RecoveryInput {
    *     instance that does not own the session
    */
   void start(Set<String> waiting) {
-    if (started) {
+    if (started || closing) {
       return;
     }
     started = true;
@@ -271,7 +281,11 @@ final class RecoveryController implements RecoveryInput {
     }
   }
 
-  private void write(final DocumentController.Buffer buffer) {
+  private void write(DocumentController.Buffer buffer) {
+    write(buffer, null);
+  }
+
+  private void write(final DocumentController.Buffer buffer, final Consumer<Boolean> done) {
     tracked.add(buffer.id());
     queued.put(buffer.id(), buffer.snapshot().revision());
     final RecoveryFile.Header header = header(buffer);
@@ -280,7 +294,7 @@ final class RecoveryController implements RecoveryInput {
         new Runnable() {
           @Override
           public void run() {
-            writeFile(header, buffer, old);
+            writeFile(header, buffer, old, done);
           }
         });
   }
@@ -291,23 +305,19 @@ final class RecoveryController implements RecoveryInput {
    * @param buffer the buffer
    * @param done receives on the UI thread whether the file was written
    */
-  void keep(final DocumentController.Buffer buffer, final Consumer<Boolean> done) {
-    tracked.add(buffer.id());
-    final RecoveryFile.Header header = header(buffer);
-    submit(
-        new Runnable() {
-          @Override
-          public void run() {
-            final boolean ok = tryWrite(header, buffer);
-            ui.asyncExec(
-                new Runnable() {
-                  @Override
-                  public void run() {
-                    done.accept(ok);
-                  }
-                });
-          }
-        });
+  void keep(DocumentController.Buffer buffer, Consumer<Boolean> done) {
+    write(buffer, done);
+  }
+
+  /**
+   * Leaves buffers' files in place when their documents close; call before a quit closes them.
+   *
+   * @param buffers the buffers {@link #keep} wrote
+   */
+  void leave(List<DocumentController.Buffer> buffers) {
+    for (DocumentController.Buffer buffer : buffers) {
+      staying.add(buffer.id());
+    }
   }
 
   /** Records how a write ended; a failed one stays unwritten, so the next interval retries. */
@@ -348,6 +358,9 @@ final class RecoveryController implements RecoveryInput {
   }
 
   private void cleaned(final String id) {
+    if (staying.contains(id)) {
+      return;
+    }
     created.remove(id);
     renamed.remove(id);
     written.remove(id);
@@ -365,6 +378,14 @@ final class RecoveryController implements RecoveryInput {
   }
 
   // The queue.
+
+  /**
+   * Counts what the queue got done. A wait for the queue ends only when the count stands for its
+   * bound: a slow disk still gets files done, one that hangs none. Callable from any thread.
+   */
+  long steps() {
+    return steps.get();
+  }
 
   /** Reports whether {@link #quitting} ran. */
   boolean closing() {
@@ -425,6 +446,10 @@ final class RecoveryController implements RecoveryInput {
     }
   }
 
+  void setAfterTask(Runnable hook) {
+    afterTask = hook;
+  }
+
   @WorkerThread
   private void drain() {
     runLock.lock();
@@ -432,6 +457,11 @@ final class RecoveryController implements RecoveryInput {
       Runnable task = queue.poll();
       while (task != null) {
         task.run();
+        steps.incrementAndGet();
+        Runnable seen = afterTask;
+        if (seen != null) {
+          seen.run();
+        }
         task = queue.poll();
       }
     } finally {
@@ -452,15 +482,17 @@ final class RecoveryController implements RecoveryInput {
     }
   }
 
-  /** Moves the snapshots but some to the recovery folder, where {@link #claimDead} finds them. */
+  /**
+   * Moves the snapshots of earlier runs but some to the recovery folder, where {@link #claimDead}
+   * finds them.
+   */
   @WorkerThread
   private void moveSnapshots(Set<String> except) {
     if (store == null || except == null) {
       return;
     }
     try {
-      int moved =
-          RecoveryStore.moveSnapshotsToRecovery(settings, "snapshot-" + clock.millis(), except);
+      int moved = store.moveSnapshots("snapshot-" + clock.millis(), except);
       if (moved > 0) {
         LOG.warn("{} snapshots no tab opened are offered for recovery", moved);
       }
@@ -497,7 +529,11 @@ final class RecoveryController implements RecoveryInput {
 
   /** Writes a buffer's file, then deletes the file it replaces; a failed write deletes nothing. */
   @WorkerThread
-  private void writeFile(RecoveryFile.Header header, DocumentController.Buffer buffer, Path old) {
+  private void writeFile(
+      RecoveryFile.Header header,
+      DocumentController.Buffer buffer,
+      Path old,
+      final Consumer<Boolean> done) {
     final boolean ok = tryWrite(header, buffer);
     if (ok && old != null) {
       deleteRecovered(old);
@@ -509,6 +545,9 @@ final class RecoveryController implements RecoveryInput {
           @Override
           public void run() {
             writeEnded(id, revision, ok);
+            if (done != null) {
+              done.accept(ok);
+            }
           }
         });
   }
@@ -520,12 +559,13 @@ final class RecoveryController implements RecoveryInput {
     }
     try {
       store.write(header, buffer.snapshot().text());
-      writeFailed = false;
+      unwritten.remove(header.id());
       return true;
     } catch (IOException e) {
       LOG.warn("Cannot write a recovery file: {}", LogText.oneLine(e.getMessage()));
-      if (!writeFailed) {
-        writeFailed = true;
+      boolean first = unwritten.isEmpty();
+      unwritten.add(header.id());
+      if (first) {
         ui.asyncExec(
             new Runnable() {
               @Override
@@ -543,6 +583,7 @@ final class RecoveryController implements RecoveryInput {
     if (old != null) {
       deleteRecovered(old);
     }
+    unwritten.remove(id);
     if (store != null) {
       try {
         store.delete(id);
@@ -729,10 +770,12 @@ final class RecoveryController implements RecoveryInput {
     }
     try {
       Set<String> ids = new HashSet<String>();
-      for (int i = 0; i < buffers.size(); i++) {
-        store.writeSnapshot(headers.get(i), buffers.get(i).snapshot().text());
-        ids.add(buffers.get(i).id());
+      List<TextSnapshot> texts = new ArrayList<TextSnapshot>();
+      for (DocumentController.Buffer buffer : buffers) {
+        texts.add(buffer.snapshot().text());
+        ids.add(buffer.id());
       }
+      store.writeSnapshots(headers, texts, steps::incrementAndGet);
       store.pruneSnapshots(ids);
       return true;
     } catch (IOException e) {
@@ -743,17 +786,17 @@ final class RecoveryController implements RecoveryInput {
 
   /**
    * Deletes the snapshots this run wrote, for a quit that goes on without them or not at all: the
-   * next start would offer text the user has saved or discarded since. They stay when a recovery
-   * file could not be written.
+   * next start would offer text the user has saved or discarded since. One stays while its buffer's
+   * recovery file could not be written.
    */
   void dropSnapshots() {
     submit(
         new Runnable() {
           @Override
           public void run() {
-            if (store != null && !writeFailed) {
+            if (store != null) {
               try {
-                store.pruneSnapshots(Set.of());
+                store.pruneSnapshots(unwritten);
               } catch (IOException e) {
                 LOG.warn("Cannot delete a snapshot: {}", LogText.oneLine(e.getMessage()));
               }
@@ -847,7 +890,7 @@ final class RecoveryController implements RecoveryInput {
   void quitting(List<DocumentController.Buffer> unsaved) {
     closing = true;
     ui.cancelTimer(timer);
-    keep = !unsaved.isEmpty();
+    keep = !unsaved.isEmpty() || !staying.isEmpty();
     write(unsaved);
   }
 

@@ -8,7 +8,6 @@ import java.nio.charset.Charset;
 import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.Set;
-import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
 /**
@@ -52,12 +51,6 @@ final class OpenFile {
   /** The guard alone made the document read-only, so a reload that ends the guard clears it. */
   boolean readOnlyByGuard;
 
-  /** Held on a worker while a save writes {@link #writingTo}. */
-  private ReentrantLock writing = new ReentrantLock();
-
-  /** The target of the last save. */
-  private Path writingTo;
-
   /** Cancels the running save, or null. Cleared by a cancel while the writer still runs. */
   CancellationToken saving;
 
@@ -91,21 +84,6 @@ final class OpenFile {
   OpenFile(Path path, FileStamp baseline) {
     this.path = path;
     this.baseline = baseline;
-  }
-
-  /**
-   * Returns the lock a save holds while it writes. Saves of one target share it, so the next one
-   * waits for a canceled in-place write. Another target gets a new one: a save to a drive that
-   * hangs must not hold back Save As to one that answers.
-   *
-   * @param target the file the save writes
-   */
-  ReentrantLock writingLock(Path target) {
-    if (writingTo != null && !writingTo.equals(target)) {
-      writing = new ReentrantLock();
-    }
-    writingTo = target;
-    return writing;
   }
 
   /** Returns the file a save writes: the path the user opened, or the real path without one. */

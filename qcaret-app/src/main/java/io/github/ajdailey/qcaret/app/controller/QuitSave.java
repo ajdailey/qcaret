@@ -48,15 +48,7 @@ final class QuitSave {
           expire();
         }
       };
-  private final Runnable textExpired =
-      new Runnable() {
-        @Override
-        public void run() {
-          if (end()) {
-            ended.notKept();
-          }
-        }
-      };
+  private final QueueBound text;
   private CancellationToken access;
   private long steps;
   private boolean over;
@@ -67,13 +59,25 @@ final class QuitSave {
       OpenTurns.Patience patience,
       DocumentController documents,
       Document document,
-      Ended ended) {
+      final Ended ended) {
     this.ui = ui;
     this.recovery = recovery;
     this.patience = patience;
     this.documents = documents;
     this.document = document;
     this.ended = ended;
+    this.text =
+        new QueueBound(
+            ui,
+            recovery,
+            new Runnable() {
+              @Override
+              public void run() {
+                if (end()) {
+                  ended.notKept();
+                }
+              }
+            });
   }
 
   /** Saves the document. */
@@ -114,7 +118,7 @@ final class QuitSave {
     }
     over = true;
     ui.cancelTimer(timer);
-    ui.cancelTimer(textExpired);
+    text.cancel();
     return true;
   }
 
@@ -135,7 +139,7 @@ final class QuitSave {
       }
       return;
     }
-    ui.timerExec((int) QuitSequence.TEXT_BOUND.toMillis(), textExpired);
+    text.start();
     recovery.keep(
         buffer,
         new Consumer<Boolean>() {

@@ -77,6 +77,20 @@ class RecoveryStoreTest {
     return store;
   }
 
+  private static void write(RecoveryStore store, RecoveryFile.Header header, TextSnapshot text)
+      throws IOException {
+    store.writeSnapshots(List.of(header), List.of(text), noStep());
+  }
+
+  private static Runnable noStep() {
+    return new Runnable() {
+      @Override
+      public void run() {
+        // Not counted.
+      }
+    };
+  }
+
   @Test
   void aKeptDirectoryIsClaimedAndARunningInstanceIsNot() throws IOException {
     Path directory = dead("dead");
@@ -275,8 +289,8 @@ class RecoveryStoreTest {
   @Test
   void snapshotsArePruned() throws IOException {
     RecoveryStore store = own();
-    store.writeSnapshot(header("b1", "", -1, ""), text("one"));
-    store.writeSnapshot(header("b2", "", -1, ""), text("two"));
+    write(store, header("b1", "", -1, ""), text("one"));
+    write(store, header("b2", "", -1, ""), text("two"));
     store.pruneSnapshots(Set.of("b2"));
     assertFalse(Files.exists(RecoveryStore.snapshotFile(temp, "b1")));
     assertTrue(Files.exists(RecoveryStore.snapshotFile(temp, "b2")));
@@ -287,8 +301,8 @@ class RecoveryStoreTest {
   void movedSnapshotsAreClaimedAsADeadInstance() throws IOException {
     assertEquals(0, RecoveryStore.moveSnapshotsToRecovery(temp, "moved", Set.of()));
     RecoveryStore writer = own();
-    writer.writeSnapshot(header("b1", "", -1, ""), text("one"));
-    writer.writeSnapshot(header("b2", "", -1, ""), text("two"));
+    write(writer, header("b1", "", -1, ""), text("one"));
+    write(writer, header("b2", "", -1, ""), text("two"));
     writer.close(false);
     assertEquals(2, RecoveryStore.moveSnapshotsToRecovery(temp, "moved", Set.of()));
     assertFalse(Files.exists(RecoveryStore.snapshotFile(temp, "b1")));
@@ -397,17 +411,17 @@ class RecoveryStoreTest {
   @Test
   void aSnapshotOfAnotherStoreIsNeitherReplacedNorPruned() throws Exception {
     RecoveryStore earlier = new RecoveryStore(temp, "earlier");
-    earlier.writeSnapshot(header("b1", "", -1, ""), text("one"));
+    write(earlier, header("b1", "", -1, ""), text("one"));
     final RecoveryStore store = new RecoveryStore(temp, "now");
     assertThrows(
         IOException.class,
         new Executable() {
           @Override
           public void execute() throws IOException {
-            store.writeSnapshot(header("b1", "", -1, ""), text("two"));
+            write(store, header("b1", "", -1, ""), text("two"));
           }
         });
-    store.writeSnapshot(header("b2", "", -1, ""), text("two"));
+    write(store, header("b2", "", -1, ""), text("two"));
     store.pruneSnapshots(Set.of());
     assertTrue(Files.exists(RecoveryStore.snapshotFile(temp, "b1")));
     assertFalse(Files.exists(RecoveryStore.snapshotFile(temp, "b2")));

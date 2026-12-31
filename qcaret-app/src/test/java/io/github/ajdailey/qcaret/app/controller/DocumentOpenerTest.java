@@ -259,6 +259,9 @@ class DocumentOpenerTest {
                 new InvocationHandler() {
                   @Override
                   public Object invoke(Object proxy, Method method, Object[] args) {
+                    if (method.getName().equals("getParent")) {
+                      return null;
+                    }
                     throw new IllegalStateException("mock unchecked failure");
                   }
                 });

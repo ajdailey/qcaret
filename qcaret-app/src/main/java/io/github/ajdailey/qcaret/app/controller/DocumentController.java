@@ -283,13 +283,15 @@ public final class DocumentController {
       return false;
     }
 
-    /** Ends the open at the tab another window has; one that may not show leaves it as it is. */
+    /**
+     * Ends the open at the tab another window has, which shows it. A late file leaves that window
+     * as it is.
+     */
     private boolean openElsewhere(Path path) {
       if (reopened != null || elsewhere == null) {
         return false;
       }
-      boolean lateTab = restoring != null && opening.isLate(part);
-      if (!lateTab && opening.mayShow(part, active)) {
+      if (!opening.isLate(part)) {
         shownElsewhere = elsewhere.show(DocumentController.this, path, then);
       } else {
         Document document = elsewhere.documentAt(path);
@@ -544,7 +546,8 @@ public final class DocumentController {
           if (!gone && !(error instanceof BinaryFileException)) {
             keep();
           }
-          if (!skipRestore(path)) {
+          boolean counted = restoring != null && error instanceof DocumentOpener.NotTriedException;
+          if (!counted && !skipRestore(path)) {
             report(path, error);
           }
         }

@@ -10,7 +10,9 @@ import io.github.ajdailey.qcaret.core.text.LogText;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -22,8 +24,10 @@ import org.slf4j.LoggerFactory;
  * Restores the saved windows for {@link SessionController}: the first into the window already open,
  * each further one into a new window at its saved bounds, and their tabs one after another in saved
  * order. A tab whose file does not answer ({@link OpenTurns}) is left behind and opens later at its
- * place. Until a tab opened or its file failed, every save writes it as it was: {@link
- * UnrestoredTabs} holds the tabs of the open windows, {@link #pending} the windows still to come.
+ * place, and the other files of its folder open after those of every other folder, at their places
+ * too: a drive that hangs costs a patience for each file. Until a tab opened or its file failed,
+ * every save writes it as it was: {@link UnrestoredTabs} holds the tabs of the open windows, {@link
+ * #pending} the windows still to come.
  *
  * <p>A window can close during the restore; its waiting tabs go to the window activated last.
  * Confined to the UI thread.
@@ -53,6 +57,9 @@ final class SessionRestore {
     }
   }
 
+  /** A tab left for the end and the window its place is in, which ends its restore after it. */
+  private record Held(Session.Tab tab, ApplicationController window) {}
+
   private final WindowSet set;
   private final RecoveryController recovery;
   private final UiDispatcher ui;
@@ -61,6 +68,16 @@ final class SessionRestore {
   private final Consumer<SessionRestore> finished;
   private final OpenTurns.Patience patience;
   private final List<String> skipped = new ArrayList<String>();
+
+  /** The folders with a file that did not answer in time. */
+  private final Set<Path> silent = new HashSet<Path>();
+
+  /** The tabs of those folders, which open after the last window's, and the window of each. */
+  private final Deque<Held> held = new ArrayDeque<Held>();
+
+  /** The window of the held tab opened last. */
+  private ApplicationController opened;
+
   private int windowIndex = -1;
   private int tabIndex;
   private ApplicationController window;
@@ -182,6 +199,11 @@ final class SessionRestore {
 
   /** Reports whether the restore has yet to open a tab. */
   private boolean toCome(Session.Tab tab) {
+    for (Held waits : held) {
+      if (waits.tab() == tab) {
+        return true;
+      }
+    }
     List<Session.Tab> tabs = saved();
     for (int i = tabIndex; i < tabs.size(); i++) {
       if (tabs.get(i) == tab) {
@@ -197,32 +219,73 @@ final class SessionRestore {
         : loaded.windows().get(windowIndex).tabs();
   }
 
-  /** Opens the next saved tab, or takes the next window, or ends the restore. */
+  /** Opens the next saved tab, or ends the restore. */
   private void next() {
     if (closed) {
       return;
     }
-    while (tabIndex >= saved().size()) {
-      if (windowIndex >= 0 && window != null && set.windows().contains(window)) {
-        window.documents().restoreEnded();
-      }
-      if (windowIndex + 1 >= loaded.windows().size()) {
-        running = false;
-        finished.accept(this);
+    Session.Tab tab = nextTab();
+    while (tab != null) {
+      ApplicationController owner = owner(tab);
+      if (owner != null) {
+        current = tab;
+        step = new Step();
+        open(tab, owner, step);
         return;
       }
+      tab = nextTab();
+    }
+    running = false;
+    finished.accept(this);
+  }
+
+  /** Returns the next tab to open, taking the next window as needed; null at the end. */
+  private Session.Tab nextTab() {
+    while (windowIndex < loaded.windows().size()) {
+      while (tabIndex < saved().size()) {
+        Session.Tab tab = saved().get(tabIndex++);
+        Path folder = folder(tab);
+        if (folder == null || !silent.contains(folder)) {
+          return tab;
+        }
+        held.add(new Held(tab, window));
+      }
+      ended(window);
       windowIndex++;
       tabIndex = 0;
-      restoreWindow(loaded.windows().get(windowIndex));
+      if (windowIndex < loaded.windows().size()) {
+        restoreWindow(loaded.windows().get(windowIndex));
+      }
     }
-    Session.Tab tab = saved().get(tabIndex++);
-    ApplicationController owner = owner(tab);
-    if (owner == null) {
-      next();
-    } else {
-      current = tab;
-      step = new Step();
-      open(tab, owner, step);
+    ended(opened);
+    opened = null;
+    if (held.isEmpty()) {
+      return null;
+    }
+    Held next = held.remove();
+    opened = next.window();
+    return next.tab();
+  }
+
+  /** Ends a window's restore unless tabs of it are held; one that closed has none. */
+  private void ended(ApplicationController ending) {
+    if (ending == null || !set.windows().contains(ending)) {
+      return;
+    }
+    for (Held waits : held) {
+      if (waits.window() == ending) {
+        return;
+      }
+    }
+    ending.documents().restoreEnded();
+  }
+
+  /** Returns the folder of a saved tab's file; null for an unsaved buffer and a bad path. */
+  private static Path folder(Session.Tab tab) {
+    try {
+      return tab.buffer().isEmpty() ? Path.of(tab.path()).getParent() : null;
+    } catch (InvalidPathException e) {
+      return null;
     }
   }
 
@@ -308,7 +371,7 @@ final class SessionRestore {
     }
   }
 
-  private void openFile(Session.Tab tab, ApplicationController owner, Runnable on) {
+  private void openFile(final Session.Tab tab, ApplicationController owner, final Runnable on) {
     owner
         .documents()
         .restore(
@@ -320,7 +383,13 @@ final class SessionRestore {
                 skip(name);
               }
             },
-            on,
+            new Runnable() {
+              @Override
+              public void run() {
+                silent.add(folder(tab));
+                on.run();
+              }
+            },
             on);
   }
 
@@ -388,6 +457,18 @@ final class SessionRestore {
     skipped.add(name);
     if (!running) {
       reportSkipped();
+    }
+  }
+
+  /** Shows and logs the count of the files not tried, if any; every one stays in the session. */
+  void reportNotTried() {
+    int count = patience.notTried();
+    if (count > 0) {
+      LOG.warn("{} session files not opened: too many files do not answer", count);
+      ApplicationController target = set.target();
+      if (target != null) {
+        target.queueNotice(UiText.SESSION_NOT_TRIED.format(count));
+      }
     }
   }
 

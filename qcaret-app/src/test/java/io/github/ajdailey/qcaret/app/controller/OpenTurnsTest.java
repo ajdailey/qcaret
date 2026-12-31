@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qcaret.app.view.ManualUiDispatcher;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +26,7 @@ class OpenTurnsTest {
   private OpenTurns.Turn take(final String name, OpenTurns.Patience patience) {
     OpenTurns.Turn turn =
         turns.turn(
+            Path.of(name),
             patience,
             new Runnable() {
               @Override
@@ -36,6 +38,11 @@ class OpenTurnsTest {
               @Override
               public void late() {
                 events.add("late " + name);
+              }
+
+              @Override
+              public void notTried() {
+                events.add("not tried " + name);
               }
             });
     turn.take();
@@ -101,34 +108,75 @@ class OpenTurnsTest {
     assertEquals(List.of("start a"), events);
   }
 
-  @Test
-  void atTheLimitOneFileHoldsTheOthersUntilAnyFileEnds() {
+  /** Takes files of one folder until the count is late. */
+  private List<OpenTurns.Turn> late(String folder, int count) {
     List<OpenTurns.Turn> taken = new ArrayList<OpenTurns.Turn>();
     OpenTurns.Patience patience = turns.patience();
+    for (int i = 0; i < count; i++) {
+      taken.add(take(folder + "/f" + i, patience));
+      expire();
+    }
+    assertEquals(count, turns.waiting());
+    return taken;
+  }
+
+  @Test
+  void pastTheLimitFilesAreTriedOneAtATimeAndGivenUp() {
+    OpenTurns.Patience patience = turns.patience();
     for (int i = 0; i < OpenTurns.MAX_WAITING + 6; i++) {
-      taken.add(take("f" + i, patience));
+      take("a/f" + i, patience);
     }
     assertEquals(OpenTurns.MAX_WAITING, events.size());
     expire();
     assertEquals(OpenTurns.MAX_WAITING, turns.waiting());
-    assertTrue(events.contains("start f64"));
-    assertFalse(events.contains("start f65"));
+    assertTrue(events.contains("start a/f64"));
+    assertFalse(events.contains("start a/f65"));
     expire();
+    assertTrue(events.contains("late a/f64"));
+    assertTrue(events.contains("start a/f65"));
+    assertFalse(events.contains("start a/f66"));
+    take("b/f", patience);
     expire();
-    assertEquals(OpenTurns.MAX_WAITING, turns.waiting());
-    assertFalse(events.contains("late f64"));
+    assertTrue(events.contains("start b/f"), "ahead of the hung folder's");
+    assertFalse(events.contains("start a/f66"));
+  }
 
-    taken.get(0).end();
-    expire();
-    assertTrue(events.contains("late f64"));
-    assertTrue(events.contains("start f65"));
-    assertFalse(events.contains("start f66"));
-    taken.get(65).end();
-    assertTrue(events.contains("start f66"));
-    for (OpenTurns.Turn turn : taken) {
-      turn.end();
+  /** Takes files until the count is late. */
+  private void late(int count) {
+    OpenTurns.Patience patience = turns.patience();
+    while (turns.waiting() < count) {
+      take("a/late" + turns.waiting(), patience);
+      expire();
     }
-    assertEquals(0, turns.waiting());
+  }
+
+  @Test
+  void pastEachLimitAFileIsNotTriedUntilAnotherEnds() {
+    late(OpenTurns.MAX_BACKGROUND - 1);
+    OpenTurns.Turn last = take("a/last", turns.backgroundPatience());
+    assertTrue(events.contains("start a/last"));
+    expire();
+    assertEquals(OpenTurns.MAX_BACKGROUND, turns.waiting());
+    OpenTurns.Patience background = turns.backgroundPatience();
+    take("a/session", background);
+    assertFalse(events.contains("not tried a/session"), "a later UI turn");
+    ui.runPending();
+    assertTrue(events.contains("not tried a/session"));
+    assertFalse(events.contains("start a/session"));
+    assertEquals(1, background.notTried());
+    take("b/session", background).end();
+    assertTrue(events.contains("start b/session"), "a folder without a late file");
+    take("user", turns.patience()).end();
+    assertTrue(events.contains("start user"));
+    last.end();
+    take("a/again", background).end();
+    assertTrue(events.contains("start a/again"));
+
+    late(OpenTurns.MAX_ALL);
+    take("a/one more", turns.patience());
+    ui.runPending();
+    assertTrue(events.contains("not tried a/one more"));
+    assertEquals(OpenTurns.MAX_ALL, turns.waiting());
   }
 
   @Test

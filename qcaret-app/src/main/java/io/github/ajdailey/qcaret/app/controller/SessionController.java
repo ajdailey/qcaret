@@ -186,7 +186,8 @@ final class SessionController implements DocumentController.FileMemory {
       placements.add(saved.bounds());
     }
     SessionRestore started =
-        new SessionRestore(set, recovery, ui, loaded, window, set.turns().patience(), this::finish);
+        new SessionRestore(
+            set, recovery, ui, loaded, window, set.turns().backgroundPatience(), this::finish);
     restoration = started;
     started.start();
   }
@@ -208,6 +209,7 @@ final class SessionController implements DocumentController.FileMemory {
     after.run();
     set.openHandedLaunches();
     ended.reportSkipped();
+    ended.reportNotTried();
     recovery.start(waitingBuffers());
     ended.reportDroppedComments();
     changed();

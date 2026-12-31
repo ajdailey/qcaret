@@ -22,7 +22,7 @@ import org.slf4j.LoggerFactory;
 final class QuitSequence {
   private static final Logger LOG = LoggerFactory.getLogger(QuitSequence.class);
 
-  /** The longest wait for unsaved text to reach its recovery files. */
+  /** The longest wait for the next unsaved text to reach its file. */
   static final Duration TEXT_BOUND = Duration.ofSeconds(30);
 
   /** The wait for the workers when the steps before took {@link Workers#CLOSE_BOUND}. */
@@ -262,12 +262,12 @@ final class QuitSequence {
   }
 
   /**
-   * Finishes recovery within a bound: a file on a network share that hangs can hold its queue for
-   * ever.
+   * Finishes recovery, up to a bound without a task or file done: a settings folder on a network
+   * share that hangs can hold the queue for ever.
    */
   @WorkerThread
   private void finishRecovery(Duration bound) {
-    if (!workers.runWithin(Workers.Kind.LIFECYCLE, recovery::finish, bound)) {
+    if (!workers.runWithin(Workers.Kind.LIFECYCLE, recovery::finish, bound, recovery::steps)) {
       LOG.warn("Recovery files not finished after {} ms", bound.toMillis());
     }
   }

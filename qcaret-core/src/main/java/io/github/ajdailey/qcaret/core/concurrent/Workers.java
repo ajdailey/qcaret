@@ -16,6 +16,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.LongSupplier;
 
 /**
  * Owns every thread QCaret starts: a fixed pool of platform threads for CPU-bound work ({@code
@@ -232,16 +233,18 @@ public final class Workers implements AutoCloseable {
   }
 
   /**
-   * Runs a blocking task on a new thread of its kind and waits for it up to a bound, for a caller
-   * that must go on when the task hangs. Runs it on the calling thread after {@link #close}.
+   * Runs a blocking task on a new thread of its kind and waits for it while it gets steps done, for
+   * a caller that must go on when the task hangs. Runs it on the calling thread after {@link
+   * #close}.
    *
    * @param kind names the thread
    * @param task the task, which goes on past the bound
-   * @param bound the longest wait
-   * @return false when the task did not end within the bound or the wait was interrupted
+   * @param bound the longest wait without a step
+   * @param steps counts the steps done; the task has a finite number of them
+   * @return false when the task did no step within the bound or the wait was interrupted
    */
   @WorkerThread
-  public boolean runWithin(Kind kind, Runnable task, Duration bound) {
+  public boolean runWithin(Kind kind, Runnable task, Duration bound, LongSupplier steps) {
     Thread thread;
     try {
       thread = start(kind, task);
@@ -250,7 +253,15 @@ public final class Workers implements AutoCloseable {
       return true;
     }
     try {
-      return thread.join(bound);
+      long before = steps.getAsLong();
+      while (!thread.join(bound)) {
+        long now = steps.getAsLong();
+        if (now == before) {
+          return false;
+        }
+        before = now;
+      }
+      return true;
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       return false;

@@ -48,23 +48,26 @@ final class SnapshotQuit {
     running = true;
     final List<DocumentController.Buffer> buffers = set.dirtyBuffers();
     final boolean[] over = new boolean[1];
-    final Runnable expired =
-        new Runnable() {
-          @Override
-          public void run() {
-            if (!over[0]) {
-              over[0] = true;
-              ended(buffers, false);
-            }
-          }
-        };
-    set.ui().timerExec((int) QuitSequence.TEXT_BOUND.toMillis(), expired);
+    final QueueBound bound =
+        new QueueBound(
+            set.ui(),
+            recovery,
+            new Runnable() {
+              @Override
+              public void run() {
+                if (!over[0]) {
+                  over[0] = true;
+                  ended(buffers, false);
+                }
+              }
+            });
+    bound.start();
     recovery.writeSnapshot(
         buffers,
         new Consumer<Boolean>() {
           @Override
           public void accept(Boolean ok) {
-            set.ui().cancelTimer(expired);
+            bound.cancel();
             if (!over[0]) {
               over[0] = true;
               ended(buffers, ok);

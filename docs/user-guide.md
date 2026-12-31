@@ -1737,7 +1737,9 @@ results return as requests; click **Rerun** to fill them. A file that does not
 open is skipped and named in a status bar notice and in **Help > Show Log**. A
 file that was deleted leaves the session. Any other, such as one on a drive that
 is not connected, stays in it with its bookmarks, and the next start tries again.
-**File > Forget Unreachable Files...** removes such files from the session.
+**File > Forget Unreachable Files...** removes such files from the session. When
+more than 128 files do not answer, QCaret does not try the other files in their
+folders: they stay in the session, and you can open them yourself.
 
 - A window you close before the last one is not restored. To bring every
   window back, quit with **File > Exit** (macOS: **Quit** in the QCaret menu)
@@ -2211,6 +2213,7 @@ or crash file if there is one.
 | A file opens read-only with a notice | It cannot be written back in its encoding. See [Files that open read-only](#files-that-open-read-only) |
 | `Browser preview unavailable; showing Basic` | The system web engine did not start, or the platform has none (Linux with GTK 4). On Windows, QCaret also uses Basic when it cannot set up the browser's data folder in the settings folder; **Help > Show Log** names the reason. Use the Basic renderer; restart QCaret to try Browser again |
 | `Still waiting for <name>; its tab appears when the file answers. Esc stops waiting` | The network share or drive that holds the file does not answer. The other tabs open without it, and the saved session keeps its tab. Check the connection to the share |
+| `Cannot open <name>: too many other files do not answer`, or a notice that files of the last session were not opened | Check the connection to the network share or drive, then restart QCaret. The files stay in the saved session |
 | `<folder> does not answer; the dialog starts in your home folder` | The network share or drive that holds the folder does not answer. Choose a file elsewhere, or check the connection to the share |
 | **View > Always on Top** is disabled | Linux under Wayland or GTK 4: use the window manager's window menu (`Alt+Space`) |
 | A second launch opens its own window instead of a tab in the running QCaret | The running QCaret's handoff file in the settings folder is not owned by you or is open to other accounts, as with a portable copy in a shared folder. **Help > Show Log** names the reason. Make sure only your account can write to the settings folder |

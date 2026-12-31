@@ -13,7 +13,7 @@ import java.util.Set;
  * a quit, an error exit or a kill meanwhile loses no tab, and the snapshot of an unsaved buffer it
  * names is never pruned. An entry ends with its own open alone, also when the user opens its file
  * meanwhile: that tab takes the entry's state once the entry's open answers. Entries of a closed
- * window move to another one ({@link #takeWaiting}). Confined to the UI thread.
+ * window move to another one ({@link #takeAll}). Confined to the UI thread.
  */
 final class UnrestoredTabs {
   private enum State {

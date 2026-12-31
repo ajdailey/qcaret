@@ -207,6 +207,7 @@ final class QuitPrompts {
         }
       }
     }
+    set.recovery().leave(buffers);
     for (ApplicationController window : windows) {
       window.documents().closeForQuit();
     }

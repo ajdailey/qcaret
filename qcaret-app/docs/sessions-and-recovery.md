@@ -91,8 +91,9 @@ the restore too, writes them as they were saved, in their place.
   window's: the tab gets what a restore gives, then the request's line, heading
   and read-only flag.
 - An entry that still waits goes to the user's tab once its own open answers. That
-  tab keeps its carets and scroll; with unsaved changes it takes the bookmarks,
-  comments and folds only.
+  tab keeps its carets, scroll and split, and without bookmarks, comments and
+  folds in the entry its Markdown and hex mode too; with unsaved changes it takes
+  the bookmarks, comments and folds only.
 - When a takeover fails, the entry stays, with a notice.
 - Closing a tab never removes a kept entry. A closing window hands its entries
   to another one.
@@ -291,7 +292,8 @@ with `RECOVERY_LOCK_REFUSED`: a save replaces the file, the lock stays on the
 old one, and a second start lists the live instance's buffers as a crash's.
 
 `RecoveryController` runs one queue on `qcaret-io-` workers under `runLock`, so
-a write cannot land after the delete that follows it. One controller and one
+a write cannot land after the delete that follows it. An unsaved
+text's file goes only once the file that replaces it is written. One controller and one
 instance directory serve every window: `WindowSet.dirtyBuffers` lists them, and
 a buffer id is unique in the instance. The queue reads and writes in the
 settings folder only. Do not read an original file in it: one on a drive that
@@ -307,7 +309,7 @@ the dialog shows in the window activated last.
 | Save, undo back to the saved text, close with discard | Deleted |
 | Ordered quit | The instance directory goes |
 | `quit` with dirty buffers (shutdown hook, `UiFailures`) | Written, directory kept, offered at the next start |
-| Save at a quit whose drive does not answer | Written before the quit goes on, kept, offered at the next start |
+| Save at a quit whose drive does not answer | Written before the quit goes on, kept when the tab closes (`leave`), offered at the next start |
 | Restore in the dialog | New file written first, then the old one deleted; a failed write keeps the old one until a retry succeeds or the buffer needs no recovery |
 | Rename from the workspace browser | Written again at the next interval with the new path, whatever its revision |
 | Damaged file | Listed, not restorable, kept; Discard is the user's choice |
@@ -334,8 +336,10 @@ buffer opens in the window activated last.
 
 With `session.snapshot` on and this instance owning the session, a quit
 (`SnapshotQuit`) writes every window's dirty buffers to `<settings>/snapshot/`
-and asks about no document; a write that fails or takes over 30 s falls back to
-the prompts. The write runs again when the dirty buffers then differ from those
+and asks about no document; a write that fails falls back to
+the prompts, and so does a recovery queue that gets no file and no task done for
+30 s (`QueueBound`): a slow disk is waited for, a hung one is not. The folder is
+created and checked once per write of all buffers. The write runs again when the dirty buffers then differ from those
 written. The quit then waits for every running Save a Copy As as the prompted
 quit does, with the same prompt after `RunningCopies.BOUND`, and a failed copy
 stops it. The tabs name their buffers, and the next start opens them dirty. The
@@ -352,10 +356,12 @@ that does not parse.
 
 An instance that owns the session moves such files to
 `recovery/snapshot-<ms>/` before its restore (those the session does not name)
-and after it (those whose tab could not read them). The recovery dialog lists
-them until the user restores or discards them.
+and after it (those whose tab could not read them). The snapshots of a quit that
+runs meanwhile stay (`RecoveryStore.moveSnapshots`): their tabs are open. The
+recovery dialog lists the moved ones until the user restores or discards them.
 
 `WindowSet.reserveBuffers` keeps the ids the session names from new buffers, and
 `RecoveryStore.writeSnapshot` replaces no file of another run. A quit that does
 not go through deletes the snapshots it wrote (`RecoveryController.dropSnapshots`),
-so the next start offers no text the user saved or discarded since.
+so the next start offers no text the user saved or discarded since. One stays
+while its buffer's recovery file could not be written.

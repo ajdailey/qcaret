@@ -160,6 +160,7 @@ final class SaveCopy {
         !d.document.isReadOnly() && SaveCleanup.wanted(settings) ? settings : null;
     final LineEnding ending = DocumentSettings.cleanupEnding(d.document, settings);
     final CancellationToken token = new CancellationToken();
+    final WriteLocks locks = window.writes().locks();
     d.file.copying = token;
     boolean started =
         new BusyWork(ui, view) {
@@ -180,7 +181,9 @@ final class SaveCopy {
                           return cleaned(snapshot, cleanup, ending, token);
                         }
                       });
-              DocumentFiles.save(target, copy, null, token);
+              try (WriteLocks.Held held = locks.take(target)) {
+                DocumentFiles.save(target, copy, null, token);
+              }
               written = SaveAndReload.realFile(target);
             } catch (IOException e) {
               error = e;

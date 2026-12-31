@@ -167,7 +167,9 @@ abstract class ChecksumRun<R> implements ChecksumInput {
           @Override
           @WorkerThread
           void work() {
-            reason = write(target, saved);
+            try (WriteLocks.Held held = writes.locks().take(target)) {
+              reason = write(target, saved);
+            }
             if (reason == null) {
               real = SaveAndReload.realFile(target);
             }

@@ -106,14 +106,20 @@ end. `OpenTurns`, one per `WindowSet`, bounds the wait:
 - The request or restore goes on. `WaitingFiles` names the late files in a
   resting notice until the last one answers; other notices cover it for their
   time.
-- At most 64 files are late over all windows. Then files open one at a time, and
-  the next one without an answer holds the ones behind it until any file ends:
-  the JDK backs blocked virtual threads with at most 256 platform threads.
+- A restore opens the other files of a folder with a late one after those of
+  every other folder. The tabs keep their places.
+- With 64 files running or late over all windows, further ones are tried one at a
+  time.
+- With 128, a session's file is not tried when its folder has a late one. Its
+  entry stays in the session, and one notice gives the count. The reads QCaret
+  starts itself (`FileAnswers`: recovery originals, images) end unanswered.
+- With 200, no file is tried. One the user opens fails with
+  `OPEN_TOO_MANY_SILENT`.
 - A late file takes its place in the tab order. `Opening.mayShow` decides
   whether it shows: in a window that shows no tab, and as the only file of its
   request while the window still shows the tab it showed at the open. A late
-  file of a larger request or of a restore otherwise selects no tab and raises
-  no window.
+  file of a larger request or of a restore otherwise selects no tab. One that
+  another window holds by then changes nothing there.
 - A late file that fails shows a notice instead of a message box, unless it may
   show.
 - Esc gives up a window's late files (`DocumentController.stopWaiting`) when the
@@ -124,6 +130,21 @@ end. `OpenTurns`, one per `WindowSet`, bounds the wait:
   whatever `tabs.closeWindowWithLastTab` says.
 
 No code on the UI thread may read a user's file, its real path included.
+
+The JDK backs blocked virtual threads with at most 256 platform threads, and
+with all of them blocked the program stops. A new worker that reads or writes a
+user's file goes through one of these bounds, or runs once per user action:
+
+| Work | Most threads that can hang |
+|---|---|
+| Opens, recovery originals, images, launch headings (`OpenTurns.MAX_ALL`) | 200 |
+| Checks for changes by other programs (`CheckSlots.MAX`) | 32 |
+| Start folders of file dialogs (`StartFolder.MAX_LOOKS`) | 8 |
+| Watching folders (`FileMonitor`) | 2 |
+| Sum | 242 |
+
+The other 14 are for the work of one action each, such as a save, a reload or a
+folder listing, and for the session and recovery files.
 
 ### One Open per load
 
@@ -243,9 +264,11 @@ worker while editing goes on, then calls `markSaved`.
   same document shows a notice instead.
 - Esc in the editor and closing the tab cancel a running save. A cancel before
   the move leaves the target unchanged; an in-place write that has begun runs
-  to its end and reports saved. The next save to the same target waits for it
-  (`OpenFile.writingLock`); Save As to another file does not, so a save to a
-  drive that hangs does not hold it back.
+  to its end and reports saved.
+- Each write of a chosen file holds that file's lock (`WriteLocks`, reached
+  through `RunningWrites.locks`), so two never write one file at once, whichever
+  tab, window or command they come from. A write to another file does not wait,
+  so a save to a drive that hangs does not hold back Save As elsewhere.
 - Esc also gives up a running reload, which otherwise refuses every save of the
   document.
 - A file without write permission fails with `SAVE_FAILED`.

@@ -13,17 +13,21 @@ import java.util.concurrent.locks.ReentrantLock;
 /**
  * Runs the checks of watched files on {@code qcaret-watch-} workers, at most {@value
  * #MAX_PER_FOLDER} of one folder and {@value #MAX} in all at once; the others wait in the order
- * submitted. A file on a drive that does not answer holds its slot until it does, so it delays only
- * its folder, and that only once {@value #MAX_PER_FOLDER} files of the folder hang. The limits
- * leave the JDK, which backs blocked virtual threads with at most 256 platform threads, enough of
- * them for saves and recovery files. One per instance; thread-safe.
+ * submitted. A file on a drive that does not answer holds its slot until it does, so it delays its
+ * folder once {@value #MAX_PER_FOLDER} files of the folder hang. At most {@value #MAX_FURTHER}
+ * slots go to folders that have one already, so the other folders are checked while files of fewer
+ * than 24 folders hang. The limits leave the JDK, which backs blocked virtual threads with at most
+ * 256 platform threads, enough of them for saves and recovery files. One per instance; thread-safe.
  */
 public final class CheckSlots {
   /** Most checks of one folder's files at once. */
   public static final int MAX_PER_FOLDER = 4;
 
   /** Most checks at once. */
-  public static final int MAX = 64;
+  public static final int MAX = 32;
+
+  /** Most slots in use beside the first of each folder. */
+  public static final int MAX_FURTHER = 8;
 
   /** One folder's waiting checks and its slots in use. */
   private static final class Folder {
@@ -35,6 +39,9 @@ public final class CheckSlots {
   private final ReentrantLock lock = new ReentrantLock();
   private final Map<Path, Folder> folders = new LinkedHashMap<Path, Folder>();
   private int running;
+
+  /** The folders with a slot in use. */
+  private int busy;
 
   /**
    * Creates the slots, all free.
@@ -83,16 +90,25 @@ public final class CheckSlots {
     for (final Map.Entry<Path, Folder> entry :
         new ArrayList<Map.Entry<Path, Folder>>(folders.entrySet())) {
       Folder folder = entry.getValue();
-      while (running < MAX && folder.running < MAX_PER_FOLDER && !folder.waiting.isEmpty()) {
+      while (hasSlot(folder) && !folder.waiting.isEmpty()) {
         final Runnable first = folder.waiting.remove();
         if (!start(entry.getKey(), first)) {
           folder.waiting.clear();
           break;
         }
+        if (folder.running == 0) {
+          busy++;
+        }
         folder.running++;
         running++;
       }
     }
+  }
+
+  private boolean hasSlot(Folder folder) {
+    return running < MAX
+        && (folder.running == 0
+            || (folder.running < MAX_PER_FOLDER && running - busy < MAX_FURTHER));
   }
 
   private boolean start(final Path key, final Runnable first) {
@@ -117,8 +133,11 @@ public final class CheckSlots {
         Folder folder = folders.get(key);
         folder.running--;
         running--;
-        if (folder.running == 0 && folder.waiting.isEmpty()) {
-          folders.remove(key);
+        if (folder.running == 0) {
+          busy--;
+          if (folder.waiting.isEmpty()) {
+            folders.remove(key);
+          }
         }
         fill();
       } finally {

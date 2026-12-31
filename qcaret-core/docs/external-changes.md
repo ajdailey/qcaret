@@ -44,6 +44,10 @@ names. `pause` holds that thread for a listener waiting on a changing file.
   `ExternalChanges` passes `OsTraits.watchServiceByDefault()`, false on macOS,
   where the JDK 21 `WatchService` is a scan of each directory every 2 s; there
   a change is found by the poll or on `checkAll`.
+- `CheckSlots` runs the listener's checks on workers: at most 4 of one folder and
+  32 in all, 8 of them for folders that have one already. A check on a drive that
+  hangs keeps its slot, so the files of the other folders are checked while files
+  of fewer than 24 folders hang.
 - `suspend(root)` cancels the keys at or under a directory before it returns,
   waiting at most 250 ms for them, and registers none there until
   `resume(root)`; the files stay watched and polled. On Windows a key holds its

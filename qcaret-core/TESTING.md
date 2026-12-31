@@ -159,7 +159,7 @@ read-only file skip where the user writes read-only files.
 | Class | Covers |
 |---|---|
 | `FileCheckTest` | Each `FileCheck` result: a touch, other bytes, a racy baseline, a rename over the file, a retargeted link |
-| `CheckSlotsTest` | Hung checks hold only their folder's slots, the bound over all folders, a check that throws |
+| `CheckSlotsTest` | Hung checks of one and of many folders leave slots for the others, the bound over all folders, a check that throws |
 | `FileMonitorTest` | The poll, requested checks, directory registration, a throwing listener, `suspend` and `resume` around a parent rename, a directory that does not answer. Regression: it was registered under the lock, and the UI thread waited |
 
 ### Hex view model

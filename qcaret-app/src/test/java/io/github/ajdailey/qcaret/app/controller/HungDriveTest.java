@@ -1194,6 +1194,35 @@ class HungDriveTest {
     assertEquals(1, tabs);
   }
 
+  @Test
+  void aLateFileShowsNothingInTheOtherWindowThatHasIt() throws Exception {
+    final Windows windows = start(true, drive);
+    awaitRestore(windows);
+    windows.open(windows.first(), a);
+    ApplicationController second = windows.second();
+    windows.first().documents().open(List.of(h));
+    await(windows, 1, drive);
+    expire(windows);
+    windows.set.turns().setResolver(new HungDrive());
+    windows.open(second, h);
+    windows.open(second, u);
+    int shown = second.documents().activeIndex();
+    int raised = windows.view(second).raised;
+    drive.back();
+    windows.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return windows.set.turns().waiting() == 0;
+          }
+        },
+        "the answer");
+    windows.settle("open");
+    assertEquals(1, windows.first().documents().count());
+    assertEquals(shown, second.documents().activeIndex());
+    assertEquals(raised, windows.view(second).raised);
+  }
+
   // Opens, the last tab, closes and the quit.
 
   @Test
