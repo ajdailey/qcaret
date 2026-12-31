@@ -8,23 +8,35 @@ import io.github.ajdailey.qcaret.core.io.FileBaseline;
 import io.github.ajdailey.qcaret.core.io.FileStamp;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
+import io.github.ajdailey.qcaret.core.watch.CheckSlots;
 import io.github.ajdailey.qcaret.core.watch.FileCheck;
 import io.github.ajdailey.qcaret.core.watch.FileMonitor;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Checks the files of one window's open documents for changes by other programs. A {@link
- * FileMonitor} names the files due; its {@code qcaret-watch-} thread runs {@link FileCheck} for
- * each {@link Watch} on the path the user opened and posts what differs from the watch's baseline
- * to the {@link Listener} on the UI thread.
+ * FileMonitor} names the files due; each runs {@link FileCheck} for its {@link Watch}es, on the
+ * path the user opened, in one of the {@link CheckSlots} and posts what differs from the watch's
+ * baseline to the {@link Listener} on the UI thread.
+ *
+ * <p>DO NOT check one file after another on one thread: a file on a drive that does not answer
+ * would stop the checks of all others. A file has one check at a time; one due meanwhile runs once
+ * after it.
  *
  * <p>Each watch has a generation. {@link #pause}, {@link #resume} and {@link #accept} raise it on
  * the UI thread, and a result checked against an older generation is dropped, so a check that
@@ -86,6 +98,7 @@ final class ExternalChanges {
     }
   }
 
+  private final Workers workers;
   private final UiDispatcher ui;
   private final long quietMillis;
   private final Listener listener;
@@ -93,6 +106,18 @@ final class ExternalChanges {
   private final List<Watch> watches = new CopyOnWriteArrayList<Watch>();
   private final CancellationToken token = new CancellationToken();
   private final AtomicLong passes = new AtomicLong();
+  private final ReentrantLock lock = new ReentrantLock();
+
+  /** The files being checked, until the change is reported; guarded by {@link #lock}. */
+  private final Set<Path> checking = new HashSet<Path>();
+
+  /** The files due again while they are checked; guarded by {@link #lock}. */
+  private final Map<Path, Pass> dueAgain = new HashMap<Path, Pass>();
+
+  private volatile CheckSlots slots;
+
+  /** Runs on the worker before a file is read; a test seam, null otherwise. */
+  private volatile Consumer<Path> beforeCheck;
 
   ExternalChanges(
       Workers workers, UiDispatcher ui, long pollMillis, OsTraits system, Listener listener) {
@@ -102,7 +127,7 @@ final class ExternalChanges {
   /**
    * Creates the checks.
    *
-   * @param workers starts the monitor's thread
+   * @param workers starts the monitor's thread and the checks
    * @param ui receives the results
    * @param pollMillis interval between checks of every open file
    * @param quietMillis how long a changed file's stamp must hold
@@ -116,6 +141,8 @@ final class ExternalChanges {
       long quietMillis,
       OsTraits system,
       Listener listener) {
+    this.workers = workers;
+    this.slots = new CheckSlots(workers);
     this.ui = ui;
     this.quietMillis = quietMillis;
     this.listener = listener;
@@ -131,6 +158,15 @@ final class ExternalChanges {
                 checkFiles(files);
               }
             });
+  }
+
+  /** Shares the slots with the other windows; before the first {@link #watch}. */
+  void setSlots(CheckSlots value) {
+    slots = value;
+  }
+
+  void setBeforeCheck(Consumer<Path> hook) {
+    beforeCheck = hook;
   }
 
   /** Sets the interval between checks of every open file ({@code file.pollSeconds}). */
@@ -220,24 +256,87 @@ final class ExternalChanges {
     return monitor.running();
   }
 
-  /** Counts the finished calls of the monitor's listener; for tests. */
+  /** Counts the finished checks of the files due together; for tests. */
   long passes() {
     return passes.get();
   }
 
-  @WorkerThread
-  private void checkFiles(List<Path> files) {
-    try {
-      checkEach(files);
-    } finally {
-      passes.incrementAndGet();
+  /** The files due together; counts a pass once each was checked. */
+  private final class Pass {
+    private final AtomicInteger left;
+
+    Pass(int files) {
+      left = new AtomicInteger(files);
+    }
+
+    void ended() {
+      if (left.decrementAndGet() == 0) {
+        passes.incrementAndGet();
+      }
     }
   }
 
   @WorkerThread
-  private void checkEach(List<Path> files) {
-    List<Found> changed = new ArrayList<Found>();
+  private void checkFiles(List<Path> files) {
+    Pass pass = new Pass(files.size());
     for (Path file : files) {
+      due(file, pass);
+    }
+  }
+
+  /** Checks a file now, or once more after the check that runs. */
+  private void due(Path file, Pass pass) {
+    lock.lock();
+    try {
+      if (!checking.add(file)) {
+        Pass covered = dueAgain.put(file, pass);
+        if (covered != null) {
+          covered.ended();
+        }
+        return;
+      }
+    } finally {
+      lock.unlock();
+    }
+    start(file, pass);
+  }
+
+  private void start(final Path file, final Pass pass) {
+    slots.submit(
+        file,
+        new Runnable() {
+          @Override
+          @WorkerThread
+          public void run() {
+            checkFile(file, pass);
+          }
+        });
+  }
+
+  /** Ends a file's check and starts the one due meanwhile. */
+  private void ended(Path file, Pass pass) {
+    pass.ended();
+    Pass next;
+    lock.lock();
+    try {
+      next = dueAgain.remove(file);
+      if (next == null) {
+        checking.remove(file);
+      }
+    } finally {
+      lock.unlock();
+    }
+    if (next != null) {
+      start(file, next);
+    }
+  }
+
+  /** Checks a file for each of its watches; a changed one is reported once it goes quiet. */
+  @WorkerThread
+  private void checkFile(Path file, Pass pass) {
+    List<Found> changed = new ArrayList<Found>();
+    boolean settles = false;
+    try {
       for (Watch watch : watches) {
         if (watch.paused || !file.equals(watch.path)) {
           continue;
@@ -256,20 +355,53 @@ final class ExternalChanges {
           post(found);
         }
       }
+      settles = !changed.isEmpty() && settleLater(file, changed, 1, pass);
+    } finally {
+      if (!settles) {
+        ended(file, pass);
+      }
     }
-    settle(changed);
   }
 
-  /** Waits for changed files to go quiet, then reports each one. */
+  /** Starts a wait for a changed file on a worker of its own, which holds no slot. */
+  private boolean settleLater(
+      final Path file, final List<Found> changed, final int attempt, final Pass pass) {
+    return workers.tryStart(
+        Workers.Kind.WATCH,
+        new Runnable() {
+          @Override
+          public void run() {
+            settle(file, changed, attempt, pass);
+          }
+        });
+  }
+
+  /** Waits for a changed file to go quiet, then looks at it again in a slot. */
   @WorkerThread
-  private void settle(List<Found> changed) {
-    List<Found> waiting = changed;
-    for (int attempt = 0; attempt < QUIET_ATTEMPTS && !waiting.isEmpty(); attempt++) {
-      if (!monitor.pause(quietMillis) || token.isCanceled()) {
-        return;
-      }
+  private void settle(
+      final Path file, final List<Found> changed, final int attempt, final Pass pass) {
+    if (!monitor.pause(quietMillis) || token.isCanceled()) {
+      ended(file, pass);
+      return;
+    }
+    slots.submit(
+        file,
+        new Runnable() {
+          @Override
+          @WorkerThread
+          public void run() {
+            settled(file, changed, attempt, pass);
+          }
+        });
+  }
+
+  /** Reports a changed file that is quiet or was waited for often enough, else waits again. */
+  @WorkerThread
+  private void settled(Path file, List<Found> changed, int attempt, Pass pass) {
+    boolean settles = false;
+    try {
       List<Found> moving = new ArrayList<Found>();
-      for (Found found : waiting) {
+      for (Found found : changed) {
         Found again = quiet(found) ? found : check(found);
         if (again == null) {
           return;
@@ -277,17 +409,18 @@ final class ExternalChanges {
         if (again == found) {
           post(found);
         } else if (again.result() != null) {
-          if (again.result().state() == FileCheck.State.CHANGED) {
+          if (again.result().state() == FileCheck.State.CHANGED && attempt < QUIET_ATTEMPTS) {
             moving.add(again);
           } else {
             post(again);
           }
         }
       }
-      waiting = moving;
-    }
-    for (Found found : waiting) {
-      post(found);
+      settles = !moving.isEmpty() && settleLater(file, moving, attempt + 1, pass);
+    } finally {
+      if (!settles) {
+        ended(file, pass);
+      }
     }
   }
 
@@ -313,6 +446,10 @@ final class ExternalChanges {
     Watch watch = found.watch();
     FileBaseline baseline = found.baseline();
     FileCheck.Result result;
+    Consumer<Path> hook = beforeCheck;
+    if (hook != null) {
+      hook.accept(watch.path);
+    }
     try {
       result = FileCheck.check(watch.path, baseline, token);
     } catch (IOException e) {
@@ -334,7 +471,10 @@ final class ExternalChanges {
     return new Found(watch, found.generation(), baseline, nothing || stillMissing ? null : result);
   }
 
-  /** Posts a result to the listener, which sees it only if its generation is still current. */
+  /**
+   * Posts a result to the listener, which sees it only while the watch is open and has the
+   * generation and baseline the check read, however late the file answered.
+   */
   private void post(final Found found) {
     final Watch watch = found.watch();
     ui.asyncExec(
@@ -342,6 +482,7 @@ final class ExternalChanges {
           @Override
           public void run() {
             if (watch.generation.get() == found.generation()
+                && watch.baseline == found.baseline()
                 && !watch.paused
                 && watches.contains(watch)) {
               listener.found(watch, found.result());

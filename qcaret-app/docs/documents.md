@@ -340,15 +340,25 @@ limit reserves 24 bytes per char from the `MemoryBudget` through
 reservation renders nothing and posts `MARKDOWN_NO_MEMORY`.
 
 `MarkdownRenderJob` does the whole render on its worker, code colors included,
-and writes the HTML page too while Browser draws. Each render carries a
-generation, raised by every edit, switch, grammar reload and new render, and
-the revision it read; a result whose generation or revision is not current is
-dropped. A palette or `markdown.previewZoom` change rebuilds a shown Browser
-page on a worker (`MarkdownRepage`) without a render.
+and writes the HTML page too while Browser draws. It reads no file: a hung one
+would hold a CPU pool thread that highlighting and Find need. A Browser render
+with image files stops before its page (`MarkdownPageStep`), `EmbeddedImages`
+reads them on `qcaret-io-` workers, and the page is written on the pool
+afterwards. Each render carries a generation, raised by every edit, switch,
+grammar reload and new render, and the revision it read; a result whose
+generation or revision is not current is dropped. A palette or
+`markdown.previewZoom` change rebuilds a shown Browser page on a worker
+(`MarkdownRepage`) without a render.
 
-`MarkdownImages` decodes the shown render's local images on a `qcaret-io-`
-worker, one after another, each posted as it arrives; the next render, a switch
-to Source and a close cancel the rest. An SVG, a file over 16 MiB and an
+Both renderers read images through `ImageReads`, one instance for every window.
+A folder has one read at a time. One that does not answer within the
+`OpenTurns` patience is late: the folder's images are skipped, and with 4
+folders late every image is. Once a late read ends, the preview reads its
+skipped images.
+
+`MarkdownImages` decodes the shown render's local images on `qcaret-io-`
+workers, one after another, each posted as it arrives; the next render, a
+switch to Source and a close cancel the rest. An SVG, a file over 16 MiB and an
 unreadable one post a placeholder. `MarkdownImageFiles.DISK` reads through
 `core.io.LocalFiles`: `LinkHops` walks the path and every symbolic link on it,
 refusing a device or network hop before touching it, then a regular file opens
@@ -406,17 +416,18 @@ char but a line break as `ControlChars.visibleKeepingBreaks` text, such as
 |---|---|
 | Heading | `id` is the GitLab anchor from `MarkdownTree.anchor` |
 | Other block, first on a later source line | `id="qcaret-line-<line>"`; `MarkdownHtml.idAt` maps a source line to the id for scrolling |
-| Local image | `data:` URI when its type is known, `MarkdownImageFiles.DISK` reads it (at most 16 MiB, not `network`) and the document's embedded total stays within 64 MiB; else its alt text |
+| Local image | `data:` URI when its type is known, `EmbeddedImages` read it (at most 16 MiB, not `network`) and the document's embedded total stays within 64 MiB; else its alt text |
 | Remote image | A link with its alt text |
 | Link to a local file | Preview: a `qcaret-file:` URL with the fragment kept (`MarkdownLinks.previewFileUrl`, [Browser pane](../../qcaret-ui-swt/docs/markdown-preview.md#browser-pane)); export: as written |
 
-Code colors and image bytes are read in a pass before rendering, so file reads
-stay in `@WorkerThread` methods. `MarkdownPage` (`app.editor`) wraps a fragment
-in the page both use: the content security policy meta, the title and the
-stylesheet in a `Palette`'s colors. `InertTags` renames each `<meta`, `<link`
-and `<iframe` tag in the fragment to `<wbr`: the policy covers neither a meta
-refresh nor the connection a `<link rel="preconnect">` or `<link
-rel="dns-prefetch">` makes, and a frame's `srcdoc` can hold both escaped.
+`LinkTarget.fileUrl` writes the URL from the path's text; do not use
+`Path.toUri`, which reads the file. Code colors are computed in a pass before
+rendering. `MarkdownPage` (`app.editor`) wraps a fragment in the page both use:
+the content security policy meta, the title and the stylesheet in a `Palette`'s
+colors. `InertTags` renames each `<meta`, `<link` and `<iframe` tag in the
+fragment to `<wbr`: the policy covers neither a meta refresh nor the connection
+a `<link rel="preconnect">` or `<link rel="dns-prefetch">` makes, and a frame's
+`srcdoc` can hold both escaped.
 
 File > Export as HTML (`MarkdownExport`, enabled for a Markdown tab) writes the
 page with the Light palette through `SafeSave` on a `qcaret-io-` worker under

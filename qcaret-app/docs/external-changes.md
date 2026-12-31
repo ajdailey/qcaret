@@ -7,21 +7,27 @@
 
 ## Checks
 
-`ExternalChanges` checks each open document's file through `FileCheck` on the
-`FileMonitor`'s `qcaret-watch-` thread: every `file.pollSeconds`, on window
-activation (`ApplicationController.windowActivated`), on a directory event
-(none on macOS) and after Restore Run, Save a Copy As or a checksum list wrote
-the file. It checks the path the user opened, kept per document beside the real
-path that names the tab and deduplicates opens.
+`ExternalChanges` checks each open document's file through `FileCheck` when the
+`FileMonitor` names it: every `file.pollSeconds`, on window activation
+(`ApplicationController.windowActivated`), on a directory event (none on macOS)
+and after Restore Run, Save a Copy As or a checksum list wrote the file. It
+checks the path the user opened, kept per document beside the real path that
+names the tab and deduplicates opens.
 
-A result reaches `FileReload` on the UI thread only when the document's
-watch generation is unchanged: a save or a reload pauses the watch and raises
-the generation, so the document's own write is never reported.
+Each check runs on a `qcaret-watch-` worker of its own in one of the
+`CheckSlots`, shared by every window: at most 4 for the files of one folder and
+64 in all. A file has one check at a time, and one due meanwhile runs after it,
+so a file on a drive that does not answer holds one slot. Do not check the files
+in turn on one thread: the first hung one would stop change detection for all.
+
+A result reaches `FileReload` on the UI thread only when the document's watch
+generation and baseline are unchanged, however late the file answers: a save or
+a reload pauses the watch and raises the generation, so the document's own
+write is never reported.
 
 A directory event wakes a check during another program's write, so a `CHANGED`
 result waits until the file's stamp holds for 100 ms, up to five waits, and is
-then reported once with the last bytes read. The wait runs on the watch thread,
-once per pass for all changed files.
+then reported once with the last bytes read. The wait holds no slot.
 
 | Check result | Clean document | Dirty document |
 |---|---|---|

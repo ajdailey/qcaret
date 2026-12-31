@@ -119,7 +119,8 @@ class MarkdownImagesTest {
     Files.write(temp.resolve("a.png"), new byte[] {1, 2, 3});
     Files.write(temp.resolve("empty.png"), new byte[0]);
     Files.write(temp.resolve("b.svg"), new byte[] {1});
-    MarkdownImages images = new MarkdownImages(workers, ui);
+    MarkdownImages images =
+        new MarkdownImages(new ImageReads(new FileAnswers(new OpenTurns(ui), workers, ui)));
     List<MarkdownImageRequest> requests =
         MarkdownImages.requests(
             render("![a](a.png) ![e](empty.png) ![s](b.svg) ![m](missing.png)"));
@@ -143,7 +144,8 @@ class MarkdownImagesTest {
   @Test
   void aCanceledDecodeShowsNothing() throws Exception {
     Files.write(temp.resolve("a.png"), new byte[] {1});
-    MarkdownImages images = new MarkdownImages(workers, ui);
+    MarkdownImages images =
+        new MarkdownImages(new ImageReads(new FileAnswers(new OpenTurns(ui), workers, ui)));
     Counting pane = new Counting();
     CancellationToken token =
         images.show(

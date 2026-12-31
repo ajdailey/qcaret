@@ -79,8 +79,14 @@ final class MarkdownPreviews {
     this.view = view;
     this.openFile = openFile;
     this.budget = budget;
-    this.images = new MarkdownImages(workers, ui);
+    this.images =
+        new MarkdownImages(new ImageReads(new FileAnswers(new OpenTurns(ui), workers, ui)));
     this.fallback = new BrowserFallbackNotice(view);
+  }
+
+  /** Shares the image reads with the other windows; before the first preview. */
+  void setImageReads(ImageReads reads) {
+    images.setReads(reads);
   }
 
   /** Returns the window's Browser fallback notice, shared with {@link MarkdownCommands}. */

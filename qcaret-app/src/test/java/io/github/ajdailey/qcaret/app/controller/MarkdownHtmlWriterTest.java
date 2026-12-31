@@ -44,11 +44,17 @@ class MarkdownHtmlWriterTest {
   @TempDir Path temp;
 
   private MarkdownHtml preview(String text, Path folder) {
+    MarkdownTree tree = new MarkdownRenderer().parse(text, new CancellationToken());
+    EmbeddedImages images = new EmbeddedImages();
+    for (Path file : MarkdownHtmlWriter.images(tree, folder)) {
+      images.load(file);
+    }
     return MarkdownHtmlWriter.preview(
-        new MarkdownRenderer().parse(text, new CancellationToken()),
+        tree,
         folder,
         GRAMMARS,
         SyntaxEngine.DEFAULT_MAX_LINE_CHARS,
+        images,
         new CancellationToken());
   }
 
@@ -284,6 +290,7 @@ class MarkdownHtmlWriterTest {
                 null,
                 null,
                 100,
+                new EmbeddedImages(),
                 token);
           }
         });

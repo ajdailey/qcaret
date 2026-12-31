@@ -26,6 +26,11 @@ final class MacTraits implements OsTraits {
   }
 
   @Override
+  public FileUrls fileUrls() {
+    return PosixFileUrls.INSTANCE;
+  }
+
+  @Override
   public DeviceNames deviceNames() {
     return MacDeviceNames.INSTANCE;
   }

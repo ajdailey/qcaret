@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -76,6 +77,7 @@ final class MarkdownHtmlWriter {
   private final MarkdownTree tree;
   private final Path folder;
   private final boolean export;
+  private final MarkdownImageFiles files;
   private final CancellationToken cancel;
   private final Map<Node, int[]> tokens = new IdentityHashMap<Node, int[]>();
   private final Map<Node, String> sources = new IdentityHashMap<Node, String>();
@@ -88,20 +90,27 @@ final class MarkdownHtmlWriter {
   private List<MarkdownTree.Entry> headings;
 
   private MarkdownHtmlWriter(
-      MarkdownTree tree, Path folder, boolean export, CancellationToken cancel) {
+      MarkdownTree tree,
+      Path folder,
+      boolean export,
+      MarkdownImageFiles files,
+      CancellationToken cancel) {
     this.tree = tree;
     this.folder = folder;
     this.export = export;
+    this.files = files;
     this.cancel = cancel;
   }
 
   /**
-   * Writes the preview's HTML: local file links carry {@code file:} URLs.
+   * Writes the preview's HTML: local file links carry {@code file:} URLs. Runs on the CPU pool, so
+   * it reads no file.
    *
    * @param tree the parsed document
    * @param folder the document's folder, or null for an untitled document
    * @param grammars the grammars code is colored with, or null for plain code
    * @param maxLineChars a longer code line stays plain
+   * @param files the images {@link #images} lists, read before
    * @param cancel checked per code block, image and element
    * @return the fragment
    * @throws java.util.concurrent.CancellationException when canceled
@@ -112,12 +121,13 @@ final class MarkdownHtmlWriter {
       Path folder,
       GrammarSet grammars,
       int maxLineChars,
+      EmbeddedImages files,
       CancellationToken cancel) {
-    return new MarkdownHtmlWriter(tree, folder, false, cancel).write(grammars, maxLineChars);
+    return new MarkdownHtmlWriter(tree, folder, false, files, cancel).write(grammars, maxLineChars);
   }
 
   /**
-   * Writes HTML for a file: links stay as written.
+   * Writes HTML for a file: links stay as written, and images are read from disk.
    *
    * @param tree the parsed document
    * @param folder the document's folder, or null for an untitled document
@@ -134,7 +144,8 @@ final class MarkdownHtmlWriter {
       GrammarSet grammars,
       int maxLineChars,
       CancellationToken cancel) {
-    return new MarkdownHtmlWriter(tree, folder, true, cancel).write(grammars, maxLineChars);
+    return new MarkdownHtmlWriter(tree, folder, true, MarkdownImageFiles.DISK, cancel)
+        .write(grammars, maxLineChars);
   }
 
   @WorkerThread
@@ -174,7 +185,40 @@ final class MarkdownHtmlWriter {
     return new MarkdownHtml(body, at, ids);
   }
 
-  /** Colors code and front matter and reads the images to embed, before rendering. */
+  /**
+   * Lists the image files a page embeds, each once. Reads no file.
+   *
+   * @param tree the parsed document
+   * @param folder the document's folder, or null for an untitled document
+   * @return absolute paths in document order
+   */
+  static List<Path> images(MarkdownTree tree, Path folder) {
+    Set<Path> found = new LinkedHashSet<Path>();
+    collect(tree.document(), folder, found);
+    return new ArrayList<Path>(found);
+  }
+
+  private static void collect(Node node, Path folder, Set<Path> found) {
+    for (Node child = node.getFirstChild(); child != null; child = child.getNext()) {
+      if (child instanceof Image image) {
+        LinkTarget target = LinkTarget.of(image.getDestination(), folder);
+        if (embeds(target)) {
+          found.add(target.path());
+        }
+      }
+      collect(child, folder, found);
+    }
+  }
+
+  /** Reports whether a target is an image file of a known type on this computer. */
+  private static boolean embeds(LinkTarget target) {
+    return target.kind() == LinkTarget.Kind.FILE
+        && target.path() != null
+        && !target.network()
+        && mediaType(target.path()) != null;
+  }
+
+  /** Colors code and front matter and encodes the images to embed, before rendering. */
   @WorkerThread
   private void prepare(Node node, GrammarSet grammars, int maxLineChars) {
     for (Node child = node.getFirstChild(); child != null; child = child.getNext()) {
@@ -206,23 +250,22 @@ final class MarkdownHtmlWriter {
     }
   }
 
-  /** Reads a local image as a {@code data:} URI, or returns null. */
+  /** Returns a local image as a {@code data:} URI, or null. */
   @WorkerThread
   private String embed(LinkTarget target) {
-    if (target.kind() != LinkTarget.Kind.FILE || target.path() == null || target.network()) {
-      return null;
-    }
-    String type = mediaType(target.path());
-    if (type == null) {
+    if (!embeds(target)) {
       return null;
     }
     try {
-      byte[] bytes = MarkdownImageFiles.DISK.read(target.path());
+      byte[] bytes = files.read(target.path());
       if (embeddedBytes + bytes.length > EMBED_BYTES) {
         return null;
       }
       embeddedBytes += bytes.length;
-      return "data:" + type + ";base64," + Base64.getEncoder().encodeToString(bytes);
+      return "data:"
+          + mediaType(target.path())
+          + ";base64,"
+          + Base64.getEncoder().encodeToString(bytes);
     } catch (IOException | SecurityException e) {
       return null;
     }

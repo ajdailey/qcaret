@@ -39,6 +39,11 @@ final class LinuxTraits implements OsTraits {
   }
 
   @Override
+  public FileUrls fileUrls() {
+    return PosixFileUrls.INSTANCE;
+  }
+
+  @Override
   public DeviceNames deviceNames() {
     return FileNames.INSTANCE;
   }

@@ -325,9 +325,9 @@ three with find-sec-bugs as removing CR and LF.
 
 `OsTraits` answers each question whose answer differs by operating system, one
 class per system. A value is a method; behavior that differs is the
-`DeviceNames`, `FileConfinement`, `ForegroundRights`, `RegularOpen` and
-`FolderTrust` seams that `deviceNames`, `fileConfinement`, `foregroundRights`,
-`regularOpen` and `folderTrust` return. `OsTraits.current()` is chosen once
+`DeviceNames`, `FileConfinement`, `FileUrls`, `ForegroundRights`, `RegularOpen`
+and `FolderTrust` seams that `deviceNames`, `fileConfinement`, `fileUrls`,
+`foregroundRights`, `regularOpen` and `folderTrust` return. `OsTraits.current()` is chosen once
 from `os.name`: a name starting `Windows` or `Mac`, ignoring case, picks that
 system, and any other name picks Linux. Only `core.util.os` reads `os.name` in
 core, app and the launcher (`ArchitectureTest.osNameOnlyInTheOsSeam`); tests
@@ -342,6 +342,7 @@ take another system's answers from `OsTraits.of(name)`.
 | `launcherDirectory` | `SettingsLocation` portable marker beside `bin/qcaret` | null | null | `<qcaret.home>/bin` |
 | `fileConfinement` | `PlatformSetup` | `WindowsFileConfinement`: WebView2's data in `<settings>\cache\webview2`, granted to the user ([below](#browser-data-folder)) | `MacFileConfinement`: nothing moves | `LinuxFileConfinement`: in explicit and portable mode, `user.home` in the settings directory |
 | `foregroundRights` | `Launcher.handOff` | `WindowsForegroundRights`: user32 `AllowSetForegroundWindow(ASFW_ANY)` | `NoForegroundRights` | `NoForegroundRights` |
+| `fileUrls` | `LinkTarget.fileUrl` | `WindowsFileUrls`: drive and `file://server/share` forms | `PosixFileUrls`: the path's bytes, escaped | `PosixFileUrls` |
 | `folderTrust` | `SafePaths.settingsDirectory`, `SettingsLinks` | `WindowsFolderTrust` ([rules](#settings-folder-trust)) | `PosixFolderTrust` | `PosixFolderTrust` |
 | `fontDirectories` | `FontFiles.installedFamilies` | `%WINDIR%\Fonts`, `%LOCALAPPDATA%\Microsoft\Windows\Fonts` | `/System/Library/Fonts`, `/Library/Fonts`, `~/Library/Fonts` | `~/.fonts`, the XDG data `fonts` folders |
 | `hidden` | `HiddenFiles` | the entry's own DOS hidden attribute, not a junction's or link's target's | `Files.isHidden` | `Files.isHidden` |

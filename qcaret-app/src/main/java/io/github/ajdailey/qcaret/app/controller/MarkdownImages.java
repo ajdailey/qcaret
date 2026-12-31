@@ -4,10 +4,8 @@ import io.github.ajdailey.qcaret.app.view.DecodedImage;
 import io.github.ajdailey.qcaret.app.view.MarkdownImageDecoder;
 import io.github.ajdailey.qcaret.app.view.MarkdownImageRequest;
 import io.github.ajdailey.qcaret.app.view.MarkdownPreviewView;
-import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
-import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.markdown.MarkdownImage;
 import io.github.ajdailey.qcaret.core.markdown.RenderedMarkdown;
 import java.io.IOException;
@@ -18,17 +16,19 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.BooleanSupplier;
 
 /**
  * The local images of one window's Markdown previews: the size each shows at, read and decoded on a
  * {@code qcaret-io-} worker through the tab's {@link MarkdownImageFiles}, one image after another,
- * each drawn as it arrives. A newer render, a switch to Source or a closed tab cancels the running
- * decode, and its remaining results are dropped. An SVG, a file over {@value #MAX_FILE_BYTES} bytes
- * and a file that cannot be read show as placeholders. Decoded images stay cached, keyed by path,
- * size, modification time, requested size and pane width, up to {@value #CACHE_BYTES} bytes, least
- * recently used first out, so a live render after typing decodes nothing again. Confined to the UI
- * thread but for the worker's cache use.
+ * each drawn as it arrives, past one whose drive does not answer ({@link ImageReads}): that one
+ * shows as a placeholder until the drive does. A newer render, a switch to Source or a closed tab
+ * cancels the running decode, and its remaining results are dropped. An SVG, a file over {@value
+ * #MAX_FILE_BYTES} bytes and a file that cannot be read show as placeholders. Decoded images stay
+ * cached, keyed by path, size, modification time, requested size and pane width, up to {@value
+ * #CACHE_BYTES} bytes, least recently used first out, so a live render after typing decodes nothing
+ * again. Confined to the UI thread but for the worker's cache use.
  */
 final class MarkdownImages {
   /** The largest image file decoded. */
@@ -37,8 +37,7 @@ final class MarkdownImages {
   /** The decoded pixels kept for later renders. */
   static final long CACHE_BYTES = 64L * 1024 * 1024;
 
-  private final Workers workers;
-  private final UiDispatcher ui;
+  private ImageReads reads;
   private final Map<String, DecodedImage> cache =
       new LinkedHashMap<String, DecodedImage>(16, 0.75f, true);
   private long cached;
@@ -46,12 +45,20 @@ final class MarkdownImages {
   /**
    * Creates the images of one window.
    *
-   * @param workers reads and decodes
-   * @param ui receives results
+   * @param reads runs the reads and decodes
    */
-  MarkdownImages(Workers workers, UiDispatcher ui) {
-    this.workers = workers;
-    this.ui = ui;
+  MarkdownImages(ImageReads reads) {
+    this.reads = reads;
+  }
+
+  /** Shares the reads with the other windows; before the first preview. */
+  void setReads(ImageReads value) {
+    reads = value;
+  }
+
+  /** Returns what reads image files past a drive that does not answer. */
+  ImageReads reads() {
+    return reads;
   }
 
   /**
@@ -127,49 +134,58 @@ final class MarkdownImages {
     if (requests.isEmpty()) {
       return null;
     }
-    final MarkdownImageDecoder decoder = view.imageDecoder();
-    final CancellationToken token = new CancellationToken();
-    boolean started =
-        workers.tryStart(
-            Workers.Kind.IO,
-            new Runnable() {
-              @Override
-              public void run() {
-                decodeAll(requests, decoder, files, view, token);
-              }
-            });
-    return started ? token : null;
+    CancellationToken token = new CancellationToken();
+    walk(requests, view, files, token);
+    return token;
   }
 
-  @WorkerThread
-  private void decodeAll(
-      List<MarkdownImageRequest> requests,
-      MarkdownImageDecoder decoder,
-      MarkdownImageFiles files,
+  private void walk(
+      final List<MarkdownImageRequest> requests,
       final MarkdownPreviewView view,
+      final MarkdownImageFiles files,
       final CancellationToken token) {
-    BooleanSupplier canceled =
+    final MarkdownImageDecoder decoder = view.imageDecoder();
+    final AtomicReferenceArray<DecodedImage> images =
+        new AtomicReferenceArray<DecodedImage>(requests.size());
+    final BooleanSupplier canceled =
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
             return token.isCanceled();
           }
         };
-    for (final MarkdownImageRequest request : requests) {
-      if (token.isCanceled()) {
-        return;
-      }
-      final DecodedImage image = decode(request, decoder, files, canceled);
-      ui.asyncExec(
-          new Runnable() {
-            @Override
-            public void run() {
-              if (!token.isCanceled()) {
-                view.showImage(request, image);
-              }
-            }
-          });
+    List<Path> paths = new ArrayList<Path>();
+    for (MarkdownImageRequest request : requests) {
+      paths.add(request.path());
     }
+    reads.start(
+        paths,
+        token,
+        new ImageReads.Walk() {
+          @Override
+          @WorkerThread
+          public void read(int index) {
+            images.set(index, decode(requests.get(index), decoder, files, canceled));
+          }
+
+          @Override
+          public void landed(int index) {
+            view.showImage(requests.get(index), images.get(index));
+          }
+
+          @Override
+          public void skipped(int index) {
+            view.showImage(requests.get(index), null);
+          }
+
+          @Override
+          public void ended() {}
+
+          @Override
+          public void answered() {
+            walk(requests, view, files, token);
+          }
+        });
   }
 
   @WorkerThread

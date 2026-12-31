@@ -43,6 +43,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
@@ -73,6 +75,7 @@ class MarkdownPreviewTest {
               failures.add(e);
             }
           });
+  private final FileAnswers answers = new FileAnswers(new OpenTurns(ui), workers, ui);
   private final Busy busy = new Busy();
   private final FakeTab tab = new FakeTab();
   private final FakePane pane = new FakePane();
@@ -284,7 +287,7 @@ class MarkdownPreviewTest {
         tab,
         limit,
         budget,
-        new MarkdownImages(workers, ui));
+        new MarkdownImages(new ImageReads(answers)));
   }
 
   private void runUntil(BooleanSupplier condition) throws InterruptedException {
@@ -744,6 +747,74 @@ class MarkdownPreviewTest {
     assertNull(pane.shown.get(1).html());
     assertEquals(2, busy.started.get());
     p.dispose();
+  }
+
+  private void awaitHeld(final HeldReads held) throws InterruptedException {
+    runUntil(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return held.holding();
+          }
+        });
+  }
+
+  /**
+   * Regression: the render read its images on the CPU pool, so one on a hung drive took a pool
+   * thread at each edit and stopped the highlighting and Find of every tab.
+   */
+  @Test
+  void aHungImageHoldsNoPoolThreadAndShowsOnceItsDriveAnswers(@TempDir Path temp) throws Exception {
+    Files.write(temp.resolve("x.png"), new byte[] {1, 2, 3});
+    HeldReads held = new HeldReads();
+    answers.setBeforeRead(held);
+    tab.browser = true;
+    tab.folder = temp;
+    Document d = document("![mock alt](x.png)\n");
+    MarkdownPreview p = preview(d, 1000);
+    try {
+      p.setMode(MarkdownViewMode.PREVIEW);
+      awaitHeld(held);
+      for (int i = 0; i < 5; i++) {
+        d.apply(EditBatch.replace(0, 0, "z"));
+        ui.runPending();
+      }
+      final CountDownLatch free = new CountDownLatch(workers.cpuThreads());
+      for (int i = 0; i < workers.cpuThreads(); i++) {
+        workers.executeCpu(
+            new Runnable() {
+              @Override
+              public void run() {
+                free.countDown();
+                try {
+                  // Every pool thread runs this at once, or the test waits for the bound.
+                  free.await(60, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                  Thread.currentThread().interrupt();
+                }
+              }
+            });
+      }
+      assertTrue(free.await(60, TimeUnit.SECONDS));
+      ui.runLongTimers();
+      awaitShown(1);
+      assertTrue(lastBody().contains("image-missing\">mock alt<"), lastBody());
+      held.release();
+      runUntil(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return lastBody().contains("data:image/png;base64,");
+            }
+          });
+    } finally {
+      held.release();
+      p.dispose();
+    }
+  }
+
+  private String lastBody() {
+    return pane.shown.get(pane.shown.size() - 1).html().body();
   }
 
   private static String page(MarkdownPreviewContent content, Palette palette) {
