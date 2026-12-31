@@ -8,9 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.core.util.os.DialogMemory;
 import io.github.ajdailey.qcaret.core.workspace.HomeFolder;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
@@ -324,5 +328,40 @@ class StartFolderTest {
     fireTimer();
     assertEquals(2, opened.size());
     assertEquals(1, forgotten.get());
+  }
+
+  /** The system answers for the folder itself from memory after its share died. */
+  @Test
+  void eachLookAsksForANameNobodyHasAskedFor() {
+    final List<String> asked = new ArrayList<String>();
+    Path folder =
+        (Path)
+            Proxy.newProxyInstance(
+                StartFolderTest.class.getClassLoader(),
+                new Class<?>[] {Path.class},
+                new InvocationHandler() {
+                  @Override
+                  public Object invoke(Object proxy, Method method, Object[] arguments)
+                      throws ReflectiveOperationException {
+                    if (method.getName().equals("resolve")) {
+                      asked.add(arguments[0].toString());
+                    }
+                    return method.invoke(temp, arguments);
+                  }
+                });
+    StartFolder.Look look = new StartFolder.Look();
+    look.accept(folder);
+    look.accept(folder);
+    assertEquals(2, new HashSet<String>(asked).size(), asked.toString());
+    for (String name : asked) {
+      assertTrue(name.startsWith(".qcaret-"), name);
+    }
+  }
+
+  @Test
+  void aMissingFolderAndAFileAreAnswers() throws Exception {
+    StartFolder.Look look = new StartFolder.Look();
+    look.accept(temp.resolve("missing"));
+    look.accept(Files.writeString(temp.resolve("a.txt"), "a\n"));
   }
 }

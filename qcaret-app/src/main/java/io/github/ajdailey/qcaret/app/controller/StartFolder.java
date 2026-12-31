@@ -25,12 +25,17 @@ import org.slf4j.LoggerFactory;
 final class StartFolder {
   private static final Logger LOG = LoggerFactory.getLogger(StartFolder.class);
 
-  /** Reads a folder from the disk. */
+  /**
+   * Gets an answer from the disk or share that holds a folder. It asks for a name nobody has asked
+   * for: the system answers for the folder itself, and for known names, from memory for a while
+   * after a share died. Listing the folder would ask too, but can make macOS prompt for access to
+   * it. A missing name and a refusal are answers.
+   */
   static final class Look implements Consumer<Path> {
     @Override
     @WorkerThread
     public void accept(Path folder) {
-      Files.isDirectory(folder);
+      Files.exists(folder.resolve(".qcaret-" + Long.toHexString(System.nanoTime())));
     }
   }
 

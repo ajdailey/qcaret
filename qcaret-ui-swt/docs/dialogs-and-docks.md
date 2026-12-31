@@ -131,7 +131,8 @@ that sets a start folder (`ArchitectureTest.dialogFoldersOnlyInFileChoosers`).
 SWT reads that folder on the UI thread, so one on a network share that does not
 answer would freeze the window for a minute or more.
 `ApplicationController.withStartFolder` therefore looks at the folder on a
-worker first (`StartFolder`):
+worker first (`StartFolder`). It asks for a new name in the folder, as the system
+can answer for the folder itself from memory after its share died:
 
 | Case | Result |
 |---|---|
