@@ -27,7 +27,7 @@ class LinuxSystemRequirementsTest {
   private static final List<String> ZENITY =
       List.of("zenity", "--error", "--no-markup", "--title=QCaret", "--text=" + OLD);
   private static final List<String> KDIALOG =
-      List.of("kdialog", "--title", "QCaret", "--error", OLD);
+      List.of("kdialog", "--title", "QCaret", "--error", "<qt>" + OLD + "</qt>");
   private static final List<String> XMESSAGE = List.of("xmessage", "-center", OLD);
 
   private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -113,15 +113,18 @@ class LinuxSystemRequirementsTest {
     assertEquals(List.of(ZENITY), commands.started);
   }
 
-  /** zenity reads markup and backslash escapes in {@code --text} unless told not to. */
+  /** The arguments that zenity 3.42 and 4.2 and kdialog were seen to show as the path below. */
   @Test
-  void zenityShowsAPathAsWritten() {
-    Recorder commands = new Recorder(null, Set.of("zenity"));
-    requirements(Map.of("DISPLAY", ":0"), commands).report("mock /a&b/<x>/c\\n");
+  void aPathReachesEachDialogSoThatItShowsAsWritten() {
+    String message = "mock /a&b/<b>x</b>/c\\new";
+    Recorder zenity = new Recorder(null, Set.of("zenity"));
+    requirements(Map.of("DISPLAY", ":0"), zenity).report(message);
     assertEquals(
-        List.of(
-            "zenity", "--error", "--no-markup", "--title=QCaret", "--text=mock /a&b/<x>/c\\\\n"),
-        commands.started.get(0));
+        List.of("zenity", "--error", "--no-markup", "--title=QCaret", "--text=" + message),
+        zenity.started.get(0));
+    Recorder kde = new Recorder(null, Set.of("kdialog"));
+    requirements(Map.of("DISPLAY", ":0"), kde).report(message);
+    assertEquals("<qt>mock /a&amp;b/&lt;b&gt;x&lt;/b&gt;/c\\\\new</qt>", kde.started.get(0).get(4));
   }
 
   @Test
