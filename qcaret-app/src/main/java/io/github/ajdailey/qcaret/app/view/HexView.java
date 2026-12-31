@@ -6,8 +6,9 @@ import java.util.function.Predicate;
 
 /**
  * A hex view: a tab's hex pane or a Hex Viewer window. Display requests only, called on the UI
- * thread; the view paints the rows {@link HexInput#row} returns and forwards input. The {@link
- * ActivityIndicator} calls raise and drop the view's busy cursor.
+ * thread; the view paints the rows {@link HexInput#row} returns and forwards input. The layout, the
+ * top row, the selection and the status change together. The {@link ActivityIndicator} calls raise
+ * and drop the view's busy cursor.
  */
 public interface HexView extends ActivityIndicator {
   /**
@@ -18,7 +19,8 @@ public interface HexView extends ActivityIndicator {
   void showLayout(HexRows rows);
 
   /**
-   * Sets the first visible row and the scroll bar.
+   * Sets the first visible row and the scroll bar. The scroll bar can be ahead of the row while the
+   * rows it points at are read; paint and hit-test from the row.
    *
    * @param scroll the scroll state
    */
@@ -31,11 +33,11 @@ public interface HexView extends ActivityIndicator {
    */
   void showSelection(HexSelection selection);
 
-  /** Repaints the visible rows; rows that were missing may now be cached. */
+  /** Repaints the visible rows; rows that were blank may now be cached. */
   void redraw();
 
   /**
-   * Dims the rows while the bytes they show are being encoded again after an edit.
+   * Dims the rows from an edit until the bytes encoded after it show.
    *
    * @param dimmed true while stale
    */

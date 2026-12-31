@@ -56,8 +56,11 @@ of a UI turn for 60 full rows on GTK 3; `HexPaintTimeTest`
 every column against the extent of a run of zeros, also at
 `-Dswt.autoScale=150`.
 
-- A row `HexInput.row` does not have yet paints its offset only; the read's
-  end calls `redraw`.
+- The controller keeps the last complete frame on screen while rows are read
+  ([Hex view](../../qcaret-app/docs/documents.md#hex-view)), so the slider can
+  be ahead of `HexScroll.topRow`, the row painted first and hit-tested. A row
+  `HexInput.row` returns null for, as before the first read or after a slow or
+  failed one, paints its offset only.
 - The `.` of a byte outside 0x20-0x7E takes `ControlBoxes.ink` of the text over
   its ground; a replacement byte for an unencodable char takes the
   `TokenRole.INVALID` color.

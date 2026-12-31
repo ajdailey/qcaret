@@ -200,21 +200,28 @@ class HexControllerTest {
     assertEquals(1L << 40, view.rows.size());
     assertEquals(16, view.rows.offsetDigits());
     assertEquals(0, view.paint());
+    final int redraws = view.redraws;
     source.gate.countDown();
     await(
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
-            return view.redraws > 0;
+            return view.redraws > redraws;
           }
         },
         "redraw after the read");
     assertEquals(4, view.paint());
     assertEquals((byte) 0x11, c.row(1).bytes()[1]);
     c.scrollBy(1L << 34);
-    assertEquals(1L << 34, view.scroll.topRow());
-    assertTrue(view.scroll.maximum() > 0);
-    assertNull(c.row(1L << 34));
+    assertTrue(view.scroll.selection() > 0);
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return view.scroll.topRow() == 1L << 34 && view.paint() == 4;
+          }
+        },
+        "the rows of the new position");
   }
 
   @Test

@@ -160,6 +160,16 @@ class HexCanvasSurfaceTest {
         input.calls);
   }
 
+  @Test
+  void aClickHitsTheRowPaintedWhileTheScrollBarIsAhead() {
+    HexPane pane = pane(false);
+    pane.showScroll(new HexScroll(1, 3, 1, 2));
+    int line = pane.lineHeight();
+    int x = pane.columnX(pane.rows().hexColumn(5)) + 1;
+    mouse(pane.canvas(), SWT.MouseDown, x, line + line / 2, 0);
+    assertEquals(List.of("clicked 21 false false"), input.calls);
+  }
+
   /** G2 H2c: a pane narrower than a row showed columns 00-06 and no way to reach the rest. */
   @Test
   void aNarrowPaneScrollsAcrossAndKeepsTheCaretInView() {

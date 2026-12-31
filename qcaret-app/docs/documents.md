@@ -620,11 +620,26 @@ over the document as Save writes it (`EncodedHexSource`), or a Hex Viewer
 window over the file on disk (`FileHexSource`). The SWT view implements
 `HexView`, forwards input through `HexInput` and paints the rows `row` returns.
 
-- A missing row paints blank and starts a read of the visible rows on a
-  worker, without the busy cursor; one read runs per view and a newer range
-  replaces a waiting one. Reads, finds and copies carry the source's
-  generation, and `setSource` moves it on, so a result for a replaced source
-  is dropped.
+- `HexReads` reads the visible rows on a worker, without the busy cursor; one
+  read runs per view and a newer range replaces a waiting one. Reads, finds and
+  copies carry the source's generation, and `setSource` moves it on, so a result
+  for a replaced source is dropped.
+- `HexScreen` holds the last complete frame (layout, top row, copies of the
+  rows, selection, status, dimming) while a read for another position or source
+  runs, and shows the wanted state in one step once its rows are cached. The
+  view paints and hit-tests with the layout and top row last shown:
+
+  | During a hold | Effect |
+  |---|---|
+  | Scroll bar, wheel | The scroll bar follows at once; the rows follow when read |
+  | Click | Acts on the rows shown and drops the wanted position; clamped to a new source's size |
+  | Drag | Selects among the rows shown; the wanted position moves only as far as needed to show the caret |
+  | Key, Go to Offset, Find, Copy | Act on the caret at the wanted position, in the new source |
+  | 300 ms pass (`HexScreen.HOLD_MILLIS`, from the start of the hold, a drag included) | The hold ends; the wanted position shows with missing rows blank, filled when read |
+  | The read fails, the file changed, or no read can start | The hold ends; the wanted position shows with missing rows blank |
+
+  The first frame of a view has nothing to hold, so its rows are blank until
+  read.
 - `HexCursor` holds the caret as a position from 0 to the size; a drag or
   Shift+click selects both end bytes. Copy (`HexCopier`) acts on the caret's
   column: hex pairs, or text. A pane's text is the document's chars that the

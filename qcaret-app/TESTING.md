@@ -128,6 +128,7 @@ permission skip where the user writes every file.
 | `PrintLayoutTest` | Page breaks, wrapping, tabs, wide and control chars, line numbers, token state across pages |
 | `MarkdownPageLayoutTest` | Rendered Markdown pagination: where paragraphs, code, tables and headings break, repeated table headers |
 | `HexControllerTest` | The hex pane over an in-memory source: rows read on demand, a stale read dropped, caret and status, Copy and its bound, Go to Offset, Find and Esc, a changed file, a read, copy or find failure without a message |
+| `HexHoldTest` | The frame kept while a gated source's reads wait: a jump, a drag over several positions, a larger, smaller, empty or replaced source, a slow, failed or refused read, a changed file, a replaced view, evicted blocks, a click, drag or key during the hold |
 | `HexPaneTest` | A tab's hex pane: View > Hex View modes, the mode kept per file and in the session, caret sync over multi-byte chars, rows dimmed until the rebuild, the exclusion with the Markdown preview |
 | `HexViewerTest` | Hex Viewer windows: the binary prompt's answers, the too-large refusal's button, Open in Hex Viewer, Reload after a change, closing |
 | `HexCursorTest`, `HexOffsetTextTest` | The hex caret's moves, clicks and drags; offset parsing, the status line and Copy as Hex text |

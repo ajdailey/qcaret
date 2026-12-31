@@ -362,7 +362,7 @@ guards; the test methods hold the cases.
 | `HexSurfaceTest` | The tab's hex pane in each mode, caret and status sync, the binary prompt, Go to Offset, hex find, theme and settings reaching the pane, the View and File items |
 | `HexViewerKeysTest` | A Hex Viewer's main menus through `CocoaMenuBehavior` acting on the viewer, posted keys on GTK 3 and win32, Esc in its find field |
 | `HexViewerWidthTest` | The find row and status inside the pane at the viewer's minimum width. Regression: they were clipped at win32's 198 px and cocoa's 335 pt minimum |
-| `HexCanvasSurfaceTest` | Clicks, drags, keys, find-field keys by host window, horizontal scroll to the offset column, painted colors, column alignment, the keyboard menu. Also runs at `-Dswt.autoScale=150` |
+| `HexCanvasSurfaceTest` | Clicks, a click while the scroll bar is ahead of the rows, drags, keys, find-field keys by host window, horizontal scroll to the offset column, painted colors, column alignment, the keyboard menu. Also runs at `-Dswt.autoScale=150` |
 | `HexPaintTimeTest` | With `-Dqcaret.hex.paint=<file>`, the time of 300 off-screen paints of 60 full rows |
 
 ### Macros

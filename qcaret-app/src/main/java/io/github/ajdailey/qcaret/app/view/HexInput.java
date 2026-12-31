@@ -20,8 +20,10 @@ public interface HexInput {
   void detach(HexView view);
 
   /**
-   * Returns a row to paint. A row not cached yet returns null, and the controller reads it on a
-   * worker and calls {@link HexView#redraw} once it lands.
+   * Returns a row to paint, of the layout and top row last shown. While the rows of a new position
+   * or source are read on a worker, the view keeps the last complete frame for a bounded time and
+   * this returns its rows. Null comes before the first complete frame, after a slow or failed read,
+   * or for a row the view grew by meanwhile; {@link HexView#redraw} follows once a read lands.
    *
    * @param row a row below the layout's row count
    * @return the row, or null to paint blank
@@ -61,9 +63,11 @@ public interface HexInput {
   void switchColumn();
 
   /**
-   * Reports a click on a byte cell.
+   * Reports a click on a byte cell of the rows shown. While another position is being read, the
+   * click drops it and the rows shown stay.
    *
-   * @param offset the byte clicked; the source size for the cell after the last byte
+   * @param offset the byte clicked; the source size for the cell after the last byte. Clamped to
+   *     the new source while the rows shown are a replaced one's
    * @param textColumn true in the text column
    * @param extend true with Shift: the selection extends to the byte
    */

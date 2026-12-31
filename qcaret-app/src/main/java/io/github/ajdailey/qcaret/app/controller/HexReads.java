@@ -80,6 +80,11 @@ final class HexReads {
     }
   }
 
+  /** Reports whether a read runs; its end reaches the {@link Listener}. */
+  boolean running() {
+    return reading != null;
+  }
+
   private void read() {
     final HexBlocks cache = blocks;
     final long start = wantedStart;

@@ -6,7 +6,6 @@ import io.github.ajdailey.qcaret.app.view.ClipboardService;
 import io.github.ajdailey.qcaret.app.view.HexCopy;
 import io.github.ajdailey.qcaret.app.view.HexInput;
 import io.github.ajdailey.qcaret.app.view.HexKey;
-import io.github.ajdailey.qcaret.app.view.HexScroll;
 import io.github.ajdailey.qcaret.app.view.HexSelection;
 import io.github.ajdailey.qcaret.app.view.HexView;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
@@ -22,13 +21,15 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * One hex view's controller: a tab's pane or a Hex Viewer window. It owns the source's block cache,
- * the layout, the viewport and the caret ({@link HexCursor}); Copy, Go to Offset and Find act on
- * them ({@link HexCopier}, {@link HexFind}). Confined to the UI thread.
+ * One hex view's controller: a tab's pane or a Hex Viewer window. It owns the source, the viewport
+ * and the caret ({@link HexCursor}); Copy, Go to Offset and Find act on them ({@link HexCopier},
+ * {@link HexFind}). Confined to the UI thread.
  *
  * <ul>
- *   <li>A paint asks for rows through {@link #row}. A missing row paints blank and asks {@link
- *       HexReads} for the visible rows; the read's end redraws the view.
+ *   <li>{@link HexScreen} decides what the view shows: the wanted rows once {@link HexReads} has
+ *       them cached, the last complete frame for a bounded time until then.
+ *   <li>During such a hold a click acts on the rows shown and drops the wanted position; a key, a
+ *       scroll and every command act on the wanted position and the new source.
  *   <li>Every read, find and copy carries the generation of the source it started on, and {@link
  *       #setSource} moves the generation on, so a result for a replaced source is dropped.
  *   <li>A file that changed on disk fails the read; the {@link Host} shows the notice. Another read
@@ -64,12 +65,9 @@ final class HexController implements HexInput {
   private final HexCopier copier;
   private final HexReads reads;
   private final HexTarget target = new HexTarget();
-  private HexView view;
+  private final HexScreen screen;
   private HexSource source;
-  private HexBlocks blocks;
-  private HexRows rows;
   private long generation;
-  private boolean dimmed;
   private String notice;
   private String noticeAction;
 
@@ -96,23 +94,22 @@ final class HexController implements HexInput {
             new HexReads.Listener() {
               @Override
               public void loaded() {
-                if (view != null) {
-                  view.redraw();
-                  request();
-                }
+                screen.refresh();
               }
 
               @Override
               public void changed() {
+                screen.release();
                 host.sourceChanged();
               }
 
               @Override
               public void failed(IOException error) {
+                screen.release();
                 message(UiText.HEX_READ_FAILED.format(LogText.message(error)));
               }
             });
-    this.rows = rows(0, bytesPerRow);
+    this.screen = new HexScreen(viewport, cursor, reads, ui, rows(0, bytesPerRow));
   }
 
   /** The layout, its offset column wide enough for the column's heading. */
@@ -122,7 +119,8 @@ final class HexController implements HexInput {
 
   /**
    * Shows other bytes, keeping the caret, the selection and the top row where the new size allows.
-   * Running reads, finds and copies of the old source are dropped.
+   * Running reads, finds and copies of the old source are dropped; its rows show until the new ones
+   * are read.
    *
    * @param next the bytes
    */
@@ -130,18 +128,11 @@ final class HexController implements HexInput {
     generation++;
     find.cancel();
     source = next;
-    blocks = new HexBlocks(next);
+    HexBlocks blocks = new HexBlocks(next);
     reads.reset(blocks);
-    rows = rows(next.size(), viewport.bytesPerRow());
     viewport.setSize(next.size());
     cursor.setSize(next.size());
-    if (view != null) {
-      view.showLayout(rows);
-      showScroll();
-      view.showSelection(cursor.selection());
-      showStatus();
-      view.redraw();
-    }
+    screen.setSource(blocks, rows(next.size(), viewport.bytesPerRow()));
   }
 
   /** Returns the bytes shown, or null before {@link #setSource}. */
@@ -161,12 +152,7 @@ final class HexController implements HexInput {
     }
     viewport.setBytesPerRow(bytesPerRow);
     cursor.setBytesPerRow(bytesPerRow);
-    rows = rows(rows.size(), bytesPerRow);
-    if (view != null) {
-      view.showLayout(rows);
-      showScroll();
-      view.redraw();
-    }
+    screen.setLayout(rows(viewport.size(), bytesPerRow));
   }
 
   /** Returns the bytes per row. */
@@ -174,18 +160,16 @@ final class HexController implements HexInput {
     return viewport.bytesPerRow();
   }
 
-  /** Dims the rows while the source is being replaced. */
+  /** Dims the rows while the source is being replaced, until the new source's rows show. */
   void setDimmed(boolean value) {
-    dimmed = value;
-    if (view != null) {
-      view.setDimmed(value);
-    }
+    screen.setDimmed(value);
   }
 
   /** Shows a notice bar, or hides it with a null message. */
   void notice(String message, String action) {
     notice = message;
     noticeAction = action;
+    HexView view = screen.view();
     if (view != null) {
       view.showNotice(message, action);
     }
@@ -209,7 +193,7 @@ final class HexController implements HexInput {
 
   /** Returns the view, or null while none is attached. */
   HexView view() {
-    return view;
+    return screen.view();
   }
 
   /** Stops running work; the controller is not used again. */
@@ -217,62 +201,48 @@ final class HexController implements HexInput {
     generation++;
     find.cancel();
     reads.cancel();
-    view = null;
+    screen.attach(null);
   }
 
   @Override
   public void attach(HexView value) {
-    boolean closed = view != null && value == null;
-    view = value;
-    if (view == null) {
-      if (closed) {
-        host.viewClosed();
-      }
-      return;
+    boolean closed = screen.view() != null && value == null;
+    screen.attach(value);
+    if (value != null) {
+      value.showNotice(notice, noticeAction);
+    } else if (closed) {
+      host.viewClosed();
     }
-    view.showLayout(rows);
-    showScroll();
-    view.showSelection(cursor.selection());
-    view.setDimmed(dimmed);
-    view.showNotice(notice, noticeAction);
-    showStatus();
   }
 
   @Override
   public void detach(HexView value) {
-    if (value != null && value == view) {
+    if (value != null && value == screen.view()) {
       attach(null);
     }
   }
 
   @Override
   public HexRow row(long row) {
-    if (blocks == null || row < 0 || row >= rows.rowCount()) {
-      return null;
-    }
-    HexRow built = rows.row(row, blocks);
-    if (built == null) {
-      request();
-    }
-    return built;
+    return screen.row(row);
   }
 
   @Override
   public void resized(int count) {
     viewport.resize(count);
-    showScroll();
+    screen.refresh();
   }
 
   @Override
   public void scrolled(int selection) {
     viewport.setScrollbarSelection(selection);
-    showScroll();
+    screen.refresh();
   }
 
   @Override
   public void scrollBy(long count) {
     viewport.scrollBy(count);
-    showScroll();
+    screen.refresh();
   }
 
   @Override
@@ -284,13 +254,12 @@ final class HexController implements HexInput {
   @Override
   public void switchColumn() {
     cursor.switchColumn();
-    if (view != null) {
-      view.showSelection(cursor.selection());
-    }
+    screen.selectionChanged();
   }
 
   @Override
   public void clicked(long offset, boolean textColumn, boolean extend) {
+    screen.scrollToShown();
     cursor.click(offset, textColumn, extend);
     showSelection(true);
   }
@@ -319,7 +288,9 @@ final class HexController implements HexInput {
       case OFFSET ->
           host.clipboard()
               .setText(
-                  rows.offsetText(selection.length() > 0 ? selection.start() : selection.caret()));
+                  screen
+                      .layout()
+                      .offsetText(selection.length() > 0 ? selection.start() : selection.caret()));
       case HEX -> copier.copy(target, selection, true);
       case TEXT -> copier.copy(target, selection, false);
       case FOCUSED -> copier.copy(target, selection, !selection.textColumn());
@@ -328,6 +299,7 @@ final class HexController implements HexInput {
 
   @Override
   public void goToOffset() {
+    HexView view = screen.view();
     if (view == null || source == null) {
       return;
     }
@@ -342,7 +314,7 @@ final class HexController implements HexInput {
         new Consumer<String>() {
           @Override
           public void accept(String text) {
-            long offset = HexOffsetText.parse(text, cursor.selection().caret(), rows.size());
+            long offset = HexOffsetText.parse(text, cursor.selection().caret(), viewport.size());
             if (offset >= 0) {
               cursor.select(offset, offset);
               showSelection(true);
@@ -353,6 +325,7 @@ final class HexController implements HexInput {
 
   @Override
   public void openFind() {
+    HexView view = screen.view();
     if (view != null) {
       view.showFind(find.text(), find.hex());
     }
@@ -389,6 +362,7 @@ final class HexController implements HexInput {
   }
 
   private void message(String text) {
+    HexView view = screen.view();
     if (view != null) {
       view.showMessage(text);
     }
@@ -397,42 +371,11 @@ final class HexController implements HexInput {
   /** Shows the caret; with {@code report}, tells the host it moved. */
   private void showSelection(boolean report) {
     HexSelection selection = cursor.selection();
-    viewport.ensureOffsetVisible(Math.min(selection.caret(), Math.max(0, rows.size() - 1)));
-    if (view != null) {
-      view.showSelection(selection);
-      showScroll();
-      showStatus();
-    }
+    viewport.ensureOffsetVisible(Math.min(selection.caret(), Math.max(0, viewport.size() - 1)));
+    screen.selectionChanged();
     if (report) {
       host.selectionChanged(selection);
     }
-  }
-
-  private void showScroll() {
-    if (view != null) {
-      view.showScroll(
-          new HexScroll(
-              viewport.topRow(),
-              viewport.scrollbarMaximum(),
-              viewport.scrollbarThumb(),
-              viewport.scrollbarSelection()));
-    }
-  }
-
-  private void showStatus() {
-    if (view != null) {
-      view.showStatus(HexOffsetText.status(rows, cursor.selection()));
-    }
-  }
-
-  /** Reads the visible rows unless they are cached. */
-  private void request() {
-    if (source == null) {
-      return;
-    }
-    long start = viewport.topOffset();
-    long end = Math.min(source.size(), start + (long) viewport.rows() * viewport.bytesPerRow());
-    reads.request(start, (int) Math.max(0, end - start));
   }
 
   /** The view as {@link HexFind} and {@link HexCopier} use it. */
@@ -449,7 +392,7 @@ final class HexController implements HexInput {
 
     @Override
     public ActivityIndicator busy() {
-      final HexView shown = view;
+      final HexView shown = screen.view();
       return new ActivityIndicator() {
         @Override
         public void setActive() {
