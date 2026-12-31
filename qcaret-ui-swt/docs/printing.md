@@ -58,7 +58,7 @@ depth 1).
 |---|---|
 | `PrintLines` | Builds a rendered line's `TextLayout` on the `Printer` with styles from `MarkdownStyler.apply`, or one per cell for a table row. Basic's pixel constants scale by the printer's dpi over 96 |
 | `PrintMeasurer` | All measuring: cell widths and row heights |
-| `MarkdownPrinting` | Decodes images, draws placed rows clipped to the body, and paints what `MarkdownPainter` paints except block spacing and code boxes |
+| `MarkdownPrinting` | Sizes and decodes images, draws placed rows clipped to the body, and paints what `MarkdownPainter` paints except block spacing and code boxes |
 
 Measuring and drawing run on the job's worker. `TextLayout` measuring on a
 `Printer` off the UI thread is verified on GTK 3, GTK 4 and win32
@@ -67,7 +67,8 @@ printer. If it fails there, measure on the UI thread in bounded turns inside
 `PrintMeasurer` alone and keep drawing on the worker.
 
 An image prints its first frame, sized as in Basic and fitted inside the body.
-An `Image` exists only while its row draws. A file that was not read or does
+The job holds the files' bytes and decodes each image twice, for its size and
+where its row draws, so one image's pixels exist at a time. A file that was not read or does
 not decode prints as a box with its file name.
 
 ## Copies and ranges

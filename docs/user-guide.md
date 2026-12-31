@@ -1364,6 +1364,8 @@ Click a link in the preview:
   a control character does nothing; the Browser preview asks, with a space shown
   as `%20`.
 - A link with any other scheme does nothing. Nothing loads without a click.
+- The Browser preview never opens a window of its own: a link that asks for a new
+  window is followed as any other link.
 
 ### Navigate with the Outline
 
@@ -1418,8 +1420,9 @@ applies, a selection does not.
 - A table row, code line or image never splits across pages, a heading does not
   end a page, and a table continued on a new page repeats its header row.
 - A table wider than the page has its columns narrowed to fit.
-- An image whose network share or drive does not answer prints as a placeholder,
-  and a message says that images are missing.
+- An image that would take the document's image files past 64 MiB, or whose
+  network share or drive does not answer, prints as a placeholder, and a message
+  says that images are missing.
 
 ## Hex view
 

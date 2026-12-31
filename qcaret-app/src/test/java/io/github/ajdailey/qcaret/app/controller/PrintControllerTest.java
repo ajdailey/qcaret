@@ -615,4 +615,22 @@ class PrintControllerTest {
     assertEquals(2, target.renderedPages.get(0).number());
     assertEquals(3, target.renderedPages.get(0).total());
   }
+
+  /** Regression: every image file was held at once, so a document with many filled the heap. */
+  @Test
+  void imageFilesPastTheLimitPrintAsPlaceholdersWithANotice() throws Exception {
+    StringBuilder text = new StringBuilder();
+    for (int i = 0; i < 6; i++) {
+      Files.write(temp.resolve("mock" + i + ".png"), new byte[15 << 20]);
+      text.append("![a](mock").append(i).append(".png)\n\n");
+    }
+    openMarkdown(text.toString());
+    harness.application.execute(CommandId.PRINT_MARKDOWN);
+    awaitEnd();
+    for (int i = 0; i < 6; i++) {
+      assertEquals(i < 4, target.images.get("mock" + i + ".png"), "image " + i);
+    }
+    assertTrue(target.finished);
+    assertTrue(notice().endsWith("images past 64 MiB in all are missing"), notice());
+  }
 }

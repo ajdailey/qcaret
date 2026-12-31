@@ -162,7 +162,7 @@ final class PrintController {
                     return MarkdownPrintJob.start(source.name(), rendering, files, on, token);
                   }
                 },
-                files.incomplete() ? UiText.PRINT_SENT_WITHOUT : UiText.PRINT_SENT,
+                sent(files),
                 cancel);
           }
 
@@ -171,6 +171,14 @@ final class PrintController {
             endPreparation(UiText.PRINT_FAILED.format(source.name()));
           }
         });
+  }
+
+  /** Returns the notice of a rendered job that ends well. */
+  private static UiText sent(EmbeddedImages files) {
+    if (files.overLimit()) {
+      return UiText.PRINT_SENT_OVER;
+    }
+    return files.incomplete() ? UiText.PRINT_SENT_WITHOUT : UiText.PRINT_SENT;
   }
 
   /** Ends a job that has not started: closes its target and hides the progress. */

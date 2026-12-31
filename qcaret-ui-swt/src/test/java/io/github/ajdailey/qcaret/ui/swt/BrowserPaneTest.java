@@ -172,7 +172,7 @@ class BrowserPaneTest {
         List.<int[]>of(),
         new int[0],
         List.<MarkdownImageRequest>of(),
-        new MarkdownHtml(body, lines, ids, MarkdownPage.page("", body, Palette.LIGHT)));
+        new MarkdownHtml(body, lines, ids, MarkdownPage.preview(body, Palette.LIGHT, 100)));
   }
 
   private void await(BooleanSupplier condition, String what) {
@@ -774,6 +774,107 @@ class BrowserPaneTest {
     assertTrue(display.post(event));
     while (display.readAndDispatch()) {
       // Delivers the event.
+    }
+  }
+
+  private void click(BrowserPane pane, int y, int button) {
+    Point at = pane.browser().toDisplay(30, y);
+    post(SWT.MouseMove, at, 0);
+    post(SWT.MouseDown, at, button);
+    post(SWT.MouseUp, at, button);
+  }
+
+  private void clickWith(int key, BrowserPane pane, int y) {
+    Event event = new Event();
+    event.keyCode = key;
+    event.type = SWT.KeyDown;
+    assertTrue(display.post(event));
+    click(pane, y, 1);
+    event.type = SWT.KeyUp;
+    assertTrue(display.post(event));
+  }
+
+  private static String line(String attributes, String url) {
+    return "<p style=\"margin: 0; font-size: 40px; line-height: 50px\"><a "
+        + attributes
+        + " href=\""
+        + url
+        + "\">GO GO GO</a></p>";
+  }
+
+  /** Regression: on win32 the engine opened a window of its own, elsewhere nothing happened. */
+  @Test
+  void aLinkThatAsksForANewWindowIsFollowedAsAnyOther() {
+    assumeTrue(
+        "gtk".equals(SWT.getPlatform()) || "win32".equals(SWT.getPlatform()),
+        "clicks posted through Display.post on GTK 3 and win32 only");
+    BrowserPane pane = pane();
+    pane.showRendered(
+        content(
+            line("target=\"_blank\"", "https://example.invalid/page"),
+            new int[0],
+            List.<String>of()));
+    awaitLoaded(pane.browser());
+    awaitActive();
+    click(pane, 25, 1);
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !followed.isEmpty();
+          }
+        },
+        "the click reached linkFollowed");
+    assertEquals(List.of("https://example.invalid/page"), followed);
+  }
+
+  /** Regression: on win32 the engine opened a window of its own and loaded the link there. */
+  @Test
+  void aClickThatAsksForANewWindowRequestsNothing() throws Exception {
+    assumeTrue(
+        "gtk".equals(SWT.getPlatform()) || "win32".equals(SWT.getPlatform()),
+        "clicks posted through Display.post on GTK 3 and win32 only");
+    final List<String> hits = new CopyOnWriteArrayList<String>();
+    // Counts requests: WebKitGTK connects to a link's server on the press alone, sending none.
+    HttpServer server =
+        HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    server.createContext(
+        "/",
+        new HttpHandler() {
+          @Override
+          public void handle(HttpExchange exchange) throws IOException {
+            hits.add(exchange.getRequestURI().toString());
+            exchange.sendResponseHeaders(404, -1);
+            exchange.close();
+          }
+        });
+    server.start();
+    try {
+      BrowserPane pane = pane();
+      pane.showRendered(
+          content(
+              line("", "http://127.0.0.1:" + server.getAddress().getPort() + "/")
+                  + line("", "https://example.invalid/marker"),
+              new int[0],
+              List.<String>of()));
+      awaitLoaded(pane.browser());
+      awaitActive();
+      clickWith(SWT.SHIFT, pane, 25);
+      clickWith(SWT.CTRL, pane, 25);
+      click(pane, 25, 2);
+      settle();
+      click(pane, 75, 1);
+      await(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return followed.contains("https://example.invalid/marker");
+            }
+          },
+          "the marker click, followed " + followed);
+      assertEquals(List.of(), hits, "requests, followed " + followed);
+    } finally {
+      server.stop(0);
     }
   }
 }

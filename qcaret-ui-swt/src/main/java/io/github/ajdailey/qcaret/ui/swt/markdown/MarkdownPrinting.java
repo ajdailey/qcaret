@@ -30,9 +30,10 @@ import org.eclipse.swt.printing.Printer;
 
 /**
  * Rendered Markdown on a printer page body: measures lines through {@link PrintMeasurer} and draws
- * placed lines as Basic paints them, with {@link Palette#LIGHT} on white. Images decode from file
- * bytes for the printer's resolution, never above their own pixel size, and draw scaled to their
- * printed size. Confined to the print job's thread; {@link #dispose} releases the fonts.
+ * placed lines as Basic paints them, with {@link Palette#LIGHT} on white. An image is held as its
+ * file's bytes and decoded for its size and again where it draws, so one image's pixels are held at
+ * a time; it draws scaled to its printed size. Confined to the print job's thread; {@link #dispose}
+ * releases the fonts.
  */
 public final class MarkdownPrinting {
   /** Size of the body text; headings scale from it. */
@@ -50,7 +51,7 @@ public final class MarkdownPrinting {
   private final PrintLines lines;
   private final PrintMeasurer measurer;
   private final Map<Integer, Point> sizes = new HashMap<Integer, Point>();
-  private final Map<Integer, ImageData> images = new HashMap<Integer, ImageData>();
+  private final Map<Integer, byte[]> images = new HashMap<Integer, byte[]>();
   private final Map<Integer, MarkdownImageRequest> requests =
       new HashMap<Integer, MarkdownImageRequest>();
   private final int[] headingLevels;
@@ -134,7 +135,7 @@ public final class MarkdownPrinting {
   }
 
   /**
-   * Decodes an image for printing; call for every image before measuring.
+   * Finds an image's printed size; call for every image before measuring.
    *
    * @param request the image
    * @param bytes its file's content, empty when unread
@@ -163,10 +164,7 @@ public final class MarkdownPrinting {
     int printW = (int) Math.max(1, w);
     int printH = (int) Math.max(1, h);
     sizes.put(request.offset(), new Point(printW, printH));
-    if (printW < data.width && printH < data.height) {
-      data = data.scaledTo(printW, printH);
-    }
-    images.put(request.offset(), data);
+    images.put(request.offset(), bytes);
   }
 
   private static ImageData decode(byte[] bytes) {
@@ -326,10 +324,14 @@ public final class MarkdownPrinting {
       int ascent = layout.getLineMetrics(row).getAscent();
       int left = x + bounds.x;
       int top = y + layout.getLineBounds(row).y + ascent - size.y;
-      ImageData data = images.get(offset);
+      byte[] bytes = images.get(offset);
+      ImageData data = bytes == null ? null : decode(bytes);
       if (data == null) {
         placeholder(requests.get(offset), left, top, size);
         continue;
+      }
+      if (size.x < data.width && size.y < data.height) {
+        data = data.scaledTo(size.x, size.y);
       }
       Image image = new Image(printer, data);
       try {
