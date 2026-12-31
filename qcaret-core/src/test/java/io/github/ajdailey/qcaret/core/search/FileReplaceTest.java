@@ -13,6 +13,7 @@ import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.document.Replacement;
 import io.github.ajdailey.qcaret.core.text.TextEncoding;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -22,8 +23,10 @@ import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CancellationException;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
@@ -35,6 +38,15 @@ import org.junit.jupiter.api.io.TempDir;
  * than every read block, and restoring a run.
  */
 class FileReplaceTest {
+  /** Fails a test whose backups could not all be read or deleted. */
+  private static final Consumer<IOException> ALL_READ =
+      new Consumer<IOException>() {
+        @Override
+        public void accept(IOException failure) {
+          throw new UncheckedIOException(failure);
+        }
+      };
+
   private static final CancellationToken NONE = new CancellationToken();
   private static final long MAX = 64L << 20;
 
@@ -112,7 +124,7 @@ class FileReplaceTest {
         replace(searched(file, "key", false, latin), "key", false, "€", backups);
     assertEquals(FileReplace.Skip.UNMAPPABLE, outcome.skip());
     assertArrayEquals(before, Files.readAllBytes(file));
-    assertTrue(ReplaceBackups.entries(backups.directory()).isEmpty());
+    assertTrue(ReplaceBackups.entries(backups.directory(), ALL_READ).isEmpty());
   }
 
   @Test
@@ -216,7 +228,7 @@ class FileReplaceTest {
           }
         });
     assertEquals("key\n", Files.readString(file));
-    assertTrue(ReplaceBackups.entries(backups.directory()).isEmpty());
+    assertTrue(ReplaceBackups.entries(backups.directory(), ALL_READ).isEmpty());
   }
 
   /** The header sits in the first block; the body runs past every block. */
@@ -226,7 +238,7 @@ class FileReplaceTest {
     Path file = Files.writeString(temp.resolve("large.txt"), original);
     ReplaceBackups backups = backups();
     assertTrue(replace(searched(file, "key", false, UTF8), "key", false, "x", backups).changed());
-    ReplaceBackups.Entry entry = ReplaceBackups.entries(backups.directory()).get(0);
+    ReplaceBackups.Entry entry = ReplaceBackups.entries(backups.directory(), ALL_READ).get(0);
     assertEquals(
         ReplaceBackups.Restore.RESTORED,
         ReplaceBackups.restore(backups.directory(), entry, NONE).result());
@@ -238,7 +250,7 @@ class FileReplaceTest {
     Path file = Files.writeString(temp.resolve("one.txt"), "key 1\n");
     ReplaceBackups backups = backups();
     assertTrue(replace(searched(file, "key", false, UTF8), "key", false, "x", backups).changed());
-    ReplaceBackups.Entry entry = ReplaceBackups.entries(backups.directory()).get(0);
+    ReplaceBackups.Entry entry = ReplaceBackups.entries(backups.directory(), ALL_READ).get(0);
     Files.write(
         backups.directory().resolve(entry.number() + ".bak"),
         "damaged\n".getBytes(StandardCharsets.UTF_8),
@@ -257,7 +269,7 @@ class FileReplaceTest {
     assertTrue(replace(searched(one, "key", false, UTF8), "key", false, "x", backups).changed());
     assertTrue(replace(searched(two, "key", false, UTF8), "key", false, "x", backups).changed());
     Files.writeString(two, "edited later\n");
-    List<ReplaceBackups.Entry> entries = ReplaceBackups.entries(backups.directory());
+    List<ReplaceBackups.Entry> entries = ReplaceBackups.entries(backups.directory(), ALL_READ);
     assertEquals(2, entries.size());
     assertEquals(
         ReplaceBackups.Restore.RESTORED,
@@ -288,7 +300,7 @@ class FileReplaceTest {
     } catch (IOException | UnsupportedOperationException e) {
       assumeTrue(false, "no symbolic links here");
     }
-    assertEquals(0, ReplaceBackups.prune(root, 7, now));
+    assertEquals(0, ReplaceBackups.prune(root, 7, now, ALL_READ));
     assertFalse(Files.exists(run.resolve("1.bak")));
     assertTrue(Files.exists(run.resolve("thesis.txt")));
     assertTrue(Files.exists(elsewhere.resolve("1.bak")));
@@ -298,9 +310,56 @@ class FileReplaceTest {
     Path expired = Files.createDirectories(elsewhere.resolve(String.valueOf(run.getFileName())));
     Files.writeString(expired.resolve("1.bak"), "mock");
     Files.createSymbolicLink(linked, elsewhere);
-    assertEquals(0, ReplaceBackups.prune(linked, 7, now));
+    assertEquals(0, ReplaceBackups.prune(linked, 7, now, ALL_READ));
     assertTrue(Files.exists(expired.resolve("1.bak")));
-    assertEquals(1, ReplaceBackups.prune(elsewhere, 7, now));
+    assertEquals(1, ReplaceBackups.prune(elsewhere, 7, now, ALL_READ));
+  }
+
+  /** Regression: one backup or run that cannot be read hid every other. */
+  @Test
+  void anUnreadableBackupAndRunHideNoOther() throws IOException {
+    Path root = temp.resolve("runs");
+    Path one = Files.writeString(temp.resolve("one.txt"), "key 1\n");
+    Path two = Files.writeString(temp.resolve("two.txt"), "key 2\n");
+    ReplaceBackups backups = ReplaceBackups.start(root, Instant.parse("2026-11-05T10:00:00Z"));
+    assertTrue(replace(searched(one, "key", false, UTF8), "key", false, "x", backups).changed());
+    assertTrue(replace(searched(two, "key", false, UTF8), "key", false, "x", backups).changed());
+    Path run = ReplaceBackups.start(root, Instant.parse("2026-11-05T11:00:00Z")).directory();
+    Path backup = backups.directory().resolve("1.bak");
+    final List<IOException> left = new ArrayList<IOException>();
+    Consumer<IOException> skipped =
+        new Consumer<IOException>() {
+          @Override
+          public void accept(IOException failure) {
+            left.add(failure);
+          }
+        };
+    try {
+      close(backup);
+      close(run);
+      assertEquals(1, ReplaceBackups.entries(backups.directory(), skipped).size());
+      assertEquals(1, left.size());
+      List<ReplaceBackups.Run> runs = ReplaceBackups.list(root, skipped);
+      assertEquals(1, runs.size());
+      assertEquals(1, runs.get(0).files());
+      assertEquals(3, left.size(), "the backup again, and the run");
+    } finally {
+      Files.setPosixFilePermissions(run, PosixFilePermissions.fromString("rwx------"));
+    }
+  }
+
+  /** Takes every right from an entry; skips where that stops nobody, as for root. */
+  private static void close(Path entry) throws IOException {
+    boolean closed = false;
+    try {
+      Files.setPosixFilePermissions(entry, PosixFilePermissions.fromString("---------"));
+      closed = !Files.isReadable(entry);
+    } catch (UnsupportedOperationException e) {
+      // No POSIX permissions.
+    }
+    if (!closed) {
+      assumeTrue(false, "nothing is unreadable here");
+    }
   }
 
   @Test
@@ -312,12 +371,12 @@ class FileReplaceTest {
     ReplaceBackups same = ReplaceBackups.start(root, now.minusSeconds(60));
     assertEquals(recent.id() + "-2", same.id());
     Files.createDirectory(root.resolve("not-a-run"));
-    List<ReplaceBackups.Run> runs = ReplaceBackups.list(root);
+    List<ReplaceBackups.Run> runs = ReplaceBackups.list(root, ALL_READ);
     assertEquals(3, runs.size());
     assertEquals(same.id(), runs.get(0).id());
     assertEquals(old.id(), runs.get(2).id());
-    assertEquals(1, ReplaceBackups.prune(root, ReplaceBackups.DEFAULT_DAYS, now));
-    assertEquals(2, ReplaceBackups.list(root).size());
+    assertEquals(1, ReplaceBackups.prune(root, ReplaceBackups.DEFAULT_DAYS, now, ALL_READ));
+    assertEquals(2, ReplaceBackups.list(root, ALL_READ).size());
     assertTrue(Files.isDirectory(root.resolve("not-a-run")));
   }
 

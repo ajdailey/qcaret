@@ -46,6 +46,7 @@ import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.document.DocumentFiles;
 import io.github.ajdailey.qcaret.core.io.AtomicFiles;
+import io.github.ajdailey.qcaret.core.io.FolderEntries;
 import io.github.ajdailey.qcaret.core.io.RealFolders;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.io.SafeSave;
@@ -771,6 +772,7 @@ class ArchitectureTest {
           new Blocking(OsTraits.class, "runsInsteadOfOpening"),
           new Blocking(AtomicFiles.class, ".*"),
           new Blocking(RealFolders.class, ".*"),
+          new Blocking(FolderEntries.class, ".*"),
           new Blocking(SafePaths.class, ".*"),
           new Blocking(ConfigStore.class, "load|save"),
           new Blocking(SessionStore.class, "load|save"),

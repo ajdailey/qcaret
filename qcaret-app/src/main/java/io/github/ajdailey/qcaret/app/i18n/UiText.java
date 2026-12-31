@@ -507,6 +507,8 @@ public enum UiText {
   RECOVERY_WRITE_FAILED,
   /** Notice: this run writes no recovery files; the reason and the folder. */
   RECOVERY_OFF,
+  /** Notice: unsaved text of an earlier run could not be read or moved; the settings folder. */
+  RECOVERY_NOT_OFFERED,
   /** Preferences field. */
   PREFERENCES_BACKUP_DAYS,
   /** Preferences field. */

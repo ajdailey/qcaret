@@ -47,6 +47,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
@@ -193,6 +194,30 @@ class RecoveryControllerTest {
     }
     String reason = recovery.toRealPath() + " is not a folder";
     assertEquals(List.of(UiText.RECOVERY_OFF.format(reason, recovery)), told);
+  }
+
+  /** Regression: only the log named a recovery folder whose text could not be offered. */
+  @Test
+  void recoveryFilesThatCannotBeOfferedAreToldOnceAndTheOthersAreOffered() throws Exception {
+    for (String instance : List.of("12-345-1", "12-345-2")) {
+      RecoveryStore dead = new RecoveryStore(settings, instance);
+      dead.open();
+      dead.write(
+          new RecoveryFile.Header(
+              "b1", "", instance, "", "", 1, "UTF-8", false, "LF", -1, "", "", "", "0,0", ""),
+          RopeStorage.of("mock").snapshot());
+      dead.close(true);
+    }
+    Path closed = settings.resolve(RecoveryStore.DIRECTORY).resolve("12-345-2");
+    // A folder in the lock file's place: the lock cannot be taken on any system.
+    Files.delete(closed.resolve("owner.lock"));
+    Files.createDirectory(closed.resolve("owner.lock"));
+    Harness harness = start(true);
+    harness.ui.runPending();
+    assertEquals(1, harness.view.recovery.rows().size());
+    assertEquals("12-345-1", harness.view.recovery.rows().get(0).name());
+    String notice = UiText.RECOVERY_NOT_OFFERED.format(settings);
+    assertEquals(1, Collections.frequency(harness.view.notices, notice));
   }
 
   /** Regression: a right-to-left override showed another name than the file's. */

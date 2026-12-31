@@ -303,7 +303,13 @@ The settings folder can hold entries another account planted
 - `claimDead` takes a directory by its name, its `owner.lock` or a recovery file
   in it. `cleanUp` deletes the names QCaret writes; another file stays, and its
   directory with it.
-- When `open` fails, `RECOVERY_OFF` gives the reason and the folder once.
+- An entry that cannot be read, locked, moved or deleted is skipped alone with a
+  WARN; the others go on. `RecoveryStore.skipped` counts the dead instances
+  `claimDead` could not lock or read.
+- When `open` fails, `RECOVERY_OFF` gives the reason and the folder once. When
+  a dead instance or a snapshot could not be offered, `RECOVERY_NOT_OFFERED`
+  says so once in the run. A directory of another name that cannot be listed is
+  not QCaret's and is only logged.
 
 `RecoveryController` runs one queue on `qcaret-io-` workers under `runLock`, so
 a write cannot land after the delete that follows it. An unsaved

@@ -17,6 +17,7 @@ import io.github.ajdailey.qcaret.core.document.Selection;
 import io.github.ajdailey.qcaret.core.document.SelectionSet;
 import io.github.ajdailey.qcaret.core.search.ReplaceBackups;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -31,6 +32,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +45,15 @@ import org.junit.jupiter.api.io.TempDir;
  * files, Restore Replace Run refusing a file changed since, and Rerun File on a stale group.
  */
 class ReplaceControllerTest {
+  /** Fails a test whose backups could not all be read or deleted. */
+  private static final Consumer<IOException> ALL_READ =
+      new Consumer<IOException>() {
+        @Override
+        public void accept(IOException failure) {
+          throw new UncheckedIOException(failure);
+        }
+      };
+
   @TempDir Path temp;
 
   private Harness harness;
@@ -339,7 +350,7 @@ class ReplaceControllerTest {
         },
         "runs listed");
     assertEquals(1, harness.view.runChoices.size());
-    List<ReplaceBackups.Run> left = ReplaceBackups.list(root);
+    List<ReplaceBackups.Run> left = ReplaceBackups.list(root, ALL_READ);
     assertEquals(1, left.size());
     assertEquals(kept.id(), left.get(0).id());
   }
@@ -400,10 +411,10 @@ class ReplaceControllerTest {
     Files.writeString(one, "key one\n");
     Files.delete(two);
     List<ReplaceBackups.Run> runs =
-        ReplaceBackups.list(temp.resolve("settings").resolve(ReplaceBackups.DIRECTORY));
+        ReplaceBackups.list(temp.resolve("settings").resolve(ReplaceBackups.DIRECTORY), ALL_READ);
     assertEquals(1, runs.size());
     Path directory = runs.get(0).directory();
-    for (ReplaceBackups.Entry entry : ReplaceBackups.entries(directory)) {
+    for (ReplaceBackups.Entry entry : ReplaceBackups.entries(directory, ALL_READ)) {
       if (entry.file().getFileName().toString().equals("three.txt")) {
         Files.write(
             directory.resolve(entry.number() + ".bak"),
@@ -431,7 +442,7 @@ class ReplaceControllerTest {
     run("key", SearchScope.DIRECTORY, tree.toString());
     apply(preview("lock"));
     Path listed =
-        ReplaceBackups.list(temp.resolve("settings").resolve(ReplaceBackups.DIRECTORY))
+        ReplaceBackups.list(temp.resolve("settings").resolve(ReplaceBackups.DIRECTORY), ALL_READ)
             .get(0)
             .directory();
     replace.chooseRun();

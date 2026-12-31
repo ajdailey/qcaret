@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.app.macro;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.io.AtomicFiles;
+import io.github.ajdailey.qcaret.core.io.FolderEntries;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.io.SettingsLinks;
 import io.github.ajdailey.qcaret.core.text.LogText;
@@ -12,7 +13,6 @@ import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -231,12 +231,10 @@ public final class MacroStore {
       return List.of();
     }
     SafePaths.settingsDirectory(directory);
-    try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory, "*" + SUFFIX)) {
-      for (Path file : stream) {
-        Path fileName = file.getFileName();
-        if (fileName != null && Files.isRegularFile(file)) {
-          fileNames.add(fileName.toString());
-        }
+    for (Path file : FolderEntries.list(directory, "*" + SUFFIX)) {
+      Path fileName = file.getFileName();
+      if (fileName != null && Files.isRegularFile(file)) {
+        fileNames.add(fileName.toString());
       }
     }
     fileNames.sort(

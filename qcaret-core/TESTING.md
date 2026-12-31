@@ -77,11 +77,13 @@ read-only file skip where the user writes read-only files.
 | `RegularOpenTest` | Each `RegularOpen` method on files, folders, links and FIFOs, linked and unlinked; on Linux the calls linking, so a JDK that removes a member fails |
 | `LocalFilesTest` | Links to a local file followed; another computer, a link loop, a device and a read over its limit refused |
 | `LinkHopsTest` | Where each hop leads, and each system's spellings of a network path; on Windows a target without a drive |
+| `ReparsePointsTest` | Links and, on Windows, junctions leading away; an entry below one not; a reparse point in its own place taken as the file |
 | `FileConfinementTest` | Linux and macOS leaving `BrowserData` alone; on Windows, the user's entry, the contents deleted first, and nothing deleted under a DENY entry for the user or behind a junction |
 | `ForegroundRightsTest` | Each system's `ForegroundRights` class; on Windows, user32 `AllowSetForegroundWindow` linking |
 | `DialogMemoryTest`, `MacDialogMemoryTest` | Each system's `DialogMemory` class; on macOS, the CoreFoundation calls linking and nothing remembered after `forget` |
 | `WindowsDeviceNamesTest` | The Windows device and UNC share forms on every OS |
 | `RunnableTypesTest` | The `WINDOWS` and `MAC` extensions in either case, and `PATHEXT` entries |
+| `FolderEntriesTest` | A listing that fails partway throws its cause |
 | `AtomicFilesTest` | Write, replace and retries, each method's handling of a link at the target, a stream larger than the parts forced to disk; on Windows, the ACL and owner of a secret |
 | `LogTextTest`, `UtilTest`, `TestkitTest` | The other classes |
 
@@ -148,7 +150,7 @@ read-only file skip where the user writes read-only files.
 | `SearchStepsTest` | `IO` tasks spinning in decode leave a task of every kind runnable |
 | `SearchDigestTest` | Only a file with a hit or a skipped line is digested |
 | `LineScanTest` | The `String` line scans equal to the char-by-char path, and a cancel in each |
-| `FileReplaceTest` | Line endings and encodings kept, each skip, a cancel leaving no backup, restore refusals, a damaged backup, pruning, which leaves foreign files and links alone |
+| `FileReplaceTest` | Line endings and encodings kept, each skip, a cancel leaving no backup, restore refusals, a damaged backup, pruning, which leaves foreign files and links alone, and an unreadable backup or run left out alone |
 | `FailedReplaceTest` | A failed in-place replace keeps a backup that restores (regression: the backup was deleted with the file cut); the `ulimit -f` cases need `bash` and the `unix` view |
 | `LineDiffTest` | Seeded edits against a dynamic-programming longest common subsequence; hunks; the edit bound |
 | `NetworkLinkListingTest` | A link to another computer listed with its target unread (regression: its target was read) and left out of `FileIndex`; a folder reached through a network link |

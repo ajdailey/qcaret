@@ -6,7 +6,6 @@ import io.github.ajdailey.qcaret.app.session.Session;
 import io.github.ajdailey.qcaret.app.session.SessionCopy;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import java.io.IOException;
-import java.nio.file.DirectoryIteratorException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Set;
@@ -91,7 +90,7 @@ record ErrorExitStart(boolean skipped, boolean notice, Path crashFile, SessionCo
       if (moved > 0) {
         LOG.info("{} snapshot buffers moved to recovery", moved);
       }
-    } catch (IOException | DirectoryIteratorException e) {
+    } catch (IOException e) {
       LOG.warn("Cannot move the snapshot buffers to recovery: {}", LogText.oneLine(e.getMessage()));
     }
   }

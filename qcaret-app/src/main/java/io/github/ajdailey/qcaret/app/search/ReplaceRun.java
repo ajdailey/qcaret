@@ -377,7 +377,7 @@ public final class ReplaceRun {
       Clock clock) {
     final Semaphore writers = new Semaphore(WRITERS);
     try {
-      ReplaceBackups.prune(backupRoot, backupDays, clock.instant());
+      ReplaceBackups.prune(backupRoot, backupDays, clock.instant(), new BackupsLeftOut());
       for (int i = 0; i < items.size() && !token.isCanceled(); i++) {
         final int index = i;
         final Item item = items.get(i);

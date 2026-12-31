@@ -1,6 +1,7 @@
 package io.github.ajdailey.qcaret.app.controller;
 
 import io.github.ajdailey.qcaret.app.i18n.UiText;
+import io.github.ajdailey.qcaret.app.search.BackupsLeftOut;
 import io.github.ajdailey.qcaret.app.search.ReplaceRun;
 import io.github.ajdailey.qcaret.app.view.MainView;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
@@ -68,10 +69,11 @@ final class ReplaceRestore {
   private void listRuns(Path root, int days) {
     List<ReplaceBackups.Run> runs = null;
     String failure = null;
+    BackupsLeftOut left = new BackupsLeftOut();
     List<String> labels = new ArrayList<String>();
     try {
-      ReplaceBackups.prune(root, days, clock.instant());
-      runs = ReplaceBackups.list(root);
+      ReplaceBackups.prune(root, days, clock.instant(), left);
+      runs = ReplaceBackups.list(root, left);
       ZoneId zone = ZoneId.systemDefault();
       for (ReplaceBackups.Run r : runs) {
         labels.add(

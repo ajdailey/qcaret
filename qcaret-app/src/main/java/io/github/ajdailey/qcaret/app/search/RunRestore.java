@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CancellationException;
+import java.util.function.Consumer;
 
 /**
  * The restore half of {@link ReplaceRun#restore}: writes a run's backups back one after another and
@@ -28,24 +29,37 @@ final class RunRestore {
     }
   }
 
+  /** Adds a failed row for backups that cannot be read. */
+  private static void unread(ReplaceRun run, Path directory, IOException failure) {
+    run.queue(
+        -1,
+        new Row(
+            String.valueOf(directory.getFileName()),
+            directory,
+            Status.FAILED,
+            null,
+            0,
+            ReplaceRun.reason(failure)));
+  }
+
   /** Restores every backup of {@code directory} into {@code run}'s rows. */
   @WorkerThread
-  static void restoreAll(ReplaceRun run, Path directory) {
+  static void restoreAll(final ReplaceRun run, final Path directory) {
     CancellationToken token = run.token();
     try {
       List<ReplaceBackups.Entry> entries;
       try {
-        entries = ReplaceBackups.entries(directory);
-      } catch (IOException e) {
-        run.queue(
-            -1,
-            new Row(
-                String.valueOf(directory.getFileName()),
+        entries =
+            ReplaceBackups.entries(
                 directory,
-                Status.FAILED,
-                null,
-                0,
-                ReplaceRun.reason(e)));
+                new Consumer<IOException>() {
+                  @Override
+                  public void accept(IOException failure) {
+                    unread(run, directory, failure);
+                  }
+                });
+      } catch (IOException e) {
+        unread(run, directory, e);
         return;
       }
       for (ReplaceBackups.Entry entry : entries) {

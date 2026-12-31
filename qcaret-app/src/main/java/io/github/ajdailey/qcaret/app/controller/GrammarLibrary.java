@@ -6,6 +6,7 @@ import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.core.concurrent.CpuSteps;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
+import io.github.ajdailey.qcaret.core.io.FolderEntries;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.io.SettingsLinks;
 import io.github.ajdailey.qcaret.core.syntax.Grammar;
@@ -17,7 +18,6 @@ import io.github.ajdailey.qcaret.core.util.Streams;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -181,11 +181,7 @@ public final class GrammarLibrary {
     List<Path> files = new ArrayList<Path>();
     try {
       SafePaths.settingsDirectory(directory);
-      try (DirectoryStream<Path> listing = Files.newDirectoryStream(directory, "*.xml")) {
-        for (Path file : listing) {
-          files.add(file);
-        }
-      }
+      files.addAll(FolderEntries.list(directory, "*.xml"));
     } catch (IOException e) {
       errors.add(directory.getFileName() + ": " + e.getMessage());
       return users;

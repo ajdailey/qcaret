@@ -10,12 +10,15 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.text.TextEncoding;
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -25,6 +28,15 @@ import org.junit.jupiter.api.io.TempDir;
  * ReplaceBackups} directly.
  */
 class FailedReplaceTest {
+  /** Fails a test whose backups could not all be read or deleted. */
+  private static final Consumer<IOException> ALL_READ =
+      new Consumer<IOException>() {
+        @Override
+        public void accept(IOException failure) {
+          throw new UncheckedIOException(failure);
+        }
+      };
+
   private static final TextEncoding UTF8 = new TextEncoding(StandardCharsets.UTF_8, false);
   private static final long MAX = 64L << 20;
 
@@ -66,8 +78,8 @@ class FailedReplaceTest {
   }
 
   private static ReplaceBackups.Restored restoreNewest(Path backups) throws Exception {
-    Path run = ReplaceBackups.list(backups).get(0).directory();
-    ReplaceBackups.Entry entry = ReplaceBackups.entries(run).get(0);
+    Path run = ReplaceBackups.list(backups, ALL_READ).get(0).directory();
+    ReplaceBackups.Entry entry = ReplaceBackups.entries(run, ALL_READ).get(0);
     return ReplaceBackups.restore(run, entry, new CancellationToken());
   }
 
@@ -112,7 +124,7 @@ class FailedReplaceTest {
     String output = limited("replace", file, backups);
     assertTrue(output.contains("changed=false"), output);
     assertNotEquals(original.length, Files.size(file), "the write stopped partway");
-    assertEquals(1, ReplaceBackups.list(backups).get(0).files());
+    assertEquals(1, ReplaceBackups.list(backups, ALL_READ).get(0).files());
     assertEquals(ReplaceBackups.Restore.RESTORED, restoreNewest(backups).result());
     assertArrayEquals(original, Files.readAllBytes(file));
   }
@@ -127,7 +139,7 @@ class FailedReplaceTest {
     String output = limited("replace", file, backups);
     assertTrue(output.contains("changed=false"), output);
     assertArrayEquals(original, Files.readAllBytes(file));
-    assertEquals(0, ReplaceBackups.list(backups).get(0).files());
+    assertEquals(0, ReplaceBackups.list(backups, ALL_READ).get(0).files());
   }
 
   @Test
@@ -161,7 +173,7 @@ class FailedReplaceTest {
     ReplaceBackups backups = ReplaceBackups.start(temp.resolve("backups"), Instant.now());
     int entry = record(backups, file, original);
     backups.writeFailed(entry, file, FileSearch.digest(original));
-    assertEquals(List.of(), ReplaceBackups.entries(backups.directory()));
+    assertEquals(List.of(), ReplaceBackups.entries(backups.directory(), ALL_READ));
   }
 
   @Test
@@ -177,7 +189,7 @@ class FailedReplaceTest {
         ReplaceBackups.Restore.RESTORED,
         ReplaceBackups.restore(
                 backups.directory(),
-                ReplaceBackups.entries(backups.directory()).get(0),
+                ReplaceBackups.entries(backups.directory(), ALL_READ).get(0),
                 new CancellationToken())
             .result());
     assertArrayEquals(original, Files.readAllBytes(file));
@@ -190,6 +202,6 @@ class FailedReplaceTest {
     ReplaceBackups backups = ReplaceBackups.start(temp.resolve("backups"), Instant.now());
     int entry = record(backups, file, original);
     backups.writeFailed(entry, file, FileSearch.digest(original));
-    assertEquals(1, ReplaceBackups.entries(backups.directory()).size());
+    assertEquals(1, ReplaceBackups.entries(backups.directory(), ALL_READ).size());
   }
 }

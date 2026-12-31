@@ -1,11 +1,11 @@
 package io.github.ajdailey.qcaret.launcher;
 
 import io.github.ajdailey.qcaret.core.io.AtomicFiles;
+import io.github.ajdailey.qcaret.core.io.FolderEntries;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -116,8 +116,8 @@ final class CrashLog {
       LOG.debug("Cannot resolve the logs folder: {}", LogText.oneLine(e.getMessage()));
       return;
     }
-    try (DirectoryStream<Path> entries = Files.newDirectoryStream(folder)) {
-      for (Path entry : entries) {
+    try {
+      for (Path entry : FolderEntries.list(folder, "*")) {
         Path name = entry.getFileName();
         if (name != null && NAME.matcher(name.toString()).matches()) {
           names.add(name.toString());

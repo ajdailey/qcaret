@@ -13,6 +13,16 @@ import java.nio.file.Path;
  */
 public interface RegularOpen {
   /**
+   * Reports whether an entry is a regular file itself. On Windows a file that is a reparse point in
+   * its own place counts: one on a deduplicated volume or of a cloud client.
+   *
+   * @param file the entry
+   * @return false for a link, a FIFO, a device, a folder, a missing entry and one that cannot be
+   *     read
+   */
+  boolean isRegular(Path file);
+
+  /**
    * Opens a file for reading, following links.
    *
    * @param file the file

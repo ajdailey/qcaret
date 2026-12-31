@@ -1,10 +1,10 @@
 package io.github.ajdailey.qcaret.launcher;
 
 import io.github.ajdailey.qcaret.app.log.LogFiles;
+import io.github.ajdailey.qcaret.core.io.FolderEntries;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import java.io.IOException;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
@@ -127,8 +127,8 @@ final class FileLog implements LogFiles {
       LOG.warn("Cannot read {}: {}", LogText.oneLine(directory), LogText.oneLine(e.getMessage()));
       return 0;
     }
-    try (DirectoryStream<Path> entries = Files.newDirectoryStream(directory)) {
-      for (Path entry : entries) {
+    try {
+      for (Path entry : FolderEntries.list(directory, "*")) {
         Path name = entry.getFileName();
         Matcher matcher = PID_FILE.matcher(name == null ? "" : name.toString());
         if (!matcher.matches() || running.test(Long.parseLong(matcher.group(1)))) {

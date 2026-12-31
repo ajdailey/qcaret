@@ -433,6 +433,19 @@ class SafePathsTest {
     assertTrue(SafePaths.passesLink(named, named.resolve("logs").resolve("data")));
   }
 
+  /** Regression: a relative settings folder ended the crash report with an unchecked exception. */
+  @Test
+  void aRelativeBaseIsTakenFromTheWorkingFolder() throws IOException {
+    Path base = Path.of("target").resolve("relative-base");
+    Path logs = Files.createDirectories(SafePaths.child(base, "logs"));
+    try {
+      assertFalse(SafePaths.passesLink(base, logs));
+    } finally {
+      Files.delete(logs);
+      Files.delete(base);
+    }
+  }
+
   @Test
   @EnabledOnOs(OS.WINDOWS)
   void aJunctionBelowTheBaseIsFound() throws Exception {

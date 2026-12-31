@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.app.theme;
 
+import io.github.ajdailey.qcaret.core.io.FolderEntries;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.io.SettingsLinks;
 import io.github.ajdailey.qcaret.core.text.LogText;
@@ -7,7 +8,6 @@ import io.github.ajdailey.qcaret.core.util.Streams;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -118,15 +118,13 @@ public final class ThemeColors {
     }
     try {
       SafePaths.settingsDirectory(folder);
-      try (DirectoryStream<Path> listing = Files.newDirectoryStream(folder, "*" + SUFFIX)) {
-        for (Path file : listing) {
-          String fileName = String.valueOf(file.getFileName());
-          String name = fileName.substring(0, fileName.length() - SUFFIX.length());
-          if (validName(name)
-              && !EditorSchemes.known(name.toLowerCase(Locale.ROOT))
-              && names.size() < MAX_FILES) {
-            names.add(name);
-          }
+      for (Path file : FolderEntries.list(folder, "*" + SUFFIX)) {
+        String fileName = String.valueOf(file.getFileName());
+        String name = fileName.substring(0, fileName.length() - SUFFIX.length());
+        if (validName(name)
+            && !EditorSchemes.known(name.toLowerCase(Locale.ROOT))
+            && names.size() < MAX_FILES) {
+          names.add(name);
         }
       }
     } catch (IOException e) {

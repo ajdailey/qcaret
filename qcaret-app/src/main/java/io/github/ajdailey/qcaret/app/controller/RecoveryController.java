@@ -252,8 +252,7 @@ final class RecoveryController implements RecoveryInput {
                 stay.add(RecoveryStore.id(old));
               }
             }
-            moveSnapshots(stay);
-            claimDead(oldest);
+            claimDead(oldest, moveSnapshots(stay));
           }
         });
   }
@@ -511,23 +510,27 @@ final class RecoveryController implements RecoveryInput {
       store = opened;
     } catch (IOException e) {
       LOG.warn("Recovery files are off: {}", LogText.oneLine(e.getMessage()));
-      tellOff(PathFormText.message(e));
+      tell(UiText.RECOVERY_OFF, LogText.oneLine(PathFormText.message(e)), recoveryFolder());
     }
   }
 
-  /** Says once in a run that unsaved text has no recovery files. */
-  private void tellOff(final String reason) {
+  private String recoveryFolder() {
+    return LogText.oneLine(settings.resolve(RecoveryStore.DIRECTORY));
+  }
+
+  /** Queues a notice for the window activated last. */
+  private void tell(final UiText text, final String... values) {
+    final Object[] shown = new Object[values.length];
+    for (int i = 0; i < values.length; i++) {
+      shown[i] = BidiControls.visible(values[i]);
+    }
     ui.asyncExec(
         new Runnable() {
           @Override
           public void run() {
             ApplicationController window = set.target();
             if (window != null) {
-              window.queueNotice(
-                  UiText.RECOVERY_OFF.format(
-                      BidiControls.visible(LogText.oneLine(reason)),
-                      BidiControls.visible(
-                          LogText.oneLine(settings.resolve(RecoveryStore.DIRECTORY)))));
+              window.queueNotice(text.format(shown));
             }
           }
         });
@@ -536,31 +539,42 @@ final class RecoveryController implements RecoveryInput {
   /**
    * Moves the snapshots of earlier runs but some to the recovery folder, where {@link #claimDead}
    * finds them.
+   *
+   * @return false when some could not be moved
    */
   @WorkerThread
-  private void moveSnapshots(Set<String> except) {
+  private boolean moveSnapshots(Set<String> except) {
     if (store == null || except == null) {
-      return;
+      return true;
     }
     try {
       int moved = store.moveSnapshots("snapshot-" + clock.millis(), except);
       if (moved > 0) {
         LOG.warn("{} snapshots no tab opened are offered for recovery", moved);
       }
+      return true;
     } catch (IOException e) {
       LOG.warn("Cannot move the snapshots to recovery: {}", LogText.oneLine(e.getMessage()));
+      return false;
     }
   }
 
+  /** Offers the dead instances' files; one notice says when some text cannot be offered. */
   @WorkerThread
-  private void claimDead(long oldest) {
+  private void claimDead(long oldest, boolean moved) {
+    boolean listed = moved;
     final List<RecoveryOffer.Row> found = new ArrayList<RecoveryOffer.Row>();
     try {
       if (store != null) {
         claims.addAll(store.claimDead(oldest));
+        listed = listed && store.skipped() == 0;
       }
     } catch (IOException e) {
       LOG.warn("Cannot list recovery files: {}", LogText.oneLine(e.getMessage()));
+      listed = false;
+    }
+    if (!listed) {
+      tell(UiText.RECOVERY_NOT_OFFERED, LogText.oneLine(settings));
     }
     for (RecoveryStore.Claim claim : claims) {
       for (RecoveryStore.Entry entry : claim.entries()) {

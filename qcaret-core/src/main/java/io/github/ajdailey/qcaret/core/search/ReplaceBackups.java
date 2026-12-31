@@ -6,6 +6,7 @@ import io.github.ajdailey.qcaret.core.io.ContentWriter;
 import io.github.ajdailey.qcaret.core.io.Digests;
 import io.github.ajdailey.qcaret.core.io.ExternalModificationException;
 import io.github.ajdailey.qcaret.core.io.FileStamp;
+import io.github.ajdailey.qcaret.core.io.FolderEntries;
 import io.github.ajdailey.qcaret.core.io.RealFolders;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.io.SafeSave;
@@ -17,7 +18,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.DirectoryStream;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -35,6 +36,7 @@ import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 /**
  * The backups of one replace run, under {@code <settings>/replace-backups/<run>/}: one file {@code
@@ -251,20 +253,24 @@ public final class ReplaceBackups {
    * Lists the runs on disk, newest first; a directory whose name is not a run's is ignored.
    *
    * @param root the backups' directory
+   * @param skipped receives why a run or a backup is left out; the others are listed
    * @return the runs, empty when the directory does not exist
    * @throws IOException when the directory cannot be listed
    */
   @WorkerThread
-  public static List<Run> list(Path root) throws IOException {
+  public static List<Run> list(Path root, Consumer<IOException> skipped) throws IOException {
     List<Run> runs = new ArrayList<Run>();
     if (!Files.isDirectory(root)) {
       return runs;
     }
-    try (DirectoryStream<Path> dirs = Files.newDirectoryStream(root)) {
-      for (Path dir : dirs) {
-        Instant started = started(dir);
-        if (started != null && Files.isDirectory(dir)) {
-          runs.add(new Run(String.valueOf(dir.getFileName()), dir, started, entries(dir).size()));
+    for (Path dir : FolderEntries.list(root, "*")) {
+      Instant started = started(dir);
+      if (started != null && Files.isDirectory(dir)) {
+        try {
+          int files = entries(dir, skipped).size();
+          runs.add(new Run(String.valueOf(dir.getFileName()), dir, started, files));
+        } catch (IOException e) {
+          skipped.accept(e);
         }
       }
     }
@@ -283,33 +289,34 @@ public final class ReplaceBackups {
    * Reads a run's backup headers; a backup cut short by a crash is left out.
    *
    * @param run the run's directory
+   * @param skipped receives why a backup that cannot be read is left out
    * @return the entries by number
    * @throws IOException when the directory cannot be listed
    */
   @WorkerThread
-  public static List<Entry> entries(Path run) throws IOException {
+  public static List<Entry> entries(Path run, Consumer<IOException> skipped) throws IOException {
     List<Entry> entries = new ArrayList<Entry>();
     HexFormat hex = HexFormat.of();
-    try (DirectoryStream<Path> files = Files.newDirectoryStream(run, "*" + SUFFIX)) {
-      for (Path file : files) {
-        if (!RealFolders.isFile(file)) {
-          continue;
+    for (Path file : FolderEntries.list(run, "*" + SUFFIX)) {
+      if (!RealFolders.isFile(file)) {
+        continue;
+      }
+      String name = String.valueOf(file.getFileName());
+      try {
+        int number = Integer.parseInt(name.substring(0, name.length() - SUFFIX.length()));
+        String[] parts = header(file).split("\t", -1);
+        if (parts.length == 5 && (parts[0] + "\t" + parts[1]).equals(HEADER)) {
+          entries.add(
+              new Entry(
+                  number,
+                  Path.of(unescape(parts[4])),
+                  hex.parseHex(parts[2]),
+                  hex.parseHex(parts[3])));
         }
-        String name = String.valueOf(file.getFileName());
-        try {
-          int number = Integer.parseInt(name.substring(0, name.length() - SUFFIX.length()));
-          String[] parts = header(file).split("\t", -1);
-          if (parts.length == 5 && (parts[0] + "\t" + parts[1]).equals(HEADER)) {
-            entries.add(
-                new Entry(
-                    number,
-                    Path.of(unescape(parts[4])),
-                    hex.parseHex(parts[2]),
-                    hex.parseHex(parts[3])));
-          }
-        } catch (IllegalArgumentException e) {
-          // Not a backup, or its header was cut short.
-        }
+      } catch (IllegalArgumentException e) {
+        // Not a backup, or its header was cut short.
+      } catch (IOException e) {
+        skipped.accept(e);
       }
     }
     entries.sort(
@@ -427,29 +434,33 @@ public final class ReplaceBackups {
    * @param root the backups' directory
    * @param days the days a run is kept
    * @param now the current time
+   * @param skipped receives why a run stays, which the next call tries again; a run that holds
+   *     another file stays unreported
    * @return the runs deleted
    */
   @WorkerThread
-  public static int prune(Path root, int days, Instant now) {
+  public static int prune(Path root, int days, Instant now, Consumer<IOException> skipped) {
     Instant oldest = now.minus(Duration.ofDays(days));
     int deleted = 0;
     if (!RealFolders.isFolder(root)) {
       return 0;
     }
-    try (DirectoryStream<Path> dirs = Files.newDirectoryStream(root)) {
-      for (Path dir : dirs) {
+    try {
+      for (Path dir : FolderEntries.list(root, "*")) {
         Instant started = started(dir);
         if (started != null && started.isBefore(oldest) && RealFolders.isFolder(dir)) {
           try {
             delete(dir);
             deleted++;
+          } catch (DirectoryNotEmptyException e) {
+            // It holds a file QCaret did not write.
           } catch (IOException e) {
-            // Tried again at the next run.
+            skipped.accept(e);
           }
         }
       }
     } catch (IOException e) {
-      // Tried again at the next run.
+      skipped.accept(e);
     }
     return deleted;
   }
@@ -473,19 +484,21 @@ public final class ReplaceBackups {
     }
   }
 
-  /** Deletes a run's backups, then its directory when nothing else is in it. */
+  /** Deletes a run's backups, each on its own, then its directory when nothing else is in it. */
   @WorkerThread
   private static void delete(Path dir) throws IOException {
-    List<Path> backups = new ArrayList<Path>();
-    try (DirectoryStream<Path> files = Files.newDirectoryStream(dir, "*" + SUFFIX)) {
-      for (Path file : files) {
-        if (RealFolders.isFile(file)) {
-          backups.add(file);
+    IOException failure = null;
+    for (Path file : FolderEntries.list(dir, "*" + SUFFIX)) {
+      if (RealFolders.isFile(file)) {
+        try {
+          Files.deleteIfExists(file);
+        } catch (IOException e) {
+          failure = e;
         }
       }
     }
-    for (Path file : backups) {
-      Files.deleteIfExists(file);
+    if (failure != null) {
+      throw failure;
     }
     Files.deleteIfExists(dir);
   }

@@ -1,5 +1,8 @@
 package io.github.ajdailey.qcaret.core.io;
 
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
+import io.github.ajdailey.qcaret.core.util.os.RegularOpen;
+import io.github.ajdailey.qcaret.core.util.os.ReparsePoints;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -26,30 +29,22 @@ public final class RealFolders {
   public static boolean isFolder(Path folder) {
     try {
       BasicFileAttributes attributes = attributes(folder);
-      if (!attributes.isDirectory()) {
-        return false;
-      }
-      // Windows: a junction and a cloud folder are both reparse points; only a junction leads away.
-      return !attributes.isOther()
-          || folder.toRealPath().equals(folder.toRealPath(LinkOption.NOFOLLOW_LINKS));
+      return attributes.isDirectory()
+          && (!attributes.isOther() || !ReparsePoints.leadsAway(folder));
     } catch (IOException e) {
       return false;
     }
   }
 
   /**
-   * Reports whether an entry is a regular file itself.
+   * Reports whether an entry is a regular file itself, as {@link RegularOpen#isRegular} does.
    *
    * @param file the entry
    * @return false for a link, a FIFO, a device, a folder, a missing entry and one that cannot be
    *     read
    */
   public static boolean isFile(Path file) {
-    try {
-      return attributes(file).isRegularFile();
-    } catch (IOException e) {
-      return false;
-    }
+    return OsTraits.current().regularOpen().isRegular(file);
   }
 
   /**

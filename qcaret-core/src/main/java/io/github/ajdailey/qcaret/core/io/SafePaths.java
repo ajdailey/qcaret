@@ -200,8 +200,9 @@ public final class SafePaths {
    * @throws IOException when a name does not exist or cannot be read
    */
   public static boolean passesLink(Path base, Path path) throws IOException {
-    Path at = base.toRealPath();
-    for (Path name : base.relativize(path)) {
+    Path from = base.toAbsolutePath().normalize();
+    Path at = from.toRealPath();
+    for (Path name : from.relativize(path.toAbsolutePath().normalize())) {
       at = at.resolve(name);
       if (!at.toRealPath().equals(at.toRealPath(LinkOption.NOFOLLOW_LINKS))) {
         return true;

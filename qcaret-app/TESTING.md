@@ -75,7 +75,7 @@ permission skip where the user writes every file.
 | `SessionSaveRetryTest` | The retry of a failing timed save, its end once the save succeeds, and no retry armed after `close` or during a quit |
 | `SaveBackoffTest` | The retry delay doubling from 2 s to the 60 s cap |
 | `RecoveryFileTest` | Recovery file round trip over every buffer size, surrogates, damage |
-| `PlantedEntriesTest` | Links, junctions, FIFOs and foreign files in the recovery and snapshot folders, originals not read before Restore, and the folders of an earlier version. Regressions: a link in `recovery/` made the start delete the files of the folder it named; a FIFO held the recovery queue |
+| `PlantedEntriesTest` | Links, junctions, FIFOs and foreign files in the recovery and snapshot folders, originals not read before Restore, and the folders of an earlier version. Regressions: a link in `recovery/` made the start delete the files of the folder it named; a FIFO held the recovery queue; a folder that cannot be listed hid every recovery file |
 | `RecoveryStoreTest` | Liveness by lock, age limits, claims of a dead instance's files. Regression: a sibling's claim deleted the directory before `recovery.lock` was taken |
 | `ErrorExitMarkerTest` | The marker's states and the crash file it names; no write through a link into a folder others can write |
 | `DialogFoldersTest` | The order of the folders a dialog can start in, and `save.directory` apart from the open folder |
@@ -84,7 +84,7 @@ permission skip where the user writes every file.
 | `RecoveryHangTest` | Buffers whose original does not answer (`HeldReads`): recovery writes go on, the row, a restore and a snapshot tab on the recorded base. Regression: the recovery queue read originals and stopped behind a hung one |
 | `FileAnswersTest` | A read that answers, one given up and its late answer, closed workers |
 | `FolderRestoreTest` | A session's folders that do not answer: kept in the session, a folder chosen meanwhile. Regression: the next save dropped them |
-| `RecoveryControllerTest` | The recovery lifecycle, the dialog's choices, failed writes, the snapshot quit, `recovery.keepDays`, the notice when recovery cannot start, controls in names. Regression: a save replaced an unreadable original on Windows without asking |
+| `RecoveryControllerTest` | The recovery lifecycle, the dialog's choices, failed writes, the snapshot quit, `recovery.keepDays`, the notices when recovery cannot start and when a file cannot be offered, controls in names. Regression: a save replaced an unreadable original on Windows without asking |
 | `ConfigStoreTest` | `qcaret.conf`: merging stores, round trip and defaults, invalid and oversized files, encodings, owner-only creation, saves through links, and a FIFO in its place not blocking the load |
 | `SettingsTest` | The ordered write queue and `refresh`, a read-only directory, `setFrom` |
 | `ViewDefaultsTest` | The `ui.*` window defaults: which windows take them, and a toggle changing its window only and writing the key |

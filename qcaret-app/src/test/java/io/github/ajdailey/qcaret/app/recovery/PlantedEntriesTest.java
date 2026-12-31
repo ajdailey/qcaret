@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -334,6 +335,72 @@ class PlantedEntriesTest {
     assertEquals(RecoveryStore.Original.UNCHANGED, original(named.toString(), token));
     token.cancel();
     assertEquals(RecoveryStore.Original.UNKNOWN, original(file.toString(), token));
+  }
+
+  /** Takes every right from an entry; skips where that stops nobody, as for root. */
+  private static void close(Path entry) throws IOException {
+    boolean closed = false;
+    try {
+      Files.setPosixFilePermissions(entry, PosixFilePermissions.fromString("---------"));
+      closed = !Files.isReadable(entry);
+    } catch (UnsupportedOperationException e) {
+      // No POSIX permissions.
+    }
+    if (!closed) {
+      assumeTrue(false, "nothing is unreadable here");
+    }
+  }
+
+  private static void reopen(Path folder) throws IOException {
+    Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"));
+  }
+
+  /** Regression: one folder that cannot be listed hid every recovery file, at every start. */
+  @Test
+  void anUnreadableFolderHidesNoOther() throws Exception {
+    dead("12-345-1");
+    Path own = dead("12-345-2");
+    Path foreign = Files.createDirectory(recovery.resolve("keep"));
+    try {
+      close(foreign);
+      RecoveryStore store = store("9-9-9");
+      List<RecoveryStore.Claim> claims = claimDead(store);
+      assertEquals(2, claims.size());
+      assertEquals(0, store.skipped(), "a folder that is not QCaret's holds no recovery file");
+      claims.get(0).close();
+      claims.get(1).close();
+      close(own);
+      claims = claimDead(store);
+      assertEquals(1, claims.size());
+      assertEquals(1, store.skipped());
+      claims.get(0).close();
+      store.close(false);
+    } finally {
+      reopen(foreign);
+      reopen(own);
+    }
+  }
+
+  /** Regression: one snapshot that could not be moved kept the ones after it from the dialog. */
+  @Test
+  void aSnapshotThatCannotBeMovedKeepsNoOther() throws Exception {
+    Path snapshots = Files.createDirectory(settings.resolve(RecoveryStore.SNAPSHOT));
+    for (String id : List.of("b1", "b2", "b3")) {
+      RecoveryFile.write(snapshots.resolve(id + ".qcr"), header("", -1, ""), text(id));
+    }
+    // A folder of the same name that holds a file stops the move of b1.
+    Path to = Files.createDirectories(recovery.resolve("snapshot-5"));
+    Files.writeString(Files.createDirectory(to.resolve("b1.qcr")).resolve("a.txt"), "mock");
+    assertThrows(
+        IOException.class,
+        new Executable() {
+          @Override
+          public void execute() throws IOException {
+            RecoveryStore.moveSnapshotsToRecovery(settings, "snapshot-5", Set.of());
+          }
+        });
+    assertEquals(List.of("b1.qcr"), names(snapshots));
+    assertEquals(List.of("b1.qcr", "b2.qcr", "b3.qcr"), names(to));
   }
 
   /** The folders 0.2.5 leaves: an instance's, and moved snapshots, which have no lock file. */

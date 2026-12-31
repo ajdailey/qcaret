@@ -106,6 +106,11 @@ final class PosixRegularOpen implements RegularOpen {
   }
 
   @Override
+  public boolean isRegular(Path file) {
+    return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS);
+  }
+
+  @Override
   public FileChannel open(Path file) throws IOException {
     return open(file, false);
   }
