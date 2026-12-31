@@ -63,7 +63,7 @@ read-only file skip where the user writes read-only files.
 | Class | Covers |
 |---|---|
 | `ProcessLockTest` | One holder at a time across threads and processes, a killed holder, a binding that fails; a symbolic link and a path that is not UTF-8 refused without locking another file |
-| `SafeSaveTest` | Permissions, a new file, an external change, a cancel, symbolic and hard links, the held lock file; on Windows, a user-only ACL and an inherited ACL kept |
+| `SafeSaveTest` | Permissions, a new file, an external change, a file created or changed before or during the write, a cancel, symbolic and hard links, the held lock file; on Windows, a user-only ACL and an inherited ACL kept |
 | `DigestsTest` | A file past the block size |
 | `ChecksumsTest` | Known vectors for all four algorithms, a file past three buffers, a cancel, text split across pieces |
 | `ChecksumListTest` | Line parsing and writing, escaped names, each `ChecksumCheck` outcome |

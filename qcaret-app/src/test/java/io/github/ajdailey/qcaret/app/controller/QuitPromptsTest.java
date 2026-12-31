@@ -276,6 +276,29 @@ class QuitPromptsTest {
     assertEquals("changed outside\n", Files.readString(a));
   }
 
+  /** The file a tab was opened for before it existed, created by another program since. */
+  @Test
+  void aFileThatAppearedStopsTheQuitAtACanceledConflict() throws Exception {
+    final Path a = temp.toRealPath().resolve("new.txt");
+    dirty(first, a);
+    quit();
+    Files.writeString(a, "theirs\n");
+    view(first).unsaved.accept(UnsavedChoice.SAVE);
+    view(first).unsaved = null;
+    windows.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return view(first).changePrompts.contains("save new.txt");
+          }
+        },
+        "the conflict prompt");
+    assertEquals("theirs\n", Files.readString(a));
+    view(first).changeAnswer.accept(ChangeChoice.CANCEL);
+    awaitStopped();
+    assertEquals("theirs\n", Files.readString(a));
+  }
+
   @Test
   void aSecondQuitAndAWindowCloseDuringAPromptDoNothing() throws Exception {
     untitled(first);

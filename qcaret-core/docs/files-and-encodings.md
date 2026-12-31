@@ -142,9 +142,9 @@ a worker.
 
 1. A target that exists with a `FileStamp` (size, modified time, file key)
    other than `baseline` fails with `ExternalModificationException`; nothing is
-   written. A missing target is written. With a null `baseline` (Save As to
-   another path, a copy, an export) an existing target is replaced without this
-   check.
+   written. A missing target is written. `FileStamp.ABSENT` is the baseline of
+   a file that did not exist. With a null `baseline` (Save As to another path, a
+   copy, an export) an existing target is replaced without this check.
 2. A symbolic link is resolved, so the link stays a link.
 3. A target that exists and fails `Files.isWritable` fails with
    `AccessDeniedException`; nothing is written. On Windows that is the DOS
@@ -154,7 +154,10 @@ a worker.
    `ATOMIC_MOVE`. Replacing a file, the temporary file is created owner-only,
    takes the target's group before the write, and takes the target's POSIX
    permissions or DOS hidden and system flags before the move. A new file takes
-   the default mode. POSIX ACLs and extended attributes are not copied. Where
+   the default mode. With a baseline and no target, a hard link (POSIX) or a
+   move without replace (Windows) takes the name, and a file created there
+   during the write fails the save as in step 1. For an existing target the stamp
+   is read again just before the move, with the same result. POSIX ACLs and extended attributes are not copied. Where
    there are ACLs but no POSIX permissions (Windows), a target whose ACL
    differs from the one the temporary file took from the directory is written
    through a temporary file in a `privateDirectory` instead, given the target's

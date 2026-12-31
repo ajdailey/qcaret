@@ -88,6 +88,11 @@ final class OpenFile {
     return given == null ? path : given;
   }
 
+  /** Returns the baseline a save passes: {@link FileStamp#ABSENT} for a file not yet on disk. */
+  FileStamp expected() {
+    return baseline == null ? FileStamp.ABSENT : baseline;
+  }
+
   /** Records that the buffer now matches a file on disk, as a save and a reload do. */
   void current(Path real, FileStamp stamp) {
     path = real;

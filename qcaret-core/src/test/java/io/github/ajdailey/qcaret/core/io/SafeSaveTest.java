@@ -89,6 +89,128 @@ class SafeSaveTest {
     assertEquals("x", Files.readString(file));
   }
 
+  /** Saves a file expected not to exist and returns the conflict the save ends with. */
+  private static ExternalModificationException refusedNew(
+      final Path file, final ContentWriter content) {
+    return assertThrows(
+        ExternalModificationException.class,
+        new Executable() {
+          @Override
+          public void execute() throws IOException {
+            SafeSave.save(file, FileStamp.ABSENT, content, new CancellationToken());
+          }
+        });
+  }
+
+  /** Writes a file as another program does, while the save writes its temporary file. */
+  private static ContentWriter textAfterOthersWrite(final Path other) {
+    return new ContentWriter() {
+      @Override
+      public void write(OutputStream out) throws IOException {
+        Files.writeString(other, "theirs");
+        out.write("mine".getBytes(StandardCharsets.UTF_8));
+      }
+    };
+  }
+
+  @Test
+  void aFileExpectedToBeAbsentIsCreated() throws Exception {
+    Path plain = Files.createFile(temp.resolve("plain.txt"));
+    Path file = temp.resolve("new.txt");
+    FileStamp saved = SafeSave.save(file, FileStamp.ABSENT, text("mine"), new CancellationToken());
+    assertEquals("mine", Files.readString(file));
+    assertEquals(FileStamp.read(file), saved);
+    assertEquals(List.of("new.txt", "plain.txt"), names());
+    if (posix()) {
+      assertEquals(Files.getPosixFilePermissions(plain), Files.getPosixFilePermissions(file));
+      assertEquals(1, Files.getAttribute(file, "unix:nlink"));
+    }
+  }
+
+  @Test
+  void aFileThatAppearedIsNotReplaced() throws Exception {
+    Path file = Files.writeString(temp.resolve("new.txt"), "theirs");
+    assertEquals(FileStamp.read(file), refusedNew(file, text("mine")).current());
+    assertEquals("theirs", Files.readString(file));
+    assertEquals(List.of("new.txt"), names());
+  }
+
+  @Test
+  void aFileCreatedDuringTheWriteIsNotReplaced() throws Exception {
+    Path file = temp.resolve("new.txt");
+    ExternalModificationException e = refusedNew(file, textAfterOthersWrite(file));
+    assertEquals(FileStamp.read(file), e.current());
+    assertEquals("theirs", Files.readString(file));
+    assertEquals(List.of("new.txt"), names());
+  }
+
+  /** A file deleted since its stamp was read is created again, and guarded as a new one is. */
+  @Test
+  void aDeletedFileRecreatedDuringTheWriteIsNotReplaced() throws Exception {
+    final Path file = Files.writeString(temp.resolve("a.txt"), "old");
+    final FileStamp baseline = FileStamp.read(file);
+    Files.delete(file);
+    assertThrows(
+        ExternalModificationException.class,
+        new Executable() {
+          @Override
+          public void execute() throws IOException {
+            SafeSave.save(file, baseline, textAfterOthersWrite(file), new CancellationToken());
+          }
+        });
+    assertEquals("theirs", Files.readString(file));
+    assertEquals(List.of("a.txt"), names());
+  }
+
+  /** Regression: the stamp was read only before the write. */
+  @Test
+  void aFileChangedDuringTheWriteIsNotReplaced() throws Exception {
+    final Path file = Files.writeString(temp.resolve("a.txt"), "old");
+    final FileStamp baseline = FileStamp.read(file);
+    assertThrows(
+        ExternalModificationException.class,
+        new Executable() {
+          @Override
+          public void execute() throws IOException {
+            SafeSave.save(file, baseline, textAfterOthersWrite(file), new CancellationToken());
+          }
+        });
+    assertEquals("theirs", Files.readString(file));
+    assertEquals(List.of("a.txt"), names());
+  }
+
+  @Test
+  void aDanglingLinksTargetCreatedDuringTheWriteIsNotReplaced() throws Exception {
+    Path gone = Files.createDirectory(temp.resolve("real")).resolve("gone.txt");
+    Path link = link("link.txt", gone);
+    refusedNew(link, textAfterOthersWrite(gone));
+    assertTrue(Files.isSymbolicLink(link));
+    assertEquals("theirs", Files.readString(gone));
+    refusedNew(link, text("mine"));
+    assertEquals("theirs", Files.readString(gone));
+  }
+
+  /** Where the file system folds case, the other program's spelling of the name counts. */
+  @Test
+  void aFileThatAppearedInAnotherCaseIsNotReplaced() throws Exception {
+    Path theirs = Files.writeString(temp.resolve("NEW.txt"), "theirs");
+    Path file = temp.resolve("new.txt");
+    assumeTrue(Files.exists(file), "the file system does not fold case");
+    refusedNew(file, text("mine"));
+    assertEquals("theirs", Files.readString(theirs));
+    assertEquals(List.of("NEW.txt"), names());
+  }
+
+  /** Without a baseline the caller has asked about the target, so any file there is replaced. */
+  @Test
+  void aSaveWithoutABaselineReplacesAFileThatAppeared() throws Exception {
+    Path file = temp.resolve("new.txt");
+    SafeSave.save(file, null, textAfterOthersWrite(file), new CancellationToken());
+    assertEquals("mine", Files.readString(file));
+    SafeSave.save(file, null, text("again"), new CancellationToken());
+    assertEquals("again", Files.readString(file));
+  }
+
   /** A replace of the lock file leaves the lock on the old file: the next launch takes the new. */
   @Test
   void theHeldLockFileIsNeverWritten() throws Exception {

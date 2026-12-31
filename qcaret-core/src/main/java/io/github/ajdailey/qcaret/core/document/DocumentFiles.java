@@ -417,13 +417,14 @@ public final class DocumentFiles {
    *
    * @param file the target as the user named it
    * @param snapshot the version to write and its encoding
-   * @param baseline the stamp from the load or the last save, or null for a new file
+   * @param baseline the stamp from the load or the last save, {@link FileStamp#ABSENT} when no file
+   *     was there, or null to replace any file
    * @param token canceled by a close of the document or Esc; a cancel before the target is replaced
    *     leaves it unchanged, and an in-place write that has begun runs to its end
    * @return the saved file's stamp and the SHA-256 of the bytes written
    * @throws TextCodingException when a char cannot be encoded; no file is touched
    * @throws io.github.ajdailey.qcaret.core.io.ExternalModificationException when the target changed
-   *     since {@code baseline}
+   *     or appeared since {@code baseline}
    * @throws IOException when the charset has no encoder or the write fails
    */
   @WorkerThread

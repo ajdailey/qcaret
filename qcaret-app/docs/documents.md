@@ -225,9 +225,9 @@ worker while editing goes on, then calls `markSaved`.
   workspace Rename or Delete of a folder holding one is refused.
 - Save writes through the path the user opened, so a symbolic link is followed
   at each save.
-- A target changed on disk since the load, the last save or the last reload is
-  not written; the save conflict prompt offers Overwrite, Reload, Compare and
-  Cancel ([External changes](external-changes.md)). Save As keeps that check
+- A target changed or created on disk since the load, the last save or the last
+  reload is not written; the save conflict prompt offers Overwrite, Reload,
+  Compare and Cancel ([External changes](external-changes.md)). Save As keeps that check
   when the target's real path, resolved on the save worker, is the document's
   file.
 - Save As onto a file another tab holds, in any window (by real path, resolved

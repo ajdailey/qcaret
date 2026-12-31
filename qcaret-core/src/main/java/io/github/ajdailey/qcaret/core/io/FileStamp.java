@@ -17,6 +17,9 @@ import java.nio.file.attribute.FileTime;
  *     the file system has none
  */
 public record FileStamp(long size, FileTime modified, Object fileKey) {
+  /** The baseline of a file that does not exist: no file's stamp equals it. */
+  public static final FileStamp ABSENT = new FileStamp(-1, FileTime.fromMillis(0), null);
+
   /**
    * Reads a file's stamp, following symbolic links.
    *

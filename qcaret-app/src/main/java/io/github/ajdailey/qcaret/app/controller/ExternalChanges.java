@@ -48,7 +48,8 @@ final class ExternalChanges {
   /** Receives the results of the current generation on the UI thread. */
   interface Listener {
     /**
-     * A check found other bytes, no file, or the same bytes under a newer stamp.
+     * A check found other bytes, no file, the same bytes under a newer stamp, or a missing file
+     * back.
      *
      * @param watch the watch
      * @param result what the check found
@@ -325,7 +326,10 @@ final class ExternalChanges {
     } catch (CancellationException e) {
       return null;
     }
-    boolean nothing = result.state() == FileCheck.State.UNCHANGED && result.current() == baseline;
+    // A missing file that returned unchanged is reported, so its mark clears.
+    boolean returned = watch.missing && result.current() != null;
+    boolean nothing =
+        result.state() == FileCheck.State.UNCHANGED && result.current() == baseline && !returned;
     boolean stillMissing = result.state() == FileCheck.State.MISSING && watch.missing;
     return new Found(watch, found.generation(), baseline, nothing || stillMissing ? null : result);
   }

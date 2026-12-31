@@ -28,7 +28,7 @@ once per pass for all changed files.
 | Same bytes, another stamp | Stamp taken as the save baseline | Same, unless the user kept a change |
 | Other bytes | Reload; with `file.autoReloadClean` off, the prompt | Prompt: Keep Mine, Reload, Compare |
 | No file | Kept, marked missing in the tab and dirty | Same |
-| File back with the same bytes and another stamp | Missing mark cleared; clean again when the text is unchanged since | Missing mark cleared |
+| File back with the same bytes | Missing mark cleared; clean again when the text is unchanged since | Missing mark cleared |
 
 Save of a missing file writes it without a prompt and clears the mark. A
 delete from the workspace browser checks the documents under the deleted entry

@@ -2,7 +2,10 @@ package io.github.ajdailey.qcaret.core.io;
 
 import java.io.IOException;
 
-/** A save found the target changed since the document's baseline stamp; nothing was written. */
+/**
+ * A save found the target changed, or created, since the document's baseline stamp; the target is
+ * unchanged.
+ */
 public final class ExternalModificationException extends IOException {
   private static final long serialVersionUID = 1L;
 

@@ -160,7 +160,7 @@ final class SaveAndReload {
       saveAs(d, end);
     } else {
       Path file = d.file.target();
-      write(d, file, file, d.file.baseline, end);
+      write(d, file, file, d.file.expected(), end);
     }
   }
 
@@ -289,7 +289,7 @@ final class SaveAndReload {
   /** Writes a Save As target with the settings read for it, applied once the write succeeds. */
   private void writeAs(OpenDocument d, Path target, FileSettings found, SaveEnd end) {
     d.settings.pending = found;
-    write(d, target, d.file.path, d.file.baseline, end);
+    write(d, target, d.file.path, d.file.expected(), end);
   }
 
   /** Returns a file's real path, or its absolute normalized path when it does not exist. */
@@ -519,7 +519,7 @@ final class SaveAndReload {
     if (error instanceof ExternalModificationException conflict) {
       if (conflict.current().equals(d.file.baseline)) {
         // The file holds what a canceled save of this document wrote in place.
-        write(d, named, d.file.path, d.file.baseline, end);
+        write(d, named, d.file.path, d.file.expected(), end);
       } else {
         askConflict(d, end);
       }
@@ -549,8 +549,8 @@ final class SaveAndReload {
             }
             switch (choice) {
               case OVERWRITE -> {
-                Path file = d.file.target();
-                write(d, file, file, null, end);
+                // No known file: the write takes no baseline.
+                write(d, d.file.target(), null, null, end);
               }
               case RELOAD -> {
                 reloads.reload(d);

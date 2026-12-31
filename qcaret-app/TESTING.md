@@ -143,6 +143,7 @@ permission skip where the user writes every file.
 | Class | Covers |
 |---|---|
 | `ExternalChangesTest` | A truncate and a later write reported once |
+| `AppearedFileSaveTest` | A save whose file another program created since the open or the delete: the conflict prompt and its answers, Save All, close, a dangling link |
 | `ExternalChangeTest` | Reload of a clean document, the prompt for a dirty one, deleted and returning files, a retargeted link, budget refusals, Compare from the prompt |
 
 ### Editor

@@ -8,6 +8,7 @@ import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -47,6 +48,14 @@ import java.util.concurrent.CancellationException;
  * to the temporary file, or the move still fails after {@value #MOVE_ATTEMPTS} attempts (Windows
  * sharing violations). An in-place write that fails partway leaves the target partly written, and a
  * cancel does not stop one that has begun.
+ *
+ * <p>A save with a baseline reads the target's stamp again just before the move, so a change
+ * another program made during the write fails the save too.
+ *
+ * <p>A save with a baseline whose target does not exist never replaces a file created there during
+ * the write: the temporary file takes the name with a hard link on POSIX and with a move that
+ * refuses an existing name on Windows. On a POSIX file system without hard links the move checks
+ * the name just before the rename, and a file created between the two is replaced.
  */
 public final class SafeSave {
   /** Move attempts before the in-place fallback. */
@@ -63,15 +72,16 @@ public final class SafeSave {
    * Saves a file.
    *
    * @param target the file as the user named it; its parent directory must exist
-   * @param baseline the stamp from the load or the last save, or null for a new file; a target that
-   *     exists with another stamp fails the save
+   * @param baseline the stamp from the load or the last save, or {@link FileStamp#ABSENT} when no
+   *     file was there; a target that exists with another stamp fails the save. Null replaces any
+   *     target, for a caller whose user chose that
    * @param content writes the bytes, BOM included; may run twice, and need not check {@code token}
    * @param token checked before the target is touched and on each write to the temporary file; a
    *     cancel then leaves the target unchanged, and a cancel during an in-place write has no
    *     effect
    * @return the saved file's stamp, the next save's baseline
-   * @throws ExternalModificationException when the target changed since {@code baseline}; nothing
-   *     is written
+   * @throws ExternalModificationException when the target changed or appeared since {@code
+   *     baseline}; the target is unchanged
    * @throws CancellationException when canceled before the target is replaced
    * @throws AccessDeniedException when the target exists and is not writable; nothing is written
    * @throws IOException when the target is the file named to {@link SafePaths#holdLock}, or the
@@ -132,6 +142,17 @@ public final class SafeSave {
         copyAttributes(real, temp);
       }
       token.check();
+      if (current == null && baseline != null) {
+        moveToNew(temp, real);
+        moved = true;
+        return FileStamp.read(real);
+      }
+      if (baseline != null) {
+        FileStamp now = FileStamp.read(real);
+        if (now != null && !now.equals(baseline)) {
+          throw new ExternalModificationException(String.valueOf(target.getFileName()), now);
+        }
+      }
       moved = move(temp, real);
       if (!moved) {
         return inPlace(real, content, token);
@@ -222,13 +243,70 @@ public final class SafeSave {
           return false;
         }
       }
+      awaitRetry();
+    }
+  }
+
+  private static void awaitRetry() {
+    try {
+      Thread.sleep(MOVE_RETRY_MILLIS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new CancellationException("Interrupted while saving");
+    }
+  }
+
+  /**
+   * Gives the temporary file a name no file has, retrying an access or sharing failure. There is no
+   * in-place fallback: it would overwrite a file that appeared.
+   *
+   * @throws ExternalModificationException when a file has the name by now
+   */
+  private static void moveToNew(Path temp, Path real) throws IOException {
+    for (int attempt = 1; ; attempt++) {
       try {
-        Thread.sleep(MOVE_RETRY_MILLIS);
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new CancellationException("Interrupted while saving");
+        takeName(temp, real);
+        return;
+      } catch (FileAlreadyExistsException e) {
+        FileStamp appeared = FileStamp.read(real);
+        if (appeared != null) {
+          throw new ExternalModificationException(String.valueOf(real.getFileName()), appeared);
+        }
+        // Gone again, or a dangling link.
+        if (attempt == MOVE_ATTEMPTS) {
+          throw e;
+        }
+      } catch (FileSystemException e) {
+        if (attempt == MOVE_ATTEMPTS) {
+          throw e;
+        }
+      }
+      awaitRetry();
+    }
+  }
+
+  /** Moves without replacing. A POSIX rename replaces, so there a hard link takes the name. */
+  private static void takeName(Path temp, Path real) throws IOException {
+    if (temp.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+      boolean linked = false;
+      try {
+        Files.createLink(real, temp);
+        linked = true;
+      } catch (FileAlreadyExistsException e) {
+        throw e;
+      } catch (IOException | UnsupportedOperationException e) {
+        // No hard links here (exFAT, some network shares): the checked move below.
+      }
+      if (linked) {
+        try {
+          Files.delete(temp);
+        } catch (IOException e) {
+          // Saved; only the temporary name is left behind.
+        }
+        return;
       }
     }
+    Files.move(temp, real);
   }
 
   private static boolean hardLinked(Path real) throws IOException {

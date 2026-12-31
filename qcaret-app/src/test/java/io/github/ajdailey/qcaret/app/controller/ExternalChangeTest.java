@@ -538,6 +538,54 @@ class ExternalChangeTest {
     assertTrue(view.changePrompts.isEmpty());
   }
 
+  /** Opens a file whose baseline is not racy, so its stamp alone shows it unchanged. */
+  private Document openSettled(Path file) throws Exception {
+    Files.setLastModifiedTime(file, FileTime.fromMillis(System.currentTimeMillis() - 3_600_000));
+    return open(file);
+  }
+
+  /** Moves the open file aside, waits for the missing mark, and returns where the file went. */
+  private Path moveAside(Path file) throws Exception {
+    Path aside = Files.move(file, temp.resolve("aside.tmp"));
+    checkAndSettle();
+    assertTrue(view.selected.title.contains("missing"), view.selected.title);
+    return aside;
+  }
+
+  @Test
+  void aFileMovedAwayAndBackClearsTheMarkAndIsClean() throws Exception {
+    Path file = write("a.txt", "one\n");
+    Document document = openSettled(file);
+    Path aside = moveAside(file);
+    assertTrue(document.isDirty());
+    checkAndSettle();
+    assertTrue(view.selected.title.contains("missing"), "a file still gone lost its mark");
+    Files.move(aside, file);
+    checkAndSettle();
+    assertEquals("a.txt", view.selected.title);
+    assertFalse(document.isDirty());
+    moveAside(file);
+    assertTrue(document.isDirty());
+    assertTrue(view.changePrompts.isEmpty());
+  }
+
+  @Test
+  void aFileMovedAwayAndBackKeepsEditsUnsaved() throws Exception {
+    Path file = write("a.txt", "one\n");
+    final Document document = openSettled(file);
+    Path aside = moveAside(file);
+    documents.activeEditor().type("mine ");
+    Files.move(aside, file);
+    checkAndSettle();
+    assertFalse(view.selected.title.contains("missing"), view.selected.title);
+    assertTrue(document.isDirty());
+    documents.save();
+    idle();
+    assertEquals("mine one\n", Files.readString(file));
+    assertFalse(document.isDirty());
+    assertTrue(view.changePrompts.isEmpty());
+  }
+
   @Test
   void aDeletedFileReturningWithOtherBytesClearsTheMarkAndReloads() throws Exception {
     Path file = write("a.txt", "one\n");

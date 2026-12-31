@@ -22,6 +22,7 @@ import io.github.ajdailey.qcaret.app.recovery.RecoveryFile;
 import io.github.ajdailey.qcaret.app.recovery.RecoveryStore;
 import io.github.ajdailey.qcaret.app.recovery.RecoveryTexts;
 import io.github.ajdailey.qcaret.app.session.SessionStore;
+import io.github.ajdailey.qcaret.app.view.ChangeChoice;
 import io.github.ajdailey.qcaret.app.view.MarkdownViewMode;
 import io.github.ajdailey.qcaret.app.view.RecoveryRow;
 import io.github.ajdailey.qcaret.app.view.UnsavedChoice;
@@ -582,6 +583,29 @@ class RecoveryControllerTest {
         "marks");
     assertFalse(second.view.selected.shown.lineChanges.any());
     assertEquals("mine alpha\nbeta\n", document.text().toString());
+  }
+
+  /** The original was missing at the restore, and another program creates it before the save. */
+  @Test
+  void aRestoredBuffersReturnedFileIsNotReplacedWithoutAsking() throws Exception {
+    Path a = file("a.txt", "alpha\n");
+    final Harness second = restoreWithMarks(a, true);
+    second.awaitIdle("restore");
+    Files.writeString(a, "theirs\n");
+    second.application.documents().save();
+    second.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return second.view.changePrompts.contains("save a.txt");
+          }
+        },
+        "the save conflict");
+    assertEquals("theirs\n", Files.readString(a));
+    second.view.changeAnswer.accept(ChangeChoice.OVERWRITE);
+    second.awaitIdle("overwrite");
+    assertEquals("mine alpha\n", Files.readString(a));
+    assertFalse(second.application.documents().activeDocument().isDirty());
   }
 
   @Test
