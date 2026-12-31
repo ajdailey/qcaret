@@ -15,6 +15,7 @@ import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.SearchForm;
 import io.github.ajdailey.qcaret.app.view.SearchScope;
+import io.github.ajdailey.qcaret.app.view.StartFolders;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import java.nio.file.Files;
@@ -25,11 +26,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Dialog;
 import org.eclipse.swt.widgets.DirectoryDialog;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.FileDialog;
+import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Shell;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -148,23 +152,27 @@ class StartFolderSurfaceTest {
     awaitOpened(temp.toString());
   }
 
+  private SearchForm form() {
+    return new SearchForm(
+        "",
+        false,
+        false,
+        false,
+        SearchScope.TREE,
+        temp.toString(),
+        "",
+        "",
+        false,
+        "",
+        List.of(),
+        List.of(),
+        List.of());
+  }
+
   @Test
   void theDialogsOverHyperSearchAndPreferencesWaitForTheirFolder() {
     window.showSearchDialog(
-        new SearchForm(
-            "",
-            false,
-            false,
-            false,
-            SearchScope.TREE,
-            temp.toString(),
-            "",
-            "",
-            false,
-            "",
-            List.of(),
-            List.of(),
-            List.of()),
+        form(),
         new Consumer<SearchForm>() {
           @Override
           public void accept(SearchForm run) {}
@@ -202,5 +210,144 @@ class StartFolderSurfaceTest {
     assertEquals(1, targets.size());
     assertNull(targets.get(0));
     awaitOpened(temp.toString());
+  }
+
+  private Shell modal() {
+    Shell modal = new Shell(window.shell(), SWT.DIALOG_TRIM | SWT.APPLICATION_MODAL);
+    modal.setBounds(20, 20, 160, 80);
+    modal.open();
+    return modal;
+  }
+
+  /**
+   * The user went on when another dialog shows by the time the folder answers. Regression: the file
+   * dialog waited and opened once that dialog closed, and a second request waited beside it.
+   */
+  @Test
+  void aDialogOpenedWhileTheFolderIsAskedDropsTheFileDialog() {
+    final List<Path> targets = new ArrayList<Path>();
+    window.chooseSaveTarget(
+        temp,
+        "a.txt",
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path file) {
+            targets.add(file);
+          }
+        });
+    Shell other = modal();
+    until(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !targets.isEmpty();
+          }
+        });
+    assertNull(targets.get(0), "a save target without a dialog is a Cancel");
+    other.dispose();
+    Consumer<Path> ignore =
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path file) {}
+        };
+    window.chooseFolder(temp, ignore);
+    awaitOpened(temp.toString());
+  }
+
+  /** A request made while a dialog shows is not dropped because of it. */
+  @Test
+  void aFileDialogAskedForWhileADialogShowsOpens() {
+    Shell other = modal();
+    window.chooseFolder(
+        temp,
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path file) {}
+        });
+    awaitOpened(temp.toString());
+    other.dispose();
+  }
+
+  /** A folder that never answers: the notice comes, then the dialog in the home folder. */
+  private FileChoosers silentFolder() {
+    return new FileChoosers(
+        window.shell(),
+        new StartFolders() {
+          @Override
+          public void ask(
+              Path folder,
+              boolean forTab,
+              BooleanSupplier covered,
+              Consumer<String> notice,
+              Consumer<Path> open,
+              Runnable dropped) {
+            notice.accept("mock & folder does not answer " + "x".repeat(200));
+            open.accept(temp);
+          }
+        },
+        new Consumer<String>() {
+          @Override
+          public void accept(String notice) {
+            throw new AssertionError("the main window does not show it: " + notice);
+          }
+        });
+  }
+
+  /** Checks the line while the native dialog is open, after a Cancel and after a choice. */
+  private void assertLine(final Label message, Button choose) {
+    final String[] answer = new String[1];
+    final int[] looked = new int[1];
+    NativeDialogs.setChooser(
+        display,
+        new NativeDialogs.Chooser() {
+          @Override
+          public String choose(Dialog dialog) {
+            looked[0]++;
+            assertWhole(message);
+            return answer[0];
+          }
+        });
+    choose.notifyListeners(SWT.Selection, new Event());
+    assertWhole(message);
+    answer[0] = temp.toString();
+    choose.notifyListeners(SWT.Selection, new Event());
+    assertEquals(2, looked[0]);
+    assertEquals("", message.getText());
+  }
+
+  private static void assertWhole(Label message) {
+    assertTrue(message.getText().startsWith("mock && folder"), message.getText());
+    int width = message.getSize().x;
+    assertTrue(message.getSize().y >= message.computeSize(width, SWT.DEFAULT).y, "not cut");
+  }
+
+  /** The user looks at the dialog the chooser belongs to, not at the main window under it. */
+  @Test
+  void theNoticeShowsInTheDialogThatAsks() {
+    SearchDialog search =
+        new SearchDialog(
+            window.shell(),
+            form(),
+            silentFolder(),
+            new Consumer<SearchForm>() {
+              @Override
+              public void accept(SearchForm run) {}
+            });
+    search.open();
+    assertLine(search.message(), search.browseButton());
+    search.shell().dispose();
+    controller.execute(CommandId.PREFERENCES);
+    until(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return window.preferencesDialog() != null;
+          }
+        });
+    PreferencesDialog preferences =
+        new PreferencesDialog(window.shell(), window.preferencesDialog().input(), silentFolder());
+    preferences.open();
+    assertLine(preferences.message(), preferences.workspaceDefault().chooseButton());
+    preferences.shell().dispose();
   }
 }

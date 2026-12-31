@@ -83,6 +83,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
@@ -394,7 +395,7 @@ public final class MainWindow implements MainView {
             });
     tabs = tabStrip.folder();
     viewFocus = new ViewFocus(shell, tabs);
-    choosers = new FileChoosers(shell, this::startIn);
+    choosers = new FileChoosers(shell, this::askStartFolder, this::showNotice);
     dialogs =
         new WindowDialogs(
             shell,
@@ -1258,20 +1259,15 @@ public final class MainWindow implements MainView {
     tabStrip.moveTab(source, index);
   }
 
-  /** Asks the controller, attached after the window is built, for a dialog's start folder. */
-  private void startIn(
-      final Shell parent, Path folder, boolean forTab, Consumer<Path> open, Runnable dropped) {
-    controller.withStartFolder(
-        folder,
-        forTab,
-        new Consumer<Runnable>() {
-          @Override
-          public void accept(Runnable task) {
-            ModalShells.whenFree(dispatcher, parent, task);
-          }
-        },
-        open,
-        dropped);
+  /** Asks the controller, attached after the window is built. */
+  private void askStartFolder(
+      Path folder,
+      boolean forTab,
+      BooleanSupplier covered,
+      Consumer<String> notice,
+      Consumer<Path> open,
+      Runnable dropped) {
+    controller.withStartFolder(folder, forTab, covered, notice, open, dropped);
   }
 
   @Override

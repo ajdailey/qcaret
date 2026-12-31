@@ -237,23 +237,22 @@ class ModalShellsTest {
     assertTrue(answers.isEmpty());
   }
 
-  /** A file dialog asked for before another dialog opened waits; one over that dialog does not. */
+  /** A file dialog that waited for its folder opens over a dialog that showed before only. */
   @Test
-  void whenFreeWaitsForADialogOverTheParentOnly() {
-    ModalShells.whenFree(ui, window, record("free"));
-    assertEquals(List.of("free"), ran);
-    Shell dialog = modal(window, "dialog");
-    ModalShells.whenFree(ui, window, record("window"));
-    ModalShells.whenFree(ui, dialog, record("dialog"));
-    assertEquals(List.of("free", "dialog"), ran);
-    Shell inner = modal(dialog, "inner");
-    ModalShells.whenFree(ui, dialog, record("again"));
-    assertEquals(List.of("free", "dialog"), ran);
+  void openedReportsAModalOrNativeDialogShownSince() {
+    Shell before = modal(window, "before");
+    List<Shell> modals = ModalShells.modals(display);
+    assertEquals(List.of(before), modals);
+    assertFalse(ModalShells.opened(display, modals));
+    Shell inner = modal(before, "inner");
+    assertTrue(ModalShells.opened(display, modals));
     inner.dispose();
-    until(ran("again"), "the dialog's chooser");
-    assertFalse(ran.contains("window"));
-    dialog.dispose();
-    until(ran("window"), "the window's chooser");
+    assertFalse(ModalShells.opened(display, modals));
+    Shell top = NativeDialogs.enter(before);
+    assertTrue(ModalShells.opened(display, modals));
+    NativeDialogs.leave(top);
+    before.dispose();
+    assertFalse(ModalShells.opened(display, modals));
   }
 
   @Test

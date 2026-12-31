@@ -16,13 +16,21 @@ import org.eclipse.swt.widgets.Text;
  */
 final class WorkspaceDefaultRow {
   private final FileChoosers choosers;
+  private final Consumer<String> message;
   private final Text folder;
   private final Button choose;
   private final Button clear;
 
-  /** Adds the label and the row to a two-column page. */
-  WorkspaceDefaultRow(Composite page, FileChoosers choosers) {
+  /**
+   * Adds the label and the row to a two-column page.
+   *
+   * @param page the page
+   * @param choosers opens the folder chooser
+   * @param message shows a line in the dialog, empty for none
+   */
+  WorkspaceDefaultRow(Composite page, FileChoosers choosers, Consumer<String> message) {
     this.choosers = choosers;
+    this.message = message;
     new Label(page, SWT.NONE).setText(UiText.PREFERENCES_WORKSPACE_DEFAULT.text());
     Composite row = new Composite(page, SWT.NONE);
     GridLayout layout = new GridLayout(3, false);
@@ -61,6 +69,7 @@ final class WorkspaceDefaultRow {
     choosers.folder(
         folder.getShell(),
         folder.getText(),
+        message,
         new Consumer<String>() {
           @Override
           public void accept(String chosen) {

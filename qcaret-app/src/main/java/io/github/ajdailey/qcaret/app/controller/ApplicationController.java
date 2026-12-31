@@ -23,6 +23,7 @@ import io.github.ajdailey.qcaret.app.view.DialogSize;
 import io.github.ajdailey.qcaret.app.view.EditorInput;
 import io.github.ajdailey.qcaret.app.view.MainView;
 import io.github.ajdailey.qcaret.app.view.RecoveryInput;
+import io.github.ajdailey.qcaret.app.view.StartFolders;
 import io.github.ajdailey.qcaret.app.view.TabInput;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
@@ -1390,23 +1391,12 @@ public final class ApplicationController {
     return startFolder;
   }
 
-  /**
-   * Opens a file or folder dialog once its start folder answered, else in the home folder with a
-   * notice ({@link StartFolder}). Every dialog that starts in a folder goes through here.
-   *
-   * @param folder the folder the dialog starts in, or null for none
-   * @param forTab true when the dialog acts on the selected tab: it does not open once another tab
-   *     is selected
-   * @param clear runs a task once no other dialog is in the way: the user can open one while the
-   *     folder is asked
-   * @param open opens the dialog; called on the UI thread
-   * @param dropped runs instead when no dialog opens: another one waits, the tab was left or the
-   *     window closes
-   */
+  /** Implements {@link StartFolders#ask}, through {@link StartFolder}. */
   public void withStartFolder(
       final Path folder,
       final boolean forTab,
-      final Consumer<Runnable> clear,
+      final BooleanSupplier covered,
+      final Consumer<String> notice,
       final Consumer<Path> open,
       final Runnable dropped) {
     final Document selected = documents.activeDocument();
@@ -1418,28 +1408,23 @@ public final class ApplicationController {
             folder,
             new Consumer<Path>() {
               @Override
-              public void accept(final Path start) {
+              public void accept(Path start) {
                 if (folder != null) {
                   view.setIdle();
                 }
-                clear.accept(
-                    new Runnable() {
-                      @Override
-                      public void run() {
-                        if (quitting || (forTab && documents.activeDocument() != selected)) {
-                          dropped.run();
-                        } else {
-                          open.accept(start);
-                        }
-                      }
-                    });
+                boolean left = forTab && documents.activeDocument() != selected;
+                if (quitting || left || covered.getAsBoolean()) {
+                  dropped.run();
+                } else {
+                  open.accept(start);
+                }
               }
             },
             new Consumer<Path>() {
               @Override
               public void accept(Path silent) {
-                if (!quitting) {
-                  view.showNotice(
+                if (!quitting && !covered.getAsBoolean()) {
+                  notice.accept(
                       UiText.NOTICE_FOLDER_SILENT.format(LogText.oneLine(silent.toString())));
                 }
               }

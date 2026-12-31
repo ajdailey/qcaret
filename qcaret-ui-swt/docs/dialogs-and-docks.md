@@ -136,13 +136,12 @@ worker first (`StartFolder`):
 | Case | Result |
 |---|---|
 | The folder answers, also when it does not exist | The dialog opens in it |
-| No answer within 1 s, or an earlier look still hangs | The dialog opens in the home folder, with `NOTICE_FOLDER_SILENT` |
-| Another dialog waits, the window closes, or the tab a Save As was asked for is not selected any more | No dialog; a save target counts as canceled, so a quit that asked for it stops |
+| No answer within 1 s, or an earlier look still hangs | The dialog opens in the home folder, with `NOTICE_FOLDER_SILENT` in the window that asks: the status bar, or the line above the buttons of HyperSearch and Preferences (`MessageLine`) |
+| Another file dialog waits, another dialog has opened since (`ModalShells.opened`), the window closes, or the tab a Save As was asked for is not selected any more | No dialog; a save target counts as canceled, so a quit that asked for it stops |
 | No start folder, and the PDF dialog of Print | The dialog opens at once, where the system decides |
 
-A dialog the user opened within that second is never covered: the file dialog
-waits until no modal shell shows over its window or dialog
-(`ModalShells.whenFree`).
+A dialog that showed before the request does not count: HyperSearch is modal, and
+its Browse opens a chooser over it.
 
 ## Recovery dialog
 
