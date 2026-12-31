@@ -127,12 +127,13 @@ final class MarkdownHtmlWriter {
   }
 
   /**
-   * Writes HTML for a file: links stay as written, and images are read from disk.
+   * Writes HTML for a file: links stay as written. Reads no file.
    *
    * @param tree the parsed document
    * @param folder the document's folder, or null for an untitled document
    * @param grammars the grammars code is colored with, or null for plain code
    * @param maxLineChars a longer code line stays plain
+   * @param files the images {@link #images} lists, read before
    * @param cancel checked per code block, image and element
    * @return the fragment
    * @throws java.util.concurrent.CancellationException when canceled
@@ -143,9 +144,9 @@ final class MarkdownHtmlWriter {
       Path folder,
       GrammarSet grammars,
       int maxLineChars,
+      EmbeddedImages files,
       CancellationToken cancel) {
-    return new MarkdownHtmlWriter(tree, folder, true, MarkdownImageFiles.DISK, cancel)
-        .write(grammars, maxLineChars);
+    return new MarkdownHtmlWriter(tree, folder, true, files, cancel).write(grammars, maxLineChars);
   }
 
   @WorkerThread

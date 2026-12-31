@@ -12,7 +12,6 @@ import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.DirectoryDialog;
 import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Listener;
@@ -44,9 +43,12 @@ final class SearchDialog {
   private final Text exclude;
   private final Button hidden;
   private final SearchForm form;
+  private final FileChoosers choosers;
 
-  SearchDialog(Shell parent, SearchForm form, final Consumer<SearchForm> run) {
+  SearchDialog(
+      Shell parent, SearchForm form, FileChoosers choosers, final Consumer<SearchForm> run) {
     this.form = form;
+    this.choosers = choosers;
     shell =
         Dialogs.shell(
             parent,
@@ -174,12 +176,19 @@ final class SearchDialog {
   }
 
   private void browse() {
-    DirectoryDialog chooser = new DirectoryDialog(shell);
-    chooser.setFilterPath(directory.text().getText());
-    String chosen = NativeDialogs.open(chooser);
-    if (chosen != null && !directory.text().isDisposed()) {
-      directory.text().setText(chosen);
-    }
+    choosers.folder(
+        shell,
+        directory.text().getText(),
+        new Consumer<String>() {
+          @Override
+          public void accept(String chosen) {
+            directory.text().setText(chosen);
+          }
+        });
+  }
+
+  Button browseButton() {
+    return browse;
   }
 
   /** Reads the fields. */

@@ -1568,6 +1568,8 @@ public enum UiText {
   TAB_OPEN_FOLDER,
   /** Notice when a tab's folder does not exist; takes the folder. */
   NOTICE_FOLDER_MISSING,
+  /** Notice when a dialog's start folder does not answer; takes the folder. */
+  NOTICE_FOLDER_SILENT,
   /** HyperSearch scope. */
   SCOPE_CURRENT_DOCUMENT,
   /** HyperSearch scope. */
@@ -1864,6 +1866,11 @@ public enum UiText {
   PRINT_PAGE,
   /** Notice after a job; takes the document name and the pages sent. */
   PRINT_SENT,
+  /**
+   * Notice: a rendered document was printed without images whose drive did not answer: the
+   * document, the page count.
+   */
+  PRINT_SENT_WITHOUT,
   /** Notice for a second job while one runs. */
   PRINT_RUNNING,
   /** Notice when the system has no printer. */
@@ -2128,6 +2135,10 @@ public enum UiText {
   EXPORT_HTML_TITLE,
   /** Notice after an export: the document's name and the file. */
   EXPORT_HTML_DONE,
+  /**
+   * Notice: a page was exported without images whose drive did not answer: the document, the file.
+   */
+  EXPORT_HTML_DONE_WITHOUT,
   /** A failed export: the file's name and the reason. */
   EXPORT_HTML_FAILED,
   /** A target that is the document's own file: the document's name. */

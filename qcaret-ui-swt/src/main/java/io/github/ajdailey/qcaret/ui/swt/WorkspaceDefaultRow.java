@@ -1,12 +1,12 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.i18n.UiText;
+import java.util.function.Consumer;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.DirectoryDialog;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Text;
 
@@ -15,12 +15,14 @@ import org.eclipse.swt.widgets.Text;
  * folder chooser, and Clear, which empties the field.
  */
 final class WorkspaceDefaultRow {
+  private final FileChoosers choosers;
   private final Text folder;
   private final Button choose;
   private final Button clear;
 
   /** Adds the label and the row to a two-column page. */
-  WorkspaceDefaultRow(Composite page) {
+  WorkspaceDefaultRow(Composite page, FileChoosers choosers) {
+    this.choosers = choosers;
     new Label(page, SWT.NONE).setText(UiText.PREFERENCES_WORKSPACE_DEFAULT.text());
     Composite row = new Composite(page, SWT.NONE);
     GridLayout layout = new GridLayout(3, false);
@@ -56,14 +58,15 @@ final class WorkspaceDefaultRow {
   }
 
   private void choose() {
-    DirectoryDialog chooser = new DirectoryDialog(folder.getShell());
-    if (!folder.getText().isEmpty()) {
-      chooser.setFilterPath(folder.getText());
-    }
-    String chosen = NativeDialogs.open(chooser);
-    if (chosen != null && !folder.isDisposed()) {
-      folder.setText(chosen);
-    }
+    choosers.folder(
+        folder.getShell(),
+        folder.getText(),
+        new Consumer<String>() {
+          @Override
+          public void accept(String chosen) {
+            folder.setText(chosen);
+          }
+        });
   }
 
   /** Shows a folder, empty for none. */

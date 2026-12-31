@@ -77,6 +77,7 @@ class BusyCoverageTest {
       "controller.HelpController#showAbout",
       "controller.HelpController#showGuideInBrowser",
       "controller.HelpController#showLicenses",
+      "controller.MarkdownExport#save",
       "controller.MarkdownExport#write",
       "controller.MemoryIndicator#collect",
       "controller.NavigationHistory#go",
@@ -127,6 +128,11 @@ class BusyCoverageTest {
         "controller.DocumentOpener#open",
         "setActive");
     row("controller.SaveAndReload#write", Shows.BUSY, null, "setActive");
+    row(
+        "controller.StartFolder#ask",
+        Shows.BUSY,
+        "controller.ApplicationController#withStartFolder",
+        "setActive");
     // The editor's busy cursor.
     row("controller.EditorController#addNextOccurrence", Shows.EDITOR_BUSY, null, "busy");
     row("controller.EditorController#matchingBracket", Shows.EDITOR_BUSY, null, "busy");
@@ -172,6 +178,11 @@ class BusyCoverageTest {
         Shows.OWN_PROGRESS,
         "controller.PrintController#showProgress",
         "showPrintProgress");
+    row(
+        "controller.MarkdownPrintPreparation#render",
+        Shows.OWN_PROGRESS,
+        "controller.PrintController#prepare",
+        "showProgress");
     row("controller.StatisticsController#refresh", Shows.OWN_PROGRESS, null, "showProgress");
     // A macro run's find steps; the run reports through its listener once per UI turn.
     row(

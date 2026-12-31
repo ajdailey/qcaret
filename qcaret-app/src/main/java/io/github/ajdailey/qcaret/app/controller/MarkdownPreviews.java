@@ -89,6 +89,11 @@ final class MarkdownPreviews {
     images.setReads(reads);
   }
 
+  /** Returns what reads image files past a drive that does not answer. */
+  ImageReads imageReads() {
+    return images.reads();
+  }
+
   /** Returns the window's Browser fallback notice, shared with {@link MarkdownCommands}. */
   BrowserFallbackNotice fallbackNotice() {
     return fallback;

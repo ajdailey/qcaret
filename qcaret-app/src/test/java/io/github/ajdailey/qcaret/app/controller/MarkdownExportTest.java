@@ -192,4 +192,37 @@ class MarkdownExportTest {
     harness.application.execute(CommandId.EXPORT_HTML);
     assertNull(harness.view.saveName);
   }
+
+  /** Regression: the export read its images on one worker, which a hung one held for good. */
+  @Test
+  void anImageThatDoesNotAnswerIsLeftOutWithItsAltTextAndANotice() throws Exception {
+    openMarkdown();
+    HeldReads held = new HeldReads();
+    harness.application.windowSet().answers().setBeforeRead(held);
+    Path target = temp.resolve("notes.html");
+    try {
+      harness.application.execute(CommandId.EXPORT_HTML);
+      harness.view.saveChooser.accept(target);
+      harness.await(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return held.holding();
+            }
+          },
+          "the image hangs");
+      assertTrue(harness.application.windowSet().copies().any(), "a quit waits for the export");
+      harness.ui.runLongTimers();
+      harness.awaitIdle("export");
+    } finally {
+      held.release();
+    }
+    String page = Files.readString(target, StandardCharsets.UTF_8);
+    assertFalse(page.contains("data:image"), page);
+    assertTrue(page.contains("<span class=\"image-missing\">dot</span>"), page);
+    assertTrue(
+        harness.view.notices.contains(UiText.EXPORT_HTML_DONE_WITHOUT.format("notes.md", target)),
+        harness.view.notices.toString());
+    assertFalse(harness.application.windowSet().copies().any());
+  }
 }

@@ -526,12 +526,76 @@ class PrintControllerTest {
     assertEquals(Boolean.FALSE, target.images.get("missing.png"));
   }
 
+  private HeldReads hangImages() {
+    HeldReads held = new HeldReads();
+    harness.application.windowSet().answers().setBeforeRead(held);
+    return held;
+  }
+
+  private void awaitHeld(final HeldReads held) throws InterruptedException {
+    harness.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return held.holding();
+          }
+        },
+        "the image hangs");
+  }
+
+  /** Regression: the job's thread read the images, and a hung one held it and Cancel. */
+  @Test
+  void anImageThatDoesNotAnswerPrintsAsAPlaceholderWithANotice() throws Exception {
+    Files.write(temp.resolve("mock.png"), new byte[] {1});
+    openMarkdown("![a](mock.png)\n");
+    HeldReads held = hangImages();
+    try {
+      harness.application.execute(CommandId.PRINT_MARKDOWN);
+      awaitHeld(held);
+      harness.ui.runLongTimers();
+      awaitEnd();
+    } finally {
+      held.release();
+    }
+    assertEquals(Boolean.FALSE, target.images.get("mock.png"));
+    assertTrue(target.finished);
+    assertTrue(
+        harness.view.notices.contains(
+            UiText.PRINT_SENT_WITHOUT.format(
+                "sample.md", UiText.count(1, UiText.COUNT_PAGE, UiText.COUNT_PAGES))),
+        harness.view.notices.toString());
+  }
+
+  @Test
+  void cancelEndsAPrintWhoseImageHangsAtOnce() throws Exception {
+    Files.write(temp.resolve("mock.png"), new byte[] {1});
+    openMarkdown("![a](mock.png)\n");
+    HeldReads held = hangImages();
+    try {
+      harness.application.execute(CommandId.PRINT_MARKDOWN);
+      awaitHeld(held);
+      harness.view.printCancel.run();
+      assertEquals(1, target.closes);
+      assertFalse(target.finished);
+    } finally {
+      held.release();
+    }
+  }
+
   @Test
   void cancelDiscardsARenderedMarkdownJob() throws Exception {
     openMarkdown("one\n\ntwo\n\nthree\n\nfour\n");
     target.gate = true;
     harness.application.execute(CommandId.PRINT_MARKDOWN);
-    assertTrue(target.inPage.await(20, TimeUnit.SECONDS));
+    // The render and the images come first, through the UI thread.
+    harness.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return target.inPage.getCount() == 0;
+          }
+        },
+        "the first page");
     harness.view.printCancel.run();
     target.release.countDown();
     awaitEnd();

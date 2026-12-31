@@ -68,6 +68,7 @@ class MarkdownHtmlWriterTest {
             temp,
             GRAMMARS,
             SyntaxEngine.DEFAULT_MAX_LINE_CHARS,
+            new EmbeddedImages(),
             new CancellationToken())
         .body();
   }

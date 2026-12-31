@@ -709,7 +709,6 @@ public final class DocumentController {
             },
             budget);
     this.guide = new GuideTab(this, workers, ui, view, documents, grammars, markdown);
-    this.htmlExport = new MarkdownExport(workers, ui, view, grammars);
     this.encodings = new DocumentEncodings(workers, ui, view);
     this.hexViewers = new HexViewers(workers, ui, view, HexRows.WIDTHS.get(1));
     this.hex = new HexPanes(workers, ui, view, hexViewers, HexRows.WIDTHS.get(1));
@@ -797,41 +796,37 @@ public final class DocumentController {
             });
     this.closing = new TabClosing(this, documents, selected, view, files);
     this.waiting = new WaitingFiles(view);
-    this.copies =
-        new SaveCopy(
-            workers,
-            ui,
-            view,
-            files,
-            new SaveCopy.Window() {
-              @Override
-              public void copied(OpenDocument d, Path real) {
-                checkWritten(real);
-                fileOpened(real);
-              }
+    SaveCopy.Window writing =
+        new SaveCopy.Window() {
+          @Override
+          public void copied(OpenDocument d, Path real) {
+            checkWritten(real);
+            fileOpened(real);
+          }
 
-              @Override
-              public DocumentsUnder under() {
-                return DocumentController.this.under();
-              }
+          @Override
+          public DocumentsUnder under() {
+            return DocumentController.this.under();
+          }
 
-              @Override
-              public MainView report() {
-                return elsewhere == null
-                    ? view
-                    : elsewhere.copies().live(DocumentController.this).view;
-              }
+          @Override
+          public MainView report() {
+            return elsewhere == null ? view : elsewhere.copies().live(DocumentController.this).view;
+          }
 
-              @Override
-              public RunningCopies copies() {
-                return elsewhere == null ? null : elsewhere.copies();
-              }
+          @Override
+          public RunningCopies copies() {
+            return elsewhere == null ? null : elsewhere.copies();
+          }
 
-              @Override
-              public RunningWrites writes() {
-                return DocumentController.this.writes();
-              }
-            });
+          @Override
+          public RunningWrites writes() {
+            return DocumentController.this.writes();
+          }
+        };
+    this.copies = new SaveCopy(workers, ui, view, files, writing);
+    this.htmlExport =
+        new MarkdownExport(workers, ui, view, grammars, markdown::imageReads, writing);
     this.completion =
         new WordCompletion(
             workers,
@@ -2699,6 +2694,11 @@ public final class DocumentController {
   /** Connects this window to the other windows of its instance. */
   void setElsewhere(Elsewhere value) {
     elsewhere = value;
+  }
+
+  /** Returns what reads image files past a drive that does not answer. */
+  ImageReads imageReads() {
+    return markdown.imageReads();
   }
 
   /** Shares the bounded reads of image files and of watched files with the other windows. */

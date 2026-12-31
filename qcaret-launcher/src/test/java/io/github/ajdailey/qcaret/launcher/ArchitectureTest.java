@@ -1589,6 +1589,22 @@ class ArchitectureTest {
   }
 
   /**
+   * SWT reads a dialog's start folder on the UI thread: one on a network share that does not answer
+   * froze the window. {@code FileChoosers} asks whether the folder answers first.
+   */
+  @Test
+  void dialogFoldersOnlyInFileChoosers() {
+    noClasses()
+        .that()
+        .doNotHaveFullyQualifiedName(ROOT + ".ui.swt.FileChoosers")
+        .should()
+        .callMethodWhere(callNamed("org.eclipse.swt.widgets.FileDialog", "setFilterPath"))
+        .orShould()
+        .callMethodWhere(callNamed("org.eclipse.swt.widgets.DirectoryDialog", "setFilterPath"))
+        .check(classes);
+  }
+
+  /**
    * Toolkit calls whose answer is the platform: the application menu, the tray, the task bar, the
    * system theme setting and the program registry.
    */

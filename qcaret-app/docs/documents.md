@@ -464,10 +464,19 @@ a `<link rel="preconnect">` or `<link rel="dns-prefetch">` makes, and a frame's
 `srcdoc` can hold both escaped.
 
 File > Export as HTML (`MarkdownExport`, enabled for a Markdown tab) writes the
-page with the Light palette through `SafeSave` on a `qcaret-io-` worker under
-the busy cursor. The worker refuses the document's own file as the target, also
-through a link or another spelling of its path (`Files.isSameFile`); a failed
-write shows `EXPORT_HTML_FAILED`.
+page with the Light palette in three steps under the busy cursor:
+
+1. A `qcaret-io-` worker parses the text and refuses the document's own file as
+   the target, also through a link or another spelling of its path
+   (`Files.isSameFile`).
+2. `ImageReads` reads the images. One that does not answer within the
+   `OpenTurns` patience shows as its alt text, and the closing notice is
+   `EXPORT_HTML_DONE_WITHOUT`.
+3. A worker writes the page through `SafeSave`; a failed write shows
+   `EXPORT_HTML_FAILED`.
+
+A quit waits for a running export as for a Save a Copy As (`RunningCopies`),
+also when its target does not answer.
 
 ### Outline
 
@@ -605,8 +614,10 @@ must be built in ascending order.
 Print Rendered Markdown, enabled on a Markdown tab, captures a
 `MarkdownPrintSource` (text snapshot, folder, grammars) and prints the whole
 rendering: the selection and a Selection scope do not apply; a page range does.
-`MarkdownPrintJob` runs on the job's thread. It renders as the preview does,
-reads each local image through `MarkdownImageFiles.DISK` (an SVG, a file over 16
-MiB or an unreadable one prints as a placeholder) and lays out with
+`MarkdownPrintPreparation` renders as the preview does on the CPU pool and
+reads the local images through `ImageReads`, before the job's thread starts. An
+SVG, a file over 16 MiB, an unreadable one and one that does not answer print as
+a placeholder; the last also gives `PRINT_SENT_WITHOUT`. Cancel ends the
+preparation at once. `MarkdownPrintJob` then lays out on the job's thread with
 `MarkdownPageLayout` (`app.print`), whose Javadoc has the page break rules.
 `MarkdownPrintSheet` is the toolkit seam for measuring and drawing.

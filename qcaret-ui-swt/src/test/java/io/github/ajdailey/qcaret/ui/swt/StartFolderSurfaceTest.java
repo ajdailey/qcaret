@@ -1,0 +1,206 @@
+package io.github.ajdailey.qcaret.ui.swt;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.ajdailey.qcaret.app.command.CommandId;
+import io.github.ajdailey.qcaret.app.command.Keymap;
+import io.github.ajdailey.qcaret.app.config.ConfigStore;
+import io.github.ajdailey.qcaret.app.config.Preferences;
+import io.github.ajdailey.qcaret.app.config.SettingsLocation;
+import io.github.ajdailey.qcaret.app.config.SettingsMode;
+import io.github.ajdailey.qcaret.app.controller.ApplicationController;
+import io.github.ajdailey.qcaret.app.theme.Palette;
+import io.github.ajdailey.qcaret.app.theme.ThemeMode;
+import io.github.ajdailey.qcaret.app.view.SearchForm;
+import io.github.ajdailey.qcaret.app.view.SearchScope;
+import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
+import io.github.ajdailey.qcaret.core.concurrent.Workers;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.widgets.Dialog;
+import org.eclipse.swt.widgets.DirectoryDialog;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.FileDialog;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * Every file and folder dialog waits for its start folder. Regression: the dialog got the folder
+ * without a look at it. SWT then reads it on the UI thread, which froze the window on a share that
+ * did not answer, on every platform.
+ */
+@Tag("swt")
+class StartFolderSurfaceTest {
+  @TempDir Path temp;
+
+  private Display display;
+  private Workers workers;
+  private MainWindow window;
+  private ApplicationController controller;
+  private final List<String> opened = new ArrayList<String>();
+  private final AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
+
+  @BeforeEach
+  void create() throws Exception {
+    Path settings = Files.createDirectories(temp.resolve("settings"));
+    display = new Display();
+    NativeDialogs.setChooser(
+        display,
+        new NativeDialogs.Chooser() {
+          @Override
+          public String choose(Dialog dialog) {
+            opened.add(
+                dialog instanceof FileDialog files
+                    ? files.getFilterPath()
+                    : ((DirectoryDialog) dialog).getFilterPath());
+            return null;
+          }
+        });
+    workers =
+        new Workers(
+            2,
+            new Thread.UncaughtExceptionHandler() {
+              @Override
+              public void uncaughtException(Thread thread, Throwable error) {
+                failure.set(error);
+              }
+            });
+    window = new MainWindow(display, Palette.LIGHT, new RecordingPrograms());
+    controller =
+        new ApplicationController(
+            workers,
+            new SwtUiDispatcher(display),
+            window,
+            new ConfigStore(new SettingsLocation(SettingsMode.EXPLICIT, settings)),
+            Preferences.DEFAULTS,
+            SwtThemeService.open(display, ThemeMode.LIGHT),
+            new MemoryBudget(1L << 30, 60),
+            Keymap.defaults(false),
+            false);
+    window.attach(controller);
+    window.open();
+  }
+
+  @AfterEach
+  void close() {
+    try {
+      controller.quit();
+      until(
+          new BooleanSupplier() {
+            @Override
+            public boolean getAsBoolean() {
+              return window.shell().isDisposed();
+            }
+          });
+      workers.close();
+    } finally {
+      display.dispose();
+      assertNull(failure.get());
+    }
+  }
+
+  private void until(BooleanSupplier condition) {
+    assertTrue(EventLoop.runUntil(display, condition, EventLoop.BOUND));
+  }
+
+  private void awaitOpened(final String folder) {
+    assertEquals(List.of(), opened, "the dialog opened before its folder answered");
+    until(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !opened.isEmpty();
+          }
+        });
+    assertEquals(List.of(folder), opened);
+    opened.clear();
+  }
+
+  @Test
+  void theWindowsDialogsWaitForTheirFolder() {
+    window.chooseFilesToOpen(
+        temp,
+        new Consumer<List<Path>>() {
+          @Override
+          public void accept(List<Path> files) {}
+        });
+    awaitOpened(temp.toString());
+    Consumer<Path> ignore =
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path file) {}
+        };
+    window.chooseSaveTarget(temp, "a.txt", ignore);
+    awaitOpened(temp.toString());
+    window.chooseFolder(temp, ignore);
+    awaitOpened(temp.toString());
+  }
+
+  @Test
+  void theDialogsOverHyperSearchAndPreferencesWaitForTheirFolder() {
+    window.showSearchDialog(
+        new SearchForm(
+            "",
+            false,
+            false,
+            false,
+            SearchScope.TREE,
+            temp.toString(),
+            "",
+            "",
+            false,
+            "",
+            List.of(),
+            List.of(),
+            List.of()),
+        new Consumer<SearchForm>() {
+          @Override
+          public void accept(SearchForm run) {}
+        });
+    window.searchDialog().browseButton().notifyListeners(SWT.Selection, new Event());
+    awaitOpened(temp.toString());
+    window.searchDialog().shell().dispose();
+    controller.execute(CommandId.PREFERENCES);
+    until(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return window.preferencesDialog() != null;
+          }
+        });
+    WorkspaceDefaultRow row = window.preferencesDialog().workspaceDefault();
+    row.show(temp.toString());
+    row.chooseButton().notifyListeners(SWT.Selection, new Event());
+    awaitOpened(temp.toString());
+  }
+
+  /** A quit's Save As waits for the answer: a dialog that does not open is a Cancel. */
+  @Test
+  void aSaveTargetAskedWhileAnotherDialogWaitsIsACancel() {
+    final List<Path> targets = new ArrayList<Path>();
+    Consumer<Path> target =
+        new Consumer<Path>() {
+          @Override
+          public void accept(Path file) {
+            targets.add(file);
+          }
+        };
+    window.chooseFolder(temp, target);
+    window.chooseSaveTarget(temp, "a.txt", target);
+    assertEquals(1, targets.size());
+    assertNull(targets.get(0));
+    awaitOpened(temp.toString());
+  }
+}
