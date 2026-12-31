@@ -72,7 +72,7 @@ permission skip where the user writes every file.
 | `RecoveryFileTest` | Recovery file round trip over every buffer size, surrogates, damage |
 | `RecoveryStoreTest` | Liveness by lock, age limits, claims of a dead instance's files. Regression: a sibling's claim deleted the directory before `recovery.lock` was taken |
 | `ErrorExitMarkerTest` | The marker's states and the crash file it names; no write through a link into a folder others can write |
-| `StartFolderTest` | A dialog's start folder that does not answer: the home folder and its notice, no second look, a second dialog and a left tab dropped |
+| `StartFolderTest` | A dialog's start folder that does not answer: the home folder and its notice, no second look; dropped for a second file dialog, a dialog opened meanwhile and a left tab |
 | `RecoveryHangTest` | Buffers whose original does not answer (`HeldReads`): recovery writes go on, the row, a restore and a snapshot tab on the recorded base. Regression: the recovery queue read originals and stopped behind a hung one |
 | `FileAnswersTest` | A read that answers, one given up and its late answer, closed workers |
 | `FolderRestoreTest` | A session's folders that do not answer: kept in the session, a folder chosen meanwhile. Regression: the next save dropped them |

@@ -23,6 +23,8 @@ class StartFolderTest {
 
   private final HeldReads held = new HeldReads();
   private final List<Path> opened = new ArrayList<Path>();
+  private final List<String> notices = new ArrayList<String>();
+  private boolean covered;
   private int dropped;
   private Harness harness;
 
@@ -45,7 +47,13 @@ class StartFolderTest {
     harness.application.withStartFolder(
         folder,
         forTab,
-        Runnable::run,
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return covered;
+          }
+        },
+        notices::add,
         new Consumer<Path>() {
           @Override
           public void accept(Path start) {
@@ -95,7 +103,8 @@ class StartFolderTest {
     awaitOpened(1);
     awaitHeld();
     assertEquals(List.of(HomeFolder.find()), opened);
-    assertTrue(harness.view.notices.contains(silent(temp)), harness.view.notices.toString());
+    assertEquals(List.of(silent(temp)), notices, "in the window that asks");
+    assertFalse(harness.view.notices.contains(silent(temp)));
     int threads = harness.workers.liveThreads();
     ask(temp, false);
     assertEquals(2, opened.size());
@@ -125,6 +134,26 @@ class StartFolderTest {
     ask(null, false);
     assertEquals(2, opened.size());
     assertEquals(null, opened.get(1));
+  }
+
+  @Test
+  void aDialogOpenedMeanwhileDropsThisOneWithoutANotice() throws Exception {
+    hang();
+    ask(temp, false);
+    covered = true;
+    harness.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return dropped == 1;
+          }
+        },
+        "the dialog dropped");
+    assertEquals(List.of(), opened);
+    assertEquals(List.of(), notices);
+    covered = false;
+    ask(null, false);
+    assertEquals(1, opened.size());
   }
 
   @Test

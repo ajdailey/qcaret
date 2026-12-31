@@ -1,12 +1,15 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.view.StartFolders;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.DirectoryDialog;
+import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.FileDialog;
 import org.eclipse.swt.widgets.Shell;
 
@@ -16,26 +19,36 @@ import org.eclipse.swt.widgets.Shell;
  * would freeze the window. Every {@code setFilterPath} is here. Confined to the UI thread.
  */
 final class FileChoosers {
-  /** Gives a dialog the folder it starts in. */
-  interface StartFolders {
-    /**
-     * Asks whether a folder answers.
-     *
-     * @param parent the window or dialog the chooser opens over
-     * @param folder the folder, or null for none
-     * @param forTab true when the dialog acts on the selected tab
-     * @param open opens the dialog in the folder given, null for none
-     * @param dropped runs instead when no dialog may open
-     */
-    void ask(Shell parent, Path folder, boolean forTab, Consumer<Path> open, Runnable dropped);
-  }
-
   private final Shell shell;
   private final StartFolders folders;
+  private final Consumer<String> notice;
 
-  FileChoosers(Shell shell, StartFolders folders) {
+  /** The dialog's line that names a silent folder; the window's notice ends by itself. */
+  private Consumer<String> shown;
+
+  /**
+   * Creates the dialogs of a window.
+   *
+   * @param shell the window
+   * @param folders asked before each dialog
+   * @param notice shows a line in the window
+   */
+  FileChoosers(Shell shell, StartFolders folders, Consumer<String> notice) {
     this.shell = shell;
     this.folders = folders;
+    this.notice = notice;
+  }
+
+  /** Reports later whether a dialog opened from now on shows. */
+  private BooleanSupplier covered() {
+    final Display display = shell.getDisplay();
+    final List<Shell> before = ModalShells.modals(display);
+    return new BooleanSupplier() {
+      @Override
+      public boolean getAsBoolean() {
+        return !display.isDisposed() && ModalShells.opened(display, before);
+      }
+    };
   }
 
   /**
@@ -46,9 +59,10 @@ final class FileChoosers {
    */
   void files(Path directory, final Consumer<List<Path>> chosen) {
     folders.ask(
-        shell,
         directory,
         false,
+        covered(),
+        notice,
         new Consumer<Path>() {
           @Override
           public void accept(Path start) {
@@ -84,9 +98,10 @@ final class FileChoosers {
    */
   void saveTarget(Path directory, final String name, final Consumer<Path> chosen) {
     folders.ask(
-        shell,
         directory,
         true,
+        covered(),
+        notice,
         new Consumer<Path>() {
           @Override
           public void accept(Path start) {
@@ -122,6 +137,7 @@ final class FileChoosers {
     folder(
         shell,
         start,
+        notice,
         new Consumer<String>() {
           @Override
           public void accept(String folder) {
@@ -135,32 +151,59 @@ final class FileChoosers {
    *
    * @param parent the dialog; no chooser opens once it is closed
    * @param start the text of the start folder; empty or not a path for none
+   * @param line shows a line in the dialog
    * @param chosen receives the folder
    */
-  void folder(Shell parent, String start, Consumer<String> chosen) {
+  void folder(Shell parent, String start, Consumer<String> line, Consumer<String> chosen) {
     Path from;
     try {
       from = start.isBlank() ? null : Path.of(start);
     } catch (InvalidPathException e) {
       from = null;
     }
-    folder(parent, from, chosen);
+    folder(parent, from, line, chosen);
   }
 
-  private void folder(final Shell parent, Path start, final Consumer<String> chosen) {
+  private void folder(
+      final Shell parent, Path start, final Consumer<String> line, final Consumer<String> chosen) {
+    clear(line);
     folders.ask(
-        parent,
         start,
         false,
+        covered(),
+        new Consumer<String>() {
+          @Override
+          public void accept(String text) {
+            line.accept(text);
+            shown = line.equals(notice) ? null : line;
+          }
+        },
         new Consumer<Path>() {
           @Override
           public void accept(Path from) {
             if (!parent.isDisposed()) {
-              openFolder(parent, from, chosen);
+              openFolder(
+                  parent,
+                  from,
+                  new Consumer<String>() {
+                    @Override
+                    public void accept(String folder) {
+                      clear(line);
+                      chosen.accept(folder);
+                    }
+                  });
             }
           }
         },
         nothing());
+  }
+
+  /** Empties a dialog's line that still names a silent folder. */
+  private void clear(Consumer<String> line) {
+    if (line.equals(shown)) {
+      shown = null;
+      line.accept("");
+    }
   }
 
   private static void openFolder(Shell parent, Path start, Consumer<String> chosen) {

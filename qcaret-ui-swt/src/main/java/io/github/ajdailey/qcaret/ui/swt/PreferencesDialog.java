@@ -229,7 +229,7 @@ final class PreferencesDialog {
     searchMaxLineChars = field(page, UiText.PREFERENCES_SEARCH_LINE_CHARS);
     backupDays = field(page, UiText.PREFERENCES_BACKUP_DAYS);
     excludedDirectories = field(page, UiText.PREFERENCES_EXCLUDED_DIRECTORIES);
-    workspaceDefault = new WorkspaceDefaultRow(page, choosers);
+    workspaceDefault = new WorkspaceDefaultRow(page, choosers, this::showMessage);
     Dialogs.button(
             page,
             UiText.BUTTON_CLEAR_HISTORY.text(),
@@ -711,6 +711,15 @@ final class PreferencesDialog {
 
   DialogTabs folder() {
     return folder;
+  }
+
+  /** Shows a line above the buttons, which are built after the tabs. */
+  private void showMessage(String text) {
+    new MessageLine(message).accept(text);
+  }
+
+  PreferencesInput input() {
+    return input;
   }
 
   Label message() {

@@ -1,6 +1,8 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Composite;
@@ -128,33 +130,38 @@ public final class ModalShells {
   }
 
   /**
-   * Runs a task that opens a native dialog over a window or a dialog once no modal shell that the
-   * parent owns and no native dialog shows: at once when none does, else from a check every {@link
-   * #RECHECK_MILLIS}. A parent disposed meanwhile runs the task at once.
+   * Returns the visible modal shells of a Display, for {@link #opened}.
    *
-   * @param ui the dispatcher the checks run on
-   * @param parent the window or dialog
-   * @param task the task
+   * @param display the Display
+   * @return the modal shells now
    */
-  static void whenFree(final UiDispatcher ui, final Shell parent, final Runnable task) {
-    if (parent.isDisposed() || free(parent)) {
-      task.run();
-      return;
+  static List<Shell> modals(Display display) {
+    List<Shell> modals = new ArrayList<Shell>();
+    for (Shell shell : display.getShells()) {
+      if (modal(shell)) {
+        modals.add(shell);
+      }
     }
-    ui.timerExec(
-        RECHECK_MILLIS,
-        new Runnable() {
-          @Override
-          public void run() {
-            whenFree(ui, parent, task);
-          }
-        });
+    return modals;
   }
 
-  private static boolean free(Shell parent) {
-    return modal(parent)
-        ? owner(parent) == parent && !NativeDialogs.openOver(NativeDialogs.top(parent))
-        : !shown(parent.getDisplay());
+  /**
+   * Reports whether a dialog opened since {@link #modals} was read and still shows. A file dialog
+   * that waited for its start folder does not open over it, and may open over one that showed
+   * before, which can have asked for it.
+   *
+   * @param display the Display
+   * @param before the modal shells then
+   * @return true for a new modal shell or any native dialog
+   */
+  static boolean opened(Display display, List<Shell> before) {
+    for (Shell shell : display.getShells()) {
+      if ((modal(shell) && !before.contains(shell))
+          || (shell.getParent() == null && NativeDialogs.openOver(shell))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static void await(

@@ -43,6 +43,7 @@ final class SearchDialog {
   private final Text exclude;
   private final Button hidden;
   private final SearchForm form;
+  private final Label message;
   private final FileChoosers choosers;
 
   SearchDialog(
@@ -109,6 +110,7 @@ final class SearchDialog {
           }
         });
     syncScope();
+    message = Dialogs.label(shell, "");
     Composite buttons = Dialogs.buttonRow(shell, 1);
     Button search =
         Dialogs.button(
@@ -179,12 +181,17 @@ final class SearchDialog {
     choosers.folder(
         shell,
         directory.text().getText(),
+        new MessageLine(message),
         new Consumer<String>() {
           @Override
           public void accept(String chosen) {
             directory.text().setText(chosen);
           }
         });
+  }
+
+  Label message() {
+    return message;
   }
 
   Button browseButton() {
