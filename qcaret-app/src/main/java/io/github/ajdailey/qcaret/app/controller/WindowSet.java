@@ -186,6 +186,17 @@ public final class WindowSet {
         }
 
         @Override
+        public Session.Tab savedTab(Path requested, Path real) {
+          for (ApplicationController window : windows) {
+            Session.Tab tab = window.documents().unrestored().saved(requested, real);
+            if (tab != null) {
+              return tab;
+            }
+          }
+          return null;
+        }
+
+        @Override
         public UnrestoredTabs.Entry entryOf(Session.Tab tab) {
           for (ApplicationController window : windows) {
             UnrestoredTabs.Entry entry = window.documents().unrestored().find(tab);

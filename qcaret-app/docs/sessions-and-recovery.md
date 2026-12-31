@@ -87,14 +87,17 @@ the restore too, writes them as they were saved, in their place.
 - Any other failure keeps the entry, and the next start tries again: a drive
   that is not mounted, which can leave its mount folder empty, no permission, a
   missing folder.
-- A tab the user opens for a kept entry's file, in any window, takes its state;
-  for a waiting entry's file, once the entry's own open answers. A tab with
-  unsaved changes takes the bookmarks, comments and folds only. When that fails,
-  the entry stays, with a notice.
+- A file the user opens takes over its kept entry, its window's before another
+  window's: the tab gets what a restore gives, then the request's line, heading
+  and read-only flag.
+- An entry that still waits goes to the user's tab once its own open answers. That
+  tab keeps its carets and scroll; with unsaved changes it takes the bookmarks,
+  comments and folds only.
+- When a takeover fails, the entry stays, with a notice.
 - Closing a tab never removes a kept entry. A closing window hands its entries
   to another one.
-- A file the user opens is an entry of its window until it answers, unless the
-  session holds one for it. One that fails in time leaves none, since the user
+- A file the user opens is an entry of its window until it answers, where its tab
+  will go, unless the session holds one for it. One that fails in time leaves none, since the user
   saw why.
 - A buffer whose file has unsaved changes in another tab stays an entry, with a
   notice.

@@ -306,7 +306,7 @@ public final class DocumentOpener {
    * something and not the name. An unmounted drive leaves its mount folder empty.
    */
   @WorkerThread
-  private static boolean gone(Path file) {
+  static boolean gone(Path file) {
     if (Files.isDirectory(file)) {
       return true;
     }
@@ -319,8 +319,18 @@ public final class DocumentOpener {
   @WorkerThread
   private static boolean holdsAnything(Path folder) {
     try (DirectoryStream<Path> entries = Files.newDirectoryStream(folder)) {
+      return holdsAnything(entries);
+    } catch (IOException e) {
+      return false;
+    }
+  }
+
+  /** Reports whether a listing has an entry; one that fails has none. */
+  @WorkerThread
+  static boolean holdsAnything(DirectoryStream<Path> entries) {
+    try {
       return entries.iterator().hasNext();
-    } catch (IOException | DirectoryIteratorException e) {
+    } catch (DirectoryIteratorException e) {
       return false;
     }
   }

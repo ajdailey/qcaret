@@ -311,18 +311,26 @@ public final class DocumentController {
         // Two entries of one file: the tab keeps the first one's state and adds the marks.
         holder.sessions.addMarks(d, restoring.entry().tab());
       } else if (restoring.entry().waits()) {
-        takeOver(holder, d, restoring.entry());
+        takeOver(holder, d, restoring.entry(), false);
       }
     }
 
     /**
      * Gives a tab an entry's state. An entry whose state does not apply stays in the session, with
      * a notice.
+     *
+     * @param fresh true for a tab this open adds, which takes what a restore gives; an open tab
+     *     keeps its carets and scroll
      */
-    private void takeOver(DocumentController holder, OpenDocument d, UnrestoredTabs.Entry from) {
+    private void takeOver(
+        DocumentController holder, OpenDocument d, UnrestoredTabs.Entry from, boolean fresh) {
       boolean taken = false;
       try {
-        holder.sessions.applyWaiting(d, from.tab());
+        if (fresh) {
+          holder.sessions.applyTab(d, from.tab());
+        } else {
+          holder.sessions.applyOver(d, from.tab());
+        }
         from.opened(d);
         taken = true;
       } finally {
@@ -346,11 +354,9 @@ public final class DocumentController {
       if (detect) {
         return requested;
       }
+      Session.Tab saved = restoring == null ? savedTab(path) : restoring.entry().tab();
       Session.FileState state = sessions.state(path);
-      String name =
-          restoring != null
-              ? restoring.entry().tab().encoding()
-              : state == null ? "" : state.encoding();
+      String name = saved != null ? saved.encoding() : state == null ? "" : state.encoding();
       if (name.isEmpty()) {
         return requested;
       }
@@ -410,9 +416,27 @@ public final class DocumentController {
       }
       d.file.forced = forced;
       files.watch(d, given == null ? path : given, file.baseline());
-      if (reopened == null && restoring == null) {
-        sessions.applyFile(d, path);
+      if (reopened != null || restoring != null) {
+        placed(path, d, file);
+        return;
       }
+      UnrestoredTabs.Entry kept = keptEntry(path);
+      if (kept == null) {
+        sessions.applyFile(d, path);
+        placed(path, d, file);
+        return;
+      }
+      try {
+        // Before the tab lands: the request's line and flags hold over the entry's.
+        takeOver(DocumentController.this, d, kept, true);
+      } finally {
+        placed(path, d, file);
+      }
+    }
+
+    /** Lands a new tab, guards its bytes and applies what its session tab and its file say. */
+    private void placed(Path path, OpenDocument d, LoadedFile file) {
+      Document document = d.document;
       landed(path, d);
       if (file.binary()) {
         document.setReadOnly(true);
@@ -436,9 +460,6 @@ public final class DocumentController {
       }
       if (restoring != null) {
         sessions.applyTab(d, restoring.entry().tab());
-      }
-      if (reopened == null && restoring == null) {
-        claimKept(path, d);
       }
       if (file.settings().any()) {
         declared.apply(d, file.settings());
@@ -660,21 +681,29 @@ public final class DocumentController {
       Path file = path.toAbsolutePath().normalize();
       boolean held = elsewhere == null ? unrestored.holds(file) : elsewhere.holdsEntry(file);
       if (!held) {
-        unanswered = unrestored.opening(sessions.unanswered(file, with, readOnly));
+        unanswered = unrestored.opening(sessions.unanswered(file, with, readOnly), opening, part);
       }
       opener.open(path, with, patience, this);
     }
 
-    /** Gives a tab the state of an entry of its file whose own open failed earlier. */
-    private void claimKept(Path path, OpenDocument d) {
+    /**
+     * Returns the kept entry of a file the user opens, this window's before another's, or null. The
+     * entry's own open failed; one that still waits takes its tab itself.
+     */
+    private UnrestoredTabs.Entry keptEntry(Path path) {
       Path requested = given == null ? path : given;
-      UnrestoredTabs.Entry kept =
-          elsewhere == null
-              ? unrestored.kept(requested, path)
-              : elsewhere.keptEntry(requested, path);
-      if (kept != null) {
-        takeOver(DocumentController.this, d, kept);
+      UnrestoredTabs.Entry own = unrestored.kept(requested, path);
+      return own != null || elsewhere == null ? own : elsewhere.keptEntry(requested, path);
+    }
+
+    /** Returns the session tab whose encoding the file loads with, or null; takes nothing. */
+    private Session.Tab savedTab(Path path) {
+      if (reopened != null) {
+        return null;
       }
+      Path requested = given == null ? path : given;
+      Session.Tab own = unrestored.saved(requested, path);
+      return own != null || elsewhere == null ? own : elsewhere.savedTab(requested, path);
     }
 
     /** Tells {@link #setOpenEnded}'s listener when this file ended its request. */
@@ -2699,6 +2728,9 @@ public final class DocumentController {
 
     /** Returns the kept entry of a file in any window ({@link UnrestoredTabs#kept}), or null. */
     UnrestoredTabs.Entry keptEntry(Path requested, Path real);
+
+    /** Returns the session tab of a file in any window ({@link UnrestoredTabs#saved}), or null. */
+    Session.Tab savedTab(Path requested, Path real);
 
     /** Returns a saved tab's entry in the window restoring it, or null. */
     UnrestoredTabs.Entry entryOf(Session.Tab tab);

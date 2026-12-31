@@ -32,13 +32,23 @@ final class UnrestoredTabs {
     /** The position in {@link UnrestoredTabs#opening}, or -1 for a file the user opened. */
     private final int part;
 
+    /** The request and position of a file the user opened, else null and 0. */
+    private final Opening<OpenDocument> request;
+
+    private final int requestPart;
     private Session.Tab saved;
     private OpenDocument open;
     private State state = State.WAITS;
 
     private Entry(Session.Tab tab, int part) {
+      this(tab, part, null, 0);
+    }
+
+    private Entry(Session.Tab tab, int part, Opening<OpenDocument> request, int requestPart) {
       this.tab = tab;
       this.part = part;
+      this.request = request;
+      this.requestPart = requestPart;
       this.saved = tab;
     }
 
@@ -173,13 +183,15 @@ final class UnrestoredTabs {
   }
 
   /**
-   * Adds a file the user opens, which every save writes after the window's tabs until it answers.
+   * Adds a file the user opens, which every save writes where its tab will go until it answers.
    *
    * @param tab the file as a session tab
+   * @param request the open it belongs to
+   * @param position its position in the open
    * @return the entry, for {@link #ended}
    */
-  Entry opening(Session.Tab tab) {
-    Entry entry = new Entry(tab, -1);
+  Entry opening(Session.Tab tab, Opening<OpenDocument> request, int position) {
+    Entry entry = new Entry(tab, -1, request, position);
     entries.add(entry);
     return entry;
   }
@@ -192,15 +204,30 @@ final class UnrestoredTabs {
   }
 
   /**
-   * Returns the kept entry of a file the user opened after its own open failed, or null.
+   * Returns the kept entry of a file the user opened after the entry's own open failed, or null.
+   * One that names an unsaved buffer is no such entry: its text opens by itself.
    *
    * @param requested the path as requested
    * @param real the real path
    */
   Entry kept(Path requested, Path real) {
     for (Entry entry : entries) {
-      if (entry.state == State.KEPT && (names(entry, requested) || names(entry, real))) {
+      if (entry.state == State.KEPT
+          && entry.saved.buffer().isEmpty()
+          && (names(entry, requested) || names(entry, real))) {
         return entry;
+      }
+    }
+    return null;
+  }
+
+  /** Returns the session's tab of a file that has not opened from it, or null. */
+  Session.Tab saved(Path requested, Path real) {
+    for (Entry entry : entries) {
+      if (entry.saves()
+          && (entry.request == null || entry.state == State.KEPT)
+          && (names(entry, requested) || names(entry, real))) {
+        return entry.saved;
       }
     }
     return null;
@@ -302,7 +329,7 @@ final class UnrestoredTabs {
     for (int n = 0; n < entries.size(); n++) {
       Entry entry = entries.get(n);
       if (entry.saves()) {
-        int index = entry.part < 0 ? keys.size() : index(n, keys);
+        int index = entry.request == null ? index(n, keys) : requestIndex(entry, keys);
         keys.add(index, entry);
         merged.add(index, entry.saved);
       }
@@ -329,18 +356,45 @@ final class UnrestoredTabs {
   /** As {@link Opening#index}: after the nearest earlier entry, before the nearest later one. */
   private int index(int n, List<Object> keys) {
     for (int i = n - 1; i >= 0; i--) {
-      int at = position(entries.get(i), keys);
+      int at = entries.get(i).request == null ? position(entries.get(i), keys) : -1;
       if (at >= 0) {
         return at + 1;
       }
     }
     for (int i = n + 1; i < entries.size(); i++) {
-      int at = position(entries.get(i), keys);
+      int at = entries.get(i).request == null ? position(entries.get(i), keys) : -1;
       if (at >= 0) {
         return at;
       }
     }
     return keys.size();
+  }
+
+  /** Returns where the tab of a file the user opened goes, by the files of its request. */
+  private int requestIndex(Entry entry, List<Object> keys) {
+    for (int p = entry.requestPart - 1; p >= 0; p--) {
+      int at = requested(entry.request, p, keys);
+      if (at >= 0) {
+        return at + 1;
+      }
+    }
+    for (int p = entry.requestPart + 1; p < entry.request.size(); p++) {
+      int at = requested(entry.request, p, keys);
+      if (at >= 0) {
+        return at;
+      }
+    }
+    return keys.size();
+  }
+
+  private int requested(Opening<OpenDocument> request, int part, List<Object> keys) {
+    for (Entry entry : entries) {
+      if (entry.request == request && entry.requestPart == part) {
+        return keys.indexOf(entry);
+      }
+    }
+    OpenDocument tab = request.tab(part);
+    return tab == null ? -1 : keys.indexOf(tab);
   }
 
   private static int position(Entry entry, List<Object> keys) {

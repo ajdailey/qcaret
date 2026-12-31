@@ -154,6 +154,21 @@ final class Opening<T> {
     }
   }
 
+  /** Returns the number of files numbered so far. */
+  int size() {
+    return placed.size();
+  }
+
+  /**
+   * Returns the new tab a file opened in.
+   *
+   * @param part the file's position from {@link #add}
+   * @return the tab, or null while the file has none
+   */
+  T tab(int part) {
+    return placed.get(part);
+  }
+
   private int indexOf(int part, List<T> tabs) {
     T tab = placed.get(part);
     return tab == null ? -1 : tabs.indexOf(tab);
