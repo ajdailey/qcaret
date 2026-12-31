@@ -6,8 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -97,15 +95,14 @@ class CheckSlotsTest {
 
   @Test
   void aCheckThatThrowsFreesItsSlot() throws Exception {
-    final List<Integer> ran = new CopyOnWriteArrayList<Integer>();
+    final CountDownLatch thrown = new CountDownLatch(2 * CheckSlots.MAX_PER_FOLDER);
     for (int i = 0; i < 2 * CheckSlots.MAX_PER_FOLDER; i++) {
-      final int index = i;
       slots.submit(
           LOCAL.resolve("f" + i),
           new Runnable() {
             @Override
             public void run() {
-              ran.add(index);
+              thrown.countDown();
               throw new IllegalStateException("mock failure");
             }
           });
@@ -113,7 +110,8 @@ class CheckSlotsTest {
     CountDownLatch done = new CountDownLatch(1);
     slots.submit(LOCAL.resolve("last"), counted(done));
     assertTrue(done.await(60, TimeUnit.SECONDS));
-    assertEquals(2 * CheckSlots.MAX_PER_FOLDER, ran.size());
+    // The last check shares the slots, so it can end before a check submitted earlier.
+    assertTrue(thrown.await(60, TimeUnit.SECONDS));
     assertTrue(workers.close(Duration.ofSeconds(60)));
     assertEquals(0, slots.running());
   }
