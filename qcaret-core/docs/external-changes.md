@@ -21,10 +21,9 @@ new target.
 A baseline is racy (`FileBaseline.racy`) while its modification time lies
 within 2 s of the time it was taken. A file system with a coarse clock, a copy
 that keeps times, or NTFS tunneling can then record a second write of the same
-size with the same stamp; the digest decides instead. The next check after the
-2 s returns the baseline again with a new time, which settles it. Without a
-file key (Windows), a file replaced with the same size and modification time
-under a settled baseline reads `UNCHANGED`.
+size with the same stamp; the digest decides instead. Without a file key
+(Windows), a file replaced with the same size and modification time under a
+settled baseline reads `UNCHANGED`.
 
 `read` digests in 1 MiB blocks and repeats while the stamp changes during the
 read, at most three times.
@@ -51,6 +50,5 @@ names. `pause` holds that thread for a listener waiting on a changing file.
   link's target change in another directory.
 - An exception from the listener goes to the thread's uncaught-exception
   handler once per run of failures, and checking goes on.
-- The thread ends within 100 ms of the last `unwatch` or of `close`.
 - `setPollMillis` takes effect at once: the next check is one new interval
   away.

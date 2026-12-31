@@ -2,7 +2,10 @@
 
 ## Report a vulnerability
 
-Report a security problem privately, not in a public issue:
+Report a security problem privately, not in a public issue.
+
+Leave the contents of your own files out of the report. Where a file shows the
+problem, attach a copy with mock text in place of your own.
 
 1. Open the [Security tab](https://github.com/ajdailey/qcaret/security) of the
    repository.
@@ -11,9 +14,6 @@ Report a security problem privately, not in a public issue:
    show it. **Help > About QCaret** (macOS: **QCaret > About QCaret**), then
    **Copy Details**, copies the version, the Java runtime and the settings
    folder.
-
-Leave the contents of your own files out of the report. Where a file shows the
-problem, attach a copy with mock text in place of your own.
 
 Only the maintainer and the people added to the report can read it. The report
 is published as an advisory after a fix is available.

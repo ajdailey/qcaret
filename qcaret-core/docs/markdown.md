@@ -22,15 +22,12 @@ Inline parsing goes through `GuardedInlineParser`, a subclass of commonmark's
 - A block with more than `MAX_BLOCK_OPENERS` (1,000) `[` and `{` chars is not
   parsed for inlines: each line becomes a `Text` node, soft breaks between, so
   it renders as written. commonmark's bracket and image-attribute processing is
-  superlinear in such a block (`[[a](b)` 16,000 times in one paragraph: 12.9 s,
-  measured).
+  superlinear in such a block.
 - A block whose `EmphasisCost` passes `MAX_EMPHASIS_COST` (50,000,000) is not
   parsed for inlines either: the `*`, `_` and `~` chars that can close
   emphasis, times the chars that can start a node. commonmark walks back from
   each closer over the nodes before it, to the block's start when it finds no
-  opener (`a**b_c* ` 10,000 times in one paragraph: 11.4 s, measured). A block
-  just under the limit parses in about 0.5 s at the same rate. Opening markers
-  and the `_` in `snake_case` names are not closers.
+  opener.
 - `InlineParserImpl` is in `org.commonmark.internal`, which commonmark's
   `module-info` does not export. QCaret runs on the class path, where it links;
   a commonmark upgrade that changes the class fails the compile.
@@ -60,7 +57,7 @@ and image range spans the widened text. Heading text and anchors keep the char.
 | Heading | Its text under a `HEADING` run with the level |
 | Paragraph | One line; a soft break is a space, a hard break or `<br>` starts a line |
 | `**`, `*`, `~~`, code span, link, `<kbd>`, `<sub>`, `<sup>` | Text under the matching `InlineStyle` run; runs nest |
-| Other inline HTML, HTML block | Source text; `<details>` lines dropped, `<summary>` text strong. A line break inside an inline HTML tag is a space, so the paragraph stays one line |
+| Other inline HTML, HTML block | Source text; `<details>` lines dropped, `<summary>` text strong |
 | List item | Text; bullet, number and task state are attributes of its first line |
 | Block quote, `>>>` | Lines with `quoteDepth` raised |
 | Alert (`> [!note]`) | A quote whose first line is the title, strong: the custom title or the kind |
@@ -133,6 +130,5 @@ source line by its id from a parse alone, with the ids a render gives.
 
 `sourceLine(rendered)` returns the source line a rendered line came from and
 never decreases down the render. `renderedLine(source)` binary-searches for the
-first rendered line of that source line, or the last one before it for a
-source line with no output, such as a blank line, a fence or a link reference
-definition.
+first rendered line of that source line, or the last one before it for a source
+line with no output.

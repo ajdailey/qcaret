@@ -39,13 +39,12 @@ and does not refuse the file.
 
 `InstanceClient.handOff` runs in the launcher before the Display exists. It
 waits up to 2 s (`ENDPOINT_WAIT`) for a missing or refused endpoint, runs
-`Protocol.warm` (the first `SecureRandom` and HMAC use measured up to 1.6 s on
-a loaded host), connects within 1 s (`CONNECT_BOUND`), then runs the exchange
-on non-blocking channels against one 35 s deadline (`LineChannel`), because
-the ArchUnit rules ban `java.net.Socket` and its timeouts. Lines are printable
-ASCII, at most 16 KiB, 256 `OPEN` lines and 1 MiB per connection. A launch
-naming more than 256 files is not handed off; it opens its own window as a
-failed handoff does.
+`Protocol.warm` (the first `SecureRandom` and HMAC use can take over a second),
+connects within 1 s (`CONNECT_BOUND`), then runs the exchange on non-blocking
+channels against one 35 s deadline (`LineChannel`), because the ArchUnit rules
+ban `java.net.Socket` and its timeouts. Lines are printable ASCII, at most 16
+KiB, 256 `OPEN` lines and 1 MiB per connection. A launch naming more than 256
+files is not handed off; it opens its own window as a failed handoff does.
 
 ```text
 C: QCARET 1 HELLO nonceC

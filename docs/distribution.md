@@ -19,10 +19,9 @@ is published and sends `repository_dispatch` to `ajdailey/packages`:
 
 Its job `dispatch`, step `Dispatch publish-packages`, reads the token from the
 `PACKAGES_DISPATCH_TOKEN` repository secret and ends with a notice, passing,
-when the secret is missing. The `continuous` pre-release never reaches it:
-`publish-continuous.sh` publishes with `GITHUB_TOKEN`, which starts no
-workflow, and the job runs only for `v*` tags. A release published before the
-secret existed, or a run that failed, is sent again from `ajdailey/packages`:
+when the secret is missing. The `continuous` pre-release never reaches it. A
+release published before the secret existed, or a run that failed, is sent
+again from `ajdailey/packages`:
 
 ```sh
 gh workflow run publish.yml --repo ajdailey/packages -f app=ajdailey/qcaret -f tag=v<version> -f channel=<testing|stable>
@@ -81,11 +80,9 @@ Each cask:
 
 `qcaret` follows GitHub's latest release; `qcaret@beta` follows every release
 tag, pre-releases included. A cask already at a later version is left as it
-is, so publishing an older release never downgrades either. The script clones
-the tap, writes only QCaret's two files, commits as Adam Dailey with a
-one-line subject (`Update qcaret and qcaret@beta to 0.2.0`) and pushes to
-`main`; an unchanged cask pushes nothing, and a push that loses a race with
-another app's push rebases and retries.
+is, so publishing an older release never downgrades either. The script writes
+only QCaret's two files in the tap and pushes to `main`; an unchanged cask
+pushes nothing.
 
 Step `Push the casks` reads the `HOMEBREW_TAP_TOKEN` repository secret and ends
 with a notice, passing, when it is missing. A release published before the

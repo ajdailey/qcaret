@@ -29,14 +29,12 @@ native dialogs `NativeDialogs` counts:
 
 | Platform | Modal shell | Window opened while it shows |
 |---|---|---|
-| GTK 3 and 4, X11 and Wayland | Input goes only to the newest modal shell | The compositor can stack it over the modal (measured on GNOME Wayland) |
+| GTK 3 and 4, X11 and Wayland | Input goes only to the newest modal shell | The compositor can stack it over the modal |
 | win32 | Disables every other shell | Stacks above its owner, and can cover a modal another window owns |
 | cocoa | Blocks input to every other shell | Child windows stack above their owner (`CocoaStacking` raises them to the floating level while on top); native dialogs are sheets or modal panels |
 
-The win32 and cocoa rows follow the `SWT.APPLICATION_MODAL` contract and are not
-measured. `ModalShells` reads only public SWT state, so one class serves every
-platform. The minimized check reads `Shell.getMinimized`, which GTK on Wayland
-does not report: xdg-shell has no minimized state.
+`ModalShells` reads only public SWT state, so one class serves every platform.
+GTK on Wayland does not report a minimized window.
 
 | Call | Used by | Waits while |
 |---|---|---|
@@ -79,11 +77,9 @@ itself. `ui.swt.search` cannot reach `Dialogs` without a package cycle, so
 calling `inheritIcons`; the main window's top-level shell and the borderless
 `CompletionPopup` are exempt.
 
-GTK 3 also copies a transient parent's icon to a shell that has none; GTK 4
-does not, so there a shell built without `inheritIcons` has no `_NET_WM_ICON`.
-Native dialogs (`FileDialog`, `DirectoryDialog`, `PrintDialog`) take no images
-through SWT's API and show the platform's icon; on GTK 3 that is the owner's,
-through the transient parent.
+GTK 3 also copies a transient parent's icon to a shell that has none; GTK 4 does
+not. Native dialogs (`FileDialog`, `DirectoryDialog`, `PrintDialog`) take no
+images through SWT's API.
 
 ## Prompts
 
@@ -116,21 +112,18 @@ through the transient parent.
 Help > Keyboard Shortcuts opens `ShortcutsWindow`, a modeless table of every
 bound command by menu with a filter field; Copy puts the filtered rows on the
 clipboard as `Keymap.reference(filter)` writes them. A second request brings
-the open window forward. It opens at least 560 px wide and as wide as its
-packed columns need, within the screen (`TableFit.dialogWidth`), unless a size
-is remembered. A cut-off cell shows its full text as the tool tip
-(`TableFit.cellTips`). Its table and the Preferences Shortcuts table take their grid
-lines from `Dialogs.gridLines`, dark in a dark win32 dialog ([Dialog
+the open window forward. `TableFit.dialogWidth` fits it to its packed columns
+unless a size is remembered, and `TableFit.cellTips` shows a cut-off cell's full
+text as the tool tip. Its table and the Preferences Shortcuts table take their
+grid lines from `Dialogs.gridLines`, dark in a dark win32 dialog ([Dialog
 colors](win32-dark.md#dialog-colors)).
 
 Tools > Preferences (the application menu on macOS) opens `PreferencesDialog`, a
 modeless window with one tab per `PreferencesForm.Group`, over
-`PreferencesInput`, 640 px wide or wider where a tab's labels need it. The tab
-folder comes from `Dialogs.tabs`: a dark `CTabFolder` after a dark win32 start,
-else the native `TabFolder` ([Dialog tabs](theme-and-icons.md#dialog-tabs)).
-After a dark start the selected tab shows its own color only while focus is in
-the folder. A live switch of side on win32 replaces an open Preferences in
-place ([live switch](theme-and-icons.md#live-switch)).
+`PreferencesInput`. The tab folder comes from `Dialogs.tabs`: a dark
+`CTabFolder` after a dark win32 start, else the native `TabFolder` ([Dialog
+tabs](theme-and-icons.md#dialog-tabs)). A live switch of side on win32 replaces
+an open Preferences in place ([live switch](theme-and-icons.md#live-switch)).
 
 - The Editor tab's Editor colors list (`EditorColorsChoice`) holds the bundled
   schemes, then the theme files a worker lists; a saved theme file missing from
@@ -152,23 +145,20 @@ place ([live switch](theme-and-icons.md#live-switch)).
   `ClearHistoryDialog`, then clears the saved histories, HyperSearch's last run
   and the session's retained searches at once; Cancel on the dialog does not
   restore them.
-- The Shortcuts tab lists every command, then each saved macro under Macros; the key
-  field records one stroke and Clear empties it. The key field and each
+- The Shortcuts tab lists every command, then each saved macro under Macros; the
+  key field records one stroke and Clear empties it. The key field and each
   `KeyField` take every key stroke while focused (`KeyCapture`): every item of
   the display's menu bars and of `MenuBehavior.applicationMenuItems` holds no
-  accelerator from focus in to focus out, and a traversal key other than Tab
-  and Shift+Tab arrives as a key. Otherwise the macOS menu bar takes a key
-  equivalent such as Cmd+S first. `applicationMenuItems` are the macOS
+  accelerator from focus in to focus out. Otherwise the macOS menu bar takes a
+  key equivalent such as Cmd+S first. `applicationMenuItems` are the macOS
   application menu's Preferences, Hide, Hide Others and Quit, whose keys SWT
   sets natively (`getAccelerator` reads 0); `CocoaMenuBehavior` sets them
   through SWT first.
-- A macro's row has no command: the key buttons leave it alone and the tab
-  names Manage Macros. Add (`ShortcutAdd` in qcaret-app) changes nothing and
-  shows why when no command is selected, the field is empty, the stroke types
-  text, another command or macro holds it, the command already has it, or the
-  command has `ShortcutOverrides.MAX_PER_COMMAND` keys. Remove and Default Keys
-  edit the selected command; Restore All Defaults drops every override. The
-  tab's mnemonics differ from each other and from the dialog buttons'.
+- A macro's row has no command: the key buttons leave it alone and the tab names
+  Manage Macros. Add (`ShortcutAdd` in qcaret-app) shows why when it refuses a
+  stroke. Remove and Default Keys edit the selected command; Restore All
+  Defaults drops every override. The tab's mnemonics differ from each other and
+  from the dialog buttons'.
 - `setKeymap` changes the menu bar's keys in place and hands the keymap to
   every `EditorPane` and an open `ShortcutsWindow`.
 
@@ -179,8 +169,7 @@ write time and how the original stands, all rows selected. Restore and Discard
 act on the selected rows; Later and closing the dialog keep the rest for the
 next start. It is modeless and closes when no row is left.
 `EditorPane.scrollToRow` waits for the first resize when the view has no size
-yet, and for its first paint while its tab is hidden, which covers every
-unselected tab of a restored session.
+yet, and for its first paint while its tab is hidden.
 
 ## Command palette and Quick Open
 
@@ -188,15 +177,13 @@ View > Command Palette opens `CommandPaletteWindow`, a modal dialog with a
 filter field over the rows `PaletteInput.filter` returns: command, menu and
 keys, a disabled command in gray. Up, Down, Page Up and Page Down in the field
 move the selection; Enter or a double click closes the dialog and runs the
-command on the next UI turn, after the editor has its focus back. It is fitted
-to its columns as Keyboard Shortcuts is, at least 520 px wide.
+command on the next UI turn, after the editor has its focus back.
 
 File > Quick Open and Window > Switch Document open `QuickOpenWindow`, the same
-kind of dialog over `QuickOpenInput`, 640 px wide or wider where the filter's
-hint needs it: name and path columns and a summary line, refilled on each field
-change and on `quickOpenChanged`; an open document's row is bold. Enter passes
-the row to the controller on the next UI turn; closing the dialog cancels a
-running match.
+kind of dialog over `QuickOpenInput`: name and path columns and a summary line,
+refilled on each field change and on `quickOpenChanged`; an open document's row
+is bold. Enter passes the row to the controller on the next UI turn; closing the
+dialog cancels a running match.
 
 ## Workspace browser
 
@@ -208,84 +195,61 @@ running match.
   `ToolIcons.item`, with its name as the tool tip and accessible name; a push
   button draws a dark face under the win32 dark theme
   ([theme and icons](theme-and-icons.md#win32)). Each tool bar is a tab stop
-  (`ToolIconsTest`); Space runs its item on GTK 3 and win32, and so does Enter
-  on win32. The row is a wrapping `RowLayout`. `BrowserSideWidth` sets the
-  dock's default width: a quarter of the window, widened to the row's one-row
-  width and to the filter row with its whole hint, up to half. The default
-  follows each resize until session weights are restored or a sash drag
-  changes them. The row is the icons' `ToolIcons` owner; `MainWindow` re-inks
-  it after a theme change and when the dock shows.
+  (`ToolIconsTest`). The row is the icons' `ToolIcons` owner; `MainWindow`
+  re-inks it after a theme change and when the dock shows.
+- `BrowserSideWidth` sets the dock's default width, which follows each resize
+  until session weights are restored or a sash drag changes them.
 - `BrowseBar` holds the first four icons, the path field, the filter field and
   the Hidden check box. The path field shows the shown folder; its tool tip
   says whether that is the workspace folder, and Workspace is enabled only when
   it is not. Neither field asks for a width, so a long path never widens the
-  dock or pushes Hidden out. Enter in a field passes its text to
-  `WorkspaceBrowseInput`. Each `workspaceChanged(null)` sets the check box and
-  Workspace's enablement, and sets a field only when the model's folder or
-  filter changed, so a refresh or theme rebuild keeps typed text. Favorites
-  builds its pop-up menu from `favorites()` at each opening.
+  dock. Enter in a field passes its text to `WorkspaceBrowseInput`.
+  `workspaceChanged(null)` sets a field only when the model's folder or filter
+  changed, so a refresh or theme rebuild keeps typed text.
 - On win32 the window's `ChromeColors` color the tree, its header and the two
-  fields, which draw light under the dark theme: while `ThemeController.dark`
-  holds they take `#2b2b2b` and white, the header `#202020`; after a switch to
-  light they take the system colors. While the native setting is still dark on
-  the light side, a field holding text stays dark and an empty one takes the
-  system colors, recolored when it takes text or empties. `Win32EmptyField`
-  draws a dark field's empty, unfocused hint in `#9a9a9a` (5.03:1 contrast),
-  since Windows draws the native hint at 1.9:1. The Hidden check box keeps the
-  native theme ([theme and icons](theme-and-icons.md#win32)).
+  fields, which draw light under the dark theme. `Win32EmptyField` draws a dark
+  field's empty, unfocused hint, since the native hint is nearly unreadable
+  there. The Hidden check box keeps the native theme
+  ([theme and icons](theme-and-icons.md#win32)).
 - `BrowserColumns`: Size and Modified start as wide as their headers and widen
   to the widest text a fill adds; Name takes the rest of the tree's width at
-  each resize, down to its header's width. Modified shows the date.
+  each resize, down to its header's width.
 - `BrowserRowTip` sets the tree's tool tip to the row under the pointer: the
-  full path, then `Size:` for a file and `Modified:` with the date and time, one
-  per line, from the row's `WorkspaceNode`. It sets the tip only when the
+  full path, the size and the modified time. It sets the tip only when the
   pointer reaches another row or leaves the rows, so it does not flicker.
 - A column header click calls `sort` with the column, descending when it
-  already sorts ascending; the tree shows the sort column and direction.
+  already sorts ascending.
 - A directory row holds an empty placeholder child until it first expands,
   which asks `WorkspaceInput.expand` to list it; the listed rows replace the
-  placeholder on `workspaceChanged`. A change updates the rows in place
-  (`BrowserTreeSync`): a remaining row keeps its item, so its expansion and
-  selection stay, a row that went is disposed and a new one inserted at its
-  place. A selected row that went leaves the selection on the row with its path,
-  else the row at its place, else the last row of its level, else its parent.
-  A remaining top row the change moved is scrolled back to the top, since win32
-  keeps the scroll offset; GTK keeps the top row itself once it measures the
-  new rows after the change's turn, and until then `getBounds` reads the old
-  place. A change that alters no row touches no item and holds no redraw. Do
-  not rebuild a level with `removeAll`: it clears the selection on cocoa and
-  win32 and scrolls win32 to the top.
+  placeholder on `workspaceChanged`.
+- A change updates the rows in place (`BrowserTreeSync`): a remaining row keeps
+  its item, so its expansion and selection stay. Do not rebuild a level with
+  `removeAll`: it clears the selection on cocoa and win32 and scrolls win32 to
+  the top.
 - `reveal` expands the chain's directories but not its last row: a renamed or
   new folder it selects is not listed, and a refill would leave the row no
   child and so no expand arrow.
-- The tree is `SWT.MULTI`: Ctrl-click (Cmd-click on macOS) toggles a row and
-  Shift-click selects a range. `BrowserSelection` passes the selected rows and
-  the focused row to `WorkspaceSelectionInput`, which enables and runs the row
-  menu and keys; the focused row is the one the last selection event named, or
-  the selected row a right click opened the menu on, else the first selected.
-  A keyboard menu request opens below the focused row.
+- The tree is `SWT.MULTI`. `BrowserSelection` passes the selected rows and the
+  focused row to `WorkspaceSelectionInput`, which enables and runs the row menu
+  and keys.
 - Enter or a double click acts on the focused row: it opens a file, shows more
   entries on a "more" row and toggles a directory.
 - `BrowserDrag` makes the tree a `FileTransfer` `DragSource` offering Copy
-  only, with the selected file rows' paths; folders are left out and a
-  selection without a file starts no drag. A drop on a QCaret window reaches the
-  shell's [file drop](main-window.md#file-drop-and-the-load-row) target. The
-  source handles no `dragFinished`, so the file stays when a target reports
-  Move, which a GTK 3 target can. A press on one of several selected rows drags
-  them all on GTK 3; GTK 4 SWT selects the pressed row alone first, so one file
-  goes.
+  only, with the selected file rows' paths; folders are left out. A drop on a
+  QCaret window reaches the shell's
+  [file drop](main-window.md#file-drop-and-the-load-row) target. The source
+  must handle no `dragFinished`, so that the file stays when a target reports
+  Move, as a GTK 3 target can.
 - One context menu, built on the first `MenuDetect`, serves every row; a
   right click over empty space clears the selection and the menu acts on the
-  shown folder. `WorkspaceSelectionInput.enabled` sets each item from the
-  selection before the menu shows.
+  shown folder.
 - Plain Delete and F2 delete and rename the selected rows from a `KeyDown`
   listener on the tree. No default window binding uses either key
-  (`KeymapTest`), so the `MainWindow` key filter does not take them, and the
-  editor runs its own F2 binding only with the focus in the editor.
-- `FileNameDialog` asks a name for New File, New Folder and Rename, the old
-  name selected up to its extension. `DeleteDialog` asks before a delete, and
-  `OpenManyDialog` before Open in Default Application on more than 10 files,
-  each with Cancel as the default button and the focus.
+  (`KeymapTest`), so the `MainWindow` key filter does not take them.
+- `FileNameDialog` asks a name for New File, New Folder and Rename.
+  `DeleteDialog` asks before a delete, and `OpenManyDialog` before Open in
+  Default Application on more than 10 files, each with Cancel as the default
+  button and the focus.
 - The tree is not virtual: GTK's virtual `Tree` is quadratic in a node's child
   count, and a directory shows 500 rows at a time.
 
@@ -293,19 +257,24 @@ running match.
 
 `FindBar` sits above the status bar while `FindController` is open: the search
 field, Match case, Whole word, Regex, Previous, Next, the notice and Close,
-plus a replace row (field, Replace, Replace All) for Replace. Both fields are
-`HistoryField`s listing the saved history from `FindState`: a `Text`, an arrow
-button, and a list in an `SWT.ON_TOP | SWT.NO_FOCUS` shell, as `CompletionPopup`
-uses, so the field keeps the keyboard. On a dark list `PopupSelection` draws the
-highlighted row in the dark palette's selection colors, white on `#2f5f88`,
-since win32 draws the selection of a table that never takes focus `#252525` on
-the `#2b2b2b` field. The `Text` sits inside the field's composite, not beside
-its label, so `HistoryField` names it for screen readers from the `Label`
-created just before it in the same parent, and names the arrow `FIND_HISTORY`.
-Do not replace it with a drop-down `Combo`: a cocoa `NSComboBox` list runs a
-tracking loop on the UI thread that outlives its window and keeps the process
-running after a quit with the list open; that list also takes no Enter and
-searches on each highlight.
+plus a replace row (field, Replace, Replace All) for Replace.
+
+Both fields are `HistoryField`s listing the saved history from `FindState`: a
+`Text`, an arrow button, and a list in an `SWT.ON_TOP | SWT.NO_FOCUS` shell, so
+the field keeps the keyboard.
+
+- On a dark list `PopupSelection` draws the highlighted row in the dark
+  palette's selection colors, since win32's own selection of a table that never
+  takes focus is almost the field's color.
+- The `Text` sits inside the field's composite, not beside its label, so
+  `HistoryField` names it for screen readers from the `Label` created just
+  before it in the same parent, and names the arrow `FIND_HISTORY`.
+- Do not replace it with a drop-down `Combo`: a cocoa `NSComboBox` list runs a
+  tracking loop on the UI thread that outlives its window and keeps the process
+  running after a quit with the list open; that list also takes no Enter and
+  searches on each highlight.
+
+Keys and focus:
 
 - Typing or choosing an entry finds incrementally; moving the list's highlight
   with Up and Down does not.
@@ -314,8 +283,7 @@ searches on each highlight.
   editor. While a field's list is open, Enter puts the highlighted entry in the
   field and Escape closes the list; each consumes its key.
 - A click outside the list, a focus change, and a move, resize or deactivation
-  of the window close the list. The list's shell is a child of the window, so
-  it closes with it.
+  of the window close the list.
 - Mod+F with the bar open focuses and selects the field.
 
 `SearchDialog` (Search > HyperSearch) is modal and resizable: the text with its
@@ -332,11 +300,10 @@ and closes.
 
 `ResultsDock` (`ui.swt.search`) shows the `ResultsInput` model as an indented
 tree in a virtual `Table`: set rows, file group rows and match rows, a `+` or
-`-` before a set or group. A virtual table changes only its row count; GTK's
-`Tree` takes seconds to expand or clear 10,000 children. `ResultRows` maps rows
-to paths. A row whose path is missing from the model loads nothing: the search
-controller's dispose empties the model without a refresh, and GTK 4 can
-request a row's data after it.
+`-` before a set or group. GTK's `Tree` takes seconds to expand or clear 10,000
+children; a virtual table changes only its row count. `ResultRows` maps rows to
+paths. A row whose path is missing from the model loads nothing, since GTK 4 can
+request a row's data after the controller's dispose emptied the model.
 
 - A click on the mark, Enter, a double click, Right and Left expand and
   collapse; Left on a child selects its parent; Enter and a double click on a
@@ -345,25 +312,20 @@ request a row's data after it.
   the palette's text color; a stale row shows in the disabled color.
 - A row shows a tab as a space and a control char as `ControlChars.visible`
   text, such as `<1B>`, since a native cell draws no control char. The model's
-  text keeps the chars for Copy and Copy All Results. The highlight maps the
-  model's match offsets through `ControlChars.visibleOffset`, which adds 3 for
-  each control char before the offset. The replace preview's match table,
-  the Bookmarks Text column and the Outline tree show control chars the same
-  way.
+  text keeps the chars for Copy and Copy All Results. The replace preview's
+  match table, the Bookmarks Text column and the Outline tree do the same.
 - Stop, Rerun, Replace, Pin and Clear act on the selected row's set, Rerun File
   on the selected row's group while it is stale, Clear All on every set, and
   Hide hides the dock.
 - A cut of more than 2,000 rows replaces the table, since GTK removes rows one
-  at a time: seconds for 100,000 rows against 0.1 s for a new table.
+  at a time.
 - `ResultsMenu` is the table's context menu (`ResultsInput.MENU`), built on
   the first `MenuDetect` and disposed with its table. A pointer request first
   selects the row under the pointer, or clears the selection over empty space;
   a keyboard request opens below the selected row (`KeyboardMenu.below`).
   Open opens a match, or a group's first match; Copy copies the selected row's
-  matches; Copy All Results every set; Rerun, Pin (a check item) and Remove Set
-  (Clear) act as the buttons, on the selected row's set or the newest set.
-  Expand All and Collapse All change the selected row's set and every group in
-  it, and do not check the groups' files, which expanding one group does.
+  matches; Copy All Results every set; Rerun, Pin and Remove Set act as the
+  buttons do.
 
 ## Bookmarks dock
 
@@ -373,19 +335,16 @@ the model's summary. The buttons and summary sit in a `DockBarLayout`, which
 starts a new row for a control that does not fit after the others and wraps the
 summary's text where it is wider than the dock.
 
-`TableFit.spread` keeps Line at its width and gives Comment and Text the rest
-of the table's width at each resize, in proportion to their starting widths
-(260 and 480), less a hidden vertical scroll bar's width, so the table shows no
-horizontal scroll bar. It sets the columns that narrow before those that widen:
-a moment where the columns are wider than the table leaves win32 showing both
-scroll bars under columns that fit. At a fractional zoom it reads the zoom from
-a numeric `swt.autoScale` value before the monitor's. While the rest holds both
-header texts plus `TableFit.HEADER_PADDING`, neither column is narrower than
-its header text: under a dark win32 theme the header colors make SWT draw the
-header itself, and a narrowed header shows `...`
-([theme and icons](theme-and-icons.md)). Line is left-aligned, because win32
-always shows a table's first column left-aligned while that custom draw would
-follow an `SWT.RIGHT` style.
+`TableFit.spread` keeps Line at its width and gives Comment and Text the rest of
+the table's width at each resize, so the table shows no horizontal scroll bar.
+
+- It sets the columns that narrow before those that widen: columns wider than
+  the table for a moment leave win32 showing both scroll bars.
+- Neither column gets narrower than its header text plus
+  `TableFit.HEADER_PADDING` while both fit: under a dark win32 theme SWT draws
+  the header itself, and a narrowed header shows `...`.
+- Line is left-aligned, because win32 always shows a table's first column
+  left-aligned while that custom draw would follow an `SWT.RIGHT` style.
 
 Enter and a double click go to the selected row, and Delete removes its
 bookmark; a cut of more than 2,000 rows replaces the table, as in the results
@@ -418,10 +377,9 @@ on.
   `UiDispatcher.asyncExec`, and a newer refresh abandons the running fill. A
   cut of more than 2,000 items clears the tree, as the other docks do.
 - GTK appends a row by walking its siblings, so appending a long sibling list
-  is quadratic. `OutlineDock` creates each parent's new children last first,
-  inserted after its kept children (a prepend when it has none), and expands
-  the rows once the fill ends: 10,000 headings under one H1 fill in 178 ms,
-  against 2.1 s appended (measured on Xvfb).
+  is quadratic. `OutlineDock` therefore creates each parent's new children last
+  first, inserted after its kept children, and expands the rows once the fill
+  ends.
 - The tree is not virtual: GTK disables type-ahead in a virtual `Tree`.
 - On win32 the window's `ChromeColors` color the tree under the theme, as the
   workspace browser's tree; elsewhere the native tree follows the theme.
@@ -457,10 +415,9 @@ a `ShownContent` over the widget's own, and `ControlBoxes` draws its control
 chars ([editor pane](editor.md#control-chars)); copy puts the original chars on
 the clipboard.
 
-- After a scroll bar move, a caret move or a paint, each side copies its top
-  line and horizontal offset to the other when they differ from the last
-  position either side reached; the side that moved leads, so a stale paint of
-  the other side does not pull it back.
+- After a scroll or a caret move, each side copies its top line and horizontal
+  offset to the other. The side that moved leads, so a stale paint of the other
+  side does not pull it back.
 - It opens at the first difference; Next and Previous Difference, F7 and
   Shift+F7, scroll both sides to a run of changes three rows below the top,
   wrapping; Esc closes it.

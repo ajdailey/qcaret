@@ -35,8 +35,7 @@ Uninstalling keeps the settings: `%APPDATA%\QCaret` on Windows,
   it.
 - The Windows zips hold `register-associations.cmd`. It adds **Open With** for
   the extensions it lists and **Edit in QCaret** for the current user only
-  (`HKCU`). `register-associations /u` removes them, with the `*\shell` and `*`
-  keys when nothing else is under them.
+  (`HKCU`). `register-associations /u` removes them.
 
 ## Silent setup
 

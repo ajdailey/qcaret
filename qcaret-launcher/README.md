@@ -81,9 +81,9 @@ Before `InstanceClient.handOff` the launch calls `ForegroundRights.grantAny`
 (`OsTraits.foregroundRights`). On Windows only the foreground process, or one
 it permits, brings a window to the front, and a launch from Explorer's Open
 With holds that right while the primary does not: without the grant, the
-primary's raise only flashes its taskbar button (measured on Windows 11).
-`WindowsForegroundRights` calls `AllowSetForegroundWindow(ASFW_ANY)`; a failure
-is logged at debug and the handoff goes ahead.
+primary's raise only flashes its taskbar button. `WindowsForegroundRights`
+calls `AllowSetForegroundWindow(ASFW_ANY)`; a failure is logged at debug and
+the handoff goes ahead.
 
 A handing launch that names no file, diff or session mode first calls
 `LaunchDocuments.await` through `HandoffDocuments.beforeHandoff`
@@ -93,8 +93,7 @@ with no arguments and send the files as `SWT.OpenDocument` once a Display
 exists, so the wait creates a Display without a window, dispatches events until
 200 ms pass after the last file or 1 s passes with none, disposes the Display,
 and the launch hands off what came, possibly nothing. `NativeLaunchDocuments`
-returns none at once without a Display. The bounds are unmeasured on a Mac.
-Those files also open in a `BESIDE` or new-primary window.
+returns none at once without a Display.
 
 After a failed handoff `Launcher.awaitSuccessor` polls every 50 ms, so when a
 primary quits or dies one launch becomes the primary and the others hand over to
@@ -220,9 +219,6 @@ session lock at once. `Gui` also closes the server on exit, including an exit
 before the first window (SWT failed to load), so held launches get `ERR` and go
 to a successor or their own windows (`awaitSuccessor`).
 
-Only the `FileLog` setup runs between `claim` and `InstanceServer.start`, and
-connections made in that gap wait in the socket backlog.
-
 ### Shutdown hook
 
 `Gui` registers a JVM shutdown hook (`ShutdownHook`, thread `qcaret-shutdown`
@@ -286,9 +282,7 @@ later does not start it. It posts a probe through the dispatcher every 250 ms.
   INFO with the whole delay.
 - A stall whose probe was posted before the "Main window open" line logs at
   INFO ("before the main window opened"), even when its 100 ms end after the
-  line: the first paint passes 100 ms on slow machines. `Gui` calls
-  `EventLoopWatchdog.windowOpened` from the task that logs that line, which
-  runs after the loop's first dispatch.
+  line: the first paint passes 100 ms on slow machines.
 - A stall inside a native dialog's own code logs at INFO ("in a native
   dialog"): Windows takes over 100 ms to open its folder dialog. The innermost
   QCaret frame of the stack is then `NativeDialogs`; a QCaret task that blocks
@@ -351,7 +345,7 @@ not change stderr or Show Log.
 | Event | Action |
 |---|---|
 | A write would take the file past 10 MiB | Moves the file to `<name>.1` and starts a new one |
-| The move fails | Reopens the file and keeps appending; the move is tried again once the file has grown another 10 MiB, or at the next start. The first failure after a successful move logs a WARN |
+| The move fails | Reopens the file, keeps appending and logs one WARN; the move is tried again after another 10 MiB or at the next start |
 | A write fails, or the open at a roll | Detaches the file and logs an ERROR |
 | The open at the start fails | Logs a WARN; the launch continues without the file |
 

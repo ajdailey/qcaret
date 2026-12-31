@@ -65,16 +65,14 @@ The runtime is linked by the build JDK's `jlink` from the target JDK's jmods
 jlink on a POSIX host writes the `legal/<module>/` notices as links into
 `legal/java.base/`; the `runtime` macro replaces them with copies for every
 target before signing, because Ant's `zip` stores a link as a regular file and
-the macOS seal must match what unzips. The copies also keep the notices for an
-extractor that drops links.
-`jdk.charsets` carries the legacy encodings (Big5, EUC-JP, EUC-KR, GBK,
-Shift_JIS, windows-31j and others) that `java.base` lacks on Windows and
-macOS. `jdk.localedata` carries the date and number formats of every locale
-but English, used by the Workspace Browser's Size and Modified texts and Insert
-Date and Time; it adds 28.9 MB to the linux-x86_64 runtime. `java.management`
-carries the heap pool figures the memory indicator reads. `jdeps` reports `java.desktop` too, used only by `SWT_AWT`, so
-it is left out. `--strip-debug` is not used: it runs the host `objcopy` on target
-binaries and fails across targets.
+the macOS seal must match what unzips. `jdk.charsets` carries the legacy
+encodings (Big5, EUC-JP, EUC-KR, GBK, Shift_JIS, windows-31j and others) that
+`java.base` lacks on Windows and macOS. `jdk.localedata` carries the date and
+number formats of every locale but English, used by the Workspace Browser's
+Size and Modified texts and Insert Date and Time. `java.management` carries the
+heap pool figures the memory indicator reads. `jdeps` reports `java.desktop`
+too, used only by `SWT_AWT`, so it is left out. `--strip-debug` is not used: it
+runs the host `objcopy` on target binaries and fails across targets.
 
 The `runtime` macro deletes `bin/keytool` (`keytool.exe` on Windows), which
 `java.base` adds and QCaret never runs, on every target and before the macOS
@@ -91,7 +89,7 @@ system Universal C Runtime even when an app-local copy exists. The bundle keeps
 |---|---|---|
 | macOS | `src/macos/Info.plist` `CFBundleDocumentTypes` | QCaret is an Alternate editor for text, source, XML, JSON, YAML and Markdown; files arrive as `SWT.OpenDocument` |
 | Linux | `src/linux/install-desktop-entry`, `src/linux/qcaret.desktop` | Per user: writes the entry, with this tree's `bin/qcaret` in `Exec`, and the icon under `XDG_DATA_HOME`; `--uninstall` removes them |
-| Windows | `src/windows/register-associations.cmd` | Per user, `HKCU` only: adds `QCaret.File` to each listed extension's `OpenWithProgids` and the `QCaret.Edit` Explorer menu verb; `/u` removes them, then `*\shell` and `*` when `reg query` lists nothing under them (`reg` has no `/ifempty`) |
+| Windows | `src/windows/register-associations.cmd` | Per user, `HKCU` only: adds `QCaret.File` to each listed extension's `OpenWithProgids` and the `QCaret.Edit` Explorer menu verb; `/u` removes them, then `*\shell` and `*` when `reg query` lists nothing under them |
 
 None takes a default away from the user's current program. Each opens the file
 through the normal launch, so a running instance receives it through the
@@ -128,15 +126,15 @@ setup](docs/windows-setup.md).
 
 The package version is the project version with `-` replaced by `~`
 (`0.2.0-rc1` as `0.2.0~rc1`, release `1`), so a release candidate sorts before
-its release. The `.deb` depends on `libgtk-3-0t64 | libgtk-3-0` and
-`libc6 (>= 2.34)`, the `.rpm` on `gtk3` and `glibc >= 2.34`: the SWT 3.136
-natives need glibc 2.34. The packaged desktop entry is
-`src/linux/qcaret.desktop` with `Exec=/opt/qcaret/bin/qcaret %F`. Its `StartupWMClass=QCaret` is the main
-window's `WM_CLASS` under GTK 3 (measured with `xprop`, and checked by CI), so
-the GNOME dock shows the QCaret icon; its `MimeType` list gives Open With. It
-sets no `StartupNotify`: a second launch hands its files to the running
-instance and exits without mapping a window, so the desktop would show a busy
-cursor until its timeout. The package scripts are empty: the icon cache and desktop database update through
+its release. The `.deb` depends on `libgtk-3-0t64 | libgtk-3-0` and `libc6 (>=
+2.34)`, the `.rpm` on `gtk3` and `glibc >= 2.34`: the SWT 3.136 natives need
+glibc 2.34. The packaged desktop entry is `src/linux/qcaret.desktop` with
+`Exec=/opt/qcaret/bin/qcaret %F`. Its `StartupWMClass=QCaret` is the main
+window's `WM_CLASS` under GTK 3 (checked by CI), so the GNOME dock shows the
+QCaret icon; its `MimeType` list gives Open With. It sets no `StartupNotify`: a
+second launch hands its files to the running instance and exits without mapping
+a window, so the desktop would show a busy cursor until its timeout. The
+package scripts are empty: the icon cache and desktop database update through
 the distributions' file triggers.
 
 ### macOS disk images
@@ -163,13 +161,10 @@ Finder opens it with its default window.
 The unit tests are in `src/test/java/io/github/ajdailey/qcaret/dist/dmg/`;
 `build-helper` adds `src/build/java` to the test sources, and the module's
 `verify` runs them on every host, untagged, so the headless gate half takes
-them. `HfsPlusVolumeTest` checks the volume header fields, the allocation
-bitmap, the catalog's key order, thread records, node and index record layout,
-file and link records and the volume icon flags; `UdifTest` the `koly` fields
-and checksums and the chunk table, with a zlib and a raw chunk inflated or
-compared against the device; `DmgImageTest` that the same tree, listed in any
-order, gives the same bytes. `HfsReader` is their parser. On macOS CI,
-`check-dmg.sh` checks the mounted image ([CI bundle check](TESTING.md#ci-bundle-check)).
+them. `HfsPlusVolumeTest` checks the HFS+ structures, `UdifTest` the disk
+image's fields, checksums and chunks, and `DmgImageTest` that the same tree,
+listed in any order, gives the same bytes. On macOS CI, `check-dmg.sh` checks
+the mounted image ([CI bundle check](TESTING.md#ci-bundle-check)).
 
 ## Reproducible output
 
@@ -202,17 +197,15 @@ release date):
   PE checksum. The objects carry no source path, so the build directory does
   not change the bytes.
 
-The jlink runtimes and the ad-hoc rcodesign signature hold no build time.
-jlink runs under `LC_ALL=C.UTF-8` and `-J-Xshare:off`: under a non-UTF-8
-locale, or with another CDS archive in the build JDK, it writes a different
-`lib/modules`. The CDS archive decides whether the classes jlink generates
-carry a `SourceFile` attribute, and the Temurin container image's `classes.jsa`
-differs from the release archive's. `.github/scripts/check-reproducible.sh`
-builds twice, the second time under another time zone, umask and locale, and
-compares the SHA-256 of every file in `dist/` (archives, disk images,
-installers and packages), both `qcaret.exe` builds and every module jar. The
-version is part of the output: two builds compare equal only with the same
-`-Drevision`, so the `release` job passes the tag's.
+The jlink runtimes and the ad-hoc rcodesign signature hold no build time. jlink
+runs under `LC_ALL=C.UTF-8` and `-J-Xshare:off`: under a non-UTF-8 locale, or
+with another CDS archive in the build JDK, it writes a different `lib/modules`.
+`.github/scripts/check-reproducible.sh` builds twice, the second time under
+another time zone, umask and locale, and compares the SHA-256 of every file in
+`dist/` (archives, disk images, installers and packages), both `qcaret.exe`
+builds and every module jar. The version is part of the output: two builds
+compare equal only with the same `-Drevision`, so the `release` job passes the
+tag's.
 
 ## Release artifacts
 

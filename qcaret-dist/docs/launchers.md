@@ -37,11 +37,7 @@ zip and setup. `qcaret.rc` adds the icon, the version resource and
   cannot start from such a folder. Move QCaret to a folder without those
   characters.`, writes the same line in UTF-8 to a redirected standard error,
   and exits 1. The text matches setup's `CheckCodePage`. Java 21 converts its
-  paths to that code page: with `runtime` in the folder HotSpot exits with
-  `Failed setting boot class path.`, and with Java elsewhere SWT's
-  `System.load` fails on the path with `?`. 8.3 short names do not help:
-  `javaw.exe -jar` through them stops with `A JNI error has occurred`, as CI's
-  bundle check records.
+  paths to that code page, and 8.3 short names do not help.
 - Errors, each a dialog and exit 1: no Java (`QCaret needs an <x64|ARM64> Java
   21 or later. None was found in the runtime folder beside qcaret.exe, in
   JAVA_HOME or on PATH.`), a missing jar (`QCaret cannot find <jar>.`) and a
@@ -127,4 +123,3 @@ check covers the `qcaret.exe` and `qcaret.cmd` columns.
 | Drop or ShellExecute, CJK | Opens the name | Java receives `??.txt` and expands it to every matching file; QCaret opens no file named at that launch and shows a message naming the pattern |
 | Open with or quoted, CJK | Opens the name | Not opened; the message names `??.txt` |
 | Any form, U+FF41 | Opens the name | Java receives `?.txt`, as in the CJK rows |
-| Typed at a prompt under console code page 437, CJK | `qcaret.exe` opens the name; `qcaret.cmd` reads `%*` back in that code page, so QCaret receives `??.txt` and opens nothing (65001 opens it) | Not measured |

@@ -44,9 +44,8 @@ with no `default`:
 | `SILENT` | view, theme, zoom, split, focus region, Markdown mode, palette and help commands, Record Macro | nothing |
 
 An `incremental` find replays forward from the primary selection's start, where
-the bar searches from the position the selection started at when the bar
-opened or the last match was found. A caret moved after the bar opened makes
-the two differ.
+the bar searches from the position the selection started at when the bar opened
+or the last match was found.
 
 ## Playback
 
@@ -64,11 +63,9 @@ a macro.
   completion choice for every view of the document, and the find bar's search,
   Replace and Replace All do nothing on it. `ApplicationController.execute`
   runs only `SILENT` commands. Esc (`CANCEL`) in a view of the document stops
-  the run and cancels its worker commands; the notice names the awaited
-  command or find step, else the next step to run (step 1 of the next
-  iteration after an iteration's last step; a counted run whose count is done
-  ends as completed). The player's own steps pass the hold. The completion
-  list stays closed.
+  the run and cancels its worker commands; the notice names the awaited command
+  or find step, else the next step to run. The player's own steps pass the
+  hold. The completion list stays closed.
 - Steps run in UI turns of at most `MacroPlayer.TURN_NANOS` (8 ms), each turn
   posted through the `UiDispatcher`; one step longer than that is not split.
   After a command step the run resumes through `BusyCounter.whenIdle` on the
@@ -160,15 +157,11 @@ A recording's start and stop and a run's start and end call
 `documentStateChanged`, so the window syncs the items: a sync while a run is
 active disables them, and a disabled item's accelerator does not fire.
 
-Play keeps `Ctrl+Shift+E` on Linux: IBus 1.5.29 binds only `Ctrl+Shift+U`
-there (emoji input is `Super+period`); older IBus releases bound
-`Ctrl+Shift+E` to emoji input.
-
-`MacroHooks` sets the status bar's macro field (`MacroDialogs.showMacroStatus`):
-`Recording macro` in the recording window while it records, and during a run
-`MacroStatus`, the listener every run gets, shows `Macro 12 of 50` or, for a
-run to the end, `Macro 37, 45%` once per UI turn and clears the field at the
-end. A run that ends within its first turn shows no progress.
+`MacroHooks` sets the status bar's macro field
+(`MacroDialogs.showMacroStatus`): `Recording macro` in the recording window
+while it records, and during a run `MacroStatus`, the listener every run gets,
+shows `Macro 12 of 50` or, for a run to the end, `Macro 37, 45%` once per UI
+turn and clears the field at the end.
 
 ## Saved macros and keys
 
@@ -177,9 +170,9 @@ again after Save, Rename, Delete, Set Key and when Manage Macros opens; when
 the readable macros or their keys change, `WindowSet` rebuilds its keymap with
 `Keymap.withMacroKeys(MacroKeys)` and gives every window the new keymap, whose
 menu bar replaces its saved macro items. `Keymap.macros` returns the
-`MacroBindings` that resolve the keys over the keymap's bindings. A set
-without a macros folder lists nothing. Setting a key in Manage Macros writes
-the file from its parsed steps, so comment lines are dropped.
+`MacroBindings` that resolve the keys over the keymap's bindings. Setting a key
+in Manage Macros writes the file from its parsed steps, so comment lines are
+dropped.
 
 `MacroKeys` lists the readable macros in menu order, each with its key or none.
 A macro key is a window key: `SavedMacroItems` sets it as the macro's menu item

@@ -12,8 +12,8 @@ The SWT side of the hex views in [qcaret-ui-swt](../README.md): `HexPane`,
 bar and a status line. `WindowHexViews` creates one per tab in the tab frame
 and one per Hex Viewer window, gives each the window's palette, font and keymap
 as they change, and adds the bars to `ChromeColors`. Disposing a pane calls
-`HexInput.detach`, which ignores any pane but the attached one, so a window
-replacement's late disposal of the old pane leaves the new one attached.
+`HexInput.detach`, which ignores any pane but the attached one, so a rebuild's
+late disposal of the old pane leaves the new one attached.
 
 | Mode | `HexSlot` |
 |---|---|
@@ -47,14 +47,10 @@ Cancel, once; closing it answers Cancel. The too-large refusal is an
 `HexCanvas` measures the advance as the width of `ColumnMetrics.sample()` over
 its length, kept fractional, and `HexGrid` puts column `c` at
 `round(c * advance)`. `HexPainter` draws each run of cells of one color within
-a group of 8 bytes as one `drawString` at its first cell's x. The glyphs of a
-run advance by the font's own advance, the one the grid is measured from, so
-each glyph lands within half a pixel of the cell the selection and the caret
-are drawn at. One `drawString` per cell takes about four times the 8 ms budget
-of a UI turn for 60 full rows on GTK 3; `HexPaintTimeTest`
-(`-Dqcaret.hex.paint=<file>`) times a paint. `HexCanvasSurfaceTest` checks
-every column against the extent of a run of zeros, also at
-`-Dswt.autoScale=150`.
+a group of 8 bytes as one `drawString` at its first cell's x. Do not draw one
+`drawString` per cell: it takes several times the 8 ms budget of a UI turn on
+GTK 3. `HexPaintTimeTest` (`-Dqcaret.hex.paint=<file>`) times a paint, and
+`HexCanvasSurfaceTest` checks every column, also at `-Dswt.autoScale=150`.
 
 - The controller keeps the last complete frame on screen while rows are read
   ([Hex view](../../qcaret-app/docs/documents.md#hex-view)), so the slider can
@@ -77,9 +73,9 @@ every column against the extent of a run of zeros, also at
 select variants extending), so the macOS keys and the user's overrides apply
 with no platform check. Tab switches the column (the `Traverse` is canceled so
 the key arrives), and the editor bindings of Copy, Select All and Esc go to the
-controller. A press, Shift+press and drag hit-test through `HexGrid.offsetAt`; a drag held above or below the rows
-scrolls a row every 50 ms on a `UiDispatcher` timer, stopped on release and
-focus loss. The context menu is built on its first `MenuDetect`; a keyboard
+controller. A press, Shift+press and drag hit-test through `HexGrid.offsetAt`; a
+drag held above or below the rows scrolls on a `UiDispatcher` timer, stopped on
+release and focus loss. The context menu is built on its first `MenuDetect`; a keyboard
 request opens it below the caret's cell.
 
 In a Hex Viewer, the find field's `KeyDown` runs the window keys of Find Next
@@ -100,6 +96,5 @@ has no minimum of its own, so there the field narrows.
 While the canvas is narrower than a full row, `HexCanvas` shows a horizontal
 `Slider` under it, and `HexGrid` takes the scroll as `left`: every x it returns
 or hit-tests is shifted by it, so painting and clicks need no other change. A
-selection change scrolls the caret's cell in its column into view; a cell left
-of the view that fits from the left edge scrolls back to it, offset column
-included. Widening the canvas past a row hides the slider and scrolls back to the left edge.
+selection change scrolls the caret's cell in its column into view. Widening the
+canvas past a row hides the slider and scrolls back to the left edge.

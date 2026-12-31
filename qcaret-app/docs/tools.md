@@ -24,7 +24,7 @@ change and is no security check (`ChecksumAlgorithm.collisionResistant`).
 per process and logs a WARN for each one no provider offers, as MD5 under a
 FIPS-only provider set. Its commands stay disabled, and `MainMenuBar` disables
 the cascade with `CommandStates.unavailable` as its tool tip. A Verify line of
-that algorithm reports unreadable. Unverified on a FIPS runtime.
+that algorithm reports unreadable.
 
 ## List format
 
@@ -39,16 +39,15 @@ that algorithm reports unreadable. Unverified on a FIPS runtime.
 - A line ends at LF, CR LF or CR. One leading U+FEFF (a byte order mark) is
   skipped.
 - Blank lines are skipped. Any other line that does not parse, or is over 64 Ki
-  chars, counts as bad; the first 1,000 bad line numbers are kept.
+  chars, counts as bad.
 
 Generate from Files writes `<lowercase hex>  <name>` per file as it ends
 (`FileChecksums.names`):
 
 - Every name is the path below the files' common folder, joined with `/` on
   every platform: `a/x.txt`, `b/y.txt`. Files in one folder get their file
-  names. Files on two Windows drives have no common folder and keep the root.
-- The GNU escape applies only to a name holding a backslash or a line break,
-  which leaves real backslashes in Linux and macOS names.
+  names.
+- The GNU escape applies only to a name holding a backslash or a line break.
 
 Save As starts in the common folder, so a list saved there verifies. It writes
 UTF-8 with LF breaks through `SafeSave`, as a document save does: a held lock
@@ -89,9 +88,6 @@ blocks.
 An unreadable line names its reason; a refused name shows its `PathFormText`
 reason, such as `the path names a Windows device`.
 
-A list written on Windows with backslash separators resolves on Linux and
-macOS as one name holding backslashes, so its entries report MISSING.
-
 ## Selection bytes
 
 Generate from Selection into Clipboard hashes the bytes Copy's text would have
@@ -99,12 +95,10 @@ in the saved file:
 
 - Selections join in document order with the document's line ending, as Copy
   joins them; empty selections are skipped. A block selection's rows join the
-  same way, empty rows included.
+  same way.
 - Line breaks inside a selection hash as the document holds them.
 - The text is encoded in the document's charset without a byte order mark. A
   character the charset cannot encode copies nothing; the notice says so.
-- A charset with no encoder (`Charset.canEncode()` false, such as
-  `x-JISAutoDetect`) copies nothing; the notice says so.
 
 The notice names the algorithm, the charset, the document's line ending and the
 digest. The command is disabled without a selection.

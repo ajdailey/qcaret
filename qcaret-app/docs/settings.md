@@ -15,7 +15,8 @@ regular file (portable), else on Linux `<qcaret.home>/bin` when either sits
 beside the `bin/qcaret` script (portable, `OsTraits.launcherDirectory`), else
 the per-user directory of the OS. A `qcaret.home`, `XDG_CONFIG_HOME` or
 `APPDATA` value that is not an absolute path is ignored (`EnvPaths.absolute`).
-The bootstrap applies the same order to the SWT native cache.
+SWT's native libraries never load from the settings directory
+(`NativesLocation` in the bootstrap): another account could replace one there.
 In explicit and portable mode on Linux, `PlatformSetup` moves `user.home` to
 the settings directory through `FileConfinement.confineHome`.
 
@@ -52,12 +53,11 @@ uses the settings directory.
 
 | Mode | Write | Read |
 |---|---|---|
-| Explicit, portable | A path whose real path is the base or under it: relative to the base's real path, `/`-separated, `.` for the base itself. Any other path: as given | A value without a root resolves against the base's real path, never the working directory; an absolute value is normalized (`C:/docs/a.txt` reads as `C:\docs\a.txt` on Windows); a value with a root but no drive (`\mock`) stays as stored |
+| Explicit, portable | A path whose real path is the base or under it: relative to the base's real path, `/`-separated, `.` for the base itself. Any other path: as given | A value without a root resolves against the base's real path, never the working directory; an absolute value is normalized |
 | Per-user | As given | As above |
 
 Real paths make a path reached through a link into the installation relative
-and keep `..` from leaving the base; a missing file compares through its
-nearest existing parent. The `qcaret.conf` keys are
+and keep `..` from leaving the base. The `qcaret.conf` keys are
 `search.history.directory.N`, `workspace.favorite.N` and `workspace.default`;
 the session keys are in [Session file](sessions-and-recovery.md#session-file).
 `Preferences` and `Session` hold resolved absolute paths, so per-file state
@@ -109,7 +109,7 @@ text. Lists use indexed keys read from 0 until the first gap.
 | A value that does not parse or is out of range | That value's default, one WARN naming the key; the file is not malformed |
 | Read-only directory | Saving disabled with one WARN |
 | A save over 1 MiB | Refused with one WARN; the file stays |
-| Malformed since the last load | As above: the save keeps it as `qcaret.conf.invalid` |
+| Malformed since the last load | The save keeps it as `qcaret.conf.invalid` |
 | Per-user directory missing | Created owner-only by the first save |
 | Settings directory another account owns or can write | Per-user: the launch exits 1 with `qcaret: <reason>`, also in a message box when not started from a terminal, unless `CI` is set (`LaunchTerminal`). Portable and explicit: one WARN (launcher `SettingsFolderCheck`, `SafePaths.acceptUntrusted`), and the folder and its subfolders stay in use; links in them are still not followed |
 | A folder or link above the settings directory that another account can rename or replace | Every mode: one WARN, and the folder is accepted as a refused portable one is; a missing per-user folder is created |
@@ -155,16 +155,14 @@ the running windows; none needs a restart. On the View tab, the six per-window
 boxes change only the defaults, and Toolbar, Right margin, Indent guides,
 Modified line marks and Memory indicator apply to every window, as their View
 menu items do. Apply writes only the View boxes changed since the dialog opened
-or the last Apply (Restore Defaults counts), so a View menu toggle made while
-the dialog shows keeps its value. The Editor tab's new-file lists leave open
-documents alone.
+or the last Apply, so a View menu toggle made while the dialog shows keeps its
+value. The Editor tab's new-file lists leave open documents alone.
 
 `clearHistory` empties every `search.history.*.N` list and `SearchController`'s
 last run at once, apart from `apply`, so Cancel does not restore them. It runs
 `refresh` first, so another process's entries go too. Retained searches leave
 `qcaret_session.conf` at the same press (see [Sessions and
-recovery](sessions-and-recovery.md#clear-history)). An open find bar's list
-follows; its field texts stay. A failed save shows
+recovery](sessions-and-recovery.md#clear-history)). A failed save shows
 `PREFERENCES_HISTORY_NOT_REMOVED`: the lists stay empty for the run and the
 entries stay in the file. `PreferencesController` keeps the settings the file
 holds, and the next press saves from them through `Settings.setFrom`; `set`

@@ -14,10 +14,7 @@ invalid regex throws `PatternSyntaxException` and empty text
 
 - A regex compiles with `MULTILINE`, so `^` and `$` match at CR, LF and CR LF.
 - Case folding is Unicode-aware; whole word (`SearchQuery.wholeWord`) rejects a
-  letter, digit or `_` touching either end. A regex that ends inside `\Q`, a
-  `(?x)` comment, or a `\Q` inside such a comment (`Pattern` reads it as a
-  quote) gets `\E`, a line feed or both before the wrapper's closing
-  parenthesis.
+  letter, digit or `_` touching either end.
 - Lookbehind and lookahead see text outside a searched range.
 - `next`, `previous` and `all` return non-empty `Match`es; empty matches are
   skipped. `replacementAt` returns the replacement when the query matches
@@ -26,18 +23,9 @@ invalid regex throws `PatternSyntaxException` and empty text
   catastrophic regex stops on cancel. A `StackOverflowError` in the regex
   engine becomes `PatternTooComplexException`.
 - A case-sensitive query whose matches all start with a literal of 3 or more
-  chars runs the regex only where that literal occurs, anchored there
-  (`lookingAt` on a region with transparent bounds), so the matches are those
-  of a `find` from the search's start. The literal is a literal query's text,
-  or a regex's `SearchQuery.requiredPrefix`: the chars before the first
-  metacharacter (`\ ^ $ . | ? * + ( ) [ ] { }`), less the last code point when
-  `?`, `*` or `{` follows it, and none when the pattern has a `|`. A regex
-  with `\G` (it matches where the search starts) and a literal starting with a
-  low surrogate (`Pattern` starts no match inside a surrogate pair) run
-  without it.
-- The literal search uses `String.indexOf` in 4,096-char windows on a `String`,
-  also behind `TextSearch`'s view of a stretch, and reads other text char by
-  char.
+  chars runs the regex only where that literal occurs. The literal is a literal
+  query's text, or a regex's `SearchQuery.requiredPrefix`; its conditions are
+  in the Javadoc of `SearchQuery.compile`.
 - `ReplaceTemplate` parses a regex replacement once: `$n`, `${name}`, `\n`,
   `\t`, and a backslash before any other char inserts that char. A missing
   group or a dangling `\` or `$` throws `IllegalArgumentException`. A literal
@@ -57,13 +45,7 @@ ranges limit it to the selections; a match then lies inside one.
 - A line over `maxLineChars` is not searched. One chunked pass finds those
   lines; each searched stretch ends before a skipped line, so no match runs
   into one. `skippedLines` counts each such line once when it or its break lies
-  in a searched range: starting inside a range, or before it and running into
-  it. A line starting at a range's end or after does not count, although the
-  pass reads up to one 64 Ki-char chunk past the end.
-- The line-start scan and the long-line pass find CR and LF with
-  `String.indexOf` in 4,096-char windows on a `String`, also behind a `Prefix`,
-  and read other text char by char in 64 Ki-char chunks (`SCAN_CHARS`). Each
-  window or chunk checks the `CancellationToken` once.
+  in a searched range.
 - A `PatternTooComplexException` ends the search: the stretch is searched again
   line by line, each line read through a view that ends at the line, and
   `tooComplexLine` names the line that overflowed. The hits before it are kept.
@@ -95,8 +77,7 @@ fixed order; its `room()` bounds the hits, and 0 ends the walk.
 Cancel stops the walk; `run` returns once the reads in flight end. The
 `CancellationToken` is checked before each 64 KiB block (`BLOCK_BYTES`) of the
 file read, each strict decode that picks the encoding, the decode and the
-SHA-256; the binary check reads only the head. A file canceled mid-read counts
-as done with no skip, and its reservation is released.
+SHA-256.
 
 `FileSearch.searchFile` reads, decodes and matches one file on the calling
 thread, as the walk does each file, for a per-file rerun. Its `FileHits` has a
@@ -122,7 +103,7 @@ from the `MemoryBudget` while a file is replaced.
 4. `ReplaceBackups.record` writes the original bytes, then `SafeSave` writes
    the file with the stamp from step 1 as its baseline. A change between the
    read and that stamp check skips the file; a change after the check is
-   overwritten (the write time of one file).
+   overwritten.
 
 ### Backups
 
@@ -186,10 +167,9 @@ target on another computer connects to it:
 | A file | `FILE` | The target's |
 
 The walk starts at the listed directory's real path, so a directory reached
-through a link to another computer counts as on the network: its links on the same share or `/net` host are
-followed, and those to another list as `NETWORK` above. A
-network link that leads back to its own directory lists as `DIRECTORY`; listing
-that directory through the link finds the `CYCLE`.
+through a link to another computer counts as on the network: its links on the
+same share or `/net` host are followed, and those to another list as `NETWORK`
+above.
 
 `FileIndex.build` walks a folder for Quick Open into paths relative to the
 root, joined with `/`. It follows no link to a directory, so a link cycle is

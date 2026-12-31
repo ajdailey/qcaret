@@ -30,9 +30,8 @@ both views.
 `MarkdownSwitch` adds a separator and three radio items, Source, Split and
 Preview, at the toolbar's end while the selected tab is a Markdown tab, and
 removes them otherwise. A click sends the item it unchecks a `Selection` event
-before the clicked item's own (SWT 3.135.0 on GTK, win32 and cocoa), so only
-the checked item's event runs the command and syncs the items; a sync on the
-first event would uncheck the clicked item.
+before the clicked item's own, so only the checked item's event runs the command
+and syncs the items; a sync on the first event would uncheck the clicked item.
 
 `MarkdownToolItems` comes and goes with the switch: one `SWT.PUSH` item,
 Markdown actions, whose icon carries a down arrow in the toolbar's ink
@@ -40,11 +39,8 @@ Markdown actions, whose icon carries a down arrow in the toolbar's ink
 `MarkdownToolItems.COMMANDS`: Basic and Browser as radio items, Sync Scrolling
 and Outline as check items, Export as HTML and Print Rendered Markdown. The
 menu is built when it opens, so each item takes its checked and enabled state
-from `CommandStates` then; a disabled item gives its reason as the menu bar
-does, and a radio item runs its command only on the event that checks it.
-Icons follow `MenuIcons.decorate`: `export-html` and `print` on the last two,
-none on the radio and check items. The item is a `ToolMenu`, which names it
-for `ToolBarNames` and lets `ToolbarOverflow` list it as a cascade.
+from `CommandStates` then. The item is a `ToolMenu`, which names it for
+`ToolBarNames` and lets `ToolbarOverflow` list it as a cascade.
 
 ## Browser availability
 
@@ -84,12 +80,10 @@ change, so the pane's UI-thread work is the `setText` call.
   requests the target of a canceled navigation, so a clicked link on win32
   reaches its server once from Edge as well as from the system browser.
 - Every navigation is canceled except the page load and the pane's own
-  `about:blank#id` scroll, matched on the text before `#` and the
-  percent-decoded fragment. `LinkGestures` sends a canceled navigation within
+  `about:blank#id` scroll. `LinkGestures` sends a canceled navigation within
   1 s after a gesture (primary-button release, Enter or Space on the browser)
-  to `linkFollowed`, once per gesture, and drops any other. Each followed
-  navigation is logged at debug with its gesture's source and age, and each
-  dropped one with the time since the last gesture ended, or `none`.
+  to `linkFollowed`, once per gesture, and drops any other. Both are logged at
+  debug.
 - On win32 (`BrowserBehavior.followUngestured`, `Win32BrowserBehavior`), every
   canceled top-frame navigation goes to `linkFollowed` and is logged as
   followed `with no gesture`: SWT's Edge with JavaScript off reports no mouse
@@ -104,39 +98,35 @@ change, so the pane's UI-thread work is the `setText` call.
 - WebKitGTK loads `about:blank` without a `changing` event, so a raw-HTML link
   to it replaces the page with an empty one. On GTK
   (`BrowserBehavior.pageChanged`, `Gtk3BrowserBehavior`), a `changed` to
-  `about:blank` that is not the pane's own load marks the page replaced; its
-  `completed` loads the shown content's page again, once, and neither meets a
-  bound nor scrolls. A `completed` that met the stray page's state would
-  scroll and cancel the pane's next load.
+  `about:blank` that is not the pane's own load marks the page replaced, and its
+  `completed` loads the shown content's page again, once.
 - `scrollToLine` maps a rendered line to its source line and the last element
   starting at or above it (`MarkdownHtml.idAt`), and `scrollToAnchor` takes an
   id; both navigate to `about:blank#id` once the page loaded, and a new page
   returns to the last id. Off GTK (`BrowserBehavior.scrollToAnchor`) neither
   scrolls:
-  - win32: SWT's Edge shows `setText` content from a temporary file through
-    `document.write`. An anchor link scrolls inside WebView2 without a
-    navigation event.
-  - cocoa: SWT's `setUrl` escapes `#` as `%23`, so the URL has no fragment and
-    WebKit loads it as another page. The pane cancels that form.
+  - win32: SWT's Edge writes `setText` content through `document.write`, and an
+    anchor link scrolls inside WebView2 without a navigation event.
+  - cocoa: SWT's `setUrl` escapes `#` as `%23`, so WebKit loads the URL as
+    another page. The pane cancels that form.
 - The browser's own scroll is not reported: with JavaScript off the page
   position cannot be read, so Split follows the editor and not the reverse,
   and only while Sync Scrolling is on.
-- Each `setText` arms a start bound of 60 s (`LoadBound.START_BOUND_MILLIS`);
-  the page's own navigation (`changing` on `about:blank`) replaces it with a
-  load bound of 15 s (`LOAD_BOUND_MILLIS`), and `completed` meets either.
-  Expiry takes the failure path of a throwing call. The start bound covers the
-  WebView2 start of a new browser control on win32, which delays the
-  navigation; it measured 6-16 s on a freshly booted CI runner. A failure raised while the pane's own browser call is on the
-  stack runs after that call returns, since on cocoa an SWT timer runs inside
-  the nested run loop of a native call.
+- Each `setText` arms a start bound of 60 s (`LoadBound.START_BOUND_MILLIS`),
+  which covers the WebView2 start of a new browser control on win32. The page's
+  own navigation (`changing` on `about:blank`) replaces it with a load bound of
+  15 s (`LOAD_BOUND_MILLIS`), and `completed` meets either. Expiry takes the
+  failure path of a throwing call.
+- A failure raised while the pane's own browser call is on the stack runs after
+  that call returns, since on cocoa an SWT timer runs inside the nested run loop
+  of a native call.
 
 ### Browser lifetime
 
 A closed preview's `Browser` is disposed after its first `completed` event or
-a bound. When a `BrowserPane`'s root is disposed before that event (a switch to Basic, a render without
-HTML, a browser failure, closing the tab or window), its `Dispose` listener,
-which runs before the root's children are released, hands the browser to
-`BrowserRetirement`:
+a bound. When a `BrowserPane`'s root is disposed before that event, its
+`Dispose` listener, which runs before the root's children are released, hands
+the browser to `BrowserRetirement`:
 
 - The browser moves to a hidden shell from `MainWindow.iconShell`, one per
   Display, that is never opened, so the tab or window closes at once.
@@ -151,10 +141,8 @@ which runs before the root's children are released, hands the browser to
 
 SWT's Edge creates the WebView2 controller after the `Browser` constructor
 returns and adds the listener that closes it once the controller exists. A
-dispose before then reaches `DestroyWindow` on the window WebView2 is still
-building on, which held the UI thread past 120 s on a Windows CI runner; the
-measured rate is at most about 1 in 10,000 such disposes. The rule applies on every
-platform; elsewhere it costs a hidden browser until its first page loads.
+dispose before then can hang the UI thread in `DestroyWindow`. The rule applies
+on every platform.
 
 | Platform | Engine | `setText(page, false)` base | `file:` image from the page |
 |---|---|---|---|
@@ -194,11 +182,10 @@ both ways of changing its text measure lines:
 is a `setText`. Table layout runs in its own turns ([Tables](#tables)).
 
 After a replace the pane restyles the lines in view with `redrawRange`, since a
-span change can restyle text the replace kept. After a `setText` it does not:
-`setText` styles every line, and `redrawRange` would measure each line in view
-a second time. Do not split a first show into the lines in view and a later
-append: `replaceTextRange` measures each line it adds below the top line, so
-the append costs more than the `setText` it replaces.
+span change can restyle text the replace kept. After a `setText` it does not,
+because `redrawRange` would measure each line in view a second time. Do not
+split a first show into the lines in view and a later append: the append costs
+more than the `setText` it replaces.
 
 The pane reports a new top line from `Paint` as a rendered line;
 `scrollToLine` and `selectRendered` record the line they leave at the top, so
@@ -236,70 +223,56 @@ extra pixels; `MarkdownDisplayMap` shows each such line as one zero-width
 `TableWrap.PAD`, and `PadGlyphs` sets that char's glyph metrics to the body
 font's ascent and descent plus the extra pixels. A block with no separator
 beside it, such as a code block on the first line or inside a tight list item,
-gets no space on that side; below a code block on the last line, the box takes
-its padding from the widget's 8 px bottom margin.
+gets no space on that side.
 
-| Separator | Pixels added | Browser |
-|---|---|---|
-| Before a heading | 4 at the bottom | 24 px margin above |
-| After a level 1 or 2 heading | 6 at the top; the heading's rule is drawn below them | 0.3 em padding above the border |
-| Before and after a code block | 8 at the bottom and at the top, inside the box | 8 px padding |
-
-Each separator is one body line before its extra pixels. A line is never
-shorter than the widget font's height, so spacing Browser sets below that, such
-as 16 px under a heading, stays one body line.
+| Separator | Pixels added |
+|---|---|
+| Before a heading | 4 at the bottom |
+| After a level 1 or 2 heading | 6 at the top; the heading's rule is drawn below them |
+| Before and after a code block | 8 at the bottom and at the top, inside the box |
 
 `MarkdownPainter` draws a code block as a box from the line's text start into
 the right margin by the code padding, at most half the margin, since code wraps
-at the right margin. It paints the shade over its padding in the separators,
-the pane background over the code lines' shade outside the box and at its 4 px
-corners, and a 1 px border in the line number color. The box encloses every
-visual row of a wrapped code line, the document's last line included: that
-line's height is `getLinePixel(lineCount)` less its line spacing, since
-`getLineHeight(offset)` gives one visual row.
+at the right margin. The box encloses every visual row of a wrapped code line,
+the document's last line included: that line's height is
+`getLinePixel(lineCount)` less its line spacing, since `getLineHeight(offset)`
+gives one visual row.
 
 Code lines are indented by the code padding, 12 px scaled by the zoom. A
 wrapped code line's continuation adds the width of the line's leading spaces
-and tabs (`CodeIndent`, a run of spaces measured whole), so it starts under the
-line's own text. The display text shows a code line's leading spaces as
-no-break spaces (`MarkdownDisplayMap.INDENT`; Copy gives the rendered spaces),
-since the widget breaks after a space and a long first word would leave the
-indent alone on a visual line. A leading tab still breaks there, and on macOS
-the first word still starts on the next visual line (seen in CI; the cause in
-the cocoa line breaker is not investigated).
+and tabs (`CodeIndent`), so it starts under the line's own text. The display
+text shows a code line's leading spaces as no-break spaces
+(`MarkdownDisplayMap.INDENT`; Copy gives the rendered spaces), since the widget
+breaks after a space and a long first word would leave the indent alone on a
+visual line. A leading tab still breaks there, and so does the indent on macOS.
 
-Do not use `StyledText.setLineSpacingProvider` for block spacing: in SWT
-3.135.0 each line laid out with a spacing other than its cached layout's, in
-view or not, resets that line's cache and redraws the whole widget.
+Do not use `StyledText.setLineSpacingProvider` for block spacing: SWT resets the
+cache of each line whose spacing differs and redraws the whole widget.
 
 ## Zoom
 
 `MarkdownPane.setZoom` takes `markdown.previewZoom` in percent; `PreviewSlot`
 passes it to a pane created later. The pane:
 
-1. Builds `MarkdownFonts` again at the size and gives the widget the body font
-   (the system font at 100). A line is never shorter than the widget font's
-   height, so a smaller body font alone would keep the old line height.
-   `setFont` drops the widget's line heights and cached layouts.
+1. Builds `MarkdownFonts` again at the size and gives the widget the body font.
+   A line is never shorter than the widget font's height, so a smaller body font
+   alone would keep the old line height.
 2. Calls `TableColumns.fontsChanged`, which drops every table's cached cell
    and word widths, then `TableColumns.reset` with the content and map shown,
-   so each table is measured in the new fonts and laid out again under the
-   rules in [Tables](#tables).
+   so each table is measured in the new fonts and laid out again.
 3. Scrolls the top rendered line back to the top, then disposes the replaced
-   fonts. `PadGlyphs` measures the body font again on its next style.
+   fonts.
 
-The table cell padding (13 px left and right, at least 3), the row padding (6
-and 4 px) and the code padding scale by the zoom (`MarkdownFonts.scaled`), so a
-fixed padding does not take a larger share of each column as the text shrinks.
-Images keep their size. Print builds its own fonts and does not zoom.
+The table cell padding, the row padding and the code padding scale by the zoom
+(`MarkdownFonts.scaled`). Images keep their size. Print builds its own fonts and
+does not zoom.
 
 The Browser pane's page carries the size in its stylesheet:
-`MarkdownPage.stylesheet` scales every pixel length (body font, margins,
-padding, borders at least 1 px, the 980 px content width), and heading and code
-sizes follow the body font in `em` and percent. `PreviewWheel` sends a wheel
-turn with Ctrl (Command on macOS) over the text or the browser control to
-`ApplicationController.wheelZoom`; whether a `Browser` reports the wheel on
-each platform is not yet checked.
+`MarkdownPage.stylesheet` scales every pixel length, and heading and code sizes
+follow the body font in `em` and percent. `PreviewWheel` sends a wheel turn with
+Ctrl (Command on macOS) over the text or the browser control to
+`ApplicationController.wheelZoom`; whether a `Browser` reports the wheel on each
+platform is not checked.
 
 ## Tables
 
@@ -323,9 +296,7 @@ and lines only, and every widget offset or line crosses the map:
 
 `TableColumns` lays out each table in UI turns of at most 200 cells and 8 ms
 (`CELLS_PER_TURN`, `TableTurns.TURN_MILLIS`), tables in view first;
-`TableTurns` schedules the turns and holds the waiting tables. A turn takes
-another step while twice the last step's time fits 1 ms before that limit, and
-a layout step starts a turn of its own:
+`TableTurns` schedules the turns and holds the waiting tables.
 
 1. `MarkdownTableLayout` measures each cell through `SpanWidths`, each span in
    the font `MarkdownStyler` draws it with (code and kbd monospace, bold,
@@ -342,69 +313,52 @@ a layout step starts a turn of its own:
    | 3 | A column whose widest word fits under a common width keeps it; the others take that width, no less than the floor (the wider of `W` and `M` in the header's bold font) | 3 px |
    | 4 | The common width below the floor; a glyph can be wider than its column | Narrowed to 0 first |
 
-   The fitted table is never wider than the pane. Step 3 keeps short words
-   whole while the columns of long words break them. The pane does not use
-   step 4: when the columns at the floor (or at a narrower widest word) are
-   wider than the pane with no padding (`MarkdownTableLayout.belowFloor`), the
-   table shows as one line,
-   `UiText.MARKDOWN_TABLE_TOO_WIDE`, in the line number color, italic, with no
-   borders or header shade. `TableWrap.notice` gives the header row that line
-   and every other row no display lines; the display map maps those rows to
-   the notice line, so Sync Scrolling, Outline go-to and Find land on it. Copy
-   of the notice alone copies nothing. A width change that fits the floor lays
-   the rows out again with the top line kept. Print lays out tables to its own
+   The fitted table is never wider than the pane. The pane does not use step 4:
+   when the columns at the floor are wider than the pane with no padding
+   (`MarkdownTableLayout.belowFloor`), the table shows as one line,
+   `UiText.MARKDOWN_TABLE_TOO_WIDE`. The display map maps every row to that
+   line (`TableWrap.notice`), so Sync Scrolling, Outline go-to and Find land on
+   it. Copy of the notice alone copies nothing. Print lays out tables to its own
    page width and never shows the notice.
 3. `TableWrap` breaks a cell wider than its column at its spaces, and a word
-   wider than its column after the longest part that fits (`SpanWidths`,
-   binary search), and gives a row as many display lines as its tallest cell.
-   Display line `j` holds each cell's `j`th segment, tab-separated, with the
-   indent and tab stops that start each segment in its column
-   (`TableRowStyle`). `RowSteps` replaces the table's lines in the map and the
-   widget through `replaceTextRange`: 16 rows in the pane's first step at each
-   position, then as many as the last step's rate fits in 4 ms, from 4 to 64.
-   Steps above the top line, in view and below the view each keep their own
-   rate, carried over between tables and renders.
+   wider than its column after the longest part that fits, and gives a row as
+   many display lines as its tallest cell. Display line `j` holds each cell's
+   `j`th segment, tab-separated, with the indent and tab stops that start each
+   segment in its column (`TableRowStyle`). `RowSteps` replaces the table's
+   lines in the map and the widget through `replaceTextRange`, as many rows per
+   step as the last step's rate fits in 4 ms.
 
 ### Deferred and repeated layout
 
 A table starting more than one view height below the lines in view, or above
-them and never laid out, is measured but waits for the fit and the wrap. A
-table laid out before a width change is laid out again while it ends within one
-view height above the view. Each paint passes the lines in view to
-`TableTurns.setView`, which queues the waiting tables near them. Outline go-to,
-Sync Scrolling and Find move the view first, and the layout that follows keeps
-the top line and the selection.
+them and never laid out, is measured but waits for the fit and the wrap. Each
+paint passes the lines in view to `TableTurns.setView`, which queues the waiting
+tables near them. Outline go-to, Sync Scrolling and Find move the view first,
+and the layout that follows keeps the top line and the selection.
 
 A width change refits each measured table from its cached widths and lays out
 again the tables whose column edges change. A new render keeps the layout and
-rows of a table whose text, spans and alignments equal one shown before, so an
-edit in Split does not lay out an unchanged table again. Across a layout the
-top line keeps its rendered line and its pixel offset, and the selection its
-rendered text. The offset is restored after each replace, since on GTK 4 a
-replace below the top line moves the view a few pixels without changing the
-top index.
+rows of a table whose text, spans and alignments equal one shown before. Across
+a layout the top line keeps its rendered line and its pixel offset, and the
+selection its rendered text. The offset is restored after each replace, since on
+GTK 4 a replace below the top line moves the view a few pixels without changing
+the top index.
 
 Do not show the rows with `setText`: it drops every line height, and the widget
-then measures the whole text again in its 50 ms idle steps. `replaceTextRange`
-lays out the new rows and the unmeasured lines between the top line and them.
-A replace also has a fixed cost per call, which the 4 ms step rate amortizes;
-a single replace can still pass the 8 ms turn.
+then measures the whole text again in its idle steps. `replaceTextRange` lays
+out the new rows and the unmeasured lines between the top line and them.
 
 `MarkdownDisplayMap.replace` edits the display text in place and copies only
 the row index, so a step does not copy the whole display text.
 
 ### Row geometry
 
-Cells have 13 px of padding left and right at 100 %. A display line wider
-than the pane wraps in the widget onto two visual lines, so the fit keeps the
-table inside the pane. A tab at or left of the text before it skips to a later
-stop, so `TableWrap` starts a segment a pixel after the one before it when a
-glyph is wider than its column (step 4 only). A row's first and last display
-lines end with a zero-width space, `TableWrap.PAD`, whose glyph metrics
-(`PadGlyphs`) add 6 px above the body font's ascent and 4 px below its
-descent; with the 2 px line spacing that is 6 px above and below the row's
-text. At a line's start the char moves the tab after it off its stop (GTK 3),
-so it ends the line. Borders follow the display lines' pixel positions.
+A display line wider than the pane wraps in the widget onto two visual lines, so
+the fit keeps the table inside the pane. A row's first and last display lines
+end with a zero-width space, `TableWrap.PAD`, whose glyph metrics (`PadGlyphs`)
+add the row padding. It must end the line: at a line's start it moves the tab
+after it off its stop (GTK 3). Borders follow the display lines' pixel
+positions.
 
 ## Images
 
@@ -413,9 +367,7 @@ frame only, and scales with `ImageData.scaledTo` to the requested size, no
 wider than the pane's text area when the decoder was made. `PaneImages` creates
 each `Image` on the UI thread when it arrives and disposes all of them on new
 content and with the pane; a result for a request of earlier content is
-dropped. Until an image arrives its char reserves the requested size, or 32 by
-32 px without one; a failed decode reserves 160 by 40 for its placeholder.
-A resize to a text area wider than the last decoder's width calls
+dropped. A resize to a text area wider than the last decoder's width calls
 `MarkdownPreviewInput.paneWidened`, so images decoded before the pane was laid
 out, at 1 px, decode again at its width.
 

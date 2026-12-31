@@ -17,7 +17,7 @@ through `TextContent`: `CharSequence`, `lineCount`, `lineAt`, `offsetOfLine`,
 Line breaks are LF, CR LF and CR; lines are zero-based. A CR LF pair split
 across two leaves is one break: each node counts a trailing CR as a break, and
 joining a node that ends with CR to one that starts with LF subtracts one
-(`LineBreaks`). Leaf scans use `String.indexOf`, also for CR LF text.
+(`LineBreaks`).
 
 | Read | Use | Cost |
 |---|---|---|
@@ -55,8 +55,7 @@ to the text before the change reproduces the text after it. A read-only
 document refuses `apply`, `undo` and `redo`.
 
 `applyInBlock` applies a batch and leaves the origin model in block mode with
-the given block; a line past the new text's end becomes the last line. An undo
-or edit that leaves the model's block lines gone leaves block mode.
+the given block.
 
 ### Input method composition
 
@@ -98,9 +97,8 @@ clear it. `Document.markUnsaved` makes a document dirty until the next
 
 A `BlockRow` carries the spaces typing must insert to reach the left column on
 a short line. A column edge inside a tab, wide char or control char takes that
-char whole. A block as wide as nothing has empty rows, placed before a tab or
-wide char its column falls inside. In block mode the `SelectionModel` maps the
-block's lines and rebuilds its selections.
+char whole. In block mode the `SelectionModel` maps the block's lines and
+rebuilds its selections.
 
 ### Line endings and encoding
 
@@ -108,9 +106,9 @@ The text keeps every CR, LF and CR LF as read, and a save writes them back
 unchanged. `lineEndings()` counts each kind, updated per change from the
 replaced range and one char on either side; `isMixed()` drives the status bar's
 "Mixed". `lineEnding()`, what Enter inserts, is the most frequent kind at load,
-the first seen on a tie, or `LoadOptions.empty` (LF in `LoadOptions.DEFAULTS`)
-for a file without breaks. `setEncoding` changes what the next save writes and
-makes the document dirty until then.
+or `LoadOptions.empty` (LF in `LoadOptions.DEFAULTS`) for a file without
+breaks. `setEncoding` changes what the next save writes and makes the document
+dirty until then.
 
 ## Loading and saving
 
@@ -127,7 +125,7 @@ their `CancellationToken` per block.
   `reserveBytes()` is the larger of the two.
 - `LoadReservation.reserve` holds `reserveBytes()` from the `MemoryBudget`.
   `setProgress` passes the file bytes read at each `charge`, on the loading
-  thread; a retry with another charset counts from the start.
+  thread.
 - During the load, `charge` raises the hold by what the text read so far costs
   over the estimate at that point in the file, since an ASCII sample can hide 2
   bytes per char later. A raise the budget refuses ends the load with
@@ -154,19 +152,18 @@ chars encoded back against the same bytes. A candidate that fails ends its pass
 at the failing byte and the next starts over, so a file in its first candidate
 is read once and a windows-1252 file twice. The last candidate's failure is
 `TextCodingException` with the byte offset. The windows-1252 fallback never
-fails: 0x81, 0x8D, 0x8F, 0x90 and 0x9D read as U+0081, U+008D, U+008F, U+0090
-and U+009D and encode back ([Encodings](files-and-encodings.md#encodings)).
+fails ([Encodings](files-and-encodings.md#encodings)).
 
 - One channel serves every pass, so a file replaced by a rename during the load
-  stays the file opened. The digest and text come from the same pass, and a
-  write in place between passes is not noticed by the load.
+  stays the file opened. The digest and text come from the same pass; a write
+  in place between passes is not noticed by the load.
 - `LoadedFile.roundTrips` false means the bytes would change on save; the
   caller opens the document read-only and names the encoding. A charset with no
   encoder never round-trips.
 - `LoadedFile.baseline` holds the stamp read before the bytes and the SHA-256
   of the bytes read.
-- `x-JISAutoDetect` reads the file as one block, charged to the reservation:
-  it is the one JDK 21 charset measured to decode split input differently.
+- `x-JISAutoDetect` reads the file as one block, charged to the reservation: it
+  decodes split input differently.
 
 ### Reload
 
@@ -189,11 +186,8 @@ the first pass, as for a load.
 `String` and the rope's leaves) and the removed text once (the undo step's
 `String`), the heap `Document.apply` reaches, and the caller holds it until the
 span is applied. Charges draw on the budget only past the document's undo
-headroom, so a document at the budget limit reloads a span of up to about a
-third of its headroom. The span runs from the first difference to the last, so
-two edits far apart cost the text between them. A larger span fails with
-`LoadTooLargeException`: two copies of a text at the limit do not fit the heap.
-The undo step of a span past the headroom stays uncharged once applied.
+headroom. A larger span fails with `LoadTooLargeException`: two copies of a
+text at the limit do not fit the heap.
 
 ### Save
 
@@ -235,35 +229,25 @@ class's Javadoc gives its commands' rules.
 
 A line command never puts a CR directly before an LF, which would join two
 breaks into one. Lines it would change that way stay as they are, and
-`Edit.unchanged` counts them; when nothing else changes, the batch is empty.
-Move Lines, Delete Lines, the `LineTransforms` commands and a `Transpose`
-rotation follow this rule. A sort or reverse leaves each break in its place, so
-offsets and selections stay, and `SelectionModel` moves one that lands inside a
-pair. `NumericKeys` keys a numeric sort on the number at a line's start
-(optional sign, ASCII digits, optional fraction, compared as `BigDecimal`);
-lines without one follow in their order.
+`Edit.unchanged` counts them; when nothing else changes, the batch is empty. A
+sort or reverse leaves each break in its place, so offsets and selections stay.
 
 Encode/Decode converts every selection or none: `CodecException` names the
 first refused range (1-based). A decode to bytes that are not UTF-8 is refused,
 never decoded with replacement chars, and so is an encode of an unpaired
-surrogate. `XmlEntities` unescapes the five XML entities, the 252 HTML 4.01
-names and numeric references, and leaves any other `&` text as it is.
-`JsonStrings` refuses a malformed escape or an escaped surrogate without its
-pair.
+surrogate.
 
 ## Path at the caret
 
 `PathAtCaret.find` (`core.text`) returns the path at a caret in a line's text,
 with an optional line and column, and marks a URL; nothing is read from disk.
 
-- A caret between a pair of `"`, `'` or `` ` ``, counted in pairs from the
-  line start, takes everything between them.
+- A caret between a pair of `"`, `'` or `` ` `` takes everything between them.
 - Otherwise the run of chars around the caret, or ending at it, stops at
   whitespace, quotes and `< > | ( ) [ ] { } , ; = * ?`; trailing `.` and `:`
   are dropped.
 - A trailing `:line` or `:line:column`, from 1, is split off. A single letter
-  and a colon is a drive, so `C:\a.txt` keeps its drive; a number past `int`
-  stays in the path.
+  and a colon is a drive, so `C:\a.txt` keeps its drive.
 - A run starting with a scheme of two or more chars and `://`, or with
   `mailto:`, `data:`, `javascript:`, `tel:` or `urn:`, is a URL.
 
@@ -277,23 +261,15 @@ both. An error in any range fails the run. Pretty Print and Minify refuse what
 Check reports. The whole text must hold one complete document.
 
 An XML Pretty Print or Minify with neither an edit nor an error sets
-`FormatResult.kept` (`KeptContent`, found by `XmlKept`): in the first range
-that has one, the first element in text order whose content stays as written
-and holds an element, comment or PI beside text (`TEXT`), beside CDATA and no
-text (`CDATA`), or under `xml:space="preserve"` (`PRESERVE`); a fragment's top
-level holding text reports a null element. It carries the start tag's offset
-and line, and for `TEXT` whose chars outside XML whitespace are all spaces,
-format or control chars (U+00A0, U+200B), the first of them. Content of text
-and CDATA only is not reported: laying it out would change nothing. JSON and
-an edit leave `kept` null.
+`FormatResult.kept` (`KeptContent`): the first element whose content stays as
+written though it holds an element, comment or PI, its line, and why: text
+(`TEXT`), CDATA (`CDATA`) or `xml:space="preserve"` (`PRESERVE`).
 
 An XML selection holding anything but one top-level element (siblings, or text
-beside an element) is a fragment: `XmlCheck` parses it inside a synthetic root
-that adds no line, so a parser column on the first line drops the root's
-length, and an error past the selection lands at its end. An XML declaration or
-a DOCTYPE in a fragment is an error at its position. The fragment's top level
-is laid out like an element's content, at the selection's base indent;
-non-whitespace text there makes it mixed content, left verbatim.
+beside an element) is a fragment: `XmlCheck` parses it inside a synthetic root.
+An XML declaration or a DOCTYPE in a fragment is an error at its position. The
+fragment's top level is laid out like an element's content, at the selection's
+base indent; non-whitespace text there makes it mixed content, left verbatim.
 `FormatResult.fragment` reports a fragment.
 
 Formatting inserts or removes whitespace (space, tab, CR, LF) between tokens
@@ -303,9 +279,7 @@ before a range's first token and after its last stays. `FormatLayout` gives the
 indent unit, the inserted line break, JSON strictness and the output limit; a
 range whose output would pass the limit fails with an error. Each line Pretty
 Print inserts into a selection starts with the spaces and tabs that start the
-selection's first line. A selection endpoint in a token keeps its place in it;
-one in a changed gap moves before the next token. Each range's replacement
-leaves out the prefix and suffix that did not change.
+selection's first line.
 
 | | XML | JSON |
 |---|---|---|
@@ -317,14 +291,10 @@ leaves out the prefix and suffix that did not change.
 
 `XmlCheck` parses through `SecureXml.checkWellFormed` ([XML
 parsers](grammars.md#xml-parsers)): an internal DTD subset is read, nothing
-outside the text is. The parser's line and column map to an offset with LF,
-CR LF and CR each ending a line, the column counted in UTF-16 code units.
+outside the text is.
 
-In lenient JSON a comment that followed a line break goes on its own line at
-the depth of its container; one on the line of the token before it keeps its
-gap; a line comment is always followed by a line break. `FormatResult.comments`
-reports a comment. Trailing commas, single quotes, unquoted names, `NaN` and
-`Infinity` are errors in both modes.
+`FormatResult.comments` reports a comment in lenient JSON. Trailing commas,
+single quotes, unquoted names, `NaN` and `Infinity` are errors in both modes.
 
 The run checks its `CancellationToken` on every parser read and every 4,096
 output steps.
@@ -340,8 +310,4 @@ error before the caret; malformed text at or after the caret does not count.
 | Index | From 1, only where a sibling has the same name, counting siblings after the caret | From 0 |
 | Names | Prefixes as written | A name outside `[A-Za-z_$][A-Za-z0-9_$]*` goes in `['...']`, with `'`, backslash and control characters escaped |
 | Read | `XmlCheck` over the whole text, as a fragment when it holds more than one root; then `XmlLayout.items`, which splits malformed text up to the first construct that does not end | `JsonLayout.scan`, which hands each token to `JsonPath` and stops at the caret |
-| Caret off an element or value | Text, CDATA, a comment or a PI gives the enclosing element; outside every element, `/` | A closing bracket, or a comma or gap after a comma, gives the container; whitespace before the first token or after the last, `$` |
 
-A caret on a tag's `<` is in the tag, one after its `>` is not; a caret
-touching the end of a JSON token counts as on it. An XML caret inside a
-construct that does not end is an error.

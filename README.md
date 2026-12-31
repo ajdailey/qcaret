@@ -38,7 +38,7 @@ QCaret records and replays editor commands; it runs no scripts or plugins.
 |---|---|---|
 | Editing | Tabs with undo and redo, line commands, case and indent commands, Transpose, Delete Word, Wrap Paragraph, word completion, bracket matching, auto-close, smart indent, sort (also numeric), duplicate and blank line removal, reverse, whitespace trims, indentation conversion, Encode/Decode Text (Base64, URL, XML entities, JSON strings), Insert Date and Time, Insert Number Sequence, Document Statistics, read-only documents, a command palette, context menus | [Editing](docs/user-guide.md#edit-text) |
 | XML and JSON | Pretty Print, Minify and Check Well-Formed of a selection or the document, JSON comments kept unless Strict JSON is on, Copy XML Path and Copy JSON Path | [Format XML and JSON](docs/user-guide.md#format-xml-and-json) |
-| Carets | Multiple carets and selections (Mod+click, Mod+drag, a key per row, next occurrence, every occurrence, Skip Occurrence), Expand Selection, Select Line, Undo Selection, block selection by Alt+drag or keys, column selection mode | [Multiple carets](docs/user-guide.md#multiple-carets-and-block-selection) |
+| Carets | Multiple carets and selections (`Ctrl`+click and drag, macOS: `Cmd`; a key per row, next occurrence, every occurrence, Skip Occurrence), Expand Selection, Select Line, Undo Selection, block selection by Alt+drag or keys, column selection mode | [Multiple carets](docs/user-guide.md#multiple-carets-and-block-selection) |
 | Encodings | Detection from the byte order mark, a declaration or the content; Reopen with Encoding and Save with Encoding; line-ending conversion, also from the status bar; files that would not write back byte for byte open read-only; binary files open read-only after a prompt | [Encodings and line endings](docs/user-guide.md#encodings-and-line-endings) |
 | Per-file settings | Tab width, indentation, line ending, encoding and Save cleanup from `.editorconfig` files and vim and Emacs modelines | [Per-file settings](docs/user-guide.md#per-file-settings) |
 | Editor display | Right margin line, indent guides, modified-line marks against the saved text, word wrap, whitespace and line-ending marks, split views | [Overview strip and line marks](docs/user-guide.md#overview-strip-and-line-marks), [Split the editor](docs/user-guide.md#split-the-editor) |
@@ -52,10 +52,10 @@ QCaret records and replays editor commands; it runs no scripts or plugins.
 | Checksums | MD5, SHA-1, SHA-256 and SHA-512 of typed text, files or the selection; Verify Checksums over a `sha256sum` list | [Checksums](docs/user-guide.md#checksums) |
 | Compare | Side-by-side read-only comparison of two documents, a document and its file, or two files from the command line | [Compare files](docs/user-guide.md#compare-files) |
 | Printing | Page ranges, copies, the selection, line numbers and syntax colors, in the background | [Print a document](docs/user-guide.md#print-a-document) |
-| External changes | Each open file checked on a poll and on window activation; a clean document reloads, a dirty one asks: Keep Mine, Reload or Compare | [Files changed by another program](docs/user-guide.md#files-changed-by-another-program) |
+| External changes | Each open file checked at intervals and when a window activates; a document without unsaved changes reloads, one with them asks: Keep Mine, Reload or Compare | [Files changed by another program](docs/user-guide.md#files-changed-by-another-program) |
 | Sessions and recovery | Session restore of windows, tabs, carets, splits, folds, bookmarks and docks; per-file state; recovery files for unsaved buffers after a crash | [Sessions](docs/user-guide.md#sessions-and-recovery) |
 | Windows and single instance | Several windows with live tab moves; Always on Top per window; Full Screen; a second launch hands its files to the running QCaret; file associations | [Work with tabs and windows](docs/user-guide.md#work-with-tabs-and-windows) |
-| Large files | Loads with progress and Cancel; a file must fit the heap; no file over 2 GiB opens; a status bar memory indicator | [Open large files](docs/user-guide.md#open-large-files) |
+| Large files | Loads with progress and Cancel; a file must fit in the memory set aside for documents; no file over 2 GiB opens; a status bar memory indicator | [Open large files](docs/user-guide.md#open-large-files) |
 | Preferences and themes | Preferences applied without a restart, key bindings, editor font, light, dark and system themes, bundled editor color schemes, theme files | [Customize QCaret](docs/user-guide.md#customize-qcaret) |
 | Help | Keyboard Shortcuts, Command-Line Options, the user guide in a tab or the web browser, Tip of the Day, Show Log with a warning marker, debug log file, Report an Issue, Check for Updates (opens the releases page), About and Licenses | [Logs and troubleshooting](docs/user-guide.md#logs-and-troubleshooting) |
 
@@ -174,10 +174,8 @@ the split gate, coverage, archives and the container build;
   opt-in on linux-x86_64: start QCaret with `bin/qcaret --gtk4` or
   `SWT_GTK4=1`; without the GTK 4 libraries it starts on GTK 3 and logs a
   warning.
-- On Windows, `qcaret.exe` runs QCaret in its own process, one build per
-  architecture, and passes file names as given, also names outside the
-  Windows code page for non-Unicode programs. `qcaret.cmd` beside it does the
-  same where Windows blocks the `.exe`; rules and limits are in
+- On Windows, start QCaret with `qcaret.exe`, or with `qcaret.cmd` beside it
+  where Windows blocks the `.exe`; rules and limits are in
   [Windows launchers](docs/command-line.md#windows-launchers).
 - Releases, release candidates and `continuous` sign `qcaret.exe` and the
   setups with Authenticode; `qcaret.cmd` and local builds carry no signature.

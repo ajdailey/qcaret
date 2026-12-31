@@ -117,11 +117,11 @@ such as `<path> is not a folder`.
 
 Extraction creates the directory owner-only (POSIX `rwx------`), writes to a
 temp file in it, checks the digest, then moves it into place with
-`ATOMIC_MOVE`. When the move fails and the name already holds a matching
-library, extraction succeeds: on Windows, two first starts both extract, and
-the second's replace fails while the first has the library loaded. A library
-that still mismatches after one extraction, or any mismatch in a bundle, prints
-`SWT native <name> in <dir> does not match this QCaret build.` and exits 3.
+`ATOMIC_MOVE`. A failed move over a matching library counts as success, because
+on Windows a second first start cannot replace a library the first has loaded.
+A library that still mismatches after one extraction, or any mismatch in a
+bundle, prints `SWT native <name> in <dir> does not match this QCaret build.`
+and exits 3.
 
 ## macOS relaunch
 
@@ -140,7 +140,7 @@ The child ends with the parent:
 
 | Parent ends by | Child |
 |---|---|
-| SIGTERM or SIGINT | The parent's shutdown hook sends the child SIGTERM and waits up to 5 s for it. A signal during the child's start stops the child once it has started; a signal before the start means no child starts |
+| SIGTERM or SIGINT | The parent's shutdown hook sends the child SIGTERM and waits up to 5 s for it. |
 | SIGKILL or a crash | The child's standard input, a pipe the parent holds and never writes, reaches end of file; a daemon thread in the child then exits 143, running the shutdown hooks |
 
 The child's standard input is therefore never the terminal, so the parent
@@ -156,10 +156,10 @@ failure also shows a message box. Standard output and error are inherited.
 | `SystemRequirementsTest` | One class chosen per target; the Windows and macOS checks pass; the macOS report on standard error; the Windows report also in a box, except from a terminal or under `CI`; why a box cannot show; the box text as UTF-16; on Windows, `MessageBoxW` linked and not called |
 | `LinuxSystemRequirementsTest` | `getconf` output parsed or refused, the comparison with 2.34, the message, the dialog order and the display condition against recorded commands; on Linux, the real `getconf` and a missing program |
 | `TargetTest` | Supported `os.name` and `os.arch` pairs, other pairs refused with both properties named, `current` matching this JVM |
-| `BootTest` | `--settings` found before `--`, `qcaret.home` as the parent of `lib/`, a created settings directory owner-only and an existing one keeping its permissions, a file or empty `--settings` value printing the launcher's line, the path and a plain reason when the natives folder cannot be created, the natives location precedence (`lib/swt/<target>`, a flat `lib/swt`, the per-user cache), no natives in a portable folder, `LocalAppData` matched ignoring case, a relative `XDG_CACHE_HOME` ignored, the macOS relaunch decision and its command keeping each argument and passing `qcaret.terminal` |
+| `BootTest` | `--settings` found before `--` and its errors, `qcaret.home`, a created settings directory owner-only and an existing one keeping its permissions, the natives location precedence, no natives in a portable folder, the macOS relaunch decision and command |
 | `CmdArgumentsTest` | Microsoft's examples of the C runtime rules, empty quoted arguments, wildcards and CJK passed unchanged, the variable read only under `qcaret.cmd` with no arguments |
-| `NativesTest` | Extraction into an owner-only directory, a tampered library extracted again, a failed move over a matching library succeeding and over a mismatched one failing, a bundle directory verified and never written, names outside the directory refused |
+| `NativesTest` | Extraction into an owner-only directory, a tampered library extracted again, a failed move over a matching and a mismatched library, a bundle directory verified and never written, names outside the directory refused |
 | `NestedJarClassLoaderTest` | Classes and resources loaded from nested jars |
-| `RelaunchTest` | A relaunch parent killed with `Process.destroy` (SIGTERM; the child gone when the parent has exited) and `destroyForcibly` (SIGKILL; the child gone within a bound). On macOS the parent runs the real relaunch with `-XstartOnFirstThread` over a generated jar; elsewhere it runs the child through `MacRelaunch.run`. On Windows both kills terminate the parent without hooks, so both take the standard input path |
-| `ChildStopTest` | A stop during a child's start, held until the stop waits on it, stops the child; a start after a stop starts nothing |
+| `RelaunchTest` | A relaunch parent ended by `Process.destroy` and `destroyForcibly`: the child is gone after it. On macOS the parent runs the real relaunch with `-XstartOnFirstThread`; elsewhere it runs the child through `MacRelaunch.run` |
+| `ChildStopTest` | A stop during a child's start stops the child; a start after a stop starts nothing |
 | `BootstrapArchitectureTest` | The module on the JDK only, process creation only in `MacRelaunch` and `LinuxSystemRequirements`, `System.exit` only in `Main`, `Runtime.exit` only in `MacRelaunch`'s parent watch, the string `os.name` only in `Target`, `Class.forName` only in `Main`, `Boot` and `WindowsMessageBox`; each rule shown to fail on a fixture class |

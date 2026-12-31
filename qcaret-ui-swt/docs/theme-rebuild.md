@@ -19,9 +19,8 @@ slot implements `MainView` by forwarding every call to the current window, so
 navigation history and search results stay across a rebuild. The slot keeps
 the busy count and the last dock, editor display, memory, warning, progress
 row and Always on Top calls, and `replace` pushes them to the new window. The
-new window takes over the old one's `NoticeQueue` (`MainWindow.takeNoticesFrom`):
-the notice showing stays with the time it has left, and the waiting ones keep
-their order.
+new window takes over the old one's `NoticeQueue`
+(`MainWindow.takeNoticesFrom`).
 `MainWindowSlotTest` calls every `MainView` method by reflection and fails on
 one the slot does not forward.
 
@@ -51,8 +50,8 @@ block is the window's creation or one tab:
    old shell and the windows it owns, and activates the window that was
    active.
 4. Disposes the old shell on the next turn and redraws the frames of the new
-   window and the windows it owns (`WindowPlacement.redrawFrame`), since on
-   win32 an inactive caption can keep the old shade until activated.
+   window and the windows it owns (`WindowPlacement.redrawFrame`), since an
+   inactive win32 caption can keep the old shade.
 
 A staged pane follows its document and selections, since `DisplayProjection`
 takes one listener per pane. Its `StagedInput` holds the width, viewport,
@@ -86,29 +85,24 @@ leaves the old one; a later switch starts again.
 
 From `rebuild` until the swap, the old window's selected tab keeps its editor
 colors (`WindowViews.replacing`, read by `EditorTab.setPalette`): each
-`StyledText` color change resets the line cache over the whole document, and
-the four colors of a 3 million line file take 2.3 s on the UI thread (measured,
-GTK 3). A window that waits for a menu or a hold takes the colors at once, so
-Preferences left open shows the new palette.
+`StyledText` color change resets the line cache over the whole document, which
+blocks the UI thread for seconds on a file of millions of lines. A window that
+waits for a menu or a hold takes the colors at once, so Preferences left open
+shows the new palette.
 
 ## Tool windows
 
 `RebuildState` reads, before the swap, the old window's placement, minimized
 and full screen state, the active shell and the modeless windows it owns, and
 reopens them on the new window. `WindowPlacement.restore` gives each new
-window the bounds of the window it replaces. Under monitor-specific scaling,
-SWT's default on win32, `getBounds` and `setBounds` convert through whole
-points, so at 150 % an origin or size 1 px above a multiple of 3 px grows by
-1 px. `Win32WindowPlacement` compares the two windows' sizes and client area
-offsets, which SWT returns in fractional points, and sets the difference with
-`SetWindowPos`.
+window the bounds of the window it replaces. Under monitor-specific scaling
+`getBounds` and `setBounds` round to whole points, so a window grows by 1 px;
+`Win32WindowPlacement` sets the difference with `SetWindowPos`.
 
 `WindowPlacement.restack` (win32; elsewhere nothing) then stacks the reopened
 tool windows in the old ones' order without activating them, and the shell
-that was active is activated. Without it they stack in reopen order. The order
-comes from `ActivationOrder`, which `WindowViews` creates at startup: shells by
-their last `SWT.Activate`, since on win32 a user raises an owned window only by
-activating it.
+that was active is activated. The order comes from `ActivationOrder`, which
+`WindowViews` creates at startup: shells by their last `SWT.Activate`.
 
 | Window | Reopened with |
 |---|---|

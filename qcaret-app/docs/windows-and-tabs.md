@@ -44,8 +44,7 @@ and so does each group: such a launch, or one whose target window differs from
 the group's, first closes the group. `+<line>`, `-r` and `-e` stay with their
 file. A closed request waits in the hold `Gui` sets
 ([`ModalShells.whenClear`](../../qcaret-ui-swt/docs/dialogs-and-docks.md#modal-shells))
-while a modal dialog shows, one at a time in arrival order. DEBUG logs each
-handoff and each grouped request with its file count.
+while a modal dialog shows, one at a time in arrival order.
 
 `openHandoff` opens a request in the window activated last, or a new one with
 `-n`, and raises it. `DocumentController.open(FileRequest)` applies the
@@ -84,8 +83,7 @@ restore it waits for the restore's end. Otherwise `QuitPrompts` runs:
    chooser, a declined replace prompt, Reload or Cancel at the save conflict
    prompt) stops the quit with that tab selected: the windows stay open, and
    documents already saved stay saved. Compare leaves that prompt open, and the
-   quit waits for its next answer. A document closed before its save ends (a
-   tab close, or a window close's save that ran past this save's cancel)
+   quit waits for its next answer. A document closed before its save ends
    counts as saved.
 3. Waits for every running Save a Copy As, in any window or of a closed tab,
    then reads the documents again. A failed copy stops the quit. After
@@ -111,13 +109,11 @@ notice.
 `quit` asks nothing and runs once. On the UI thread it logs `Quitting with <n>
 windows open` at INFO, captures the session, queues the last recovery writes,
 stops every window, records the normal bounds and maximized state of the window
-activated last (those before full screen) and hides the windows. Then on a
-`qcaret-lifecycle-` worker it saves the settings and the session, finishes
-recovery, runs the quit listeners, closes `Workers`, runs the finish listeners
-and posts the disposals. With `Workers` already closed it runs only the
-listeners and the disposals, on the calling thread. With `rememberWindow` false
-(`-m`, a `--window-*` option, or a run beside a primary or without the session)
-no window records its placement.
+activated last and hides the windows. Then on a `qcaret-lifecycle-` worker it
+saves the settings and the session, finishes recovery, runs the quit listeners,
+closes `Workers`, runs the finish listeners and posts the disposals. With
+`rememberWindow` false (`-m`, a `--window-*` option, or a run beside a primary
+or without the session) no window records its placement.
 
 ## Tab commands
 
@@ -145,8 +141,7 @@ showing the next tab by the same rule.
 `TabStrip` (`qcaret-ui-swt`) ignores the folder's `Selection` while it disposes
 an item, and the controller selects the next tab after the dispose; otherwise
 `CTabFolder`'s own choice (the item before, or in MRU mode the one selected
-last) activates first and wins. `TabList` turns MRU mode on only within one
-strip repair or scroll.
+last) activates first and wins.
 
 Close All, Close Others and Close to the Left or Right close the shown tab last
 while it is clean (`TabUse.nextToClose`), and show the kept tab before closing
@@ -200,16 +195,11 @@ entry out through one `detach`.
 
 The move is refused with a notice while any `OpenFile.Work` is in flight on the
 tab's file (save, Save a Copy As, reload, change prompt, workspace rename) or
-its conversion runs: each delivers to the source's window, and a rename's
-pause of the file check holds only there. It is also refused when the target
-holds the same file. Nothing moves while quitting.
-A move that takes the last tab follows [Last tab](#last-tab). When that closes
-the source and the new window has no corner (Move to New Window), the new
-window opens at the source's `ApplicationController.windowState`, its bounds
-and maximized state; otherwise it opens where a new window opens. A closed source's search results, workspace and
-other docks close with it, as on any window close.
-`addMoveListener` runs once per move; `SessionController.changed` is one
-listener.
+its conversion runs: each delivers to the source's window, and a rename's pause
+of the file check holds only there. It is also refused when the target holds
+the same file. Nothing moves while quitting. A move that takes the last tab
+follows [Last tab](#last-tab). `addMoveListener` runs once per move;
+`SessionController.changed` is one listener.
 
 A running line transform (sort, duplicate removal, trim) or `ReplaceRun` does
 not hold the move back. Both deliver through objects that move: the transform

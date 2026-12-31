@@ -96,10 +96,9 @@ Each run is an `app.search.HyperSearch` filling a `ResultSet`:
   files by path, once the search ends.
 - At most 100,000 matches per set (`HyperSearch.Limits`): the group crossing
   the limit is cut, and a source left unsearched for lack of room ends the set
-  truncated. So does a group whose heap (`FileResult.bytes`: 256 bytes a
-  group, plus 96 bytes and two bytes per snippet char a match) the
-  `MemoryBudget` refuses. A dropped set returns its reservation, groups that
-  arrived after the drop included.
+  truncated. So does a group whose heap (`FileResult.bytes`) the `MemoryBudget`
+  refuses. A dropped set returns its reservation, groups that arrived after the
+  drop included.
 - Files over 64 MiB, binary files and unreadable files are skipped and counted;
   a line over `search.maxLineChars` (1,000,000 chars by default) is skipped and
   counted. A regex stack overflow ends that source and names its line in its
@@ -130,9 +129,8 @@ or the newest set, wrapping at its ends with a notice (`SEARCH_WRAPPED_FIRST`,
 
 Rerun File (dock) searches one stale group's source again with the set's query
 (`app.search.FileRerun`): an open document from a snapshot, a file from its
-bytes. The new group takes the old one's place and may use the matches the
-set's limit leaves free; a source without matches leaves the set. A selection
-set reruns whole, since the selection is not kept.
+bytes. The new group takes the old one's place; a source without matches
+leaves the set. A selection set reruns whole, since the selection is not kept.
 
 ### Copying results
 

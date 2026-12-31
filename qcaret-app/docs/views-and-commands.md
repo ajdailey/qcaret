@@ -65,8 +65,7 @@ shows its own progress; input is never blocked. `MainWindow` and each
   its own counter or its window's is active.
 - `PlatformTraits.busyCursor` is `CURSOR_APPSTARTING` on GTK and win32 and
   `CURSOR_WAIT` on cocoa, where SWT draws `CURSOR_APPSTARTING` as a plain arrow
-  and `CURSOR_WAIT` as an arrow with a spinner (read in the SWT source; not run
-  on macOS).
+  and `CURSOR_WAIT` as an arrow with a spinner.
 
 `BusyWork` raises the counter at `start` and runs `work` on a worker, then
 `finished` on the UI thread after `work` returns or throws and after every task
@@ -135,13 +134,11 @@ view's `Line` only shows it.
 | `MainView.showNotice` (`NoticeQueue.showNow`) | The result of the user's own command, prompt answer or click in the window, including a worker's result for it | At once. A queued notice it replaces goes back to the front of the waiting ones and later shows for a full 8 s; a `showNotice` notice it replaces is dropped |
 | `MainView.queueNotice` (`NoticeQueue.add`) | Notices no user action asked for: startup, the session restore and its limits, the file check and reloads, workspace moves, grammar loading, the Markdown browser fallback | After the notices before it, in arrival order |
 
-- A notice equal to the one showing or one waiting is not added again. When it
-  repeats the one showing and none waits, that one's time restarts.
+- A notice equal to the one showing or one waiting is not added again.
 - At most 8 wait (`MAX_WAITING`). A queued notice past the bound drops the
-  oldest waiting one; a notice put back past it drops the newest.
+  oldest waiting one.
 - `endNotice` removes a waiting notice or ends the showing one early; the
-  load's preparing notice ends this way when the pane is built. An empty
-  notice is ignored.
+  load's preparing notice ends this way when the pane is built.
 - A closing window's notices are dropped; the logged ones stay in Show Log.
 - A theme rebuild moves the queue to the new window
   ([window slot](../../qcaret-ui-swt/docs/theme-rebuild.md#window-slot)).
@@ -284,20 +281,12 @@ and Select to Matching Bracket Mod+B and Mod+Shift+B; Command Palette
 Mod+Shift+P; HyperSearch Mod+Shift+F, Next and Previous Result F4 and Shift+F4;
 Quick Open Mod+P and Switch Document Mod+Shift+O; Go to Symbol Mod+R; Record
 and Play Recorded Macro Mod+Shift+R and Mod+Shift+E; Keyboard Shortcuts F1.
-Select All Occurrences Alt+Enter and Skip Occurrence Mod+K, as editor bindings.
+Select All Occurrences Alt+Enter and Skip Occurrence Mod+K, as editor bindings;
+Preferences Mod+,.
 
-Commands with no default key include the split commands, the Markdown View and
-Hex View modes and renderers, Open Bytes in Hex Viewer, Sync Scrolling,
-Outline, Toggle Fold, Sort, Reverse Lines, Remove Duplicate and Blank Lines,
-Trim Leading and Trailing Whitespace, Wrap Paragraph, Convert Indentation,
-every Encode/Decode Text and Format XML and JSON command, Title Case, Swap
-Case, Insert Date and Time, Insert Number Sequence, Open Path at Caret, Clear
-Bookmarks, Bookmarks List, Search Results, the View display toggles, Workspace
-Browser, Memory Indicator, Always on Top, Zoom, Set Workspace Folder, Save a
-Copy As, Export as HTML, the Print commands (Mod+P is Quick Open), Close
-Others, Close to the Left and Right, the Open All, Clean Up and Clear items,
-Undo and Redo Selection, and every Tools command but Preferences (Mod+,). User
-overrides are in [Settings](settings.md#key-binding-overrides).
+`Keymap.defaults` holds every default. The Print commands have none, since
+Mod+P is Quick Open. User overrides are in
+[Settings](settings.md#key-binding-overrides).
 
 ## Menu and status state
 
@@ -319,7 +308,7 @@ controller getters (ArchUnit `viewsTakeCheckStateFromCommandStates`).
 | Open All, Clean Up, Clear Recent Files, Clear Recently Closed | A listed file |
 | Reload from Disk | A file on the document |
 | Close to the Left, Close to the Right | A tab on that side of the selected one |
-| Minimize | `MainView.minimizeSupported`: false only on macOS while the window calls `CocoaStacking` reflects on are unavailable |
+| Minimize | `MainView.minimizeSupported` |
 
 `EDIT_STATE` (Undo, Redo, Cut, Copy, Print Selection) follows the history and
 the carets, and the view reads it on every status turn. The keys of Undo, Redo,
@@ -337,8 +326,7 @@ with `timerExec` 2 s after the result arrives; hiding it cancels the timer and
 starts no read. A read result from before a hide is dropped by its generation.
 `ApplicationController.collectGarbage`, the view's click, runs `System.gc()` on
 a CPU worker between two reads and shows the drop in live used heap as a
-notice; a click while one runs, or while the indicator is hidden, does nothing.
-Each window reads on its own.
+notice.
 
 `MemoryStatus.of` picks the figure the text and bar show:
 
@@ -359,10 +347,8 @@ the open documents' reservation against that budget and the `-Xmx` hint.
 View > Command Palette opens the view's palette over `CommandPalette`: every
 menu command and saved macro with its menu, keys and enabled state. A query
 matches when its non-blank chars appear in order in the title, ignoring case,
-else in the menu path and title; a char scores 1, 3 more right after the
-previous match, 5 more at a word start (`Fuzzy`). Rows sort by score, then
-enabled before disabled, then menu order. Choosing an enabled row
-runs the command.
+else in the menu path and title. Rows sort by score, then enabled before
+disabled, then menu order. Choosing an enabled row runs the command.
 
 The palette, Keyboard Shortcuts and the Preferences Shortcuts tab show
 `CommandId.qualifiedTitle`: the cascade title, a colon and the item title

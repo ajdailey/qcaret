@@ -137,8 +137,7 @@ guides, are placed at the widget's measured glyph positions.
 
 `Columns` in core counts a `ControlChars` control char (C0 except TAB, DEL, C1)
 as 2 columns for the caret column, the status bar, Go to Line, block selection,
-vertical moves and wrap; the editor's box is `ColumnMetrics.x(2)` wide. The
-model ends a line at every CR and LF, so neither sits inside a line.
+vertical moves and wrap; the editor's box is `ColumnMetrics.x(2)` wide.
 
 ## Bookmarks
 
@@ -160,8 +159,7 @@ in the coordinates before the edit:
 
 `RemovedBookmarks` keeps a removed bookmark with the removed text's length and
 hash and two anchors around the inserted text, for the newest 1,000 such edits.
-An undo or redo that puts the same text back between those anchors (at the
-start or the end of the span, so coalesced deletes match too) restores the
+An undo or redo that puts the same text back between those anchors restores the
 bookmark with its comment. Toggle, Clear and Remove are not undoable, and Clear
 drops the kept ones.
 

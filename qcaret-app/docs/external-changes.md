@@ -21,8 +21,7 @@ the generation, so the document's own write is never reported.
 A directory event wakes a check during another program's write, so a `CHANGED`
 result waits until the file's stamp holds for 100 ms, up to five waits, and is
 then reported once with the last bytes read. The wait runs on the watch thread,
-once per pass for all changed files. A file that never holds still is reported
-after the fifth wait.
+once per pass for all changed files.
 
 | Check result | Clean document | Dirty document |
 |---|---|---|
@@ -51,23 +50,20 @@ afterwards, and undo returns to the text before, dirty.
 - `LoadReservation.reload` charges the span past the document's undo headroom
   until the UI thread has applied it. A span the budget cannot hold leaves the
   text as it is, with a notice, and so does a failed read. After either, the
-  watch takes the checked baseline, so the file is read again, and the notice
-  repeats, only on a new change; the save baseline stays, so the next save
-  asks.
+  file is read again only on a new change, and the save baseline stays, so the
+  next save asks.
 - A file written in place between the passes fails the reload with a notice,
-  and the next check reloads again. A transient read failure retries only on a
-  new change.
+  and the next check reloads again.
 - A document edited during the read reloads again, up to three reads in all
   (`SaveAndReload.RELOAD_ATTEMPTS`), then stops with a notice. An edit that
-  made a clean document dirty stops the reload: the text stays and the
-  change prompt shows, or Reload from Disk's prompt when no check started it.
-  An edit undone back to clean reloads. An edit during a reload the user
-  confirmed over dirty text is replaced, and undo returns it.
+  made a clean document dirty stops the reload: the text stays and the change
+  prompt shows. An edit during a reload the user confirmed over dirty text is
+  replaced, and undo returns it.
 - Reload applies the file's `roundTrips` as an open does. Bytes that do not
   round trip set `bytesGuarded` and read-only, with the open's notice text in
-  the status bar, also after the user turned Read-Only off for earlier bytes.
-  Bytes that do clear the flag, and clear read-only when the guard alone set it
-  (`readOnlyByGuard`); Toggle Read-Only makes the state the user's.
+  the status bar. Bytes that do clear the flag, and clear read-only when the
+  guard alone set it (`readOnlyByGuard`); Toggle Read-Only makes the state the
+  user's.
 
 ## Prompts
 

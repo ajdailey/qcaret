@@ -28,10 +28,9 @@ every view's `EditorController.setGrammar`.
 `CommandStates.syntaxMenu` builds the `SyntaxMenu` both lists show: the last
 five grammars chosen with `setSyntax`, saved in `syntax.recent`
 ([Settings](settings.md)), Plain Text included; then Plain Text; then one
-submenu per category that holds a grammar, in `byName` order. A grammar's
-`category` picks the submenu (`programming` split into A-M and N-Z by the
-name's first letter, then `markup`, `build`); a grammar without a known
-category goes in User.
+submenu per category that holds a grammar. A grammar's `category` picks the
+submenu (`programming` split into A-M and N-Z by the name's first letter, then
+`markup`, `build`); a grammar without a known category goes in User.
 
 ## SyntaxHighlighter
 
@@ -43,11 +42,9 @@ and runs a `SyntaxEngine` on the CPU pool; the UI thread runs no regex.
   posts the output and submits itself again while work remains.
 - An output carries the switch generation and the revision the engine read. Its
   tokens apply only at the current revision; the lines the frontier tokenized
-  are dropped from the cache at any revision, mapped through the
-  `PositionMap`, so an edit the engine has seen leaves no stale entry.
+  are dropped from the cache at any revision, mapped through the `PositionMap`.
 - A change shifts the cache at once, so typing does not flash plain text. An
   output repaints the views only when it changes a line one of them shows.
 - The fold regions of the last complete pass are the document's
   `FoldRegionSource` (`activeFoldRegions`) for that revision.
-- Lines over `editor.maxHighlightLineChars` (10,000 by default) stay plain; the
-  count goes to the log at INFO when a complete pass finds a new count.
+- Lines over `editor.maxHighlightLineChars` (10,000 by default) stay plain.

@@ -44,7 +44,7 @@ canceled or posted after disposal does nothing.
 
 - The views read menu and status state from `CommandStates`, never from
   controller or `Document` getters, and send every edit through a controller.
-- A dialog opens without a nested event loop; the four calls that run one are
+- A dialog opens without a nested event loop; the five calls that run one are
   listed in [Dialogs and docks](docs/dialogs-and-docks.md#nested-event-loops).
 - The model is the only authority for the editor's text and selections; the
   `StyledText` holds the display rows and the primary selection.

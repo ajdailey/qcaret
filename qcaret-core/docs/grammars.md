@@ -45,13 +45,8 @@ Each extension belongs to one built-in grammar (`GrammarSetTest`): `.h` is C,
 `.m` and `.mm` are Objective-C, `.kts` (so `build.gradle.kts`) is Kotlin. PHP
 text outside `<?php ... ?>` is HTML.
 
-The format grammars use the token set as follows:
-
-| Grammar | Tokens |
-|---|---|
-| `csv`, `tsv` | Columns cycle through `keyword2`, `type`, `number`, `preprocessor`, `string`: a separator match pops the column context and pushes the next, and a zero-width `$` match pops it at the line's end, so a CSV quoted field keeps its column across a line break |
-| `log` | Levels FATAL and ERROR `invalid`, WARN `escape`, INFO `type`, DEBUG `keyword2`, TRACE `comment`, as words, logfmt and JSON values and one-letter forms (`[E]`, `E/Tag`, `E0102`); timestamps `number`, logger names `function`, exceptions `keyword`, stack lines `comment` |
-| `diff` | File headers `heading`, hunk headers `keyword`, added lines `type`, removed lines `escape`, context-format changed lines `constant`; inside a unified hunk a `---` line is a removed line, and a line starting with any other char ends the hunk |
+`csv` and `tsv` color a column by its position: a separator match pops the
+column's context and pushes the next column's, five in a cycle.
 
 ## Folding
 
@@ -73,9 +68,6 @@ one region per start line, the largest, spanning two lines or more.
   in the regex gives it as the group's length instead (Markdown's `#` count).
 - `previous="true"` makes the line above the match the header (a setext
   underline), when that line is not blank, not a header and not inside a span.
-- The span key is the outermost folding span of the line's end state: a span
-  that closes and another of the same rule at the same depth that opens on one
-  line continue one region.
 - The editor merges an `indent`, `none` or missing mode's indentation regions
   with the engine's.
 
@@ -85,9 +77,7 @@ Dockerfile `FROM` stages; diff `From <sha>` mails, `diff`/`Index:` files,
 `---`/`***` file headers and `@@`/`***************` hunks. Region markers:
 `#region` (C#, VB.NET `#Region`), `#pragma region` (C, C++), `// #region` and
 `//#region` (JavaScript, TypeScript, Java, Kotlin). CSV fields and properties
-values set `fold="false"`. In a unified diff a `---` line inside a hunk is a
-removed line, so a second file's header after a hunk is a section only behind a
-`diff` or `Index:` line.
+values set `fold="false"`.
 
 ## Symbol rules
 
@@ -117,11 +107,9 @@ groups.
   keeps the scan.
 - `rescan` consumes a `SymbolScan` after edits, given the chars they left
   unchanged at the start and the end, and returns what `scanAll` of the edited
-  text returns. It scans from the last checkpoint at or before the line above
-  the first changed line. Past the changed lines, at a checkpoint whose state
-  equals the recorded one, it takes the rest shifted, unless that reaches the
-  count. The rest of a truncated scan is never taken: the rescan reads on, or
-  returns the scan unchanged when every edit follows the line it stopped in.
+  text returns. It scans from the last checkpoint before the first changed line
+  until, past the changed lines, the tokenizer state equals the recorded one,
+  and takes the rest shifted.
 - A rule sees one line. A definition whose name follows its keyword on a later
   line is not found, nor is a Markdown setext heading. C, C++ and Objective-C
   functions are found when defined at column 0 with the name and `(` on one
@@ -136,17 +124,11 @@ token at a position is the first rule matching there. A backreference or named
 group is refused: the alternation renumbers groups.
 
 Each rule's possible first chars come from matching its regex, without its
-lookbehinds, `\b` and `\B`, against each ASCII char (a match or a hit of the
-input's end means it may start). A negative lookahead holding one of those is
-removed whole. Where a removal could narrow the match (a quantified assertion,
-or one under an atomic group or a possessive quantifier) the rule may start
-with any char. A rule cannot start after an ASCII letter, digit or `_` only
-when each top-level alternative leads with a negative lookbehind matching all
-of them. `FirstChars` computes both and must only widen: a position it skips is
-one where the rule cannot match. Each context
-keeps one alternation per distinct set of rules a position may start, so the
-tokenizer tries only those, none inside most identifiers, and every rule at a
-non-ASCII char.
+lookbehinds, `\b` and `\B`, against each ASCII char. `FirstChars` computes them
+and must only widen the set: a position it skips must be one where the rule
+cannot match. Each context keeps one alternation per distinct set of rules a
+position may start, so the tokenizer tries only those, none inside most
+identifiers, and every rule at a non-ASCII char.
 
 A span becomes a context of its own (escape, end, inner rules); a span without
 `end`, or not `multiLine`, closes at the line's end. Inside an embedded grammar
@@ -172,24 +154,21 @@ opening line keeps tokenizing as code after the marker. The `begin` pushes a
 pending context (`Syntax.pending`); until the line's end the rules of the
 context below it apply, and a `pop` or span end removes that context and keeps
 the pending one. At the line's end `Tokenizer` turns each pending context into
-its span's body, the first marker's body on top, so the bodies of `cat <<A <<B`
-follow in order; single-line contexts below a pending one close there too.
-Ruby, Perl, PHP, shell, Dockerfile and HCL here documents use it with a `\1`
-end.
+its span's body, in marker order. Ruby, Perl, PHP, shell, Dockerfile and HCL
+here documents use it with a `\1` end.
 
 ## Tokenizer
 
-`Tokenizer` tokenizes one line from a start state to an end state; a state is an
-interned context stack of at most 256 contexts. A deeper push is skipped, so
+`Tokenizer` tokenizes one line from a start state to an end state; a state is
+an interned context stack of at most 256 contexts. A deeper push is skipped, so
 unclosed nested comments do not grow the states without bound. A line over the
 limit (10,000 chars by default) gets no tokens and keeps its state. Each search
 reads the line through a `BoundedChars` that checks the `CancellationToken` and
 ends the search after `4 * (rules + 2) * remaining chars + 65,536` reads. All
 searches of a line share `LINE_READS_PER_CHAR * (length + 1) + 65,536` reads
 (256 per char), so a line that makes every position retry a long search stays
-linear in its length (a 10,000-char line of C# `$` costs 2.5 s with the
-per-search count alone, measured). Either count, or a `StackOverflowError`,
-leaves the rest of the line plain.
+linear in its length; the per-search count alone does not bound that. Either
+count, or a `StackOverflowError`, leaves the rest of the line plain.
 
 ## SyntaxEngine
 
@@ -210,10 +189,9 @@ leaves the rest of the line plain.
 - The frontier returns the lines of each view range (`setViewport`) as it
   passes them; a requested line beyond it is tokenized from a stored state, or
   from the initial state, and returned again when the frontier passes.
-- At the end `FoldRegionPass` computes the fold regions
-  ([Folding](#folding)) from the counts and the line states, and the engine
-  counts the lines over the limit. A `sections` grammar's fold counts hold the
-  line's header level and its blank flag.
+- At the end `FoldRegionPass` computes the fold regions ([Folding](#folding))
+  from the counts and the line states, and the engine counts the lines over the
+  limit.
 
 ## Grammar set and detection
 

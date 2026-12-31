@@ -102,7 +102,8 @@ repository.
 
    ![Windows setup: components page with Add to Explorer right-click menu](images/guide/installer-components.png)
 
-4. Choose the install folder.
+4. Choose the install folder. When **Next** refuses it, see the folder rules
+   below.
 
    ![Windows setup: install folder](images/guide/installer-folder.png)
 
@@ -216,11 +217,10 @@ upgrade, extract the newer archive over the old folder: an archive holds no
 `qcaret.conf`, so the settings stay.
 
 Keep the `lib` folder together, in the universal zip too: `lib/swt` holds the
-system libraries, in the universal zip those of each platform. `qcaret.jar`
-without it, and the macOS app, unpack their libraries to your account's cache
-folder at the first start. That folder must allow running files: if it is on a
-file system mounted with `noexec`, QCaret does not start. On Linux,
-`XDG_CACHE_HOME` sets another folder.
+system libraries. `qcaret.jar` without it, and the macOS app, unpack their
+libraries to your account's cache folder at the first start. That folder must
+allow running files: if it is on a file system mounted with `noexec`, QCaret
+does not start. On Linux, `XDG_CACHE_HOME` sets another folder.
 
 ### Upgrade QCaret
 
@@ -315,12 +315,8 @@ button. macOS menus show no icons.
   tip at each start.
 - **Help > User Guide** opens this guide in a read-only tab, which the session
   does not keep. **View > Markdown View > Outline** lists its sections.
-- **Help > User Guide in Web Browser** writes the guide to `cache/guide.html` in
-  the settings folder and opens it in the application your system opens web
-  pages with. When no application opens it, a notice names the file.
-
-On Linux, menus show modifiers in GTK's order, such as `Shift+Ctrl+T` for
-`Ctrl+Shift+T`.
+- **Help > User Guide in Web Browser** opens this guide in the application your
+  system opens web pages with.
 
 ### Use QCaret with the keyboard or a screen reader
 
@@ -346,9 +342,8 @@ label, and its history button as "Show history".
 
 - **File > Open...** (`Ctrl+O`, macOS: `Cmd+O`).
 - **File > Recent Files**: the last 20 files. **Open All** opens every listed
-  file; **Clean Up** removes entries whose file is gone, but keeps a file on a
-  share that cannot be reached; **Clear Recent Files** empties the list in
-  every window.
+  file; **Clean Up** removes entries whose file is gone; **Clear Recent Files**
+  empties the list in every window.
 - **File > Reopen Closed Tab** (`Ctrl+Shift+T`, macOS: `Cmd+Shift+T`): opens the
   window's last closed tab again, up to 20 back, where the caret was.
   **File > Recently Closed** lists those files.
@@ -360,12 +355,10 @@ label, and its history button as "Show history".
 
 Each file opens in its own tab, in the order given. A file already open selects
 its tab, in any window. **File > New** (`Ctrl+N`, macOS: `Cmd+N`) opens an
-untitled document. An empty, unchanged untitled document that is a window's
-only tab closes when a file opens in that window.
+untitled document.
 
-A load still running after 0.3 seconds shows its progress above the status bar,
-with **Cancel**. **Cancel** or `Esc` stops every running load, and no tab
-opens.
+A long load shows its progress above the status bar. **Cancel** or `Esc` stops
+every running load, and no tab opens.
 
 A file that cannot be opened shows a notice with the reason, such as
 `Cannot open CON: the path names a Windows device`. **Open All** skips a
@@ -385,9 +378,8 @@ in a [Hex Viewer](#open-a-file-in-the-hex-viewer) window, and
   [Open a Markdown file at a heading](#open-a-markdown-file-at-a-heading)).
 - A relative path is read from the document's folder, or from the workspace
   folder for an untitled document.
-- Put quotes around a path with spaces. Otherwise the path ends at a space, a
-  quote or one of `< > | ( ) [ ] { } , ; = * ?`, and a final period or colon is
-  dropped.
+- Put quotes around a path that holds spaces, brackets or punctuation such as
+  `,`, `;` or `=`.
 - A web address is never opened. A path that names no file shows a notice.
 
 ### Open a Markdown file at a heading
@@ -399,13 +391,10 @@ Open accept this form. A file already open has its tab selected and its caret
 moved.
 
 The link name follows GitLab's rules: lower case, a space as `-`, other
-punctuation dropped, and `-1`, `-2` added to repeated headings. An escape such
-as `%20` is decoded once.
+punctuation dropped, and `-1`, `-2` added to repeated headings.
 
-When no heading has that name, or the file is not Markdown, the file opens at
-its first line (a file already open stays where it was) and the status bar
-shows `No heading #<id> in <file>`. A file whose name contains `#`, such as
-`notes.md#1`, opens as named.
+When no heading has that name, or the file is not Markdown, the file opens and
+the status bar shows `No heading #<id> in <file>`.
 
 ### Open large files
 
@@ -416,9 +405,7 @@ non-ASCII text about a quarter of it.
 
 A file that does not fit is refused before it is read. The notice names its
 size, the memory it needs and the `-Xmx` value to start QCaret with. Its
-**Open in Hex Viewer** button shows the file's bytes instead. A file whose text
-needs more memory than its start suggests can also be refused partway through
-its load.
+**Open in Hex Viewer** button shows the file's bytes instead.
 
 QCaret sets the maximum heap to half of the physical memory. To raise it:
 
@@ -435,14 +422,6 @@ QCaret sets the maximum heap to half of the physical memory. To raise it:
   The file format and limits are in `docs/command-line.md`.
 - **macOS**: start QCaret from a terminal with the option in
   `JAVA_TOOL_OPTIONS`, such as `JAVA_TOOL_OPTIONS=-Xmx8g qcaret`.
-- **Any bundle**: run the jar with the bundle's runtime, from the QCaret
-  folder:
-  - Windows and Linux:
-    `runtime/bin/java --enable-native-access=ALL-UNNAMED -Xmx8g -jar lib/qcaret.jar`
-  - macOS, from the folder that holds `QCaret.app`:
-    `QCaret.app/Contents/runtime/Contents/Home/bin/java -XstartOnFirstThread --enable-native-access=ALL-UNNAMED -Xmx8g -jar QCaret.app/Contents/app/lib/qcaret.jar`.
-    `-XstartOnFirstThread` is required; without it, QCaret restarts Java and
-    drops `-Xmx8g`.
 
 **View > Memory Indicator** shows, at the right end of every status bar, the
 Java heap kept after garbage collection and the maximum heap, as `used/max MB`
@@ -458,10 +437,6 @@ editor takes its lines, and the status bar shows
 whole text (Sort Lines, the **Edit > Line** commands, Encode/Decode Text,
 Format XML and JSON, line-ending conversion) pause the window: about one to
 two seconds for a file of a million lines.
-
-A reload holds only the text between the first and last change. Near these
-limits, a reload whose changed part is larger than about 19 MiB leaves the text
-as it is and shows a notice.
 
 ### Reload a file
 
@@ -540,14 +515,13 @@ modelines in its first and last five lines:
   **Encoding > Line Endings** for that.
 - The trim and the final newline happen at each save, as one undo step, so the
   file holds what the window shows.
-- An `.editorconfig` section with an invalid pattern, or one that needs too
-  many steps to match, is ignored with a warning; the other sections still
-  apply.
+- An `.editorconfig` section with an invalid pattern is ignored with a warning;
+  the other sections still apply.
 - An `.editorconfig` that is a symbolic link to another computer is not read,
   unless its folder is on that computer.
 - The tab's tool tip names the files and modeline the settings came from.
-- **Save As...** to another folder, a rename in the workspace browser,
-  **Reload from Disk** and **Reopen with Encoding** read the settings again.
+- After a change to an `.editorconfig`, **File > Reload from Disk** reads the
+  settings again.
 - **Tools > Preferences...**, **Editor** tab, **Use .editorconfig files** and
   **Use vim and Emacs modelines** turn each source off.
 
@@ -572,7 +546,7 @@ disk. A tab's right-click menu offers **Close**, **Close Others**,
 closing commands for the selected tab.
 
 Closing the selected tab selects the tab after it, or the one before it when it
-was last. Closing several tabs asks about unsaved changes in tab order.
+was last.
 
 Closing a window's last tab opens an empty untitled document in its place. Two
 settings on the **Files** tab of **Tools > Preferences...** change this:
@@ -590,19 +564,17 @@ bookmarks; nothing is read again.
 - Drag the tab onto another QCaret window. Over its tab row, the tab lands where
   you drop it; anywhere else, after the last tab.
 - Drag the tab outside every QCaret window. A new window opens at the drop
-  point. Under Wayland or GTK 4, the window system places it.
+  point.
 - Right-click the tab and choose **Move to New Window**, or select
   **Window > Move to New Window**.
 
 Moving a window's last tab out of it acts like closing that tab: an empty
 untitled document opens in the window, or, with **Close the window with its
-last tab** on, the window closes. When that window closes, **Move to New
-Window** opens the new window where the old one was.
+last tab** on, the window closes.
 
-A tab does not move into a window that already shows the same file, or while a
-save, copy, reload, conversion or rename of its file runs or a change prompt is
-open; a notice says so. Search results stay in their window and still lead to
-the moved tab.
+A tab does not move into a window that already shows the same file, or while an
+operation on its file runs or a change prompt is open; a notice says so. Search
+results stay in their window and still lead to the moved tab.
 
 ### Open another window
 
@@ -615,8 +587,6 @@ On macOS, the Window menu starts with **Minimize** (`Cmd+M`) and **Zoom**. While
 a tool window such as Preferences or a comparison is in front, the menu bar
 keeps the main window's menus, which act on the window that opened it;
 **File > Close** (`Cmd+W`), **Minimize** and **Zoom** act on the tool window.
-On Windows and Linux, the title bar has minimize and maximize, and the Command
-Palette lists **Minimize** and **Zoom**.
 
 ### Split the editor
 
@@ -632,10 +602,8 @@ to one view. Each view folds on its own.
   On Linux it needs GTK 3 on X11. Under Wayland or GTK 4 the item is disabled;
   use the window manager's window menu (`Alt+Space` on most desktops).
 - **View > Full Screen** (`F11`, macOS: `Ctrl+Cmd+F`) fills the screen with the
-  window; the same command returns it. `Esc` does not leave full screen. On
-  Windows and Linux the menu bar stays. On macOS the window moves to its own
-  space, the menu bar shows at the top edge, and the window's green button does
-  the same. Full screen is not saved.
+  window; the same command returns it. On macOS, the window's green button does
+  the same. `Esc` does not leave full screen.
 
 ### Close windows and quit
 
@@ -674,11 +642,9 @@ highlighted.
 To turn off automatic closers, clear **Auto-close brackets and quotes** on the
 **Editor** tab of **Tools > Preferences...**.
 
-A control character (U+0000 to U+001F except tab, U+007F and U+0080 to U+009F)
-shows as its two hex digits in a small box, such as `1B`. Caret moves,
-`Backspace` and `Delete` treat it as one character, and copy, save and search
-keep the character. Lists such as Search Results, the Bookmarks list and the
-Outline, and the Markdown preview, show it as text, such as `<1B>`.
+A control character other than tab shows as its two hex digits in a small box,
+such as `1B`. Caret moves, `Backspace` and `Delete` treat it as one character,
+and copy, save and search keep it.
 
 ### Sort and clean up lines
 
@@ -687,20 +653,17 @@ step. `Esc` stops one still running.
 
 - **Edit > Sort Lines**: **Ascending**, **Descending**, **Ignoring Case** or
   **Numerically**. **Numerically** orders lines by the number at their start,
-  such as `-2.5` before `10`; lines without a number follow in their order, and
-  lines with equal numbers keep their order.
+  such as `-2.5` before `10`; lines without a number follow in their order.
 - **Edit > Line**: **Remove Duplicate Lines**, **Remove Blank Lines** (a line of
   only spaces and tabs is blank), **Reverse Lines**,
   **Trim Leading Whitespace**, **Trim Trailing Whitespace**,
   **Convert Indentation to Spaces** and **Convert Indentation to Tabs**.
   Converting indentation rewrites only the spaces and tabs at the start of each
-  line, at the document's tab width; converting to tabs keeps as spaces the
-  columns short of a tab stop.
+  line, at the document's tab width.
 
-In a file that mixes CR and LF line endings, these commands, **Delete Line**,
-**Move Line Up**, **Move Line Down**, **Transpose** and the trim at save leave
-alone any line whose change would merge a CR and an LF into one CR LF ending.
-The status bar names how many lines were left.
+In a file that mixes CR and LF line endings, a command can leave some lines
+unchanged; the status bar names how many. To change those too, convert the line
+endings first ([Convert line endings](#convert-line-endings)).
 
 ### Indent and set the tab width
 
@@ -787,8 +750,6 @@ QCaret writes one number at each caret, in text order, or on each row of a block
 selection from the top, replacing selected text, as one undo step.
 
 - Start and step can be negative and take `0x` before hex digits.
-- The dialog refuses a number outside 64 bits, and nothing is inserted when a
-  later number would leave that range.
 - Width pads with zeros after any minus sign: `-1` at width 3 is `-01`. Hex is
   written with a minus sign, never as two's complement.
 
@@ -809,8 +770,6 @@ for the selections.
 - A character is a Unicode code point, so an emoji counts once.
 - A large document shows the percent counted. **Refresh** counts again after an
   edit.
-- In an encoding that can only be read, such as `x-JISAutoDetect`, the byte
-  count shows as unknown.
 
 ## Multiple carets and block selection
 
@@ -931,9 +890,7 @@ field and finds it. `Esc` closes only the list.
 
 Each is one undo step. **Replace All** keeps running when you switch tabs.
 Closing its document cancels it, and an edit to the document before it finishes
-cancels it with a notice. Over 10,000 replacements apply as one change: collapsed
-folds between the first and last match expand, and bookmarks there move to the
-last match's line.
+cancels it with a notice.
 
 ### Search files with HyperSearch
 
@@ -955,7 +912,7 @@ last match's line.
 ![The HyperSearch dialog](images/guide/hypersearch.png)
 
 The matches fill the **Search Results** dock while you work. Open documents are
-searched as edited, so a folder search reads an unsaved buffer, not its file.
+searched as edited, so a folder search reads unsaved changes, not the file.
 The text, folder and **Files** fields keep a history, as in the find bar.
 
 ### Search results
@@ -977,6 +934,10 @@ or set. **Copy All Results** copies every set.
 
 ### Replace across files
 
+**Warning:** A file that is not open is rewritten on disk. No undo spans files;
+to put files back, use [Undo a replace across files](#undo-a-replace-across-files)
+within the backup period.
+
 1. Run a HyperSearch and wait for it to finish.
 2. Click **Replace...** in the dock, or select **Search > Replace in Results...**
    (`Ctrl+Shift+H`, macOS: `Cmd+Shift+H`).
@@ -987,10 +948,6 @@ or set. **Copy All Results** copies every set.
    ![The replace preview with the before and after view](images/guide/replace.png)
 
 4. Click **Apply**.
-
-**Warning:** A file that is not open is rewritten on disk. No undo spans files;
-to put files back, use [Undo a replace across files](#undo-a-replace-across-files)
-within the backup period.
 
 **Apply** opens a report of each file: replaced, skipped with the reason,
 failed, or not attempted.
@@ -1038,8 +995,7 @@ edits.
 **Search > Bookmarks > Bookmarks List** shows the document's bookmarks with
 **Go To**, **Edit Comment** and **Remove**. Right-click a row for those,
 **Copy Line** and **Clear All**. **Search > Bookmarks > Clear Bookmarks**
-removes every bookmark of the document. A document holds up to 1,000 comments
-of 1,000 characters each.
+removes every bookmark of the document.
 
 ### Folding
 
@@ -1077,9 +1033,8 @@ hidden lines, such as a find or **Go to Line**, expands the regions hiding it.
 | **Modified Line Marks** | Lines added (green) or changed (amber) since the file was opened, saved or reloaded, and a red triangle where lines were removed |
 
 Saving clears the modified-line marks, and so does undoing back to the saved
-text. A document restored after a crash is marked against its file on disk. A
-document or saved text over 100,000 lines or 16 Mi characters shows no marks,
-and the gutter's tool tip says so.
+text. A document or saved text over 100,000 lines or 16 Mi characters shows no
+marks, and the gutter's tool tip says so.
 
 ## Browse a workspace folder
 
@@ -1154,6 +1109,9 @@ searches. **Excluded folders** on the **Search and Workspace** tab of
 
 ### Manage files and folders
 
+**Warning:** **Delete** is permanent. Deleted files and folders do not go to
+the trash or recycle bin, and there is no undo.
+
 Right-click a row for these commands; right-click empty space to act on the
 shown folder itself.
 
@@ -1166,19 +1124,14 @@ shown folder itself.
 | **Search in Folder** | Open HyperSearch on the folder and its subfolders, or on a file's folder |
 | **Set as Workspace Folder** | Make the folder the workspace folder |
 
-**Warning:** **Delete** is permanent. Deleted files and folders do not go to
-the trash or recycle bin, and there is no undo.
-
 - A name must be a single file or folder name, and a name already in use is
-  refused. On Windows a name ending in a dot or space is refused.
+  refused.
 - A link is renamed or deleted as the link; its target stays.
 - **Rename** and **Delete** are refused while a save or other file operation on
   the entry runs, or a change prompt about a file in it is open.
 - Open documents under a deleted entry stay open, marked missing, and **Save**
   writes them again.
 - A folder delete that fails partway stops and says what is left.
-- Renaming the workspace folder, or a folder above it, moves the workspace
-  folder in every window. Deleting it leaves no workspace folder set.
 - **New File**, **New Folder**, **Set as Workspace Folder** and `Enter` act on
   the row clicked last. **Search in Folder** and **Rename** take one row.
 
@@ -1220,6 +1173,9 @@ same list over the open documents only.
 
 ### Save a document
 
+**Caution:** On Windows, saving a file that has hard links replaces the file
+and splits the link: the file's other names keep the old text.
+
 | Command | Windows and Linux | macOS |
 |---|---|---|
 | **File > Save** | `Ctrl+S` | `Cmd+S` |
@@ -1240,9 +1196,6 @@ list), and follows a symbolic link.
 - **Save As...** onto a file open in another tab closes that tab, after asking
   when it has unsaved changes.
 
-**Caution:** On Windows, saving a file that has hard links replaces the file
-and splits the link: the file's other names keep the old text.
-
 ### Save a copy
 
 **File > Save a Copy As...** writes the current text, unsaved changes included,
@@ -1253,14 +1206,16 @@ changes, same undo history.
   endings, with any trim and final newline from `.editorconfig`, and is added
   to Recent Files.
 - Choosing the document's own file saves the document.
-- A copy written over a file open in another tab reaches that tab as a change
-  made by another program.
 - `Esc` cancels a running copy. **File > Exit** waits for it, and a failed copy
   stops the exit. After 30 seconds, **Exit** names each copy still being
   written: **Quit** exits and can leave those files incomplete, **Wait** waits
   another 30 seconds.
 
 ### Print a document
+
+**Note:** On Linux with GTK 4, the print dialog does not open. **Print...** and
+**Print Selection...** ask for a PDF file name, proposing the document's name
+with `.pdf`, and write one copy to it.
 
 1. Select **File > Print...**, or **File > Print Selection...** while text is
    selected. Neither has a default key; to assign one, see
@@ -1281,10 +1236,6 @@ one print job at a time; closing the window cancels it.
   range counts the selection's pages.
 - On macOS, **Save as PDF** in the dialog proposes the document's name with
   `.pdf`.
-
-**Note:** On Linux with GTK 4, the print dialog does not open. **Print...** and
-**Print Selection...** ask for a PDF file name, proposing the document's name
-with `.pdf`, and write one copy to it.
 
 ## Markdown preview
 
@@ -1338,26 +1289,18 @@ name in the status bar. The choice applies to every window.
 | Basic | QCaret's own view: headings, emphasis, lists and task lists, quotes, alerts, footnotes, tables fitted to the preview's width, code blocks with syntax colors, and local PNG, JPEG, GIF, BMP and TIFF images. An SVG, an image that does not decode, or a remote image shows as a box with its name or alt text |
 | Browser | A web page in the system's browser control, styled like GitLab, with HTML in the document shown as written. JavaScript is off; local images are embedded, and a remote image shows as a link |
 
-- In a preview too narrow for one character per column, a table shows
-  `Table too wide for this pane` until the preview is widened.
 - An image on another computer does not load, and shows as its alt text: on
   Windows, a `\\server\share` path on a share other than the document's; on
   Linux and macOS, a path under `/net/<host>` for another host than the
   document's. An image that is not a regular file,
   such as a device or a pipe, also shows as its alt text.
 - A paragraph, heading or table cell with more than 1,000 `[` and `{`
-  characters shows as written, without links or formatting.
-- A paragraph, heading or table cell with thousands of `*`, `_` and `~`
-  characters that can end formatting also shows as written. The limit is
-  50,000,000 for the number of those characters multiplied by the number of
-  punctuation characters and line breaks in the block, for example 5,000 times
-  10,000.
-- When a document has many tables of contents (`[TOC]` or `[[_TOC_]]`), they
-  list at most 10,000 entries together, or one full list when the document
-  has more headings; a table of contents past that limit is empty.
-- With Browser in Split, the preview follows the editor, but scrolling the
-  preview does not move the editor. On Windows and macOS, the Browser preview
-  does not follow the editor, the Outline or a find match.
+  characters, or many thousands of `*`, `_` and `~` characters, shows as
+  written, without links or formatting.
+- In a very narrow preview, a table shows `Table too wide for this pane` until
+  you widen the preview.
+- With Browser in Split, scrolling the preview does not move the editor. The
+  preview follows the editor, the Outline and find matches on Linux only.
 - **Browser** is disabled on Linux with GTK 4, on Windows when QCaret cannot
   set up the browser's data folder, and for the rest of the run after the
   browser control fails to start or a page fails to load in time. Its tool
@@ -1435,11 +1378,7 @@ applies, a selection does not.
 - Each page has the file name and `Page N of M` at the top.
 - A table row, code line or image never splits across pages, a heading does not
   end a page, and a table continued on a new page repeats its header row.
-- A table wider than the page has its columns narrowed to fit. A column keeps
-  its longest word, so a table of long words can stay wider than the page.
-
-The guide tab in **Help > User Guide** shows its images, but its export and
-rendered printout show each image as its alt text.
+- A table wider than the page has its columns narrowed to fit.
 
 ## Hex view
 
@@ -1570,8 +1509,6 @@ the totals end the list. Lines that are not checksum lines are listed.
 - Verify opens only regular files. A folder, pipe or device is unreadable.
 - On Windows, a device name (`CON`, `\\.\`, `\\?\`) is unreadable, and so is a
   network name (`\\server\share\...`) unless the list is on that share.
-- Lines can end in LF, CR LF or CR, and a chosen list can start with a UTF-8
-  byte order mark.
 
 ## Macros
 
@@ -1732,8 +1669,6 @@ Windows and Linux, a change in the file's folder also starts a check at once.
 | Deleted | Stays open, unsaved, marked missing | The same |
 | Back with the same bytes | The mark clears | The mark clears |
 
-- QCaret waits until the file stops changing, up to half a second, so one write
-  by another program asks once.
 - A reload is one undo step and keeps each view's caret line and column. It
   reads the file as an open does, so a new encoding shows; an encoding chosen
   with **Reopen with Encoding** stays.
@@ -1764,7 +1699,7 @@ open is skipped and named in a status bar notice and in **Help > Show Log**.
   opens again.
 - Files named at the start, by the command line, a double-click in the file
   manager, **Open With** or a drop on the Dock icon, open after the restore in
-  the first window. Until they open, the title bar shows only QCaret.
+  the first window.
 - A start with `--diff`, `-m` or `--no-session`, or while another QCaret owns
   the session, restores none.
 - The session holds at most 32 windows and 256 tabs. Past a limit, the first
@@ -1916,7 +1851,7 @@ A window with an open dialog or menu finishes the change once it closes.
 
 On the **Appearance** tab of **Tools > Preferences...**, choose
 **Editor font (monospace)** and **Editor font size**. The list shows the
-installed monospace families, filled in a moment after the dialog opens.
+installed monospace families.
 
 - Only TrueType and OpenType fonts in the system and user font folders are
   listed. Proportional fonts are not offered.
@@ -1951,11 +1886,8 @@ dialogs and title bars follow **View > Theme**. A choice applies at once.
 | Graphite | Gray on black |
 | Your theme files | See [Create a theme file](#create-a-theme-file) |
 
-Every scheme keeps syntax colors at a contrast ratio of at least 4.5 to 1 on the
-background, the current line and the find and bracket highlights, and line
-numbers at the same ratio on the gutter. On Windows under Dark, the toolbar,
-find bar, status bar and docks stay the gray of the title bar under every
-scheme.
+Every scheme keeps syntax colors and line numbers at a contrast ratio of at
+least 4.5 to 1.
 
 ### Create a theme file
 
@@ -2042,9 +1974,6 @@ does too. On macOS the app bundle is signed and cannot hold settings; use
 To back up your settings, copy `qcaret.conf`, `macros`, `themes` and
 `grammars`. QCaret also keeps lock files in the folder; do not delete them while
 QCaret runs.
-
-In a portable copy on Linux, the system's graphics and toolkit files that
-QCaret writes also go into the settings folder.
 
 ### Fix a settings folder that QCaret refuses
 
@@ -2144,7 +2073,7 @@ Windows launchers and the JVM options file format are in
 | `--window-width <px>`, `--window-height <px>` | Window size in pixels, without the frame, for this run, not saved; without them, the remembered size, else 1024 x 768 |
 | `--window-x <px>`, `--window-y <px>` | Window position for this run; ignored on Wayland and under GTK 4 |
 | `--settings <dir>` | Use this [settings folder](#settings-folder), created for your account only when missing. When another account owns the folder or can write to it, QCaret starts and logs a warning |
-| `--gtk4` | Linux, `bin/qcaret` only: start with the experimental GTK 4 toolkit (linux-x86_64). Without the GTK 4 libraries QCaret starts on GTK 3 and logs a warning. `java -jar`, `qcaret.exe` and `qcaret.cmd` reject it; after `--` it is a file name |
+| `--gtk4` | Linux, `bin/qcaret` only: start with the experimental GTK 4 toolkit (linux-x86_64). Without the GTK 4 libraries QCaret starts on GTK 3 and logs a warning. `java -jar`, `qcaret.exe` and `qcaret.cmd` reject it |
 | `--` | End of options; the remaining arguments are files, a `+<line>` too |
 | `file` | Opened in a tab. A missing file opens an empty document that saves to that path. Without a file, an untitled document opens |
 
@@ -2155,8 +2084,8 @@ same settings folder, and exits. The files open in the window used last, which
 comes to the front, or in a new window with `-n`.
 
 - A file a window already shows selects that tab, with any `+<line>` applied.
-- Launches within 0.2 seconds of each other, such as **Edit in QCaret** on
-  several files, open together; the last file's tab shows.
+- Launches close together, such as **Edit in QCaret** on several files, open
+  together; the last file's tab shows.
 - On macOS, files opened from the Finder or dropped on the Dock icon arrive the
   same way, also when another copy of QCaret is started.
 - A launch with `-n`, a `--window-*` option or `--diff` opens on its own.
@@ -2182,8 +2111,8 @@ comes to the front, or in a new window with `-n`.
 
 A QCaret started with `-m`, or one that could not reach the running QCaret,
 writes `logs/qcaret-<pid>.log`. The running QCaret deletes those files older
-than 7 days when it starts with the debug log on. For one run only, start QCaret
-with `-l`.
+than 7 days when it starts with the debug log on. For one run only, start
+QCaret with `-l`.
 
 ### Report an issue
 
@@ -2235,7 +2164,7 @@ or crash file if there is one.
 | Package repository or downloaded package | Debian and Ubuntu: `sudo apt remove qcaret`. Fedora and RHEL: `sudo dnf remove qcaret` |
 | macOS disk image or zip | Delete `QCaret.app` from Applications, and the `/usr/local/bin/qcaret` link if you made one |
 | Homebrew | `brew uninstall --cask qcaret` (or `qcaret@beta`). `brew uninstall --zap --cask qcaret` also deletes the settings |
-| Portable copy | Delete the folder. If you ran `register-associations.cmd` or `bin/install-desktop-entry`, run `register-associations /u` or `bin/install-desktop-entry --uninstall` first |
+| Portable copy | If you ran `register-associations.cmd` or `bin/install-desktop-entry`, run `register-associations /u` or `bin/install-desktop-entry --uninstall`. Then delete the folder |
 
 Uninstalling keeps the per-user settings folder. To delete your settings, delete
 the folder after uninstalling:
@@ -2273,6 +2202,3 @@ On macOS, About QCaret, Preferences and Quit are in the QCaret menu.
 | Editor text | Undo, Redo, Cut, Copy, Paste, Select All, Toggle Bookmark, Edit Bookmark Comment, Toggle Fold, Open Path at Caret, Format XML and JSON, Encode/Decode Text, Toggle Line Comment, Convert Case |
 | Tab | Close, Close Others, Close to the Left, Close to the Right, Close All, Copy Full Path, Copy File Name, Open Containing Folder, Move to New Window |
 | Workspace browser row | Open, Open in Default Application, Open in Hex Viewer, New File, New Folder, Rename, Delete, Copy Path, Search in Folder, Set as Workspace Folder |
-
-A right click in the text keeps a selection when you click inside it, and moves
-the caret first otherwise.

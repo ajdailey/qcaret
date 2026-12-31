@@ -107,11 +107,9 @@ The scripts use `$JAVA_HOME/bin/java` when set; build `qcaret-bench` first.
 that many files of `qcaret.bench.lines` lines (2,000 by default), shows the
 first tab and times Close All: `task` is the command's UI task, `withQueued`
 adds the UI work it queued, and `longestQueued` is the longest of those queued
-tasks. `qcaret.bench.repeat` (1 by default) repeats each count. A thread samples
-the UI thread's stack every millisecond during each `task` and prints, per
-count, the innermost frames (`top`), the innermost QCaret frame with its line
-(`own`), the innermost five QCaret frames (`chain`) and the innermost eight
-frames (`leaf`).
+tasks. `qcaret.bench.repeat` (1 by default) repeats each count. A thread
+samples the UI thread's stack every millisecond during each `task` and prints
+the most frequent frames per count.
 
 ```sh
 xvfb-run -a ./mvnw -pl qcaret-ui-swt -am package -Dtest=TabsProbe \
@@ -136,15 +134,11 @@ xvfb-run -a ./mvnw -pl qcaret-ui-swt -am package -Dtest=OpenTabsProbe \
 ### Macro playback in a window
 
 `MacroPlaybackProbe` in `qcaret-ui-swt` plays the `MacroBench` workloads in a
-shown window at `qcaret.bench.kib` (256 by default) and `qcaret.bench.count` (0,
-to the end, by default), after two untimed runs, once as shipped and once with
-every `StyledText` under `setRedraw(false)`. Besides the `PlaybackTimer` line it
-prints `events`, the event loop time outside the timed tasks, and the UI thread
-sampled every millisecond by its innermost SWT or QCaret frame (`swt`, `view`,
-`model`, `idle`), with the QCaret caller of each `swt` sample. The `untimed`
-lines count the samples outside the timed tasks by their outermost and innermost
-QCaret frames, or, with no QCaret frame, by the innermost frame and SWT event
-handler.
+shown window at `qcaret.bench.kib` (256 by default) and `qcaret.bench.count`
+(0, to the end, by default), after two untimed runs, once as shipped and once
+with every `StyledText` under `setRedraw(false)`. Besides the `PlaybackTimer`
+line it prints `events`, the event loop time outside the timed tasks, and the
+UI thread sampled every millisecond by its innermost SWT or QCaret frame.
 
 ```sh
 xvfb-run -a env GDK_BACKEND=x11 ./mvnw -pl qcaret-ui-swt -am package \

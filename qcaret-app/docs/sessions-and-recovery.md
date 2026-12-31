@@ -12,7 +12,6 @@ keys. `Gui` reads the file before the Display.
 | Case | Result |
 |---|---|
 | Over 4 MiB, does not parse, or another version | Loads as nothing with one WARN; kept as `.invalid` before the next save |
-| No `version` key | Read as version 1 |
 | A bad value | Falls back |
 | A tab without a path or buffer | Skipped |
 
@@ -30,10 +29,8 @@ expanded directories and 20 closed files (`MAX_*`); a save drops the entries
 past a limit from the end of each list. `SessionController` hands each written
 session to `SessionLimitNotice`: the first save of a run that drops any of
 these, the per-file entries aside, logs one WARN with every `SessionOverflow`
-count and shows one notice naming the kinds in the window activated last.
-Later saves report nothing; when the first is the quit's save, only the WARN
-is written. A window past the limit counts as one window; its tabs and lists
-are not counted. The per-file LRU evicts its oldest entry with no notice.
+count and shows one notice naming the kinds in the window activated last. The
+per-file LRU evicts its oldest entry with no notice.
 
 ### Bookmark comment limit
 
@@ -43,9 +40,6 @@ the count a save leaves out as `droppedComments`, because a quit save has no
 window for a notice. The next restore shows one notice in the window activated
 last, and the save `finish` arms clears the key; `Session.droppedComments` is
 part of the record's equality, so that save writes even with no other change.
-An instance that does not restore leaves the key. Clear
-History from such an instance rewrites the file and keeps the count. A missing
-or malformed key reads as 0. The per-file LRU holds no comments.
 
 ## Restore and save
 
@@ -56,30 +50,24 @@ or `--diff` (unless `--session`), outside `BESIDE` and with the session lock
 taken, whether or not the start names files.
 
 - The first saved window restores into the window open at start, and each
-  further one into a new window at its saved bounds, in saved order; `Gui`
-  places the first window from the session too.
-- A window that cannot be created gives its tabs to the first. A window left
-  without a tab opens an untitled document.
-- Files on the command line open after the restore, in the first window, as
-  one request, each in its own tab in request order
-  ([Tab selection on open](documents.md#tab-selection-on-open)); a file a
-  restored tab shows counts as opened. A tab that does not restore stops none
-  of them. From the restore's start until that request ends, the first
-  window's `WindowTitle` is held and the title reads plain `QCaret`
-  ([Tab selection on open](documents.md#tab-selection-on-open)).
-- After a `--window-*` start each saved window keeps the bounds it loaded.
+  further one into a new window at its saved bounds, in saved order.
+- A window left without a tab opens an untitled document.
+- Files on the command line open after the restore, in the first window, as one
+  request, each in its own tab in request order ([Tab selection on
+  open](documents.md#tab-selection-on-open)); a file a restored tab shows
+  counts as opened.
 
 | What | Restored |
 |---|---|
 | Tabs | One at a time in their saved order, unselected unless the window shows none, then the saved active tab, else the last tab restored (`DocumentController.restoreEnded`); a tab of a file that does not open, or is too large, is skipped and every name goes in one status bar notice, logged at WARN |
-| Per view | Selections, top line (kept through the rewraps of a wrapped window), collapsed folds; a fold applies once a region starts on its line, until an edit or a fold command |
+| Per view | Selections, top line (kept through the rewraps of a wrapped window), collapsed folds |
 | Per tab | Split arrangement and weights, focused view, tab width, spaces, forced charset, chosen grammar, binary view, bookmarks and comments, read-only state, Markdown view and hex modes |
 | Per window: browser and docks | Workspace folder, browser visibility, shown folder, filter, Hidden state, sash and expanded directories; results dock, Bookmarks list and Outline dock visibility and their sashes; Reopen Closed Tab's files |
 | Per window: display | Word wrap, whitespace and line-ending marks, overview strip, line numbers, Always on Top (kept as saved, not applied, where the platform does not support it) |
 | Retained searches | Requests only, as `ResultSet.State.RESTORED` sets that Rerun fills; running every search at start could read whole trees |
 
-A remembered charset the runtime lacks warns and detects; one that no longer
-decodes the file warns and detects too.
+A remembered charset that the runtime lacks, or that does not decode the file,
+warns and detects.
 
 ### Window display defaults
 
@@ -89,18 +77,14 @@ marks, overview strip, line numbers and workspace browser from `UiState.view`
 that restores a session entry then takes the entry's values; a start without
 the session and a new window keep the keys. A View toggle, or the browser's
 Hide Browser button (`WorkspaceController.hide`), changes its own window and
-writes the key; the restore writes none. `Gui` loads the session with
-`SessionStore.load(ViewDefaults)`, so an entry that lacks a display key, or
-holds a value other than `true` or `false`, reads the preference.
+writes the key; the restore writes none.
 
 `WorkspaceDefault` gives a window not restored from the session
-`workspace.default` as its workspace folder: the window open at a start without
-the session or over a session with no window, File > New Window, a `-n`
-handoff and a tab moved to a new window. A restored window keeps its session
-folder, none included. A `qcaret-io-` worker checks the folder and resolves its
-real path; the browser keeps the visibility `ui.workspaceBrowser` gave it, and
-a workspace set in the window meanwhile stays. A missing, relative or
-non-directory folder leaves none, with one WARN per run.
+`workspace.default` as its workspace folder. A restored window keeps its
+session folder, none included. A `qcaret-io-` worker checks the folder and
+resolves its real path; the browser keeps the visibility `ui.workspaceBrowser`
+gave it. A missing, relative or non-directory folder leaves none, with one WARN
+per run.
 
 ### Save timing
 
@@ -115,11 +99,10 @@ refuses the replace while another process holds the file open) re-arms the
 timer on the UI thread at the `SaveBackoff` delay: 2 s after the first failure,
 doubling to at most 60 s, so the session reaches the file without a further
 change. The `owner`, `closed` and quit-hold checks of a change apply, so no
-retry follows `close` or runs during a quit prompt. A write that lands ends
-the run. `SessionStore` logs one WARN per run of failures and DEBUG for the
-rest, each naming the file and `LogText.reason`, never a path. A `REFUSED`
-write (saving disabled, or over 4 MiB) is not retried; the next change tries
-again.
+retry follows `close` or runs during a quit prompt. `SessionStore` logs one
+WARN per run of failures and DEBUG for the rest, each naming the file and
+`LogText.reason`, never a path. A `REFUSED` write (saving disabled, or over 4
+MiB) is not retried; the next change tries again.
 
 A quit that asks arms no save from `quitStarted` on. `quitAnswered` keeps the
 windows after the last answer and before the first close, so the last save
@@ -172,10 +155,7 @@ them: only the skipped tabs named those buffers, and the next snapshot quit
 would delete them. It owns the session, so the save its restore arms replaces
 the skipped windows 2 s after the start.
 
-The notice goes to the first window's status bar before the restore. The
-recovery dialog, modeless, opens in the same window once `RecoveryController`
-has listed the dead directories on a worker; the notice clears after 8 s
-whether or not the dialog is open.
+The notice goes to the first window's status bar before the restore.
 
 ### Session restore preference
 
@@ -289,14 +269,13 @@ the row stays. Any other buffer opens in the window activated last.
 
 With `session.snapshot` on and this instance owning the session, a quit
 (`SnapshotQuit`) writes every window's dirty buffers to `<settings>/snapshot/`
-and asks about no document; a failed write falls back to the prompts. The
-write runs again when the dirty buffers then differ from those written,
-matched by buffer id and revision, not by position. The quit then waits for
-every running Save a Copy As as the prompted quit does, with the same prompt
-after `RunningCopies.BOUND`, and a failed copy stops it. The tabs name their
-buffers, and the next start opens them dirty. The write deletes every snapshot
-it does not name, and a restored buffer takes a new id, so a Quit during a
-restore waits for `WindowSet.restoreEnded`, called at the end of
-`SessionController.finish`. Canceling the running load ends that tab's restore.
-Without an owner the quit prompts. A shutdown hook quit goes through recovery
-files and the dialog instead.
+and asks about no document; a failed write falls back to the prompts. The write
+runs again when the dirty buffers then differ from those written, matched by
+buffer id and revision, not by position. The quit then
+waits for every running Save a Copy As as the prompted quit does, with the same
+prompt after `RunningCopies.BOUND`, and a failed copy stops it. The tabs name
+their buffers, and the next start opens them dirty. The write deletes every
+snapshot it does not name, and a restored buffer takes a new id, so a Quit
+during a restore waits for `WindowSet.restoreEnded`, called at the end of
+`SessionController.finish`. Without an owner the quit prompts. A shutdown hook
+quit goes through recovery files and the dialog instead.

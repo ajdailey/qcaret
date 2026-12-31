@@ -53,9 +53,8 @@ undo and redo restore that model. A read-only document ignores edits.
 - Select All Occurrences selects every occurrence of the primary selection's
   text (`Occurrences.all`), or every whole-word occurrence of the word at a
   primary caret (`Occurrences.words`); the occurrence at the old primary stays
-  primary. Touching occurrences stay separate selections, so typing over `ab`
-  twice in `abab` gives `xx`. Past `MAX_OCCURRENCES` (10,000) it selects
-  nothing and shows a notice.
+  primary. Past `MAX_OCCURRENCES` (10,000) it selects nothing and shows a
+  notice.
 - Skip Occurrence drops the primary and selects the next occurrence of its
   text, wrapping, as the new primary; an occurrence already selected becomes
   the primary. At a caret it runs Add Next Occurrence.
@@ -63,9 +62,8 @@ undo and redo restore that model. A read-only document ignores edits.
   `SelectionExpansion.expand` that holds it: the word, the inside of the quotes
   around it on its line (`"`, `'`, `` ` ``; a backslash escapes), the quotes
   too, the inside of the innermost bracket pair, the brackets too, its lines
-  without the last break, the whole text. Brackets skip strings and comments
-  as bracket matching does. A line wrapped inside a bracket pair is smaller
-  than the pair, so the line comes first there.
+  without the last break, the whole text. Brackets skip strings and comments as
+  bracket matching does.
 - Select Line selects the touched lines with their breaks; a selection that
   already holds them takes the next line too.
 
@@ -145,8 +143,7 @@ Wrap Paragraph, Convert Indentation to Spaces and to Tabs) run in
 on a `qcaret-cpu-` worker and applied on the UI thread as one undo step, with
 the view busy from command to apply; a result for an older revision is dropped
 with a notice. The indentation conversions read the tab width when the command
-starts. Lines a transform, Delete Line or Move Lines leaves unchanged to keep a
-CR and an LF apart (`Edit.unchanged`) are counted in a notice.
+starts.
 
 ### Wrap Paragraph
 
@@ -155,17 +152,12 @@ paragraph in the touched lines; with carets only, the paragraph at each caret.
 `ParagraphWrap`:
 
 - A paragraph is a run of non-blank lines that all start, after their indent,
-  with the grammar's line comment, or none of which does. A line of blanks, or
-  of indent, comment and blanks, is blank.
+  with the grammar's line comment, or none of which does.
 - Every wrapped line starts with the first line's indent, plus the comment and
   its following blanks on a comment paragraph.
 - Words are runs of chars other than space and tab, joined by one space. A line
   takes the words that fit the column, a tab counted to the next tab stop and a
   char per code point; a longer word is a line of its own.
-- Wrapped lines end in the paragraph's first line break, or the document's line
-  ending for a one-line paragraph.
-- A selection then spans its wrapped lines; a caret moves to the end of its
-  paragraph.
 
 ## Encode/Decode
 
@@ -191,18 +183,13 @@ is limited to an eighth of the maximum heap in chars.
 A failure changes nothing, moves the caret to the error and shows a notice with
 the format, line, column (the status bar's, tabs expanded) and reason.
 `FormatErrorMark` marks the error through `EditorView.showErrorMark` and as an
-`OverviewMarks.ERROR` row: the run of letters, digits and `_-.:` holding the
-error offset, else the char there with the run ending at it, since the parser
-reports a name joined to what follows (`<bookid="1">`) at the char after the
-name. The next document change, error or completed run replaces or clears the
-mark. Only the view that ran the command shows it.
+`OverviewMarks.ERROR` row. The next document change, error or completed run
+replaces or clears the mark. Only the view that ran the command shows it.
 
 A Pretty Print or Minify with no edit shows `FormatUnchanged`'s notice: the
-first kept content from `FormatResult.kept` with its line and, for invisible
-chars only, the first one's code and Unicode name; else that the text is
-already formatted or minified. Check's notice names the format, and says when
-JSON has comments or an XML selection parsed as a fragment. Pretty Print and
-Minify do nothing on a read-only document; Check runs on any.
+first content kept (`FormatResult.kept`) with its line, else that the text is
+already formatted or minified. Check's notice names the format. Pretty Print
+and Minify do nothing on a read-only document; Check runs on any.
 
 Copy XML Path and Copy JSON Path run `CaretPath` at the primary caret
 ([paths](../../qcaret-core/docs/documents.md#caret-paths)) in `CaretPathRuns`
@@ -219,19 +206,19 @@ the regions hiding it. The `Bookmarks` are the document's, shared by its views.
 Edit Bookmark Comment asks for the primary caret's line's comment. The answer
 bookmarks the line and sets the comment, an empty one keeps the bookmark
 without a comment, and a refusal (too long, too many) shows a notice and
-changes nothing. An anchor follows the line while the prompt shows.
+changes nothing.
 
 ## Brackets and occurrences
 
 - Bracket matching pairs the grammar's `brackets` (`Pairs.DEFAULT` for plain
   text) and skips a bracket whose token is a comment, string or escape
-  (`TokenBracketFilter`). A line without tokens yet counts every bracket. A
-  worker search reads a copy of the token cache taken when it starts.
+  (`TokenBracketFilter`). A worker search reads a copy of the token cache taken
+  when it starts.
 - Go to Matching Bracket moves each caret beside a bracket past its partner;
   Select to Matching Bracket selects from the bracket to the partner. Partners
   within `BRACKET_SCAN` (16 Ki chars) are sought on the UI thread; one further
   away sends every search to a worker, with the view busy, applied only at the
-  same revision and selections. A scroll does not end that search.
+  same revision and selections.
 - One UI turn after a caret move, an edit or a scroll, `EditorHighlights` gives
   the view the bracket beside the primary caret with its partner, and the
   whole-word occurrences of the word at the primary caret in the visible range
@@ -239,8 +226,7 @@ changes nothing. An anchor follows the line while the prompt shows.
   is sought on the UI thread within the visible range plus 16 Ki chars on each
   side, reading at most `BRACKET_REACH` (64 Ki chars), else on a worker. An
   edit shifts both at once; a result for an older revision, or a bracket result
-  after the primary caret moved, is dropped. A moved tab's new view shows both
-  at once and computes them again.
+  after the primary caret moved, is dropped.
 
 ## Word completion
 
@@ -296,13 +282,9 @@ document changed.
 |---|---|
 | Lines | Line breaks (LF, CR LF, CR) plus one, per counted range |
 | Characters | Code points, line breaks included: a surrogate pair is one, CR LF two |
-| Characters without spaces | Code points that are not `Character.isWhitespace`; a no-break space counts |
+| Characters without spaces | Code points that are not `Character.isWhitespace` |
 | Words | Maximal runs of such code points |
-| Bytes | The text in the document's charset, plus its BOM for the document; an unencodable char or lone surrogate counts as the replacement bytes; unknown in a charset with no encoder |
-
-Selections are counted one by one and summed, so a word cut by two selections
-counts twice. `TextStatistics.Counter` encodes through an 8,192-char buffer,
-carrying a surrogate pair split between chunks or buffer fills.
+| Bytes | The text in the document's charset, plus its BOM for the document |
 
 ## Overview strip
 
@@ -331,8 +313,7 @@ view computes its own.
   `Document.markSaved` (a load, save or reload), or the initial text.
   `markUnsaved` keeps it, so a deleted file keeps its last baseline. A document
   restored from a recovery file takes the file on disk (`RecoveredBaseline`, on
-  a `qcaret-io-` worker); a missing or unreadable file leaves the recovered
-  text, so no line is marked.
+  a `qcaret-io-` worker).
 - `LineChanges.compute` diffs the saved and current texts by line with
   `LineDiff` on a `qcaret-cpu-` worker. In a run of removed lines followed by
   added lines, the added lines pair with the removed ones as changed and the
@@ -343,8 +324,7 @@ view computes its own.
   the running one, and a result shows only while the document still has its
   revision and saved text.
 - A side over 100,000 lines or 16 Mi chars is not compared: the gutter tooltip
-  says why. Past `LineDiff.MAX_EDITS` the changed middle of the text is one
-  change.
+  says why.
 
 ## Bookmarks list
 
@@ -362,6 +342,5 @@ hidden, it reads nothing.
   current line (`Bookmarks.line(key)`); Go To into a collapsed region expands
   it.
 - Copy Line copies the whole line without its break; a line over 100,000 chars
-  is read on a `qcaret-cpu-` worker under the busy cursor. An empty line copies
-  nothing, as the clipboard refuses empty text. Clear All clears the listed
-  document's `Bookmarks`.
+  is read on a `qcaret-cpu-` worker under the busy cursor. Clear All clears the
+  listed document's `Bookmarks`.

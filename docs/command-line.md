@@ -38,15 +38,12 @@ redirected or piped, as in `qcaret.cmd -v | more`.
 `qcaret.cmd`:
 
 - Exits 0 once Java starts.
-- A batch file that runs `call qcaret.cmd` keeps its echo setting.
 - Passes a file name dropped on it or typed after it as given, including `&`,
   `^`, `%` and `!`, and runs nothing in it.
 - Started from a command prompt opened with `cmd /q`, it cannot read its
   arguments, prints
   `qcaret.cmd could not read its arguments through "<file>".` and starts
   nothing.
-- A program reading its output through a pipe reaches the end once the QCaret
-  window opens; QCaret's later output is discarded.
 - Does not start from a folder whose path holds `;`.
 
 Neither launcher starts from a folder outside the Windows code page for
@@ -65,8 +62,7 @@ programs, such as a Japanese name on an English system:
 | `java -jar qcaret.jar`, quoted | Does not open; a status bar notice names it with `?` in place of the characters |
 | `java -jar qcaret.jar`, unquoted | Java reads `?` as a wildcard: no file named at that launch opens, and a status bar notice names the pattern |
 
-**Help > Show Log** keeps the notice's text as a warning. While QCaret runs, a
-launch with that notice opens its own window beside the running one.
+**Help > Show Log** keeps the notice's text as a warning.
 
 ## JVM options file
 
@@ -110,13 +106,12 @@ refused, not adjusted:
 | Option | Value | Allowed |
 |---|---|---|
 | `-Xmx` | Digits with an optional `k`, `m`, `g` or `t`, either case | 128m to the physical memory |
-| `-Xms` | The same | At most the physical memory, and the last one at most the maximum heap: the last `-Xmx`, else the last `-XX:MaxRAMPercentage`, else 50% of the physical memory |
+| `-Xms` | The same | At most the physical memory and the maximum heap |
 | `-XX:MaxDirectMemorySize=` | The same | At most the physical memory |
 | `-XX:MaxRAMPercentage=`, `-XX:InitialRAMPercentage=` | Digits with an optional fraction | 1 to 90 |
 
-The physical memory is what Windows reports, or `MemTotal` in `/proc/meminfo`
-on Linux; both are slightly below the installed amount. When it cannot be read,
-the limits that use it are not checked.
+The physical memory is what the system reports, slightly below the installed
+amount.
 
 Errors stop the launch:
 

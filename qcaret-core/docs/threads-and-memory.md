@@ -25,17 +25,15 @@ The launcher creates one instance and closes it at shutdown.
   then interrupts what is left (`shutdownNow` for a pool). A virtual thread
   that calls `close` does not wait for itself. `liveThreads()` counts what has
   not ended and reads 0 once `close` returns true on a thread `Workers` did not
-  start; a worker that calls `close` stays counted until its task returns, so
-  a test waits for 0 after a quit. `liveThreadNames()` names what is left for a
-  log line, each pool as one `qcaret-cpu-*` or `qcaret-bulk-*` entry with its
-  count.
+  start; a worker that calls `close` stays counted until its task returns, so a
+  test waits for 0 after a quit. `liveThreadNames()` names what is left for a
+  log line.
 - `shutdownHook(task)` creates the JVM shutdown hook's platform thread,
   `qcaret-shutdown`, unstarted and outside the live set, so `close` neither
   waits for nor interrupts it.
 - No task starts after `close` returns: `start` checks `closed`, adds the
   thread to the live set and starts it under a read lock, and `close` sets
   `closed` under the write lock, so the set only shrinks afterwards.
-  `liveThreads()` counts by iterating the set, as `close` reads it.
 - Pool threads are daemon threads, so a missed `close` cannot keep the JVM
   alive.
 - Code that catches `InterruptedException` restores the interrupt flag and
@@ -69,8 +67,6 @@ stall every virtual task, including quit and the settings saves.
   over a document): in one FIFO queue those would hold highlighting, folding
   and find tasks for their full length. Bulk steps queue only behind each
   other.
-- The end of a quit runs on `LIFECYCLE` and drains the queued recovery writes;
-  their encoding runs as bulk steps like any other.
 
 `@WorkerThread` marks a method that runs only on a worker, such as
 `DocumentFiles.load` and `DisplayProjection.compute`. Its callers are worker

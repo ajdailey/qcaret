@@ -26,21 +26,19 @@ checked and enabled state come from `qcaret-app` (`CommandId`, `MenuTable`,
   `KeyBehavior.windowTarget` names the command, or a saved macro, which
   `ApplicationController.runMacro` runs.
   - On GTK 4 (`Gtk4KeyBehavior`) the filter also runs the accelerators and the
-    saved macros' keys and consumes the key: SWT runs a GTK 4 accelerator from
-    the window's shortcut controller after the focused control, so the
-    editor's `StyledText` inserted the CR that Ctrl+Shift+M carries.
-  - On win32 (`Win32KeyBehavior`) it does the same for a key in a `Browser`:
-    SWT's Edge sends a key with Ctrl or Alt, or one that types no character, to
-    the `Browser` from WebView2's `AcceleratorKeyPressed`, and the window's
-    native accelerators never see it. The consumed key is marked handled, so
-    WebView2 does not also act on it (Ctrl+F would open WebView2's find box).
+    saved macros' keys and consumes the key: SWT runs a GTK 4 accelerator after
+    the focused control, so the editor's `StyledText` would insert the CR that
+    Ctrl+Shift+M carries.
+  - On win32 (`Win32KeyBehavior`) it does the same for a key in a `Browser`,
+    since the window's native accelerators never see one. The consumed key is
+    marked handled, so WebView2 does not also act on it (Ctrl+F would open
+    WebView2's find box).
 - Alt and a letter or digit in the Markdown preview's `Browser` reaches no
-  menu bar mnemonic on win32 either: SWT's Edge never sends it to the shell as
-  `WM_SYSCHAR`. `BrowserBehavior.menuMnemonics` (`Win32BrowserBehavior`)
-  consumes such a key that the window filter left and posts `WM_SYSCOMMAND`
-  with `SC_KEYMENU` and the key to the shell, through SWT's `Control.handle`
-  and `internal.win32.OS.SendMessage` by reflection. A member that does not
-  resolve logs one WARN, and the key opens nothing.
+  menu bar mnemonic on win32 either. `BrowserBehavior.menuMnemonics`
+  (`Win32BrowserBehavior`) consumes such a key that the window filter left and
+  posts `WM_SYSCOMMAND` with `SC_KEYMENU` and the key to the shell, through
+  SWT's `Control.handle` and `internal.win32.OS.SendMessage` by reflection. A
+  member that does not resolve logs one WARN, and the key opens nothing.
 - A new keymap, from Preferences or the macros folder, keeps the bar
   (`MainMenuBar.apply`): each item takes its new keys and accelerator and the
   saved macro items are replaced. Do not replace the bar: on GTK 4 a replaced
@@ -72,12 +70,11 @@ menu bar rather than on `Show`, so their keys work before the menu first opens.
 The Encoding menu holds Reopen with Encoding and Save with Encoding cascades
 (`EncodingCascade`): the common charsets from the start, and an Other cascade
 disabled until `EncodingChoices` arrives from a worker, filled again when a
-keymap change rebuilds the menus. `EncodingCascade.fill` adds `SLICE` (5)
-charsets per posted task and enables Other after the last: on GTK 4 each
-`MenuItem` walks SWT's nested popover models, and one fill of every charset
-blocks the UI thread for 1.4 to 2 s. A disposed Other or a later `build` stops
-a running fill. Reopen with Encoding starts with Automatic Detection, which
-calls `ApplicationController.reopenWithDetection`.
+keymap change rebuilds the menus. `EncodingCascade.fill` adds `SLICE` charsets
+per posted task and enables Other after the last, since one fill of every
+charset blocks the UI thread for over a second on GTK 4. Reopen with Encoding
+starts with Automatic Detection, which calls
+`ApplicationController.reopenWithDetection`.
 
 ### Radio items
 
@@ -103,8 +100,8 @@ leaves out
   `WindowSet.openFile` at once: the handoff grouping collects the events and
   holds the grouped request while a modal dialog shows
   ([qcaret-app](../../qcaret-app/docs/windows-and-tabs.md#handed-launches)). A
-  null or empty name opens nothing, and a name that does not parse logs a
-  warning, since an exception there reaches the event loop.
+  name that is empty or does not parse opens nothing; an exception there would
+  reach the event loop.
 - A cold start gets the files as events in its first event-loop passes. A
   start that names nothing runs `LaunchDocuments.collect`
   (`CocoaLaunchDocuments`, `DocumentEventLoop`) right after the Display,

@@ -40,18 +40,13 @@ quit straight after a job can lose it, and a delivery error reaches no notice.
 family, placing each span at its column times the measured advance, with 0.75
 inch margins from the paper's edge (`computeTrim`). Colors are `Palette.LIGHT`
 on white whatever the window's theme or editor colors; plain text and the
-header are black. A device depth of 1 prints all black. GTK reports depth 0 and
-macOS the screen's depth, so there the print system converts color for a
-monochrome printer.
+header are black. A device depth of 1 prints all black.
 
 A control char is a span of its own (`PrintLayout`), two columns wide, drawn
-with `ControlBoxes.drawRuled` in `ControlBoxes.ink` of the span's color on white
-(black at depth 1). The outline is four filled bands 0.75 pt thick at the
-printer's dpi, at least one device pixel: a 1-unit stroke prints as a 0.24 pt
-hairline at 300 dpi and thinner at 600 dpi. The label prints in the print
-font's family at the largest whole point size, at most 10, at which two of the
-widest hex digit fit inside the outline with one band's width of white on every
-side (`ControlBoxes.labelArea`).
+with `ControlBoxes.drawRuled`. The outline is four filled bands 0.75 pt thick,
+at least one device pixel, since a 1-unit stroke prints as a hairline. The label
+prints at the largest whole point size, at most 10, that fits inside the outline
+(`ControlBoxes.labelArea`).
 
 ## Rendered Markdown
 
@@ -76,19 +71,15 @@ printer. If it fails there, measure on the UI thread in bounded turns inside
 
 An image decodes with `ImageLoader` from the bytes the job read, first frame
 only, sized as `SwtImageDecoder.size` sizes it in 96-dpi pixels, scaled to the
-printer's dpi and fitted inside the body. Decoded data larger than the printed
-size is scaled down, never up; `drawImage` scales it on the page. An `Image`
-exists only while its row draws. A file that was not read or does not decode
-prints as a box with its file name.
+printer's dpi and fitted inside the body. An `Image` exists only while its row
+draws. A file that was not read or does not decode prints as a box with its file
+name.
 
 ## Copies and ranges
 
 `PrintJob` passes the `PrinterData` unchanged to the `Printer`, so the print
-system makes the copies (CUPS `cups-copies` on GTK, the DEVMODE on Windows, the
-print info on macOS). Do not loop over copies in QCaret; that multiplies them.
-GTK's Print to File writes one copy; Microsoft Print to PDF writes every copy
-into the file, collated. `PrintController` applies the page range; GTK does not
-also pass it to CUPS for a `GtkPrintJob`.
+system makes the copies. Do not loop over copies in QCaret; that multiplies
+them. `PrintController` applies the page range.
 
 ## Job name
 
@@ -100,23 +91,20 @@ On cocoa, `CocoaPrintSupport.choose` calls `CocoaPrintJobNaming.name` before
 `PrintDialog.open`. It writes `PdfPrinter.jobName` (`PdfPrinter.fileName`
 without `.pdf`: `d1d` for `d1d.txt`) into `NSPrintInfo.sharedPrintInfo`'s
 `printSettings` under `com_apple_print_JobInfo_PMJobName` (Core Printing's
-`kPMJobNameKey`). SWT 3.135 binds no `PMPrintSettingsSetJobName`, so the class
-sends the Objective-C messages through SWT's `internal.cocoa` bindings by
-reflection; `PrintDialog.open` copies the shared print info for its panel and
-ignores `PrinterData.otherData`. A reflective failure logs one WARN, names no
-later job, and the sheet proposes "Untitled"; printing is unaffected. win32 and
-GTK name no job.
+`kPMJobNameKey`), through SWT's `internal.cocoa` bindings by reflection;
+`PrintDialog.open` copies the shared print info for its panel. A reflective
+failure logs one WARN, names no later job, and the sheet proposes "Untitled";
+printing is unaffected. win32 and GTK name no job.
 
 Do not set `PrinterData.fileName` for the sheet: SWT passes it as
 `NSPrintSavePath`, which the sheet ignores.
 
 `PrintJobNamingTest` on the macOS CI runner checks that the SWT members resolve
-and that the name survives the copy and `updateFromPMPrintSettings` that
-`PrintDialog.open` runs.
+and that the name survives the copy.
 
 ## GTK 4
 
-SWT 3.135's `PrintDialog.open` throws `UnsatisfiedLinkError`
+SWT's `PrintDialog.open` throws `UnsatisfiedLinkError`
 (`GTK3.gtk_dialog_run`) on GTK 4, so `Gtk4PrintSupport.choose` uses
 `PdfPrinter`: a `FileDialog` titled Print to PDF names the file, proposing the
 document's name with its last extension replaced by `.pdf`

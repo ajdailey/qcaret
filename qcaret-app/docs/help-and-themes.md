@@ -48,8 +48,8 @@ a command without a key shows none. Each tip shown saves `help.nextTip`,
 wrapping, so the next show in any window continues the list. With
 `help.tipsOnStartup` on, the dialog opens after the session restore once
 `RecoveryController.afterOffer` reports the recovery offer ended, and waits
-while `MainView.promptShown` reports a modal dialog in any window, checking
-every 500 ms. A launch handed to a running instance shows no tip.
+while `MainView.promptShown` reports a modal dialog in any window. A launch
+handed to a running instance shows no tip.
 
 ## View settings from the controller
 
@@ -61,11 +61,10 @@ every 500 ms. A launch handed to a running instance shows no tip.
   ([Theme rebuild](../../qcaret-ui-swt/docs/theme-rebuild.md)).
 - `Settings` queues each change for a worker; see
   [Settings](settings.md#running-settings).
-- Zoom In, Zoom Out and Reset Zoom (`ZoomCommands`) act on the Markdown
-  preview while `MainView.previewFocused` holds, else on the editor font.
-  `PaneFocus` records whether an editor or a preview had the focus last; focus
-  in the find bar, the toolbar or a dialog leaves the record, and a hidden
-  preview counts as not focused.
+- Zoom In, Zoom Out and Reset Zoom (`ZoomCommands`) act on the Markdown preview
+  while `MainView.previewFocused` holds, else on the editor font. `PaneFocus`
+  records whether an editor or a preview had the focus last; focus in the find
+  bar, the toolbar or a dialog leaves the record.
 - On the editor (`EditorZoom`) Zoom In and Zoom Out step `editor.fontZoom` one
   point from the size drawn, from 4 to 72; a step back to `editor.fontSize`, or
   to the platform size when that is 0, stores 0. Reset Zoom sets it to 0, the
@@ -152,16 +151,15 @@ and leaves the palette.
 
 `Palette` is the editor color scheme as toolkit-free `Rgb` values: text,
 background, selection and selected text, current line, gutter and line numbers,
-caret, whitespace marks, the find-match, occurrence and bracket backgrounds, the
-overview strip's find and HyperSearch marks, the commented-bookmark mark, the
-comparison window's rows (`diffRemoved`, `diffAdded`, `diffChanged`), the
+caret, whitespace marks, the find-match, occurrence and bracket backgrounds,
+the overview strip's find and HyperSearch marks, the commented-bookmark mark,
+the comparison window's rows (`diffRemoved`, `diffAdded`, `diffChanged`), the
 hidden-tab count beside the tab list button (`tabText`), the right margin line
 (`rightMargin`), the indent guides (`indentGuide`), the modified-line marks
 (`lineAdded`, `lineChanged`, `lineRemoved`), and a `TokenStyle` (color, bold,
 italic, underline) for every `TokenRole`. A grammar names token types, never
 colors, and `TokenCache` paints each type with the role of the same name, so a
-scheme colors every grammar. The light and dark defaults derive from the brand
-navy `#1B2E44`, cyan `#56C1F0` and amber `#F3B65B`.
+scheme colors every grammar.
 
 `PaletteTest` holds every scheme to these ratios:
 
@@ -178,8 +176,7 @@ navy `#1B2E44`, cyan `#56C1F0` and amber `#F3B65B`.
 
 `BundledSchemes` start from published terminal palettes and plain pairs; a
 color below its floor moves toward black on a light background or white on a
-dark one, only as far as the floor needs. Line numbers in every scheme measure
-4.75 or more, a margin over their floor. No palette file is copied.
+dark one, only as far as the floor needs. No palette file is copied.
 
 ### Theme files
 
@@ -223,7 +220,6 @@ The check is the same on every platform; only the folders differ:
 | macOS | `/System/Library/Fonts`, `/Library/Fonts`, `~/Library/Fonts` |
 
 A face is monospace when `i`, `W` and `0` have glyphs with one nonzero advance.
-`post.isFixedPitch` is not read: Noto Color Emoji sets it with no letters, and
-FreeMono and Noto Sans Mono CJK leave it clear. A face whose family differs
-from its typographic family (name IDs 1 and 16) is one weight of that family
-and is left out. Bitmap and Type 1 fonts are not listed.
+`post.isFixedPitch` is not read, since fonts set it wrongly both ways. A face
+whose family differs from its typographic family (name IDs 1 and 16) is one
+weight of that family and is left out. Bitmap and Type 1 fonts are not listed.

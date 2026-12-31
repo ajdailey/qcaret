@@ -17,8 +17,8 @@ in both apps.
 used: from `SWT.getPlatform()`, and on GTK from the version SWT records in
 `org.eclipse.swt.internal.gtk.version`. `LoadedToolkit` initializes `Display`
 first, whose static initializer loads SWT's GTK library and records the
-version, so the choice holds before a `Display` exists. SWT 3.135.0 falls back
-in both directions (`OS` static initializer):
+version, so the choice holds before a `Display` exists. SWT falls back in both
+directions:
 
 | Requested | Fails to load | SWT loads | `LoadedToolkit` |
 |---|---|---|---|
@@ -75,7 +75,7 @@ window, the theme rebuild's included, over `SystemPrograms.DESKTOP`
 (`SwtSystemPrograms`, over SWT's `Program.launch`); tests pass
 `RecordingPrograms`, which starts nothing.
 
-`CocoaCaretPlacement` exists because SWT 3.135 cocoa places a caret after a
+`CocoaCaretPlacement` exists because SWT cocoa places a caret after a
 cluster such as `e` and U+0301 one char to the right.
 
 ## Rules
