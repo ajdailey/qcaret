@@ -64,6 +64,22 @@ class BootstrapArchitectureTest {
   }
 
   @Test
+  void onlyTheStartChainAndTheMessageBoxLoadClassesByName() {
+    onlyTheStartChainAndTheMessageBoxLoadClassesByNameRule().check(classes);
+  }
+
+  /** {@code Main} and {@code Boot} load the next class; the message box links native code. */
+  private static ArchRule onlyTheStartChainAndTheMessageBoxLoadClassesByNameRule() {
+    return noClasses()
+        .that()
+        .doNotBelongToAnyOf(Main.class, Boot.class, WindowsMessageBox.class)
+        .should()
+        .callMethod(Class.class, "forName", String.class)
+        .orShould()
+        .callMethod(Class.class, "forName", String.class, boolean.class, ClassLoader.class);
+  }
+
+  @Test
   void onlyMainExits() {
     onlyMainExitsRule().check(classes);
   }
@@ -150,6 +166,11 @@ class BootstrapArchitectureTest {
         fixtures + "StartsProcesses",
         "ProcessBuilder",
         "Runtime.exec");
+    assertViolations(
+        onlyTheStartChainAndTheMessageBoxLoadClassesByNameRule(),
+        fixtures + "LoadsClassesByName",
+        "forName(java.lang.String)",
+        "forName(java.lang.String, boolean, java.lang.ClassLoader)");
     assertViolations(onlyMainExitsRule(), fixtures + "Exits", "System.exit");
     assertViolations(
         onlyTheParentWatchCallsRuntimeExitRule(), fixtures + "RuntimeExits", "Runtime.exit");

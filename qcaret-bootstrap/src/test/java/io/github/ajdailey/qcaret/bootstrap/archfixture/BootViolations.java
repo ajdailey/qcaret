@@ -22,6 +22,14 @@ final class BootViolations {
     }
   }
 
+  /** Loads classes by name. */
+  static final class LoadsClassesByName {
+    void load(ClassLoader loader) throws ClassNotFoundException {
+      Class.forName("mock.Name");
+      Class.forName("mock.Name", false, loader);
+    }
+  }
+
   /** Reads the OS name outside {@code Target}. */
   static final class ReadsOsName {
     String os() {
