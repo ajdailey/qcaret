@@ -68,9 +68,9 @@ final class MarkdownExport {
 
   /** Asks for a file and writes the tab's page to it. */
   void export(final OpenDocument d) {
-    Path directory = d.file.path == null ? null : d.file.path.getParent();
-    view.chooseSaveTarget(
-        directory,
+    SaveTargets.ask(
+        view,
+        d,
         htmlName(d.name()),
         new Consumer<Path>() {
           @Override

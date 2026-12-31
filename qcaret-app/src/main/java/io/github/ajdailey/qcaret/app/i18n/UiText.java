@@ -1810,6 +1810,8 @@ public enum UiText {
   TAB_MISSING,
   /** Save notice: a reload runs. */
   SAVE_RELOADING,
+  /** Save notice: a reload replaced the text while the save dialog was open; the file name. */
+  SAVE_RELOADED,
   /** Save notice: bytes that do not encode back; the file name, then the encoding. */
   SAVE_NO_ROUND_TRIP,
   /** Notice: a file was deleted. */

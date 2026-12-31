@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,13 +30,19 @@ final class StartFolder {
    * Gets an answer from the disk or share that holds a folder. It asks for a name nobody has asked
    * for: the system answers for the folder itself, and for known names, from memory for a while
    * after a share died. Listing the folder would ask too, but can make macOS prompt for access to
-   * it. A missing name and a refusal are answers.
+   * it. A refusal is an answer. Whether the folder is there is asked after that.
    */
-  static final class Look implements Consumer<Path> {
+  static final class Look implements Predicate<Path> {
     @Override
     @WorkerThread
-    public void accept(Path folder) {
-      Files.exists(folder.resolve(".qcaret-" + Long.toHexString(System.nanoTime())));
+    public boolean test(Path folder) {
+      Files.exists(newName(folder));
+      return Files.isDirectory(folder);
+    }
+
+    /** Returns a file in the folder whose name nobody has asked for. */
+    static Path newName(Path folder) {
+      return folder.resolve(".qcaret-" + Long.toHexString(System.nanoTime()));
     }
   }
 
@@ -48,7 +55,7 @@ final class StartFolder {
   private final Workers workers;
   private final UiDispatcher ui;
   private final Path home;
-  private final Consumer<Path> look;
+  private final Predicate<Path> look;
   private final Set<Path> looking = new HashSet<Path>();
   private int memoryLooks;
   private boolean forgetting;
@@ -63,9 +70,10 @@ final class StartFolder {
    * @param workers runs the looks
    * @param ui the UI-thread dispatcher
    * @param home where a dialog starts when its folder does not answer
-   * @param look reads a folder from the disk and returns once it answered; runs on a worker
+   * @param look asks the disk and tells whether a folder is there, once it answered; runs on a
+   *     worker
    */
-  StartFolder(Workers workers, UiDispatcher ui, Path home, Consumer<Path> look) {
+  StartFolder(Workers workers, UiDispatcher ui, Path home, Predicate<Path> look) {
     this.workers = workers;
     this.ui = ui;
     this.home = home;
@@ -87,14 +95,17 @@ final class StartFolder {
     private boolean folderAwaited;
 
     private boolean folderAnswered;
+
+    /** Whether the start folder answered and is not there. */
+    private volatile boolean missing;
+
     private boolean memoryAnswered;
 
     Request(Path folder, DialogMemory memory, Consumer<Path> open, Consumer<Path> silent) {
-      this.folder = folder;
+      this.folder = folder == null ? home : folder;
       this.memory = memory;
       this.open = open;
       this.silent = silent;
-      this.folderAnswered = folder == null;
     }
 
     /** The timer: a folder did not answer in time. A silent memory goes before the dialog. */
@@ -142,7 +153,7 @@ final class StartFolder {
       }
       running = null;
       if (folderAnswered) {
-        open.accept(folder);
+        open.accept(missing ? home : folder);
       } else {
         silent.accept(folder);
         open.accept(home);
@@ -151,12 +162,13 @@ final class StartFolder {
   }
 
   /**
-   * Opens a dialog in a folder, or in the home folder when the folder does not answer in time. A
-   * remembered folder that does not answer is forgotten first.
+   * Opens a dialog in a folder, or in the home folder when the folder is gone or does not answer in
+   * time. The dialog always gets a folder: without one, Windows goes to the one it remembers, which
+   * nothing has looked at. A remembered folder that does not answer is forgotten first.
    *
-   * @param folder the folder, or null to leave the start to the system
+   * @param folder the folder, or null for the home folder
    * @param memory the folder the system remembers
-   * @param open opens the dialog in the folder given, or null
+   * @param open opens the dialog in the folder given
    * @param silent receives the folder first when it did not answer
    * @return false, doing nothing, while another dialog waits or once the workers are closed
    */
@@ -165,11 +177,11 @@ final class StartFolder {
       return false;
     }
     Request request = new Request(folder, memory, open, silent);
-    if (folder != null && !looking.contains(folder) && !full()) {
+    if (!looking.contains(request.folder) && !full()) {
       if (!lookAtFolder(request)) {
         return false;
       }
-      looking.add(folder);
+      looking.add(request.folder);
       request.folderAwaited = true;
     }
     if (!full()) {
@@ -198,7 +210,7 @@ final class StartFolder {
               if (hook != null) {
                 hook.run();
               }
-              look.accept(request.folder);
+              request.missing = !look.test(request.folder);
             } finally {
               ui.asyncExec(
                   new Runnable() {
@@ -222,7 +234,7 @@ final class StartFolder {
             try {
               Path remembered = request.memory.remembered();
               if (remembered != null) {
-                look.accept(remembered);
+                look.test(remembered);
               }
             } catch (IOException e) {
               LOG.warn("Last dialog folder not read: {}", LogText.oneLine(e.getMessage()));

@@ -249,6 +249,9 @@ worker while editing goes on, then calls `markSaved`.
 - Esc also gives up a running reload, which otherwise refuses every save of the
   document.
 - A file without write permission fails with `SAVE_FAILED`.
+- A save takes the text the tab holds when its dialog closes. `SAVE_RELOADED`
+  names a file whose reload replaced that text while the dialog was open
+  (`SaveTargets`).
 - Save, Save As, Save a Copy As, Export as HTML and the checksum list's Save
   As check the target's text with `PathFormText.check` (`SafePaths.checkForm`)
   on their worker before any disk access. A rejected path, such as a Windows

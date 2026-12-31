@@ -48,6 +48,7 @@ import io.github.ajdailey.qcaret.app.view.RunMacroForm;
 import io.github.ajdailey.qcaret.app.view.SaveMacroForm;
 import io.github.ajdailey.qcaret.app.view.SearchForm;
 import io.github.ajdailey.qcaret.app.view.SequenceForm;
+import io.github.ajdailey.qcaret.app.view.StartFolders;
 import io.github.ajdailey.qcaret.app.view.StatisticsDisplay;
 import io.github.ajdailey.qcaret.app.view.StatisticsInput;
 import io.github.ajdailey.qcaret.app.view.StatusFields;
@@ -1260,19 +1261,19 @@ public final class MainWindow implements MainView {
   }
 
   /** Tells the controller, attached after the window is built. */
-  private void dialogChose(Path folder) {
-    controller.dialogChose(folder);
+  private void dialogChose(StartFolders.Kind kind, Path folder) {
+    controller.dialogChose(kind, folder);
   }
 
   /** Asks the controller, attached after the window is built. */
   private void askStartFolder(
       Path folder,
-      boolean forTab,
+      StartFolders.Kind kind,
       BooleanSupplier covered,
       Consumer<String> notice,
       Consumer<Path> open,
       Runnable dropped) {
-    controller.withStartFolder(folder, forTab, covered, notice, open, dropped);
+    controller.withStartFolder(folder, kind, covered, notice, open, dropped);
   }
 
   @Override

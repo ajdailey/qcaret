@@ -83,9 +83,9 @@ final class SaveCopy {
     if (refused(d)) {
       return;
     }
-    Path directory = d.file.path == null ? null : d.file.path.getParent();
-    view.chooseSaveTarget(
-        directory,
+    SaveTargets.ask(
+        view,
+        d,
         d.name(),
         new Consumer<Path>() {
           @Override

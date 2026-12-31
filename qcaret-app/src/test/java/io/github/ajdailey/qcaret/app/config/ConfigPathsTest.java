@@ -74,7 +74,8 @@ class ConfigPathsTest {
         Preferences.DEFAULTS
             .state()
             .withFavorites(List.of(logs, outside.toString()))
-            .withHistory(List.of(), List.of(install.resolve("data").toString()), List.of());
+            .withHistory(List.of(), List.of(install.resolve("data").toString()), List.of())
+            .withSaveDirectory(logs);
     return Preferences.DEFAULTS
         .withOptions(Preferences.DEFAULTS.options().withWorkspaceDefault(logs))
         .withState(state);
@@ -95,6 +96,7 @@ class ConfigPathsTest {
     assertEquals(outside.toString(), written.getProperty("workspace.favorite.1"));
     assertEquals("data", written.getProperty("search.history.directory.0"));
     assertEquals("logs", written.getProperty("workspace.default"));
+    assertEquals("logs", written.getProperty("save.directory"));
 
     Path moved = Files.move(install, temp.resolve("moved"));
     Path real = moved.toRealPath();
@@ -104,6 +106,7 @@ class ConfigPathsTest {
         List.of(real.resolve("logs").toString(), outside.toString()), loaded.state().favorites());
     assertEquals(List.of(real.resolve("data").toString()), loaded.state().directories());
     assertEquals(real.resolve("logs").toString(), loaded.options().workspaceDefault());
+    assertEquals(real.resolve("logs").toString(), loaded.state().saveDirectory());
   }
 
   @Test
@@ -132,10 +135,11 @@ class ConfigPathsTest {
   void anInvalidDefaultReadsAsNone() throws IOException {
     Files.writeString(
         temp.resolve(SettingsLocation.SETTINGS_FILE),
-        "workspace.default=/mock\\u0001folder\n",
+        "workspace.default=/mock\\u0001folder\nsave.directory=/mock\\u0001folder\n",
         StandardCharsets.ISO_8859_1);
     Preferences loaded = new ConfigStore(new SettingsLocation(SettingsMode.EXPLICIT, temp)).load();
     assertEquals("", loaded.options().workspaceDefault());
+    assertEquals("", loaded.state().saveDirectory());
   }
 
   @Test

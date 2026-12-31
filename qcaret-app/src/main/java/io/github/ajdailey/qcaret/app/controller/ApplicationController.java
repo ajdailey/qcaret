@@ -1375,26 +1375,25 @@ public final class ApplicationController {
   }
 
   /**
-   * Records where a file dialog ended; the next one without a folder starts there.
+   * Records where a file or folder dialog ended ({@link DialogFolders}).
    *
+   * @param kind the dialog's kind
    * @param folder the folder of what the user chose, or the folder chosen
    */
-  public void dialogChose(Path folder) {
-    set.setDialogFolder(folder);
+  public void dialogChose(StartFolders.Kind kind, Path folder) {
+    set.dialogFolders().chose(kind, folder);
   }
 
-  /**
-   * Implements {@link StartFolders#ask}, through {@link StartFolder}. Without a folder the dialog
-   * gets the last dialog's: Windows would go to the one it remembers, which nothing looks at first.
-   */
+  /** Implements {@link StartFolders#ask}, through {@link DialogFolders} and {@link StartFolder}. */
   public void withStartFolder(
-      Path given,
-      final boolean forTab,
+      Path own,
+      final StartFolders.Kind kind,
       final BooleanSupplier covered,
       final Consumer<String> notice,
       final Consumer<Path> open,
       final Runnable dropped) {
-    Path folder = given == null ? set.dialogFolder() : given;
+    Path shown = documents.activePath();
+    Path folder = set.dialogFolders().start(kind, own, shown == null ? null : shown.getParent());
     final Document selected = documents.activeDocument();
     view.setActive();
     boolean asked =
@@ -1406,7 +1405,8 @@ public final class ApplicationController {
                   @Override
                   public void accept(Path start) {
                     view.setIdle();
-                    boolean left = forTab && documents.activeDocument() != selected;
+                    boolean left =
+                        kind == StartFolders.Kind.SAVE && documents.activeDocument() != selected;
                     if (quitting || left || covered.getAsBoolean()) {
                       dropped.run();
                     } else {

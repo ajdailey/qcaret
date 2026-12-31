@@ -18,11 +18,13 @@ import io.github.ajdailey.qcaret.app.view.SearchScope;
 import io.github.ajdailey.qcaret.app.view.StartFolders;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
+import io.github.ajdailey.qcaret.core.workspace.HomeFolder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.eclipse.swt.SWT;
@@ -277,7 +279,7 @@ class StartFolderSurfaceTest {
           @Override
           public void ask(
               Path folder,
-              boolean forTab,
+              Kind kind,
               BooleanSupplier covered,
               Consumer<String> notice,
               Consumer<Path> open,
@@ -292,7 +294,13 @@ class StartFolderSurfaceTest {
             throw new AssertionError("the main window does not show it: " + notice);
           }
         },
-        chose::add);
+        new BiConsumer<StartFolders.Kind, Path>() {
+          @Override
+          public void accept(StartFolders.Kind kind, Path folder) {
+            assertEquals(StartFolders.Kind.FOLDER, kind);
+            chose.add(folder);
+          }
+        });
   }
 
   /** Checks the line while the native dialog is open, after a Cancel and after a choice. */
@@ -355,32 +363,74 @@ class StartFolderSurfaceTest {
     preferences.shell().dispose();
   }
 
-  /**
-   * Windows goes to the folder it remembers when a dialog names none. Regression: the dialog of an
-   * untitled tab named none, so that folder was never looked at.
-   */
-  @Test
-  void aDialogWithoutAFolderStartsInTheLastDialogsFolder() {
-    final String[] answer = {temp.resolve("a.txt").toString()};
+  private void choose(final String answer) {
     NativeDialogs.setChooser(
         display,
         new NativeDialogs.Chooser() {
           @Override
           public String choose(Dialog dialog) {
             opened.add(((FileDialog) dialog).getFilterPath());
-            return answer[0];
+            return answer;
           }
         });
-    Consumer<Path> ignore =
+  }
+
+  private void saveUntitled(Path folder) {
+    window.chooseSaveTarget(
+        folder,
+        "a.txt",
         new Consumer<Path>() {
           @Override
           public void accept(Path file) {}
-        };
-    window.chooseSaveTarget(null, "a.txt", ignore);
-    // No folder is known yet.
-    awaitOpened("");
-    answer[0] = null;
-    window.chooseSaveTarget(null, "a.txt", ignore);
+        });
+  }
+
+  private void openFiles() {
+    window.chooseFilesToOpen(
+        null,
+        new Consumer<List<Path>>() {
+          @Override
+          public void accept(List<Path> files) {}
+        });
+  }
+
+  /**
+   * Windows goes to the folder it remembers when a dialog names none. Regression: the first dialog
+   * of a run from an untitled tab named none, so that folder was never looked at.
+   */
+  @Test
+  void theFirstDialogWithoutAFolderStartsInTheHomeFolder() {
+    choose(null);
+    saveUntitled(null);
+    awaitOpened(HomeFolder.find().toString());
+    openFiles();
+    awaitOpened(HomeFolder.find().toString());
+  }
+
+  @Test
+  void aFolderThatIsGoneGivesTheHomeFolder() {
+    choose(null);
+    saveUntitled(temp.resolve("gone"));
+    awaitOpened(HomeFolder.find().toString());
+  }
+
+  /** Regression: a save moved where the next open started. */
+  @Test
+  void aSaveStartsInTheLastSavesFolderAndLeavesTheOpenFolder() {
+    choose(temp.resolve("a.txt").toString());
+    saveUntitled(null);
+    until(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !opened.isEmpty();
+          }
+        });
+    opened.clear();
+    choose(null);
+    saveUntitled(null);
     awaitOpened(temp.toString());
+    openFiles();
+    awaitOpened(HomeFolder.find().toString());
   }
 }

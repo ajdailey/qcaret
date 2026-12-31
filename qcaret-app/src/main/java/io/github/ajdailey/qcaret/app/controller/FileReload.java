@@ -399,6 +399,7 @@ final class FileReload {
   private void applyReload(OpenDocument d, Reloaded r) {
     Document document = d.document;
     if (r.replacement() != null) {
+      d.file.textReloads++;
       int count = d.editors.size();
       int[] lines = new int[count];
       int[] columns = new int[count];

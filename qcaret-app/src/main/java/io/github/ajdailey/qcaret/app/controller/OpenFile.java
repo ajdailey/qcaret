@@ -76,6 +76,9 @@ final class OpenFile {
   /** Reloads retried since the document last held still. */
   int reloadAttempts;
 
+  /** Reloads that replaced text. */
+  int textReloads;
+
   /** What the check that started a reload found; a refused reload takes it as the baseline. */
   FileBaseline reloadCheck;
 

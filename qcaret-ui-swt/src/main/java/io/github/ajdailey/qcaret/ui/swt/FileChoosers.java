@@ -5,6 +5,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import org.eclipse.swt.SWT;
@@ -22,7 +23,7 @@ final class FileChoosers {
   private final Shell shell;
   private final StartFolders folders;
   private final Consumer<String> notice;
-  private final Consumer<Path> chose;
+  private final BiConsumer<StartFolders.Kind, Path> chose;
 
   /** The dialog's line that names a silent folder; the window's notice ends by itself. */
   private Consumer<String> shown;
@@ -33,9 +34,13 @@ final class FileChoosers {
    * @param shell the window
    * @param folders asked before each dialog
    * @param notice shows a line in the window
-   * @param chose receives the folder each dialog ended in, not after a cancel
+   * @param chose receives each dialog's kind and the folder it ended in, not after a cancel
    */
-  FileChoosers(Shell shell, StartFolders folders, Consumer<String> notice, Consumer<Path> chose) {
+  FileChoosers(
+      Shell shell,
+      StartFolders folders,
+      Consumer<String> notice,
+      BiConsumer<StartFolders.Kind, Path> chose) {
     this.shell = shell;
     this.folders = folders;
     this.notice = notice;
@@ -63,7 +68,7 @@ final class FileChoosers {
   void files(Path directory, final Consumer<List<Path>> chosen) {
     folders.ask(
         directory,
-        false,
+        StartFolders.Kind.OPEN,
         covered(),
         notice,
         new Consumer<Path>() {
@@ -89,7 +94,7 @@ final class FileChoosers {
     for (String name : dialog.getFileNames()) {
       paths.add(Path.of(dialog.getFilterPath(), name));
     }
-    chose.accept(Path.of(dialog.getFilterPath()));
+    chose.accept(StartFolders.Kind.OPEN, Path.of(dialog.getFilterPath()));
     chosen.accept(paths);
   }
 
@@ -103,7 +108,7 @@ final class FileChoosers {
   void saveTarget(Path directory, final String name, final Consumer<Path> chosen) {
     folders.ask(
         directory,
-        true,
+        StartFolders.Kind.SAVE,
         covered(),
         notice,
         new Consumer<Path>() {
@@ -132,7 +137,7 @@ final class FileChoosers {
       return null;
     }
     Path target = Path.of(chosen);
-    chose.accept(target.getParent());
+    chose.accept(StartFolders.Kind.SAVE, target.getParent());
     return target;
   }
 
@@ -178,7 +183,7 @@ final class FileChoosers {
     clear(line);
     folders.ask(
         start,
-        false,
+        StartFolders.Kind.FOLDER,
         covered(),
         new Consumer<String>() {
           @Override
@@ -224,7 +229,7 @@ final class FileChoosers {
     if (folder == null) {
       return;
     }
-    chose.accept(Path.of(folder));
+    chose.accept(StartFolders.Kind.FOLDER, Path.of(folder));
     if (!parent.isDisposed()) {
       chosen.accept(folder);
     }

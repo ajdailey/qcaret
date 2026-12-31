@@ -107,7 +107,7 @@ public final class WindowSet {
   private final ImageReads imageReads;
   private final CheckSlots checkSlots;
   private final StartFolder startFolder;
-  private Path dialogFolder;
+  private final DialogFolders dialogFolders;
   private final RecoveryController recovery;
   private final SessionController session;
   private final BrowserWindows browsers = new BrowserWindows();
@@ -320,6 +320,7 @@ public final class WindowSet {
     this.answers = new FileAnswers(turns, workers, ui);
     this.imageReads = new ImageReads(answers);
     this.checkSlots = new CheckSlots(workers);
+    this.dialogFolders = new DialogFolders(settings);
     this.startFolder = new StartFolder(workers, ui, HomeFolder.find(), new StartFolder.Look());
     this.recovery =
         new RecoveryController(
@@ -568,16 +569,9 @@ public final class WindowSet {
     return startFolder;
   }
 
-  /** Returns the folder the last file dialog of any window ended in, or null before one did. */
-  Path dialogFolder() {
-    return dialogFolder;
-  }
-
-  /** Records the folder a file dialog ended in; null records nothing. */
-  void setDialogFolder(Path folder) {
-    if (folder != null) {
-      dialogFolder = folder;
-    }
+  /** Returns the folders the dialogs start in. */
+  DialogFolders dialogFolders() {
+    return dialogFolders;
   }
 
   /** Returns the bounded reads of files outside an open. */

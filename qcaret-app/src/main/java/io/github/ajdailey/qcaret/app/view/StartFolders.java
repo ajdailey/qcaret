@@ -6,13 +6,23 @@ import java.util.function.Consumer;
 
 /** Finds the folder a file or folder dialog can start in without blocking the UI thread. */
 public interface StartFolders {
+  /** What a dialog asks for. */
+  enum Kind {
+    /** Files to read. */
+    OPEN,
+    /** A file to write for the selected tab: no dialog opens once another tab is selected. */
+    SAVE,
+    /** A folder. */
+    FOLDER
+  }
+
   /**
-   * Opens a dialog once its folder answered, else in the home folder after a notice. Call on the UI
-   * thread.
+   * Opens a dialog once its folder answered. A folder that is gone gives the home folder, one that
+   * does not answer too, after a notice. Call on the UI thread.
    *
-   * @param folder the folder, or null for none, which opens at once
-   * @param forTab true when the dialog acts on the selected tab: it does not open once another tab
-   *     is selected
+   * @param folder the dialog's own folder, or null for the last one of its kind, the shown file's,
+   *     the last one files were opened from or the home folder, in this order
+   * @param kind what the dialog asks for
    * @param covered reports whether another dialog has opened since the call, and with it that the
    *     user went on: this one then does not open
    * @param notice shows a line in the window that asks; called before {@code open}
@@ -22,7 +32,7 @@ public interface StartFolders {
    */
   void ask(
       Path folder,
-      boolean forTab,
+      Kind kind,
       BooleanSupplier covered,
       Consumer<String> notice,
       Consumer<Path> open,

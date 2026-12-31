@@ -92,6 +92,7 @@ final class PreferenceKeys {
   static final String NEW_ENCODING = "editor.newEncoding";
   static final String MEMORY_INDICATOR = "ui.memoryIndicator";
   static final String WORKSPACE_DEFAULT = "workspace.default";
+  static final String SAVE_DIRECTORY = "save.directory";
   static final String SEQUENCE_START = "ui.numberSequence.start";
   static final String SEQUENCE_STEP = "ui.numberSequence.step";
   static final String SEQUENCE_WIDTH = "ui.numberSequence.width";
@@ -185,6 +186,7 @@ final class PreferenceKeys {
     putList(keys, HISTORY_MASK, s.masks());
     putList(keys, HISTORY_REPLACE, s.replacements());
     putList(keys, FAVORITES, s.favorites());
+    keys.put(SAVE_DIRECTORY, s.saveDirectory());
     if (!s.recentGrammars().isEmpty()) {
       keys.put(RECENT_GRAMMARS, String.join(";", s.recentGrammars()));
     }
@@ -354,7 +356,7 @@ final class PreferenceKeys {
         flag(p, CLOSE_SHOWS_LAST_USED, d.closeShowsLastUsed(), file),
         newLineEnding(p, d.newLineEnding(), file),
         newEncoding(p, d.newEncoding(), file),
-        workspaceDefault(p, d.workspaceDefault(), file),
+        folder(p, WORKSPACE_DEFAULT, d.workspaceDefault(), file),
         fontZoom,
         flag(p, SESSION_RESTORE, d.sessionRestore(), file),
         flag(p, STRICT_JSON, d.strictJson(), file),
@@ -385,24 +387,25 @@ final class PreferenceKeys {
    * Reports whether a key holds a user path, which {@link InstallPaths} resolves and relativizes.
    *
    * @param key a key
-   * @return true for {@code search.history.directory.N}, {@code workspace.favorite.N} and {@code
-   *     workspace.default}
+   * @return true for {@code search.history.directory.N}, {@code workspace.favorite.N}, {@code
+   *     workspace.default} and {@code save.directory}
    */
   static boolean holdsPath(String key) {
     return key.startsWith(HISTORY_DIRECTORY)
         || key.startsWith(FAVORITES)
-        || key.equals(WORKSPACE_DEFAULT);
+        || key.equals(WORKSPACE_DEFAULT)
+        || key.equals(SAVE_DIRECTORY);
   }
 
-  private static String workspaceDefault(Properties p, String fallback, Path file) {
-    String value = p.getProperty(WORKSPACE_DEFAULT);
+  private static String folder(Properties p, String key, String fallback, Path file) {
+    String value = p.getProperty(key);
     if (value == null) {
       return fallback;
     }
     if (Options.validFolder(value.strip())) {
       return value.strip();
     }
-    invalid(WORKSPACE_DEFAULT, file);
+    invalid(key, file);
     return fallback;
   }
 
@@ -497,7 +500,8 @@ final class PreferenceKeys {
         list(p, FAVORITES),
         view(p, file),
         flag(p, MEMORY_INDICATOR, false, file),
-        sequence(p, file));
+        sequence(p, file),
+        folder(p, SAVE_DIRECTORY, "", file));
   }
 
   private static NumberSequence sequence(Properties p, Path file) {

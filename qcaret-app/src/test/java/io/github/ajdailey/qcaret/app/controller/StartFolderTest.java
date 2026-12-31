@@ -2,23 +2,21 @@ package io.github.ajdailey.qcaret.app.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qcaret.app.i18n.UiText;
+import io.github.ajdailey.qcaret.app.view.StartFolders;
 import io.github.ajdailey.qcaret.core.util.os.DialogMemory;
 import io.github.ajdailey.qcaret.core.workspace.HomeFolder;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,10 +79,10 @@ class StartFolderTest {
             });
   }
 
-  private void ask(Path folder, boolean forTab) {
+  private void ask(Path folder, StartFolders.Kind kind) {
     harness.application.withStartFolder(
         folder,
-        forTab,
+        kind,
         new BooleanSupplier() {
           @Override
           public boolean getAsBoolean() {
@@ -136,14 +134,14 @@ class StartFolderTest {
   @Test
   void aSilentFolderGivesTheHomeFolderAndANoticeAndNoSecondLook() throws Exception {
     hang();
-    ask(temp, false);
+    ask(temp, StartFolders.Kind.OPEN);
     assertEquals(List.of(), opened);
     awaitOpened(1);
     awaitHeld();
     assertEquals(List.of(HomeFolder.find()), opened);
     assertEquals(List.of(silent(temp)), notices, "in the window that asks");
     assertFalse(harness.view.notices.contains(silent(temp)));
-    ask(temp, false);
+    ask(temp, StartFolders.Kind.OPEN);
     awaitOpened(2);
     assertEquals(1, looks.get());
     assertEquals(0, harness.view.active.get());
@@ -151,21 +149,21 @@ class StartFolderTest {
   }
 
   @Test
-  void aSecondDialogMeanwhileIsDroppedAndNoFolderLeavesTheStartToTheSystem() throws Exception {
+  void aSecondDialogMeanwhileIsDroppedAndNoFolderGivesTheHomeFolder() throws Exception {
     hang();
-    ask(temp, false);
-    ask(temp.resolve("other"), false);
+    ask(temp, StartFolders.Kind.OPEN);
+    ask(temp.resolve("other"), StartFolders.Kind.OPEN);
     assertEquals(1, dropped);
     awaitOpened(1);
-    ask(null, false);
+    ask(null, StartFolders.Kind.OPEN);
     awaitOpened(2);
-    assertEquals(null, opened.get(1));
+    assertEquals(HomeFolder.find(), opened.get(1));
   }
 
   @Test
   void aDialogOpenedMeanwhileDropsThisOneWithoutANotice() throws Exception {
     hang();
-    ask(temp, false);
+    ask(temp, StartFolders.Kind.OPEN);
     covered = true;
     harness.await(
         new BooleanSupplier() {
@@ -178,7 +176,7 @@ class StartFolderTest {
     assertEquals(List.of(), opened);
     assertEquals(List.of(), notices);
     covered = false;
-    ask(null, false);
+    ask(null, StartFolders.Kind.OPEN);
     awaitOpened(1);
   }
 
@@ -187,7 +185,7 @@ class StartFolderTest {
     harness.open(Files.writeString(temp.resolve("a.txt"), "a\n"));
     harness.open(Files.writeString(temp.resolve("b.txt"), "b\n"));
     hang();
-    ask(temp, true);
+    ask(temp, StartFolders.Kind.SAVE);
     harness.application.documents().select(0);
     harness.await(
         new BooleanSupplier() {
@@ -201,14 +199,13 @@ class StartFolderTest {
     assertEquals(0, harness.view.active.get());
   }
 
-  /** The folder a dialog of another window ended in counts, and is looked at like any other. */
   @Test
   void theLastDialogsFolderIsLookedAtForADialogWithoutOne() throws Exception {
     Path last = Files.createDirectories(temp.resolve("last"));
-    harness.application.windowSet().setDialogFolder(last);
-    harness.application.dialogChose(null);
+    harness.application.dialogChose(StartFolders.Kind.OPEN, last);
+    harness.application.dialogChose(StartFolders.Kind.OPEN, null);
     hang();
-    ask(null, false);
+    ask(null, StartFolders.Kind.OPEN);
     assertEquals(List.of(), opened);
     awaitOpened(1);
     assertEquals(List.of(HomeFolder.find()), opened);
@@ -233,12 +230,13 @@ class StartFolderTest {
         harness.workers,
         new HeldTimers(harness.ui, timers, answers),
         temp.resolve("home"),
-        new Consumer<Path>() {
+        new Predicate<Path>() {
           @Override
-          public void accept(Path folder) {
+          public boolean test(Path folder) {
             if (folder.endsWith("hung")) {
               held.run();
             }
+            return !folder.endsWith("missing");
           }
         });
   }
@@ -266,14 +264,13 @@ class StartFolderTest {
   }
 
   @Test
-  void aFolderThatAnswersIsUsedAlsoWhenItDoesNotExist() throws Exception {
+  void aFolderThatAnswersIsUsedAndOneThatIsGoneGivesTheHomeFolder() throws Exception {
     StartFolder folders = folders();
-    for (Path folder : List.of(temp, temp.resolve("missing"))) {
-      opened.clear();
-      assertTrue(askWithMemory(folders, folder));
-      awaitOpened(1);
-      assertEquals(List.of(folder), opened);
-    }
+    assertTrue(askWithMemory(folders, temp));
+    awaitOpened(1);
+    assertTrue(askWithMemory(folders, temp.resolve("missing")));
+    awaitOpened(2);
+    assertEquals(List.of(temp, temp.resolve("home")), opened);
     assertEquals(List.of(), notices);
     assertEquals(List.of(), timers);
   }
@@ -284,16 +281,16 @@ class StartFolderTest {
     StartFolder folders = folders();
     assertTrue(askWithMemory(folders, null));
     awaitOpened(1);
-    assertNull(opened.get(0));
+    assertEquals(temp.resolve("home"), opened.get(0));
     assertTrue(askWithMemory(folders, temp.resolve("hung")));
-    awaitCount(answers, 2);
+    awaitCount(answers, 3);
     assertEquals(1, opened.size());
     fireTimer();
     assertEquals(temp.resolve("home"), opened.get(1));
     assertEquals(List.of(temp.resolve("hung").toString()), notices);
     assertEquals(0, forgotten.get());
     held.release();
-    awaitCount(answers, 3);
+    awaitCount(answers, 4);
     assertEquals(2, opened.size());
   }
 
@@ -333,35 +330,17 @@ class StartFolderTest {
   /** The system answers for the folder itself from memory after its share died. */
   @Test
   void eachLookAsksForANameNobodyHasAskedFor() {
-    final List<String> asked = new ArrayList<String>();
-    Path folder =
-        (Path)
-            Proxy.newProxyInstance(
-                StartFolderTest.class.getClassLoader(),
-                new Class<?>[] {Path.class},
-                new InvocationHandler() {
-                  @Override
-                  public Object invoke(Object proxy, Method method, Object[] arguments)
-                      throws ReflectiveOperationException {
-                    if (method.getName().equals("resolve")) {
-                      asked.add(arguments[0].toString());
-                    }
-                    return method.invoke(temp, arguments);
-                  }
-                });
-    StartFolder.Look look = new StartFolder.Look();
-    look.accept(folder);
-    look.accept(folder);
-    assertEquals(2, new HashSet<String>(asked).size(), asked.toString());
-    for (String name : asked) {
-      assertTrue(name.startsWith(".qcaret-"), name);
-    }
+    Path first = StartFolder.Look.newName(temp);
+    Path second = StartFolder.Look.newName(temp);
+    assertNotEquals(first, second);
+    assertEquals(temp, first.getParent());
+    assertTrue(first.getFileName().toString().startsWith(".qcaret-"), first.toString());
   }
 
   @Test
-  void aMissingFolderAndAFileAreAnswers() throws Exception {
+  void onlyAFolderThatIsThereCounts() throws Exception {
     StartFolder.Look look = new StartFolder.Look();
-    look.accept(temp.resolve("missing"));
-    look.accept(Files.writeString(temp.resolve("a.txt"), "a\n"));
+    assertFalse(look.test(temp.resolve("missing")));
+    assertFalse(look.test(Files.writeString(temp.resolve("a.txt"), "a\n")));
   }
 }
