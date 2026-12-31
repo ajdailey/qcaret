@@ -1388,27 +1388,24 @@ public final class ApplicationController {
    * gets the last dialog's: Windows would go to the one it remembers, which nothing looks at first.
    */
   public void withStartFolder(
-      final Path given,
+      Path given,
       final boolean forTab,
       final BooleanSupplier covered,
       final Consumer<String> notice,
       final Consumer<Path> open,
       final Runnable dropped) {
-    final Path folder = given == null ? set.dialogFolder() : given;
+    Path folder = given == null ? set.dialogFolder() : given;
     final Document selected = documents.activeDocument();
-    if (folder != null) {
-      view.setActive();
-    }
+    view.setActive();
     boolean asked =
         set.startFolder()
             .ask(
                 folder,
+                view.system().dialogMemory(),
                 new Consumer<Path>() {
                   @Override
                   public void accept(Path start) {
-                    if (folder != null) {
-                      view.setIdle();
-                    }
+                    view.setIdle();
                     boolean left = forTab && documents.activeDocument() != selected;
                     if (quitting || left || covered.getAsBoolean()) {
                       dropped.run();
@@ -1427,9 +1424,7 @@ public final class ApplicationController {
                   }
                 });
     if (!asked) {
-      if (folder != null) {
-        view.setIdle();
-      }
+      view.setIdle();
       dropped.run();
     }
   }

@@ -79,6 +79,7 @@ read-only file skip where the user writes read-only files.
 | `LinkHopsTest` | Where each hop leads, and each system's spellings of a network path; on Windows a target without a drive |
 | `FileConfinementTest` | Linux and macOS leaving `BrowserData` alone; on Windows, the user's entry, the contents deleted first, and nothing deleted under a DENY entry for the user |
 | `ForegroundRightsTest` | Each system's `ForegroundRights` class; on Windows, user32 `AllowSetForegroundWindow` linking |
+| `DialogMemoryTest`, `MacDialogMemoryTest` | Each system's `DialogMemory` class; on macOS, the CoreFoundation calls linking and nothing remembered after `forget` |
 | `WindowsDeviceNamesTest` | The Windows device and UNC share forms on every OS |
 | `RunnableTypesTest` | The `WINDOWS` and `MAC` extensions in either case, and `PATHEXT` entries |
 | `AtomicFilesTest` | Write, replace and retries, each method's handling of a link at the target; on Windows, the ACL and owner of a secret |

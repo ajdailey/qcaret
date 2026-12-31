@@ -139,7 +139,8 @@ worker first (`StartFolder`):
 | No answer within 1 s, or an earlier look still hangs | The dialog opens in the home folder, with `NOTICE_FOLDER_SILENT` in the window that asks: the status bar, or the line above the buttons of HyperSearch and Preferences (`MessageLine`) |
 | Another file dialog waits, another dialog has opened since (`ModalShells.opened`), the window closes, or the tab a Save As was asked for is not selected any more | No dialog; a save target counts as canceled, so a quit that asked for it stops |
 | No start folder | As above with the folder the last file dialog of any window ended in (`ApplicationController.dialogChose`) |
-| No start folder and no dialog ended in this run, and the PDF dialog of Print | The dialog opens at once, where the system decides |
+| No start folder and no dialog ended in this run, and the PDF dialog of Print | The dialog opens where the system decides |
+| macOS: the folder the system remembers does not answer within 1 s | It is forgotten first (core `DialogMemory`), which can take another 1 s, as macOS goes there whatever start folder a dialog is given. |
 
 A dialog that showed before the request does not count: HyperSearch is modal, and
 its Browse opens a chooser over it.

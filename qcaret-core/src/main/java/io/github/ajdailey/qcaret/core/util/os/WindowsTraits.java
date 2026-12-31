@@ -60,6 +60,11 @@ final class WindowsTraits implements OsTraits {
   }
 
   @Override
+  public DialogMemory dialogMemory() {
+    return NoDialogMemory.INSTANCE;
+  }
+
+  @Override
   public FolderTrust folderTrust() {
     return WindowsFolderTrust.INSTANCE;
   }

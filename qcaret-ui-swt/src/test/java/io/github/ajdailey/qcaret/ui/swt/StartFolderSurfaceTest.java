@@ -377,8 +377,8 @@ class StartFolderSurfaceTest {
           public void accept(Path file) {}
         };
     window.chooseSaveTarget(null, "a.txt", ignore);
-    assertEquals(1, opened.size(), "no folder is known yet");
-    opened.clear();
+    // No folder is known yet.
+    awaitOpened("");
     answer[0] = null;
     window.chooseSaveTarget(null, "a.txt", ignore);
     awaitOpened(temp.toString());
