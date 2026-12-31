@@ -985,7 +985,7 @@ class RecoveryControllerTest {
     running.set(running.current().withOptions(options(running.current(), 30, true)));
   }
 
-  private static Options options(Preferences current, int seconds, boolean snapshot) {
+  static Options options(Preferences current, int seconds, boolean snapshot) {
     Options o = current.options();
     return new Options(
         o.completionChars(),

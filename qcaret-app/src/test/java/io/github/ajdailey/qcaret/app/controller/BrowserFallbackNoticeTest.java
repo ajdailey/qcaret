@@ -153,7 +153,7 @@ class BrowserFallbackNoticeTest {
 
   private void restore(Path file, String markdown) throws InterruptedException {
     final int before = documents.count();
-    documents.restore(
+    final Session.Tab tab =
         new Session.Tab(
             file.toString(),
             "",
@@ -170,7 +170,11 @@ class BrowserFallbackNoticeTest {
             "",
             List.of(),
             false,
-            markdown),
+            markdown);
+    documents.beginRestore(List.of(tab), -1);
+    Restores.restore(
+        documents,
+        tab,
         new Consumer<String>() {
           @Override
           public void accept(String name) {
@@ -180,7 +184,7 @@ class BrowserFallbackNoticeTest {
         new Runnable() {
           @Override
           public void run() {
-            documents.restoreEnded(-1);
+            documents.restoreEnded();
           }
         });
     harness.await(

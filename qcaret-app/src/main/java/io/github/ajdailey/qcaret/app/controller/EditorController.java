@@ -47,6 +47,7 @@ import io.github.ajdailey.qcaret.core.syntax.Syntax;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
@@ -103,6 +104,7 @@ public final class EditorController implements EditorInput {
   private final Workers workers;
   private final UiDispatcher ui;
   private Runnable cancelSave;
+  private BooleanSupplier idleEscape;
   private EditorView view;
   private CancellationToken occurrence;
 
@@ -922,14 +924,31 @@ public final class EditorController implements EditorInput {
 
   @Override
   public void cancel() {
+    SelectionSet set = selections.selections();
+    if (idleEscape != null
+        && busy.active() == 0
+        && set.size() == 1
+        && selections.block() == null
+        && idleEscape.getAsBoolean()) {
+      return;
+    }
     cancelSave.run();
     cancelWork();
-    SelectionSet set = selections.selections();
     if (set.size() > 1 || selections.block() != null) {
       selections.set(SelectionSet.of(List.of(set.primary()), 0));
     } else if (escapeListener != null) {
       escapeListener.run();
     }
+  }
+
+  /**
+   * Sets what {@link #cancel} runs first when this editor has nothing to cancel; true ends the
+   * cancel there.
+   *
+   * @param escape the supplier, or null
+   */
+  void setIdleEscape(BooleanSupplier escape) {
+    idleEscape = escape;
   }
 
   /**

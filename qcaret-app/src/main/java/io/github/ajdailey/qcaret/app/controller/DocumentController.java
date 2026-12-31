@@ -63,6 +63,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
@@ -190,9 +191,9 @@ public final class DocumentController {
   /**
    * One open on its way through the opener, created per {@link DocumentOpener#open} and holding
    * what that open is to do once it ends. It receives one terminal call, or none once the opener is
-   * closed or the workers refuse the task; a session restore ends in each of those calls, and a
-   * window does not close during a restore. A retry without the remembered encoding reuses the
-   * object, so its callback, restore and given path survive.
+   * closed or the workers refuse the task; a session restore goes on in each of those calls, or
+   * once the file is late. A retry without the remembered encoding reuses the object, so its
+   * callback, restore and given path survive.
    */
   final class Open implements DocumentOpener.Listener {
     private final long number = ++opens;
@@ -214,6 +215,12 @@ public final class DocumentController {
     /** The session tab this open restores, or null; emptied as the restore ends. */
     Restoring restoring;
 
+    /** The patience shared by the files of the request. */
+    OpenTurns.Patience patience = opener.patience();
+
+    /** The path the file was reported late as, or null. */
+    private Path late;
+
     /** The document a reopen replaces, or null for an open of a file. */
     OpenDocument reopened;
 
@@ -232,7 +239,7 @@ public final class DocumentController {
 
     /** Creates a single open, which shows its tab. */
     Open() {
-      this(new Opening<OpenDocument>(1, Opening.Source.COMMAND));
+      this(new Opening<OpenDocument>(1, Opening.Source.COMMAND, active));
     }
 
     /**
@@ -241,8 +248,12 @@ public final class DocumentController {
      * @param opening the request
      */
     Open(Opening<OpenDocument> opening) {
+      this(opening, opening.add());
+    }
+
+    private Open(Opening<OpenDocument> opening, int part) {
       this.opening = opening;
-      this.part = opening.add();
+      this.part = part;
     }
 
     /**
@@ -253,21 +264,45 @@ public final class DocumentController {
     public boolean resolved(Path requested, Path path) {
       OpenDocument d = reopened == null ? find(path) : null;
       if (d != null) {
+        restoreOnto(DocumentController.this, d);
         landed(path, d);
         ended();
         return true;
       }
-      if (reopened == null && elsewhere != null) {
-        if (elsewhere.show(DocumentController.this, path, then)) {
-          shownElsewhere = true;
-          ended();
-          return true;
-        }
+      if (openElsewhere(path)) {
+        ended();
+        return true;
       }
       if (given == null) {
         given = requested.toAbsolutePath().normalize();
       }
       return false;
+    }
+
+    /** Ends the open at the tab another window has; one that may not show leaves it as it is. */
+    private boolean openElsewhere(Path path) {
+      if (reopened != null || elsewhere == null) {
+        return false;
+      }
+      boolean lateTab = restoring != null && opening.isLate(part);
+      if (!lateTab && opening.mayShow(part, active)) {
+        shownElsewhere = elsewhere.show(DocumentController.this, path, then);
+      } else {
+        Document document = elsewhere.documentAt(path);
+        DocumentController holder = document == null ? null : elsewhere.holderOf(document);
+        if (holder != null) {
+          restoreOnto(holder, holder.entry(document));
+          shownElsewhere = true;
+        }
+      }
+      return shownElsewhere;
+    }
+
+    /** Gives a session tab's state to the tab the user opened for the file meanwhile. */
+    private void restoreOnto(DocumentController holder, OpenDocument d) {
+      if (restoring != null && !holder.unrestored.restored(d)) {
+        holder.sessions.applyWaiting(d, restoring.entry().tab());
+      }
     }
 
     /** Chooses the charset: the open's, the session's or the remembered one. */
@@ -285,7 +320,9 @@ public final class DocumentController {
       }
       Session.FileState state = sessions.state(path);
       String name =
-          restoring != null ? restoring.tab().encoding() : state == null ? "" : state.encoding();
+          restoring != null
+              ? restoring.entry().tab().encoding()
+              : state == null ? "" : state.encoding();
       if (name.isEmpty()) {
         return requested;
       }
@@ -328,12 +365,14 @@ public final class DocumentController {
         for (OpenDocument d : documents) {
           if (path.equals(d.file.path)) {
             budget.release(reserved);
+            restoreOnto(DocumentController.this, d);
             landed(path, d);
-            if (restoring != null) {
-              sessions.applyTab(d, restoring.tab());
-            }
             return;
           }
+        }
+        if (openElsewhere(path)) {
+          budget.release(reserved);
+          return;
         }
       }
       Document document = file.document();
@@ -368,7 +407,7 @@ public final class DocumentController {
         view.documentStateChanged();
       }
       if (restoring != null) {
-        sessions.applyTab(d, restoring.tab());
+        sessions.applyTab(d, restoring.entry().tab());
       }
       if (file.settings().any()) {
         declared.apply(d, file.settings());
@@ -381,7 +420,9 @@ public final class DocumentController {
      */
     private void landed(Path path, OpenDocument d) {
       land(d);
-      fileOpened(path);
+      if (restoring == null) {
+        fileOpened(path);
+      }
       if (then != null && number > d.landed) {
         d.landed = number;
         then.accept(d.editor);
@@ -414,6 +455,21 @@ public final class DocumentController {
       ended();
     }
 
+    /** The request goes on without the file; a reopen has its tab already. */
+    @Override
+    public void late(Path path) {
+      if (reopened != null || late != null) {
+        return;
+      }
+      late = path;
+      waiting.add(path);
+      showLanded(opening.late(part));
+      reportEnd();
+      if (restoring != null) {
+        restoring.late().run();
+      }
+    }
+
     @Override
     public void failed(Path path, IOException error) {
       forced = null;
@@ -421,12 +477,17 @@ public final class DocumentController {
         LOG.warn("A remembered encoding does not decode a file; detecting");
         remembered = false;
         detect = true;
-        opener.open(path, options, this);
+        opener.open(path, options, patience, this);
         return;
       }
       endReopen();
       try {
-        if (!skipRestore(path)) {
+        OpenDocument opened = restoring == null ? null : find(path);
+        if (opened != null) {
+          // The user opened the file while the entry waited.
+          restoreOnto(DocumentController.this, opened);
+          land(opened);
+        } else if (!skipRestore(path)) {
           report(path, error);
         }
       } finally {
@@ -474,7 +535,11 @@ public final class DocumentController {
         return;
       }
       LOG.debug("Open failed: {}", LogText.oneLine(String.valueOf(path)));
-      view.showInfo(UiText.OPEN_TITLE.text(), OpenFailure.text(path, error));
+      if (opening.mayShow(part, active)) {
+        view.showInfo(UiText.OPEN_TITLE.text(), OpenFailure.text(path, error));
+      } else {
+        view.queueNotice(OpenFailure.text(path, error));
+      }
     }
 
     private void endReopen() {
@@ -485,7 +550,14 @@ public final class DocumentController {
 
     private void land(OpenDocument d) {
       tab = d;
-      showLanded(opening.landed(part, d, active == null));
+      OpenDocument shows = opening.landed(part, d, active);
+      showLanded(shows);
+      if (restoring != null) {
+        restoring.entry().opened(d);
+        if (shows != null) {
+          unrestored.shown(d);
+        }
+      }
       reportEnd();
     }
 
@@ -500,6 +572,13 @@ public final class DocumentController {
 
     /** The open ended: a file without a tab may leave another file's tab to show. */
     private void ended() {
+      if (late != null) {
+        waiting.remove(late);
+      }
+      if (tab == null && restoring != null) {
+        restoring.entry().end();
+        sessionChanged();
+      }
       if (shownElsewhere) {
         showLanded(opening.shownElsewhere(part));
         reportEnd();
@@ -664,6 +743,7 @@ public final class DocumentController {
               }
             });
     this.closing = new TabClosing(this, documents, selected, view, files);
+    this.waiting = new WaitingFiles(view);
     this.copies =
         new SaveCopy(
             workers,
@@ -1081,9 +1161,12 @@ public final class DocumentController {
    * @param opened receives each file once its tab lands, or null
    */
   void open(List<Path> paths, final Consumer<Path> opened) {
-    Opening<OpenDocument> opening = new Opening<OpenDocument>(paths.size(), Opening.Source.COMMAND);
+    Opening<OpenDocument> opening =
+        new Opening<OpenDocument>(paths.size(), Opening.Source.COMMAND, active);
+    OpenTurns.Patience patience = opener.patience();
     for (final Path path : paths) {
       Open open = new Open(opening);
+      open.patience = patience;
       if (opened != null) {
         open.then =
             new Consumer<EditorController>() {
@@ -1093,7 +1176,7 @@ public final class DocumentController {
               }
             };
       }
-      opener.open(path, options, open);
+      opener.open(path, options, patience, open);
     }
   }
 
@@ -1227,6 +1310,17 @@ public final class DocumentController {
             }
           }
         });
+    editor.setIdleEscape(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return d.file.inFlight().isEmpty()
+                && d.converting == null
+                && d.reopen == null
+                && (compare == null || !compare.isRunning())
+                && stopWaiting();
+          }
+        });
     editor.setEscapeListener(
         new Runnable() {
           @Override
@@ -1356,10 +1450,11 @@ public final class DocumentController {
     }
   }
 
-  /** Cancels a running save and Save a Copy As of the selected document, as Esc does. */
+  /** Cancels a running save, reload and Save a Copy As of the selected document, as Esc does. */
   public void cancelSave() {
     if (active != null) {
       files.cancelSave(active);
+      files.cancelReload(active);
       SaveCopy.cancel(active);
     }
   }
@@ -1492,7 +1587,7 @@ public final class DocumentController {
     }
     files.cancelSave(d);
     if (d.reopen != null) {
-      d.reopen.load.cancel();
+      opener.cancel(d.reopen.load);
       d.reopen = null;
     }
     if (d.file.reloading != null) {
@@ -2520,6 +2615,9 @@ public final class DocumentController {
     /** Returns the document of a file in any window, or null. */
     Document documentAt(Path path);
 
+    /** Returns a saved tab's entry in the window restoring it, or null. */
+    UnrestoredTabs.Entry entryOf(Session.Tab tab);
+
     /** Returns the open documents of every window, {@code asking}'s first. */
     List<Document> documents(DocumentController asking);
 
@@ -2569,7 +2667,7 @@ public final class DocumentController {
    * @param file the file and its options
    */
   public void open(FileRequest file) {
-    open(file, new Opening<OpenDocument>(1, Opening.Source.COMMAND));
+    open(file, new Opening<OpenDocument>(1, Opening.Source.COMMAND, active), opener.patience());
   }
 
   /**
@@ -2580,13 +2678,15 @@ public final class DocumentController {
    * @param source {@link Opening.Source#LAUNCH} or {@link Opening.Source#HANDOFF}
    */
   void openFiles(List<FileRequest> files, Opening.Source source) {
-    Opening<OpenDocument> opening = new Opening<OpenDocument>(files.size(), source);
+    Opening<OpenDocument> opening = new Opening<OpenDocument>(files.size(), source, active);
+    OpenTurns.Patience patience = opener.patience();
     for (FileRequest file : files) {
-      open(file, opening);
+      open(file, opening, patience);
     }
   }
 
-  private void open(final FileRequest file, Opening<OpenDocument> opening) {
+  private void open(
+      final FileRequest file, Opening<OpenDocument> opening, OpenTurns.Patience patience) {
     final boolean fresh = documentAnywhere(file.path()) == null;
     Consumer<EditorController> then =
         new Consumer<EditorController>() {
@@ -2596,6 +2696,7 @@ public final class DocumentController {
           }
         };
     Open open = new Open(opening);
+    open.patience = patience;
     open.then = then;
     OpenDocument d = find(file.path());
     if (d != null) {
@@ -2606,6 +2707,7 @@ public final class DocumentController {
     opener.open(
         file.path(),
         file.encoding() == null ? options : options.withForced(Charsets.forName(file.encoding())),
+        patience,
         open);
   }
 
@@ -3049,7 +3151,8 @@ public final class DocumentController {
       long reserved) {}
 
   /** A session's tab on its way through the opener. */
-  private record Restoring(Session.Tab tab, Consumer<String> failed, Runnable done) {}
+  private record Restoring(
+      UnrestoredTabs.Entry entry, Consumer<String> failed, Runnable late, Runnable done) {}
 
   private int nextBuffer = 1;
   private Consumer<String> bufferCleaned;
@@ -3097,53 +3200,93 @@ public final class DocumentController {
     }
   }
 
-  /**
-   * The running session restore's tabs, from the first {@link #restore} to {@link #restoreEnded}.
-   */
-  private Opening<OpenDocument> restoreTabs;
+  private final UnrestoredTabs unrestored = new UnrestoredTabs();
+  private final WaitingFiles waiting;
 
-  private Opening<OpenDocument> restoreTabs() {
-    if (restoreTabs == null) {
-      restoreTabs = new Opening<OpenDocument>(0, Opening.Source.SESSION);
-    }
-    return restoreTabs;
+  /** Returns the saved tabs this window restores. */
+  UnrestoredTabs unrestored() {
+    return unrestored;
+  }
+
+  /** Shares the turns of every window's files. */
+  void setTurns(OpenTurns turns) {
+    opener.setTurns(turns);
   }
 
   /**
-   * Ends a session restore: selects the saved active tab, else the last tab restored.
+   * Gives up the late files, as Esc does; their late answers are dropped. A saved tab among them
+   * leaves the session, except one with an unsaved buffer, which never is among them.
    *
+   * @return false when no file is late
+   */
+  boolean stopWaiting() {
+    if (waiting.isEmpty()) {
+      return false;
+    }
+    waiting.stop();
+    opener.cancelLate();
+    return true;
+  }
+
+  /** Reports whether a file is still to open in this window. */
+  boolean filesToOpen() {
+    return opener.opening() || !unrestored.waiting().isEmpty();
+  }
+
+  /** Returns what opens files; for tests. */
+  DocumentOpener opener() {
+    return opener;
+  }
+
+  /**
+   * Takes a window's saved tabs before {@link #restore} opens the first one.
+   *
+   * @param tabs the tabs in saved order
    * @param saved the saved active tab's index, or -1
    */
-  void restoreEnded(int saved) {
-    Opening<OpenDocument> ended = restoreTabs;
-    restoreTabs = null;
-    if (saved >= 0) {
-      select(Math.min(saved, documents.size() - 1));
-    } else if (ended != null) {
-      showLanded(ended.lastLanded());
-    }
+  void beginRestore(List<Session.Tab> tabs, int saved) {
+    unrestored.begin(tabs, saved);
+    unrestored.shown(active);
   }
 
   /**
-   * Opens a session's tab after the tabs open now, with its state. The tab shows only in a window
-   * that shows none; {@link #restoreEnded} selects one at the end.
+   * Ends the window's session restore: selects the saved active tab, else the last tab restored,
+   * unless the user chose another one meanwhile. A late tab still opens afterwards.
+   */
+  void restoreEnded() {
+    showLanded(unrestored.finish(active));
+  }
+
+  /**
+   * Opens a session's tab at its place in the saved order, with its state. The tab shows only in a
+   * window that shows none; {@link #restoreEnded} selects one at the end.
    *
    * @param tab the tab, which names a file
+   * @param patience the patience the restore's files share
    * @param failed receives the file's name when it does not open
-   * @param done runs on the UI thread once the tab is open or was skipped
+   * @param late runs on the UI thread when the file does not answer in time; the tab opens later
+   * @param done runs on the UI thread once the tab is open or was skipped, also after {@code late}
    */
-  void restore(Session.Tab tab, Consumer<String> failed, Runnable done) {
+  void restore(
+      Session.Tab tab,
+      OpenTurns.Patience patience,
+      Consumer<String> failed,
+      Runnable late,
+      Runnable done) {
+    UnrestoredTabs.Entry entry = unrestored.entry(tab);
     Path path;
     try {
       path = Path.of(tab.path());
     } catch (InvalidPathException e) {
+      entry.end();
       failed.accept(tab.path());
       done.run();
       return;
     }
-    Open open = new Open(restoreTabs());
-    open.restoring = new Restoring(tab, failed, done);
-    opener.open(path, tab.binary() ? options.asBinary() : options, open);
+    Open open = new Open(unrestored.opening(), entry.part());
+    open.patience = patience;
+    open.restoring = new Restoring(entry, failed, late, done);
+    opener.open(path, tab.binary() ? options.asBinary() : options, patience, open);
   }
 
   /**
@@ -3184,12 +3327,18 @@ public final class DocumentController {
    * saved them through a window close's save that ran past this save's cancel.
    *
    * @param document the document
+   * @param access receives the token of each access to the target, or null for none
    * @param saved runs once the file is written, or once the document closed
    * @param stopped runs when no file was written: a failure, or a canceled chooser or prompt
    */
-  void saveForQuit(Document document, final Runnable saved, final Runnable stopped) {
+  void saveForQuit(
+      Document document,
+      Consumer<CancellationToken> access,
+      final Runnable saved,
+      final Runnable stopped) {
     final OpenDocument d = entry(document);
     files.cancelSave(d);
+    d.file.saveAccess = access;
     d.tab.select();
     files.save(
         d,
@@ -3201,6 +3350,19 @@ public final class DocumentController {
                 (d.closed ? saved : stopped).run();
               }
             }));
+  }
+
+  /** Returns an open document's buffer as recovery writes it; null for a clean or closed one. */
+  Buffer dirtyBuffer(Document document) {
+    OpenDocument d = entry(document);
+    if (d != null) {
+      for (Buffer buffer : dirtyBuffers()) {
+        if (buffer.id().equals(d.bufferId)) {
+          return buffer;
+        }
+      }
+    }
+    return null;
   }
 
   /** Selects an open document's tab; a closed document selects nothing. */
@@ -3220,18 +3382,19 @@ public final class DocumentController {
 
   /**
    * Returns the tabs a session holds: every document with a file. With {@code buffers} true, each
-   * dirty document also holds its snapshot buffer and an untitled one is included.
+   * dirty document also holds its snapshot buffer and an untitled one is included. A saved tab that
+   * has not opened yet stands in its place as it was ({@link UnrestoredTabs}).
    *
    * @param buffers true when the dirty buffers were written as snapshots
    * @return the tabs
    */
   List<Session.Tab> sessionTabs(boolean buffers) {
-    return sessions.tabs(buffers);
+    return sessions.saved(buffers, unrestored).tabs();
   }
 
   /** Returns the selected tab's index in {@link #sessionTabs}, -1 when it is not there. */
   int sessionActive(boolean buffers) {
-    return sessions.activeIndex(buffers);
+    return sessions.saved(buffers, unrestored).active();
   }
 
   /** Returns the window's display state; the Bookmarks list is {@link BookmarkList}'s. */
@@ -3283,7 +3446,8 @@ public final class DocumentController {
    * modified-line baseline ({@link RecoveredBaseline}). Its watch baseline is the one the buffer
    * was based on, so a file that changed since shows the change prompt and a save asks first. A
    * clean tab of the file gives way to the buffer. A recovery offer's buffer is selected; a
-   * session's shows as a restored tab does ({@link #restore}).
+   * session's takes its saved place and shows as a restored tab does ({@link #restore}), or when
+   * the clean tab it replaces was shown.
    *
    * @param r the buffer
    * @param tab the session's tab, or null to take the selections from the header
@@ -3295,9 +3459,13 @@ public final class DocumentController {
     if (disposing || (open != null && open.document.isDirty())) {
       return null;
     }
+    boolean replacesShown = open != null && open == active;
+    UnrestoredTabs.Entry own = tab == null ? null : unrestored.find(tab);
     if (open != null) {
       index = documents.indexOf(open);
       discard(open);
+    } else if (own != null) {
+      index = unrestored.opening().index(own.part(), documents);
     }
     Document document = r.document();
     OpenDocument d =
@@ -3309,11 +3477,20 @@ public final class DocumentController {
             r.layout(),
             index,
             false);
-    if (tab == null) {
+    if (own != null) {
+      unrestored.opening().placed(own.part(), d);
+      OpenDocument shows = unrestored.opening().landed(own.part(), d, active);
+      if (shows != null || replacesShown) {
+        d.tab.select();
+        unrestored.shown(d);
+      }
+    } else if (tab == null || replacesShown || active == null) {
       d.tab.select();
-    } else {
-      Opening<OpenDocument> restored = restoreTabs();
-      showLanded(restored.landed(restored.add(), d, active == null));
+    }
+    UnrestoredTabs.Entry entry =
+        own != null || tab == null || elsewhere == null ? own : elsewhere.entryOf(tab);
+    if (entry != null) {
+      entry.opened(d);
     }
     RecoveryFile.Header header = r.header();
     if (r.real() == null) {
@@ -3336,12 +3513,7 @@ public final class DocumentController {
       d.tab.showCaret();
     }
     view.documentStateChanged();
-    for (Buffer buffer : dirtyBuffers()) {
-      if (buffer.id().equals(d.bufferId)) {
-        return buffer;
-      }
-    }
-    return null;
+    return dirtyBuffer(document);
   }
 
   private static LineEnding lineEnding(String name) {

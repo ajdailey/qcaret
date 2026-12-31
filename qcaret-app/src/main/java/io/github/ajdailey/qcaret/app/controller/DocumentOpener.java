@@ -21,10 +21,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongConsumer;
 
 /**
@@ -47,14 +44,17 @@ import java.util.function.LongConsumer;
  * unchecked failure at any step reaches {@link Listener#failed}, and goes on to the worker's
  * handler.
  *
- * <p>A load still reading {@value #PROGRESS_DELAY_MILLIS} ms after it started shows through {@link
- * Progress#progress}, with every other running load, until the last ends or {@link #cancelLoads}
+ * <p>Each open takes an {@link OpenTurns.Turn}. One whose file does not answer in time reaches
+ * {@link Listener#late} and leaves the activity count and the progress; its worker stays until the
+ * system answers. {@link #cancelLate} gives it up.
+ *
+ * <p>An open still running {@value #PROGRESS_DELAY_MILLIS} ms after it started shows through {@link
+ * Progress#progress}, with every other running open, until the last ends or {@link #cancelLoads}
  * stops them. A document of {@value #SLOW_PANE_LINES} lines or more reaches {@link Listener#opened}
  * one UI turn after {@link Progress#paneStarting} and an {@link ActivityIndicator} operation start,
  * so the notice and the busy cursor paint before the editor's build holds the UI thread; {@link
- * Progress#paneBuilt} and the operation's end follow the call. A canceled load drops whatever it
- * read and releases its reservation; {@link Listener#canceled} replaces its result, also when the
- * worker had already finished.
+ * Progress#paneBuilt} and the operation's end follow the call. A canceled open ends at once, also
+ * while its path resolves; what its worker delivers later is dropped and its reservation released.
  */
 public final class DocumentOpener {
   /** Receives one open's results on the UI thread. */
@@ -106,11 +106,19 @@ public final class DocumentOpener {
     void failed(Path path, IOException error);
 
     /**
-     * A load was canceled by {@link #cancelLoads}; nothing else arrives for it.
+     * An open was canceled; nothing else arrives for it.
      *
-     * @param path the validated path
+     * @param path the validated path, or the path as requested while it resolves
      */
     void canceled(Path path);
+
+    /**
+     * The file did not answer in time ({@link OpenTurns}); one of the other calls ends the open
+     * once it does.
+     *
+     * @param path the path as requested, or validated once resolved
+     */
+    void late(Path path);
   }
 
   /** Receives the progress of the window's running loads on the UI thread. */
@@ -150,17 +158,20 @@ public final class DocumentOpener {
   /** The most loaded documents one UI task hands to {@link Listener#opened}. */
   static final int OPENED_PER_TURN = 4;
 
-  /** A load past {@link Listener#resolved}; the list of them is confined to the UI thread. */
-  private static final class Load {
-    final Path path;
-    final CancellationToken token;
+  /** One open. Confined to the UI thread apart from what {@link LoadProgress.Item} names. */
+  private static final class Load extends LoadProgress.Item {
+    final CancellationToken token = new CancellationToken();
     final Listener listener;
-    volatile long total;
-    volatile long read;
+    OpenTurns.Turn turn;
 
-    Load(Path path, CancellationToken token, Listener listener) {
-      this.path = path;
-      this.token = token;
+    /** Not counted as activity: ended or late. */
+    boolean idle;
+
+    /** Its last call to the listener was made or is due. */
+    boolean over;
+
+    Load(Path path, Listener listener) {
+      super(path);
       this.listener = listener;
     }
   }
@@ -170,33 +181,10 @@ public final class DocumentOpener {
   private final MemoryBudget budget;
   private final ActivityIndicator activity;
   private final Progress progress;
+  private final LoadProgress shown;
   private final UiPacer opened;
-  private final Set<CancellationToken> running = ConcurrentHashMap.newKeySet();
-  private final Set<CancellationToken> waiting = ConcurrentHashMap.newKeySet();
   private final List<Load> loads = new ArrayList<Load>();
-  private final AtomicBoolean reportPending = new AtomicBoolean();
-  private final Runnable showLoads =
-      new Runnable() {
-        @Override
-        public void run() {
-          if (!closed && !loads.isEmpty()) {
-            shown = true;
-            shownPercent = -1;
-            report();
-          }
-        }
-      };
-  private final Runnable reportLoads =
-      new Runnable() {
-        @Override
-        public void run() {
-          reportPending.set(false);
-          report();
-        }
-      };
-  private volatile boolean shown;
-  private int shownPercent;
-  private int shownFiles;
+  private OpenTurns turns;
   private volatile boolean closed;
   private volatile FileSettingsReader settings;
 
@@ -220,7 +208,19 @@ public final class DocumentOpener {
     this.budget = budget;
     this.activity = activity;
     this.progress = progress;
+    this.shown = new LoadProgress(ui, progress);
     this.opened = new UiPacer(ui, OPENED_PER_TURN);
+    this.turns = new OpenTurns(ui);
+  }
+
+  /** Shares the turns of every window; without a call this opener counts its own files. */
+  void setTurns(OpenTurns value) {
+    turns = value;
+  }
+
+  /** Creates the patience the files of one request share. */
+  OpenTurns.Patience patience() {
+    return turns.patience();
   }
 
   /**
@@ -234,54 +234,59 @@ public final class DocumentOpener {
   }
 
   /**
+   * Starts a load that is a request of its own.
+   *
+   * @param path the file as the user named it
+   * @param options the forced charset, fallback and undo bounds
+   * @param listener receives this open's results
+   * @return cancels this open alone, at its next step; {@link Listener#canceled} ends it
+   */
+  public CancellationToken open(Path path, LoadOptions options, Listener listener) {
+    return open(path, options, patience(), listener);
+  }
+
+  /**
    * Starts a load; called on the UI thread. A worker resolves the path ({@link SafePaths#userFile})
    * and the UI thread offers it to {@link Listener#resolved}; the file is read only when that
    * returns false. Does nothing once closed or once the workers are closed.
    *
    * @param path the file as the user named it
    * @param options the forced charset, fallback and undo bounds
+   * @param patience the patience the request's files share
    * @param listener receives this open's results
-   * @return cancels this open alone; {@link Listener#canceled} ends it
+   * @return cancels this open alone, at its next step; {@link #cancel} ends it at once
    */
-  public CancellationToken open(
-      final Path path, final LoadOptions options, final Listener listener) {
-    final CancellationToken token = new CancellationToken();
+  CancellationToken open(
+      Path path, final LoadOptions options, OpenTurns.Patience patience, Listener listener) {
+    final Load load = new Load(path, listener);
     if (closed) {
-      return token;
+      return load.token;
     }
-    running.add(token);
+    loads.add(load);
     activity.setActive();
-    boolean started =
-        workers.tryStart(
-            Workers.Kind.IO,
+    shown.started(load);
+    load.turn =
+        turns.turn(
+            patience,
             new Runnable() {
               @Override
               public void run() {
-                boolean handedOn = false;
-                boolean reported = false;
-                try {
-                  if (closed) {
-                    return;
-                  }
-                  Path file = SafePaths.userFile(path);
-                  handedOn = postResolved(path, file, options, token, listener);
-                } catch (IOException e) {
-                  reported = true;
-                  postFailed(path, e, token, listener);
-                } finally {
-                  if (!handedOn) {
-                    if (!reported) {
-                      postFailed(path, stopped(), token, listener);
-                    }
-                    end(token);
-                  }
+                if (!resolve(load, options)) {
+                  over(load);
+                  load.turn.end();
                 }
               }
+            },
+            new OpenTurns.Late() {
+              @Override
+              public void late() {
+                setIdle(load);
+                shown.ended(load);
+                load.listener.late(load.path);
+              }
             });
-    if (!started) {
-      end(token);
-    }
-    return token;
+    load.turn.take();
+    return load.token;
   }
 
   /** The failure reported for a load ended by an unchecked failure. */
@@ -289,63 +294,81 @@ public final class DocumentOpener {
     return new IOException(UiText.OPEN_STOPPED.text());
   }
 
-  /**
-   * Posts the resolved path to the UI thread, which loads it or ends the open; false when closed.
-   * An open waiting for the UI thread is in {@link #waiting}, and whichever of the posted task and
-   * {@link #close} removes it ends it, so a task the dispatcher drops still ends.
-   */
-  private boolean postResolved(
-      final Path requested,
-      final Path file,
-      final LoadOptions options,
-      final CancellationToken token,
-      final Listener listener) {
-    waiting.add(token);
-    if (closed) {
-      return !waiting.remove(token);
-    }
-    ui.asyncExec(
+  /** Resolves the path on a worker; false when the workers are closed. */
+  private boolean resolve(final Load load, final LoadOptions options) {
+    final Path requested = load.path;
+    final OpenTurns.Resolver resolving = turns.resolver();
+    return workers.tryStart(
+        Workers.Kind.IO,
         new Runnable() {
           @Override
           public void run() {
-            if (!waiting.remove(token)) {
-              return;
-            }
-            if (!closed && token.isCanceled()) {
-              end(token);
-              listener.canceled(file);
-              return;
-            }
-            boolean reading = false;
-            boolean answered = false;
+            Path file = null;
+            IOException error = null;
             try {
-              reading =
-                  !closed
-                      && !listener.resolved(requested, file)
-                      && load(file, listener.options(file, options), token, listener);
-              answered = true;
+              file = resolving.resolve(requested);
+            } catch (IOException e) {
+              error = e;
             } finally {
-              if (!reading) {
-                end(token);
-              }
-              if (!answered) {
-                listener.failed(file, stopped());
-              }
+              final Path real = file;
+              final IOException failure = real == null && error == null ? stopped() : error;
+              ui.asyncExec(
+                  new Runnable() {
+                    @Override
+                    public void run() {
+                      resolved(load, requested, real, failure, options);
+                    }
+                  });
             }
           }
         });
-    return true;
   }
 
-  /** Starts reading a resolved file on a worker, which ends the open; false when not started. */
-  private boolean load(Path file, LoadOptions options, CancellationToken token, Listener listener) {
-    Load load = new Load(file, token, listener);
-    track(load);
-    boolean started = read(load, options);
-    if (!started) {
-      finished(load);
+  /** Ends an open whose path resolved after a cancel or not at all; loads any other. */
+  private void resolved(
+      Load load, Path requested, Path file, IOException error, LoadOptions options) {
+    load.turn.progress();
+    boolean reading = false;
+    try {
+      if (load.over) {
+        return;
+      }
+      if (load.token.isCanceled()) {
+        over(load);
+        load.listener.canceled(file == null ? requested : file);
+      } else if (file == null) {
+        over(load);
+        load.listener.failed(requested, error);
+      } else {
+        load.path = file;
+        reading = offer(load, requested, options);
+      }
+    } finally {
+      if (!reading) {
+        load.turn.end();
+      }
     }
-    return started;
+  }
+
+  /** Offers a resolved path to the listener, which ends the open unread or lets it load. */
+  private boolean offer(Load load, Path requested, LoadOptions options) {
+    boolean reading = false;
+    boolean answered = false;
+    try {
+      reading =
+          !load.listener.resolved(requested, load.path)
+              && !load.over
+              && read(load, load.listener.options(load.path, options));
+      answered = true;
+    } finally {
+      if (!reading) {
+        over(load);
+      }
+      if (!answered) {
+        load.listener.failed(load.path, stopped());
+      }
+    }
+    return reading;
   }
 
   private boolean read(final Load load, final LoadOptions options) {
@@ -358,11 +381,9 @@ public final class DocumentOpener {
           public void run() {
             boolean posted = false;
             try {
-              if (closed) {
-                return;
-              }
               token.check();
               LoadCost cost = DocumentFiles.estimate(file, options.limits());
+              load.turn.progress();
               load.total = cost.fileBytes();
               if (cost.fileBytes() > DocumentFiles.MAX_BYTES) {
                 posted = true;
@@ -379,17 +400,20 @@ public final class DocumentOpener {
                     new LongConsumer() {
                       @Override
                       public void accept(long bytes) {
-                        load.read = bytes;
-                        if (shown && reportPending.compareAndSet(false, true)) {
-                          ui.asyncExec(reportLoads);
+                        load.turn.progress();
+                        if (bytes >= load.total) {
+                          load.turn.answered();
                         }
+                        shown.read(load, bytes);
                       }
                     });
                 FileSettingsReader declared = settings;
                 EditorConfig.Result config =
                     declared == null ? EditorConfig.Result.NONE : declared.editorConfig(file);
+                load.turn.progress();
                 LoadOptions with = declared == null ? options : declared.options(options, config);
                 LoadedFile loaded = DocumentFiles.load(file, with, reservation, token);
+                load.turn.answered();
                 if (declared != null && !loaded.binary()) {
                   loaded = loaded.withSettings(declared.settings(config, loaded.document().text()));
                 }
@@ -411,7 +435,6 @@ public final class DocumentOpener {
               if (!posted) {
                 post(load, null, stopped());
               }
-              end(token);
             }
           }
         });
@@ -432,156 +455,134 @@ public final class DocumentOpener {
         });
   }
 
-  private void end(CancellationToken token) {
-    running.remove(token);
-    activity.setIdle();
-  }
-
-  /** Lists a load; the first of a run of loads starts the delay. */
-  private void track(Load load) {
-    loads.add(load);
-    if (loads.size() == 1 && !shown) {
-      ui.timerExec(PROGRESS_DELAY_MILLIS, showLoads);
+  /** Ends an open: nothing its worker delivers later reaches the listener. */
+  private void over(Load load) {
+    if (!load.over) {
+      load.over = true;
+      loads.remove(load);
+      shown.ended(load);
+      setIdle(load);
     }
   }
 
-  /** Takes a load off the list; the last one ends the delay and what shows. */
-  private void finished(Load load) {
-    if (!loads.remove(load)) {
-      return;
-    }
-    if (loads.isEmpty()) {
-      stopShowing();
-    } else {
-      report();
-    }
-  }
-
-  private void stopShowing() {
-    ui.cancelTimer(showLoads);
-    if (shown) {
-      shown = false;
-      progress.progressEnded();
-    }
-  }
-
-  /** Passes the loads' progress to the listener when it changed. */
-  private void report() {
-    if (!shown || closed || loads.isEmpty()) {
-      return;
-    }
-    long read = 0;
-    long total = 0;
-    for (Load load : loads) {
-      read += load.read;
-      total += load.total;
-    }
-    int percent = total == 0 ? 0 : (int) Math.min(100, read * 100 / total);
-    if (percent != shownPercent || loads.size() != shownFiles) {
-      shownPercent = percent;
-      shownFiles = loads.size();
-      progress.progress(shownFiles == 1 ? loads.get(0).path : null, shownFiles, percent);
+  private void setIdle(Load load) {
+    if (!load.idle) {
+      load.idle = true;
+      activity.setIdle();
     }
   }
 
   /**
-   * Cancels every load past {@link Listener#resolved} and stops showing them; each ends with {@link
+   * Cancels every open the progress shows, also one still resolving its path; each ends with {@link
    * Listener#canceled}, on a later UI turn. Called on the UI thread.
    */
   public void cancelLoads() {
-    for (Load load : loads) {
-      load.token.cancel();
-    }
-    loads.clear();
-    stopShowing();
+    cancel(false);
   }
 
-  /**
-   * Cancels the running loads; no result reaches the listener afterwards. Called on the UI thread.
-   */
-  public void close() {
-    closed = true;
-    ui.cancelTimer(showLoads);
-    for (CancellationToken token : running) {
-      token.cancel();
-    }
-    for (CancellationToken token : waiting) {
-      if (waiting.remove(token)) {
-        end(token);
+  /** Cancels every late open as {@link #cancelLoads} does the others. */
+  void cancelLate() {
+    cancel(true);
+  }
+
+  private void cancel(boolean late) {
+    for (Load load : new ArrayList<Load>(loads)) {
+      if (load.idle == late) {
+        cancel(load);
       }
     }
   }
 
-  /**
-   * Counts the loads whose worker has not ended or whose document waits for {@link
-   * Listener#opened}. Called on the UI thread.
-   *
-   * @return the count
-   */
-  public int running() {
-    return running.size() + opened.waiting();
+  /** Reports whether a file, late or not, is still to open. */
+  boolean opening() {
+    return !loads.isEmpty();
   }
 
-  /** A loaded file on its way to the UI thread, holding its reservation. */
-  private record Loaded(LoadedFile file, DisplayProjection.Layout layout, long reserved) {}
+  /**
+   * Cancels one open as {@link #cancelLoads} does; does nothing once it ended.
+   *
+   * @param token the token {@code open} returned
+   */
+  void cancel(CancellationToken token) {
+    for (Load load : new ArrayList<Load>(loads)) {
+      if (load.token == token) {
+        cancel(load);
+      }
+    }
+  }
 
-  /** Posts the failure of an open that never reached a read; a canceled open reports the cancel. */
-  private void postFailed(
-      final Path path,
-      final IOException error,
-      final CancellationToken token,
-      final Listener listener) {
+  private void cancel(final Load load) {
+    load.token.cancel();
+    over(load);
+    load.turn.abandon();
     ui.asyncExec(
         new Runnable() {
           @Override
           public void run() {
-            if (closed) {
-              return;
-            }
-            if (token.isCanceled()) {
-              listener.canceled(path);
-            } else {
-              listener.failed(path, error);
+            if (!closed) {
+              load.listener.canceled(load.path);
             }
           }
         });
   }
 
   /**
+   * Cancels the running opens; no result reaches a listener afterwards. Called on the UI thread.
+   */
+  public void close() {
+    closed = true;
+    shown.close();
+    for (Load load : new ArrayList<Load>(loads)) {
+      load.token.cancel();
+      over(load);
+      load.turn.abandon();
+    }
+  }
+
+  /**
+   * Counts the opens that have not ended, late ones aside. Called on the UI thread.
+   *
+   * @return the count
+   */
+  public int running() {
+    int count = 0;
+    for (Load load : loads) {
+      if (!load.idle) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  /** A loaded file on its way to the UI thread, holding its reservation. */
+  private record Loaded(LoadedFile file, DisplayProjection.Layout layout, long reserved) {}
+
+  /**
    * Posts a result; a loaded file dropped here or on the UI thread releases its reservation. No
    * result and no error reports a cancel.
    */
   private void post(final Load load, final Loaded loaded, final IOException error) {
-    if (closed) {
-      if (loaded != null) {
-        budget.release(loaded.reserved());
-      }
-      return;
+    final Loaded kept = closed ? null : loaded;
+    if (kept == null && loaded != null) {
+      budget.release(loaded.reserved());
     }
     ui.asyncExec(
         new Runnable() {
           @Override
           public void run() {
-            if (closed) {
-              if (loaded != null) {
-                budget.release(loaded.reserved());
-              }
-              return;
-            }
-            finished(load);
-            if ((loaded == null && error == null) || load.token.isCanceled()) {
-              if (loaded != null) {
-                budget.release(loaded.reserved());
-              }
-              load.listener.canceled(load.path);
+            load.turn.end();
+            if (load.over || load.token.isCanceled() || (kept == null && error == null)) {
+              drop(load, kept);
             } else if (error != null) {
+              over(load);
               load.listener.failed(load.path, error);
             } else {
+              shown.ended(load);
               opened.run(
                   new Runnable() {
                     @Override
                     public void run() {
-                      deliver(load, loaded);
+                      deliver(load, kept);
                     }
                   });
             }
@@ -589,16 +590,25 @@ public final class DocumentOpener {
         });
   }
 
+  /** Releases a document nothing takes; an open not over yet reports its cancel. */
+  private void drop(Load load, Loaded loaded) {
+    if (loaded != null) {
+      budget.release(loaded.reserved());
+    }
+    if (!load.over) {
+      over(load);
+      load.listener.canceled(load.path);
+    }
+  }
+
   /** Hands a loaded document to the listener on its pacer turn, unless closed or canceled since. */
   private void deliver(Load load, Loaded loaded) {
-    if (closed || load.token.isCanceled()) {
-      budget.release(loaded.reserved());
-      if (!closed) {
-        load.listener.canceled(load.path);
-      }
+    if (load.over || load.token.isCanceled()) {
+      drop(load, loaded);
     } else if (loaded.file().document().text().lineCount() >= SLOW_PANE_LINES) {
       openSlow(load, loaded);
     } else {
+      over(load);
       load.listener.opened(load.path, loaded.file(), loaded.layout(), loaded.reserved());
     }
   }
@@ -612,9 +622,10 @@ public final class DocumentOpener {
           @Override
           public void run() {
             try {
-              if (closed) {
-                budget.release(loaded.reserved());
+              if (load.over || load.token.isCanceled()) {
+                drop(load, loaded);
               } else {
+                over(load);
                 load.listener.opened(load.path, loaded.file(), loaded.layout(), loaded.reserved());
               }
             } finally {
@@ -630,13 +641,11 @@ public final class DocumentOpener {
         new Runnable() {
           @Override
           public void run() {
-            if (closed) {
-              return;
-            }
-            finished(load);
-            if (load.token.isCanceled()) {
-              load.listener.canceled(load.path);
+            load.turn.end();
+            if (load.over || load.token.isCanceled()) {
+              drop(load, null);
             } else {
+              over(load);
               load.listener.tooLarge(load.path, cost, available, budget.maxHeap());
             }
           }

@@ -135,7 +135,9 @@ class MarkdownCommandsTest {
     Session.Tab tab = documents.sessionTabs(false).get(0);
     harness.application.execute(CommandId.CLOSE);
     harness.awaitIdle("close");
-    documents.restore(
+    documents.beginRestore(List.of(tab), -1);
+    Restores.restore(
+        documents,
         tab,
         new Consumer<String>() {
           @Override
@@ -146,7 +148,7 @@ class MarkdownCommandsTest {
         new Runnable() {
           @Override
           public void run() {
-            documents.restoreEnded(-1);
+            documents.restoreEnded();
           }
         });
     awaitMode(MarkdownViewMode.PREVIEW);

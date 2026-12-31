@@ -137,7 +137,7 @@ public final class SafeSave {
           return inPlace(real, content, token);
         }
       }
-      write(temp, content, token, StandardOpenOption.WRITE);
+      write(temp, content, token, true, StandardOpenOption.WRITE);
       if (current != null) {
         copyAttributes(real, temp);
       }
@@ -206,17 +206,27 @@ public final class SafeSave {
   private static FileStamp inPlace(Path real, ContentWriter content, CancellationToken token)
       throws IOException {
     token.check();
-    write(real, content, null, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+    write(
+        real,
+        content,
+        token,
+        false,
+        StandardOpenOption.WRITE,
+        StandardOpenOption.TRUNCATE_EXISTING);
     return FileStamp.read(real);
   }
 
-  /** Writes and forces a file; a non-null {@code token} is checked on each write. */
+  /** Writes and forces a file; each write counts a step and, when cancelable, checks the token. */
   private static void write(
-      Path file, ContentWriter content, CancellationToken token, StandardOpenOption... options)
+      Path file,
+      ContentWriter content,
+      CancellationToken token,
+      boolean cancelable,
+      StandardOpenOption... options)
       throws IOException {
     try (FileChannel channel = FileChannel.open(file, options)) {
       OutputStream out = Channels.newOutputStream(channel);
-      content.write(token == null ? out : new CheckedOutput(out, token));
+      content.write(new CountedOutput(out, token, cancelable));
       out.flush();
       channel.force(true);
     }
@@ -365,25 +375,34 @@ public final class SafeSave {
     return HexFormat.of().formatHex(bytes);
   }
 
-  /** Stops a write to the temporary file on a cancel. */
-  private static final class CheckedOutput extends OutputStream {
+  /** Counts the writes and stops a cancelable one on a cancel. */
+  private static final class CountedOutput extends OutputStream {
     private final OutputStream out;
     private final CancellationToken token;
+    private final boolean cancelable;
 
-    CheckedOutput(OutputStream out, CancellationToken token) {
+    CountedOutput(OutputStream out, CancellationToken token, boolean cancelable) {
       this.out = out;
       this.token = token;
+      this.cancelable = cancelable;
+    }
+
+    private void step() {
+      if (cancelable) {
+        token.check();
+      }
+      token.step();
     }
 
     @Override
     public void write(int b) throws IOException {
-      token.check();
+      step();
       out.write(b);
     }
 
     @Override
     public void write(byte[] bytes, int offset, int length) throws IOException {
-      token.check();
+      step();
       out.write(bytes, offset, length);
     }
   }

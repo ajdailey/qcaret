@@ -48,6 +48,8 @@ permission skip where the user writes every file.
 | `DocumentLifecycleTest` | An `OpenDocument` entry moving across windows with its settings, buffer id and grammar, and a rename or close racing the move |
 | `QuitPromptsTest` | The quit's unsaved prompts: answers, Cancel, each way a save ends the quit, edits during the saves, Compare at a save conflict |
 | `QuitAndCloseSavesTest` | A quit's save racing a window close's save of the same document; a quit without the session asking although `session.snapshot` is on |
+| `OpenTurnsTest` | The patience of a file that does not answer, a slow one that does, and the limit of 64 |
+| `HungDriveTest` | Restore, open, save, Esc, window close and quit with files on a drive that hangs (`HungDrive`), and unsaved text kept through each: a timed save, both quits, an internal error's quit, a kill, starts with the drive hung and back, Clear History. Regressions: the restore stopped at the first hung file; no session was saved during it; a quit waited for its end; a new buffer could take the id of a snapshot not restored yet |
 | `OpeningTest`, `TabSelectionTest` | Which tab an open or a restore selects: at most two selections, ending on the request's last file or the saved active tab |
 | `LastTabTest` | The untitled document opened after the last tab closes or moves out, `tabs.closeWindowWithLastTab`, and the untitled document left out of the session |
 | `TabCloseTest` | The tab shown after each close command, unsaved prompts in tab order, `tabs.closeShowsLastUsed` |

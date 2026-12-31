@@ -28,6 +28,9 @@ The launcher creates one instance and closes it at shutdown.
   start; a worker that calls `close` stays counted until its task returns, so a
   test waits for 0 after a quit. `liveThreadNames()` names what is left for a
   log line.
+- `runWithin(kind, task, bound)` runs a task on its own thread and waits for it
+  at most the bound, for a caller that must go on when the task hangs. After
+  `close` it runs the task on the calling thread.
 - `shutdownHook(task)` creates the JVM shutdown hook's platform thread,
   `qcaret-shutdown`, unstarted and outside the live set, so `close` neither
   waits for nor interrupts it.

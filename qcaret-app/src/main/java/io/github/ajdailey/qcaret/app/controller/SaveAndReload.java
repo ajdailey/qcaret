@@ -20,7 +20,9 @@ import io.github.ajdailey.qcaret.core.text.FileSettings;
 import io.github.ajdailey.qcaret.core.watch.FileCheck;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Objects;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -188,6 +190,7 @@ final class SaveAndReload {
 
   /** Resolves a Save As target's real path on a worker, then writes it. */
   private void saveAsTarget(final OpenDocument d, final Path target, final SaveEnd end) {
+    d.file.accessing(new CancellationToken());
     final FileSettingsReader reader = declared.reader();
     final TextSnapshot text = d.document.text();
     boolean started =
@@ -237,6 +240,7 @@ final class SaveAndReload {
       Path real,
       final FileSettings found,
       final SaveEnd end) {
+    d.file.accessing(null);
     if (d.closed) {
       end.stop();
       return;
@@ -372,7 +376,10 @@ final class SaveAndReload {
     final DocumentSnapshot snapshot = d.document.snapshot();
     final CancellationToken token = new CancellationToken();
     final RunningWrites writes = window.writes();
+    final Path from = d.file.target();
+    final ReentrantLock writing = d.file.writingLock(target);
     d.file.saving = token;
+    d.file.accessing(token);
     if (d.file.watch != null) {
       changes.pause(d.file.watch);
     }
@@ -388,7 +395,7 @@ final class SaveAndReload {
                 Path written = target;
                 // A canceled in-place write runs to its end. The next save of the file waits for
                 // it, and its result reaches the UI thread after that write's result.
-                d.file.writing.lock();
+                writing.lock();
                 try {
                   try {
                     PathFormText.check(target.toString());
@@ -412,6 +419,11 @@ final class SaveAndReload {
                           @Override
                           public void run() {
                             writes.ended(target);
+                            if (token.isCanceled() && !Objects.equals(from, d.file.target())) {
+                              // The document was saved to another file meanwhile.
+                              end.stop();
+                              return;
+                            }
                             saved(d, token, target, file, snapshot, saved, failure, end);
                           }
                         });
@@ -419,7 +431,7 @@ final class SaveAndReload {
                     view.setIdle();
                   }
                 } finally {
-                  d.file.writing.unlock();
+                  writing.unlock();
                 }
               }
             });
@@ -480,6 +492,7 @@ final class SaveAndReload {
     if (d.file.saving == token) {
       d.file.saving = null;
     }
+    d.file.accessing(null);
     FileSettings pending = d.settings.pending;
     d.settings.pending = null;
     if (d.closed) {
@@ -571,6 +584,11 @@ final class SaveAndReload {
   /** Acts on a check of a document's file; see {@link FileReload#externalChange}. */
   void externalChange(OpenDocument d, FileCheck.Result result) {
     reloads.externalChange(d, result);
+  }
+
+  /** Gives up a document's running reload; see {@link FileReload#cancel}. */
+  void cancelReload(OpenDocument d) {
+    reloads.cancel(d);
   }
 
   /** Reads a document's file again; see {@link FileReload#reloadFromDisk}. */

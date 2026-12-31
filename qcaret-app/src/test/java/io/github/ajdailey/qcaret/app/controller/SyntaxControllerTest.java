@@ -159,8 +159,11 @@ class SyntaxControllerTest {
   private void restore(Path file, String language) throws InterruptedException {
     final DocumentController documents = harness.application.documents();
     final int before = documents.count();
-    documents.restore(
-        tab(file, language),
+    final Session.Tab tab = tab(file, language);
+    documents.beginRestore(List.of(tab), -1);
+    Restores.restore(
+        documents,
+        tab,
         new Consumer<String>() {
           @Override
           public void accept(String name) {
@@ -170,7 +173,7 @@ class SyntaxControllerTest {
         new Runnable() {
           @Override
           public void run() {
-            documents.restoreEnded(-1);
+            documents.restoreEnded();
           }
         });
     harness.await(

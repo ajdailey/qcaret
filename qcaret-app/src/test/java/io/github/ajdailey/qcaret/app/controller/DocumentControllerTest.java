@@ -413,7 +413,7 @@ class DocumentControllerTest {
     documents.open(List.of(file));
     await(loadShown());
     assertEquals(UiText.LOAD_PROGRESS.format("a.txt"), view.loadText);
-    assertTrue(gate.awaitHeld());
+    await(gate::held);
     assertTrue(budget.reserved() > 0);
     view.loadCancel.run();
     assertNull(view.loadText);
@@ -432,7 +432,8 @@ class DocumentControllerTest {
     GatedCharset gate = gated();
     final List<String> failed = new ArrayList<String>();
     final int[] done = new int[1];
-    documents.restore(
+    Restores.restore(
+        documents,
         new Session.Tab(
             file.toString(),
             "",
@@ -462,7 +463,7 @@ class DocumentControllerTest {
           }
         });
     await(loadShown());
-    assertTrue(gate.awaitHeld());
+    await(gate::held);
     view.loadCancel.run();
     gate.release();
     await(
@@ -483,7 +484,7 @@ class DocumentControllerTest {
     gate.arm();
     documents.reopenWithEncoding(gate);
     await(loadShown());
-    assertTrue(gate.awaitHeld());
+    await(gate::held);
     assertFalse(documents.canMove(documents.activeDocument()));
     view.loadCancel.run();
     gate.release();
@@ -619,7 +620,7 @@ class DocumentControllerTest {
     gate.arm();
     documents.reopenWithEncoding(gate);
     await(loadShown());
-    assertTrue(gate.awaitHeld());
+    await(gate::held);
     return gate;
   }
 
@@ -845,7 +846,8 @@ class DocumentControllerTest {
     Path file = file("a.txt", "mock\n");
     final List<String> failed = new ArrayList<String>();
     final int[] done = new int[1];
-    documents.restore(
+    Restores.restore(
+        documents,
         new Session.Tab(
             file.toString(),
             "",
@@ -1018,7 +1020,8 @@ class DocumentControllerTest {
   /** Restores a tab of seven columns per tab stop. */
   private RestoreEnd restore(Path file, String encoding) {
     RestoreEnd end = new RestoreEnd();
-    documents.restore(
+    Restores.restore(
+        documents,
         new Session.Tab(
             file.toString(),
             "",
@@ -1086,14 +1089,14 @@ class DocumentControllerTest {
   }
 
   @Test
-  void anOpenEndedUnreadEndsItsRestoreAndLeavesTheTab() throws Exception {
+  void anOpenEndedUnreadEndsItsRestoreAndGivesTheTabItsState() throws Exception {
     Path file = openOne("a.txt", "one\ntwo\n");
     Document before = documents.activeDocument();
     RestoreEnd end = restore(file, LATIN);
     await(ended(end));
     settle();
     assertSame(before, documents.activeDocument());
-    assertEquals(Document.DEFAULT_TAB_WIDTH, before.tabWidth());
+    assertEquals(7, before.tabWidth());
     assertEquals(1, end.done);
     assertTrue(end.failed.isEmpty());
   }

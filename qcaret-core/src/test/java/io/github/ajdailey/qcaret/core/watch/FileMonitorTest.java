@@ -3,18 +3,23 @@ package io.github.ajdailey.qcaret.core.watch;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.testkit.Poll;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
@@ -325,5 +330,93 @@ class FileMonitorTest {
             BOUND));
     assertEquals(watching ? 1 : 0, monitor.watchedDirectories());
     assertTrue(failures.isEmpty(), failures.toString());
+  }
+
+  /** A path whose file system answers only once the latch opens; its parent is such a path too. */
+  private static Path hanging(final Path real, final CountDownLatch back) {
+    return (Path)
+        Proxy.newProxyInstance(
+            FileMonitorTest.class.getClassLoader(),
+            new Class<?>[] {Path.class},
+            new InvocationHandler() {
+              @Override
+              public Object invoke(Object self, Method method, Object[] arguments)
+                  throws Throwable {
+                switch (method.getName()) {
+                  case "getParent":
+                    return hanging(real.getParent(), back);
+                  case "equals":
+                    return String.valueOf(arguments[0]).equals(real.toString());
+                  case "getFileSystem", "register":
+                    back.await();
+                    break;
+                  default:
+                    break;
+                }
+                return method.invoke(real, arguments);
+              }
+            });
+  }
+
+  /**
+   * Regression: a directory that hangs was registered under the lock, so the next watch or unwatch
+   * on the UI thread waited for it.
+   */
+  @Test
+  void aDirectoryThatHangsHoldsBackNoCallAndNoOtherDirectory() throws Exception {
+    final CountDownLatch back = new CountDownLatch(1);
+    final Path hung = hanging(Files.createDirectory(dir.resolve("hung")).resolve("a.txt"), back);
+    final Path b = Files.writeString(dir.resolve("b.txt"), "b");
+    recording(20);
+    monitor.watch(hung);
+    try {
+      assertTimeoutPreemptively(
+          BOUND,
+          new Executable() {
+            @Override
+            public void execute() throws Exception {
+              assertTrue(Poll.until(checkedAtLeast(2), BOUND));
+              monitor.watch(b);
+              assertTrue(Poll.until(checkedFile(b), BOUND));
+              monitor.suspend(hung.getParent());
+              monitor.resume(hung.getParent());
+              monitor.unwatch(b);
+              monitor.unwatch(hung);
+              monitor.close();
+            }
+          });
+    } finally {
+      back.countDown();
+    }
+    assertTrue(Poll.until(stopped(), BOUND));
+  }
+
+  private BooleanSupplier checkedFile(final Path file) {
+    return new BooleanSupplier() {
+      @Override
+      public boolean getAsBoolean() {
+        return checked.contains(file);
+      }
+    };
+  }
+
+  /** The JDK gives one key per directory: a cancel must not end the registration after it. */
+  @Test
+  void aDirectoryWatchedAgainAtOnceKeepsItsKey() throws Exception {
+    Path a = Files.writeString(dir.resolve("a.txt"), "a");
+    Path other =
+        Files.writeString(Files.createDirectory(dir.resolve("other")).resolve("b.txt"), "b");
+    recording(NEVER);
+    monitor.watch(other);
+    for (int i = 0; i < 20; i++) {
+      monitor.watch(a);
+      assertTrue(Poll.until(registered(2), BOUND));
+      monitor.unwatch(a);
+    }
+    monitor.watch(a);
+    assertTrue(Poll.until(registered(2), BOUND));
+    checked.clear();
+    Files.writeString(a, "changed");
+    assertTrue(Poll.until(checkedFile(a), BOUND));
   }
 }

@@ -57,6 +57,7 @@ class DocumentOpenerTest {
   private final List<Path> canceled = new ArrayList<Path>();
   private final List<Integer> progress = new ArrayList<Integer>();
   private int progressEnds;
+  private final List<Path> late = new ArrayList<Path>();
   private final List<String> panes = new ArrayList<String>();
   private boolean alreadyOpen;
   private boolean resolveFails;
@@ -115,6 +116,12 @@ class DocumentOpenerTest {
         public void canceled(Path path) {
           ui.checkUiThread();
           canceled.add(path);
+        }
+
+        @Override
+        public void late(Path path) {
+          ui.checkUiThread();
+          late.add(path);
         }
       };
 
@@ -187,6 +194,15 @@ class DocumentOpenerTest {
       @Override
       public boolean getAsBoolean() {
         return opener.running() == 0;
+      }
+    };
+  }
+
+  private BooleanSupplier workersEnded() {
+    return new BooleanSupplier() {
+      @Override
+      public boolean getAsBoolean() {
+        return !workers.liveThreadNames().contains(Workers.Kind.IO.prefix());
       }
     };
   }
@@ -369,7 +385,7 @@ class DocumentOpenerTest {
     assertTrue(gate.awaitHeld());
     opener.close();
     gate.release();
-    assertTrue(Poll.until(idle(), BOUND));
+    assertTrue(Poll.until(workersEnded(), BOUND));
     ui.runPending();
     assertEquals(List.of(), results);
     assertEquals(0, budget.reserved());
@@ -425,7 +441,7 @@ class DocumentOpenerTest {
   void aResultPostedBeforeTheCloseIsDropped() throws Exception {
     opener.open(file("posted"), LoadOptions.DEFAULTS, listener);
     assertTrue(ui.runUntil(resolved(), BOUND));
-    assertTrue(Poll.until(idle(), BOUND));
+    assertTrue(Poll.until(workersEnded(), BOUND));
     opener.close();
     ui.runPending();
     assertEquals(List.of(), results);
@@ -489,13 +505,13 @@ class DocumentOpenerTest {
     gate.arm();
     opener.open(file, LoadOptions.DEFAULTS.withForced(gate), listener);
     assertTrue(ui.runUntil(shown(), BOUND));
-    assertTrue(gate.awaitHeld());
+    assertTrue(ui.runUntil(gate::held, BOUND));
     assertTrue(budget.reserved() > 0);
     opener.cancelLoads();
     assertEquals(1, progressEnds);
     gate.release();
     assertTrue(ui.runUntil(canceled(), BOUND));
-    assertTrue(ui.runUntil(idle(), BOUND));
+    assertTrue(Poll.until(workersEnded(), BOUND));
     ui.runPending();
     assertEquals(List.of(file.toRealPath()), canceled);
     assertTrue(results.isEmpty());
@@ -508,15 +524,7 @@ class DocumentOpenerTest {
     Path file = file("mock text\n");
     opener.open(file, LoadOptions.DEFAULTS, listener);
     assertTrue(ui.runUntil(resolved(), BOUND));
-    assertTrue(
-        Poll.until(
-            new BooleanSupplier() {
-              @Override
-              public boolean getAsBoolean() {
-                return opener.running() == 0;
-              }
-            },
-            BOUND));
+    assertTrue(Poll.until(workersEnded(), BOUND));
     opener.cancelLoads();
     ui.runPending();
     assertTrue(results.isEmpty());
@@ -556,26 +564,10 @@ class DocumentOpenerTest {
       Path file = Files.writeString(temp.resolve("f" + i + ".txt"), "mock " + i);
       opener.open(file, LoadOptions.DEFAULTS, listener);
     }
-    assertTrue(
-        Poll.until(
-            new BooleanSupplier() {
-              @Override
-              public boolean getAsBoolean() {
-                return ui.queued() == count;
-              }
-            },
-            BOUND));
-    assertEquals(count, ui.runQueued());
+    assertTrue(Poll.until(workersEnded(), BOUND));
+    ui.runQueued();
     assertEquals(count, resolved.size());
-    assertTrue(
-        Poll.until(
-            new BooleanSupplier() {
-              @Override
-              public boolean getAsBoolean() {
-                return active.get() == 0;
-              }
-            },
-            BOUND));
+    assertTrue(Poll.until(workersEnded(), BOUND));
     final List<Integer> before = new ArrayList<Integer>();
     ui.asyncExec(
         new Runnable() {

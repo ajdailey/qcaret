@@ -243,4 +243,30 @@ class WorkersTest {
     }
     assertTrue(failures.isEmpty(), failures.toString());
   }
+
+  @Test
+  void aTaskThatHangsHoldsRunWithinForTheBoundOnly() {
+    final Workers workers = new Workers(1, handler);
+    final CountDownLatch back = new CountDownLatch(1);
+    final AtomicInteger ran = new AtomicInteger();
+    Runnable hangs =
+        new Runnable() {
+          @Override
+          public void run() {
+            try {
+              back.await();
+              ran.incrementAndGet();
+            } catch (InterruptedException e) {
+              Thread.currentThread().interrupt();
+            }
+          }
+        };
+    assertFalse(workers.runWithin(Workers.Kind.LIFECYCLE, hangs, Duration.ofMillis(20)));
+    back.countDown();
+    assertTrue(workers.runWithin(Workers.Kind.LIFECYCLE, hangs, Duration.ofSeconds(30)));
+    assertTrue(workers.close(Workers.CLOSE_BOUND));
+    assertEquals(2, ran.get());
+    assertTrue(workers.runWithin(Workers.Kind.LIFECYCLE, hangs, Duration.ZERO));
+    assertEquals(3, ran.get());
+  }
 }

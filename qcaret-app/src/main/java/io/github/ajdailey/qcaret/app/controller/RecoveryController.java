@@ -142,6 +142,7 @@ final class RecoveryController implements RecoveryInput {
 
   private int intervalSeconds;
   private int keepDays;
+  private boolean opened;
   private boolean started;
   private boolean closing;
   private volatile boolean keep;
@@ -187,7 +188,10 @@ final class RecoveryController implements RecoveryInput {
     }
   }
 
-  /** Takes the instance's lock; a restored buffer's file needs it before the session ends. */
+  /**
+   * Takes the instance's lock and starts the interval; a restored buffer's file needs both before
+   * the restore ends.
+   */
   void open() {
     submit(
         new Runnable() {
@@ -196,9 +200,11 @@ final class RecoveryController implements RecoveryInput {
             openStore();
           }
         });
+    opened = true;
+    schedule();
   }
 
-  /** Offers dead instances' buffers and starts the interval. */
+  /** Offers dead instances' buffers; call once, after the session restore. */
   void start() {
     if (started) {
       return;
@@ -212,13 +218,12 @@ final class RecoveryController implements RecoveryInput {
             claimDead(oldest);
           }
         });
-    schedule();
   }
 
   /** Sets {@code recovery.intervalSeconds}; the next write comes one interval from now. */
   void setIntervalSeconds(int seconds) {
     intervalSeconds = seconds;
-    if (started && !closing) {
+    if (opened && !closing) {
       ui.cancelTimer(timer);
       schedule();
     }
@@ -269,6 +274,31 @@ final class RecoveryController implements RecoveryInput {
           @Override
           public void run() {
             writeFile(header, buffer, old);
+          }
+        });
+  }
+
+  /**
+   * Writes one buffer's file now, for a quit that goes on without the buffer's save.
+   *
+   * @param buffer the buffer
+   * @param done receives on the UI thread whether the file was written
+   */
+  void keep(final DocumentController.Buffer buffer, final Consumer<Boolean> done) {
+    tracked.add(buffer.id());
+    final RecoveryFile.Header header = header(buffer);
+    submit(
+        new Runnable() {
+          @Override
+          public void run() {
+            final boolean ok = tryWrite(header, buffer);
+            ui.asyncExec(
+                new Runnable() {
+                  @Override
+                  public void run() {
+                    done.accept(ok);
+                  }
+                });
           }
         });
   }
@@ -366,7 +396,8 @@ final class RecoveryController implements RecoveryInput {
     return queue.isEmpty() && !runLock.isLocked();
   }
 
-  private void submit(Runnable task) {
+  /** Queues a task; package-private for tests that hold the queue. */
+  void submit(Runnable task) {
     queue.add(task);
     boolean started =
         workers.tryStart(
@@ -646,9 +677,13 @@ final class RecoveryController implements RecoveryInput {
    * Writes the buffers as the snapshot of a quit and deletes older snapshots.
    *
    * @param buffers the dirty buffers
+   * @param waiting the ids of the snapshots whose saved tabs have not opened, which stay
    * @param done receives on the UI thread whether every file was written
    */
-  void writeSnapshot(final List<DocumentController.Buffer> buffers, final Consumer<Boolean> done) {
+  void writeSnapshot(
+      final List<DocumentController.Buffer> buffers,
+      final Set<String> waiting,
+      final Consumer<Boolean> done) {
     final List<RecoveryFile.Header> headers = new ArrayList<RecoveryFile.Header>();
     for (DocumentController.Buffer buffer : buffers) {
       headers.add(header(buffer));
@@ -657,7 +692,7 @@ final class RecoveryController implements RecoveryInput {
         new Runnable() {
           @Override
           public void run() {
-            final boolean ok = writeSnapshots(headers, buffers);
+            final boolean ok = writeSnapshots(headers, buffers, waiting);
             ui.asyncExec(
                 new Runnable() {
                   @Override
@@ -671,12 +706,14 @@ final class RecoveryController implements RecoveryInput {
 
   @WorkerThread
   private boolean writeSnapshots(
-      List<RecoveryFile.Header> headers, List<DocumentController.Buffer> buffers) {
+      List<RecoveryFile.Header> headers,
+      List<DocumentController.Buffer> buffers,
+      Set<String> waiting) {
     if (store == null) {
       return false;
     }
     try {
-      Set<String> ids = new HashSet<String>();
+      Set<String> ids = new HashSet<String>(waiting);
       for (int i = 0; i < buffers.size(); i++) {
         store.writeSnapshot(headers.get(i), buffers.get(i).snapshot().text());
         ids.add(buffers.get(i).id());

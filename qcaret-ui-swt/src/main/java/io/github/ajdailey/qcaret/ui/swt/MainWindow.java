@@ -112,6 +112,7 @@ import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.printing.Printer;
 import org.eclipse.swt.printing.PrinterData;
+import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.DirectoryDialog;
@@ -124,6 +125,7 @@ import org.eclipse.swt.widgets.Listener;
 import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Monitor;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Text;
 import org.eclipse.swt.widgets.ToolBar;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -1733,10 +1735,17 @@ public final class MainWindow implements MainView {
     return new ArrayList<TextWindow>(textWindows);
   }
 
+  /** Reports a plain Esc outside a text field, whose own Esc closes a bar or a list. */
+  static boolean escapesNoField(Event event, Control control) {
+    return event.keyCode == SWT.ESC
+        && event.stateMask == 0
+        && !(control instanceof Text || control instanceof Combo);
+  }
+
   /**
    * Runs the window command or saved macro {@link KeyBehavior#windowTarget} names for a key from a
-   * Display filter while this window has a key event. The key is consumed; a disabled command or
-   * macro does not run.
+   * Display filter while this window has a key event. Esc in a window without a tab gives up the
+   * files that do not answer. The key is consumed; a disabled command or macro does not run.
    */
   private void dispatchWindowKeys() {
     final Display display = shell.getDisplay();
@@ -1751,6 +1760,11 @@ public final class MainWindow implements MainView {
               return;
             }
             KeyStroke stroke = SwtKeys.stroke(event.stateMask, event.keyCode, event.character);
+            if (escapesNoField(event, control) && controller.stopWaitingWithoutTab()) {
+              event.type = SWT.None;
+              event.doit = false;
+              return;
+            }
             KeyTarget target =
                 stroke == null ? null : KeyBehavior.PLATFORM.windowTarget(keymap, stroke, control);
             if (target != null) {

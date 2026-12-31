@@ -116,7 +116,11 @@ class BusyCoverageTest {
         "setActive");
     row("controller.CompareController#compareFiles", Shows.BUSY, null, "setActive");
     row("controller.CompareController#compareWithDisk", Shows.BUSY, null, "setActive");
-    row("controller.DocumentOpener#open", Shows.BUSY, null, "setActive");
+    row(
+        "controller.DocumentOpener#resolve",
+        Shows.BUSY,
+        "controller.DocumentOpener#open",
+        "setActive");
     row(
         "controller.DocumentOpener#read",
         Shows.BUSY,

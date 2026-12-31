@@ -138,7 +138,8 @@ deleted. Nothing goes to `java.io.tmpdir`.
 ## Safe save
 
 `SafeSave.save(target, baseline, content, token)` saves a user file. It runs on
-a worker.
+a worker. Each write counts a step on the token (`CancellationToken.steps`), so
+a waiter can tell a slow save from one that hangs.
 
 1. A target that exists with a `FileStamp` (size, modified time, file key)
    other than `baseline` fails with `ExternalModificationException`; nothing is

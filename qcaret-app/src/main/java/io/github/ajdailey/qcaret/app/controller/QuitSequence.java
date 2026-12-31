@@ -1,8 +1,10 @@
 package io.github.ajdailey.qcaret.app.controller;
 
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
+import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.text.LogText;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -20,6 +22,12 @@ import org.slf4j.LoggerFactory;
 final class QuitSequence {
   private static final Logger LOG = LoggerFactory.getLogger(QuitSequence.class);
 
+  /** The longest wait for unsaved text to reach its recovery files. */
+  static final Duration TEXT_BOUND = Duration.ofSeconds(30);
+
+  /** The wait for the workers when the steps before took {@link Workers#CLOSE_BOUND}. */
+  static final Duration CLOSE_MINIMUM = Duration.ofMillis(500);
+
   private final WindowSet set;
   private final SessionController session;
   private final RecoveryController recovery;
@@ -32,8 +40,9 @@ final class QuitSequence {
   private final List<Runnable> finishListeners = new CopyOnWriteArrayList<Runnable>();
   private final AtomicBoolean finished = new AtomicBoolean();
   private QuitPrompts prompts;
+  private Duration closeBound = Workers.CLOSE_BOUND;
+  private Duration textBound = TEXT_BOUND;
   private volatile boolean quitting;
-  private boolean quitAfterRestore;
 
   /**
    * Creates the sequence, not started.
@@ -62,6 +71,12 @@ final class QuitSequence {
     this.ui = ui;
     this.snapshot = new SnapshotQuit(set, recovery, copies);
     this.unsavedTabs = new UnsavedTabsMove(set);
+  }
+
+  /** Replaces {@link Workers#CLOSE_BOUND} and {@link #TEXT_BOUND}; for tests. */
+  void setBounds(Duration close, Duration text) {
+    closeBound = close;
+    textBound = text;
   }
 
   /** See {@link WindowSet#isQuitting}. */
@@ -113,9 +128,6 @@ final class QuitSequence {
       requestQuit();
       return;
     }
-    if (session.restoring()) {
-      return;
-    }
     if (settings.current().options().sessionSnapshot()) {
       unsavedTabs.move(window);
     }
@@ -138,6 +150,7 @@ final class QuitSequence {
       requestQuit();
       return;
     }
+    session.windowClosing(window);
     set.remove(window);
     window.rememberWindow();
     window.stop();
@@ -158,21 +171,9 @@ final class QuitSequence {
       return;
     }
     if (session.owner() && settings.current().options().sessionSnapshot()) {
-      if (session.restoring()) {
-        quitAfterRestore = true;
-      } else {
-        snapshot.start();
-      }
+      snapshot.start();
     } else {
       closeAndQuit();
-    }
-  }
-
-  /** See {@link WindowSet#restoreEnded}. */
-  void restoreEnded() {
-    if (quitAfterRestore) {
-      quitAfterRestore = false;
-      requestQuit();
     }
   }
 
@@ -194,8 +195,8 @@ final class QuitSequence {
     prompts.start();
   }
 
-  /** See {@link WindowSet#quit}. */
-  void quit() {
+  /** See {@link WindowSet#quit(List)}. */
+  void quit(List<DocumentController.Buffer> kept) {
     if (quitting) {
       return;
     }
@@ -204,7 +205,13 @@ final class QuitSequence {
     set.quitStarted();
     ApplicationController last = set.target();
     final SessionController.Capture capture = session.close(snapshot.written());
-    recovery.quitting(snapshot.written() ? List.of() : set.dirtyBuffers());
+    final List<DocumentController.Buffer> unsaved = new ArrayList<DocumentController.Buffer>(kept);
+    if (!snapshot.written()) {
+      unsaved.addAll(set.dirtyBuffers());
+    }
+    recovery.quitting(unsaved);
+    // A save that did not answer has used the bound.
+    final Duration bound = kept.isEmpty() ? closeBound : Duration.ZERO;
     final List<ApplicationController> closing = new ArrayList<ApplicationController>(set.windows());
     for (ApplicationController window : closing) {
       window.stop();
@@ -220,16 +227,18 @@ final class QuitSequence {
         new Runnable() {
           @Override
           public void run() {
+            long deadline = System.nanoTime() + bound.toNanos();
             settings.flush();
             if (capture != null) {
               session.write(capture);
             }
-            recovery.finish();
+            finishRecovery(unsaved.isEmpty() ? closeBound : textBound);
             runQuitListeners();
-            if (!workers.close(Workers.CLOSE_BOUND)) {
+            Duration left =
+                Duration.ofNanos(Math.max(CLOSE_MINIMUM.toNanos(), deadline - System.nanoTime()));
+            if (!workers.close(left)) {
               LOG.warn(
-                  "Worker threads still running after {}: {}",
-                  Workers.CLOSE_BOUND,
+                  "Worker threads still running at the exit: {}",
                   LogText.oneLine(workers.liveThreadNames()));
             }
             finish();
@@ -246,6 +255,17 @@ final class QuitSequence {
       runQuitListeners();
       finish();
       disposeViews(closing);
+    }
+  }
+
+  /**
+   * Finishes recovery within a bound: a file on a network share that hangs can hold its queue for
+   * ever.
+   */
+  @WorkerThread
+  private void finishRecovery(Duration bound) {
+    if (!workers.runWithin(Workers.Kind.LIFECYCLE, recovery::finish, bound)) {
+      LOG.warn("Recovery files not finished after {} ms", bound.toMillis());
     }
   }
 

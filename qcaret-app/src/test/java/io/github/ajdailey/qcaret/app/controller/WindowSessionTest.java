@@ -489,7 +489,7 @@ class WindowSessionTest {
   }
 
   @Test
-  void aWindowStaysOpenWhileTheRestoreRuns() throws Exception {
+  void aWindowClosedDuringTheRestoreHandsItsWaitingTabsOn() throws Exception {
     Path a = file("a.txt", "a\n");
     Path b = file("b.txt", "b\n");
     Windows before = start(true);
@@ -513,9 +513,10 @@ class WindowSessionTest {
 
     after.controllers.get(1).closeWindow();
 
-    assertEquals(2, after.set.windows().size());
+    assertEquals(List.of(after.first()), after.set.windows());
     awaitRestore(after);
-    assertEquals(List.of(b.toString()), after.controllers.get(1).documents().labels());
+    after.settle("restore");
+    assertEquals(List.of(a.toString(), b.toString()), after.first().documents().labels());
   }
 
   @Test

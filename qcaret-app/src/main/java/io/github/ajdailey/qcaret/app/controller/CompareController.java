@@ -393,6 +393,11 @@ public final class CompareController {
     return running.size();
   }
 
+  /** Reports whether a comparison runs. */
+  boolean isRunning() {
+    return !running.isEmpty();
+  }
+
   /** Cancels the running comparisons, which show nothing; later ones run. */
   void cancelRunning() {
     for (CancellationToken token : running) {

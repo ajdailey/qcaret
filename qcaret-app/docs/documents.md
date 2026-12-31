@@ -62,10 +62,11 @@ request order is shown once every file has ended. A single open, New, Reopen
 Closed Tab, Quick Open, a search result, a link, a recovered buffer and a tab
 moved in select their tab.
 
-A request's tabs take its request order whatever order the loads end in
-(`Opening.index`). A single open and a restore append.
+A request's tabs take its request order whatever order the loads end in, and a
+restore's tabs their saved order (`Opening.index`). A single open appends.
 
-A request ends once every file has landed, failed or shown in another window;
+A request ends once every file has landed, failed, shown in another window or
+is late ([Files that do not answer](#files-that-do-not-answer));
 `Opening.takeEnd` reports it once, and `DocumentController` passes the landed
 file latest in request order (null when none landed) and the request's
 `Opening.Source` to `Opening.Ended.openEnded`. A restore never ends this way.
@@ -78,20 +79,50 @@ and without a Reopen Closed Tab entry. A restore, a tab move and New keep it.
 
 ### Load progress and cancel
 
-A load still reading after `DocumentOpener.PROGRESS_DELAY_MILLIS` (300 ms)
+An open still running after `DocumentOpener.PROGRESS_DELAY_MILLIS` (300 ms)
 shows through `DocumentsView.showLoadProgress`: the file's name, or the count
-when several run, and the percent of their bytes read.
+when several run, and the percent of their bytes read. A late file leaves the
+row.
 
 A document of `DocumentOpener.SLOW_PANE_LINES` (500,000) lines or more reaches
 `Listener.opened` one UI turn later, so the busy cursor and the
 `LOAD_PREPARING` notice paint before the editor's build
 (`StyledText.setContent`) holds the UI thread.
 
-`cancelLoads` cancels every load past `resolved`: `DocumentOpener` drops the
-document, releases the reservation and calls `Listener.canceled` on the UI
-thread. A session tab whose load is canceled counts as done, reports no failure
-and leaves the next saved session. An open still resolving its path is not
-canceled.
+`cancelLoads` (the row's Cancel, or Esc while it shows) ends every open the row
+shows at once, also one still resolving its path, and calls `Listener.canceled`
+on a later UI turn. What the worker delivers afterwards is dropped and its
+reservation released. A session tab whose open is canceled counts as done,
+reports no failure and leaves the next saved session.
+
+### Files that do not answer
+
+A file on a network drive that hangs blocks its system call, which Java cannot
+end. `OpenTurns`, one per `WindowSet`, bounds the wait:
+
+- A file without an answer for 5 s is late, each later one of the same request
+  after 250 ms. A resolved path and each block read count as answers, so a slow
+  load is not late.
+- The request or restore goes on, and `WaitingFiles` shows a notice naming the
+  late files, which ends when one answers.
+- At most 64 files are late over all windows. Then files open one at a time, and
+  the next one without an answer holds the ones behind it until any file ends:
+  the JDK backs blocked virtual threads with at most 256 platform threads.
+- A late file takes its place in the tab order. `Opening.mayShow` decides
+  whether it shows: in a window that shows no tab, and as the only file of its
+  request while the window still shows the tab it showed at the open. A late
+  file of a larger request or of a restore otherwise selects no tab and raises
+  no window.
+- A late file that fails shows a notice instead of a message box, unless it may
+  show.
+- Esc gives up a window's late files (`DocumentController.stopWaiting`) when the
+  shown tab has nothing else to cancel, and in a window without a tab outside a
+  text field. Their session tabs leave the session. An unsaved buffer never is
+  among them.
+- A last tab's close opens an untitled document while a file is still to open,
+  whatever `tabs.closeWindowWithLastTab` says.
+
+No code on the UI thread may read a user's file, its real path included.
 
 ### One Open per load
 
@@ -99,8 +130,8 @@ Each open is one `DocumentController.Open`, the listener of that open alone, so
 two loads of one file share nothing.
 
 - Every end runs `Open.ended`, which reports a file that got no tab to its
-  `Opening` and runs the restore's `done`; a restore whose `done` never runs
-  holds back `recovery.start` and the session save.
+  `Opening` and runs the restore's `done`. `SessionRestore` goes on at `done` or
+  when the file is late, whichever comes first.
 - An older open of a file that ends after a newer one reached the tab drops its
   callback (`OpenDocument.landed`).
 
@@ -111,8 +142,8 @@ two loads of one file share nothing.
 once the opener is closed or the workers refuse the task; `Progress` is the
 window's.
 
-1. A worker resolves the path (`SafePaths.userFile`) and posts it to the UI
-   thread, where `Listener.resolved` ends the open unread for an open document.
+1. Once the open has its turn (`OpenTurns`), a worker resolves the path
+   (`SafePaths.userFile`) and posts it to the UI thread, where `Listener.resolved` ends the open unread for an open document.
 2. Otherwise a second worker estimates the load (`DocumentFiles.estimate`) and
    reserves it from the `MemoryBudget`. A load the budget cannot hold is
    refused unread; a load whose text outgrows the estimate past the budget is
@@ -125,9 +156,8 @@ window's.
    was queued meanwhile. Each call builds a tab, so without the pacer a large
    handoff holds every other UI task.
 
-`close` cancels the running loads and ends an open waiting for the UI thread; a
-load finishing after it drops its document and releases its reservation, so no
-document reaches a closed window. The token `open` returns cancels that open
+`close` ends every open; a load finishing after it drops its document and
+releases its reservation, so no document reaches a closed window. The token `open` returns cancels that open
 alone. An unchecked failure reports `Listener.failed`, and a load's `Throwable`
 goes on to the worker's handler.
 
@@ -212,8 +242,11 @@ worker while editing goes on, then calls `markSaved`.
   same document shows a notice instead.
 - Esc in the editor and closing the tab cancel a running save. A cancel before
   the move leaves the target unchanged; an in-place write that has begun runs
-  to its end and reports saved. The next save of the file waits for it
-  (`OpenFile.writing`).
+  to its end and reports saved. The next save to the same target waits for it
+  (`OpenFile.writingLock`); Save As to another file does not, so a save to a
+  drive that hangs does not hold it back.
+- Esc also gives up a running reload, which otherwise refuses every save of the
+  document.
 - A file without write permission fails with `SAVE_FAILED`.
 - Save, Save As, Save a Copy As, Export as HTML and the checksum list's Save
   As check the target's text with `PathFormText.check` (`SafePaths.checkForm`)

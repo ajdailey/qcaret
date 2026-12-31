@@ -1197,6 +1197,15 @@ public final class ApplicationController {
         });
   }
 
+  /**
+   * Gives up the files that do not answer, as Esc does in a window without a tab.
+   *
+   * @return false in a window with a tab, or when no file is late
+   */
+  public boolean stopWaitingWithoutTab() {
+    return documents.count() == 0 && documents.stopWaiting();
+  }
+
   /** Closes every window's documents, asking about unsaved changes, then quits. */
   public void requestQuit() {
     set.requestQuit();
@@ -1220,6 +1229,9 @@ public final class ApplicationController {
         new Runnable() {
           @Override
           public void run() {
+            if (quitting) {
+              return;
+            }
             if (restore && documents.count() == 0) {
               documents.newDocument();
             }
@@ -1249,8 +1261,11 @@ public final class ApplicationController {
           public void run() {
             if (!quitting) {
               windowCommands.open(request, true, Opening.Source.LAUNCH);
+              tips.startup();
+            } else if (set.target() != null) {
+              // This window closed during the restore.
+              set.target().windowCommands.open(request, false, Opening.Source.LAUNCH);
             }
-            tips.startup();
           }
         });
   }

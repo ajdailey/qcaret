@@ -39,7 +39,7 @@ final class LastTab {
 
   /**
    * Runs after a close left the window without a document: closes the window, or opens an untitled
-   * document there.
+   * document there, also while a file is still to open in it.
    *
    * @param documents the window's documents
    */
@@ -47,7 +47,7 @@ final class LastTab {
     if (quitting.getAsBoolean()) {
       return;
     }
-    if (closesWindow()) {
+    if (closesWindow() && !documents.filesToOpen()) {
       closeWindow.run();
     } else {
       documents.newDocument();

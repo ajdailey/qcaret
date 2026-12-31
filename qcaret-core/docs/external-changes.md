@@ -37,15 +37,18 @@ names. `pause` holds that thread for a listener waiting on a changing file.
 
 - With `useWatchService`, each directory holding a watched file is registered
   once with a `WatchService` and released with its last file; a directory that
-  cannot be registered is polled only. Without it no directory is registered.
+  cannot be registered is polled only. One worker registers and cancels in turn,
+  never under the lock the UI thread takes: the JDK gives one key per directory,
+  and a directory on a drive that hangs does not answer. While it does not, the
+  later ones are polled only. Without it no directory is registered.
   `ExternalChanges` passes `OsTraits.watchServiceByDefault()`, false on macOS,
   where the JDK 21 `WatchService` is a scan of each directory every 2 s; there
   a change is found by the poll or on `checkAll`.
-- `suspend(root)` cancels the keys at or under a directory before it returns
-  and registers none there until `resume(root)`; the files stay watched and
-  polled. On Windows a key holds its directory open, which fails the rename or
-  delete of any ancestor. After `resume` the thread registers the directories
-  of the files watched then.
+- `suspend(root)` cancels the keys at or under a directory before it returns,
+  waiting at most 250 ms for them, and registers none there until
+  `resume(root)`; the files stay watched and polled. On Windows a key holds its
+  directory open, which fails the rename or delete of any ancestor. After
+  `resume` the directories of the files watched then are registered.
 - The poll stays on: a `WatchService` misses network mounts and never sees a
   link's target change in another directory.
 - An exception from the listener goes to the thread's uncaught-exception

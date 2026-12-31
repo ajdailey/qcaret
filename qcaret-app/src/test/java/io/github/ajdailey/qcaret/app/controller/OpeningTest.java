@@ -22,40 +22,40 @@ class OpeningTest {
   @Test
   void aBurstInAWindowWithTabsShowsOnlyTheLast() {
     Opening<String> opening = request(3);
-    assertNull(opening.landed(0, "a", false));
-    assertNull(opening.landed(1, "b", false));
-    assertEquals("c", opening.landed(2, "c", false));
+    assertNull(opening.landed(0, "a", "shown"));
+    assertNull(opening.landed(1, "b", "shown"));
+    assertEquals("c", opening.landed(2, "c", "shown"));
   }
 
   @Test
   void anEmptyWindowShowsTheFirstLandedThenTheLast() {
     Opening<String> opening = request(3);
-    assertEquals("a", opening.landed(0, "a", true));
-    assertNull(opening.landed(1, "b", false));
-    assertEquals("c", opening.landed(2, "c", false));
+    assertEquals("a", opening.landed(0, "a", null));
+    assertNull(opening.landed(1, "b", "shown"));
+    assertEquals("c", opening.landed(2, "c", "shown"));
   }
 
   @Test
   void loadsEndingInReverseStillEndOnTheLast() {
     Opening<String> opening = request(3);
-    assertEquals("c", opening.landed(2, "c", true));
-    assertNull(opening.landed(1, "b", false));
-    assertNull(opening.landed(0, "a", false));
+    assertEquals("c", opening.landed(2, "c", null));
+    assertNull(opening.landed(1, "b", "shown"));
+    assertNull(opening.landed(0, "a", "shown"));
   }
 
   @Test
   void aFailedLastShowsTheLastThatOpenedOnceEveryFileEnded() {
     Opening<String> opening = request(3);
     assertNull(opening.unopened(2));
-    assertNull(opening.landed(1, "b", false));
-    assertEquals("b", opening.landed(0, "a", false));
+    assertNull(opening.landed(1, "b", "shown"));
+    assertEquals("b", opening.landed(0, "a", "shown"));
   }
 
   @Test
   void aFailedLastEndingLastShowsTheLastThatOpened() {
     Opening<String> opening = request(3);
-    assertNull(opening.landed(0, "a", false));
-    assertNull(opening.landed(1, "b", false));
+    assertNull(opening.landed(0, "a", "shown"));
+    assertNull(opening.landed(1, "b", "shown"));
     assertEquals("b", opening.unopened(2));
   }
 
@@ -63,34 +63,34 @@ class OpeningTest {
   void anEarlierFailureChangesNothing() {
     Opening<String> opening = request(3);
     assertNull(opening.unopened(0));
-    assertNull(opening.landed(1, "b", false));
-    assertEquals("c", opening.landed(2, "c", false));
+    assertNull(opening.landed(1, "b", "shown"));
+    assertEquals("c", opening.landed(2, "c", "shown"));
   }
 
   @Test
   void aRequestEndingOnAFileAnotherWindowShowsKeepsTheSelection() {
     Opening<String> opening = request(3);
-    assertNull(opening.landed(0, "a", false));
-    assertNull(opening.landed(1, "b", false));
+    assertNull(opening.landed(0, "a", "shown"));
+    assertNull(opening.landed(1, "b", "shown"));
     assertNull(opening.shownElsewhere(2));
 
     Opening<String> first = request(3);
     assertNull(first.shownElsewhere(2));
-    assertNull(first.landed(1, "b", false));
-    assertNull(first.landed(0, "a", false));
+    assertNull(first.landed(1, "b", "shown"));
+    assertNull(first.landed(0, "a", "shown"));
   }
 
   @Test
   void aWindowShowingNoneShowsTheFirstLandedWhenAnotherWindowShowsTheLast() {
     Opening<String> opening = request(2);
     assertNull(opening.shownElsewhere(1));
-    assertEquals("a", opening.landed(0, "a", true));
+    assertEquals("a", opening.landed(0, "a", null));
   }
 
   @Test
   void aFailedLastStillFallsBackPastAFileAnotherWindowShows() {
     Opening<String> opening = request(3);
-    assertNull(opening.landed(0, "a", false));
+    assertNull(opening.landed(0, "a", "shown"));
     assertNull(opening.shownElsewhere(1));
     assertEquals("a", opening.unopened(2));
   }
@@ -98,16 +98,16 @@ class OpeningTest {
   @Test
   void aSingleOpenShowsItsTab() {
     Opening<String> opening = request(1);
-    assertEquals("a", opening.landed(0, "a", false));
+    assertEquals("a", opening.landed(0, "a", "shown"));
   }
 
   @Test
   void aRestoreShowsOnlyInAnEmptyWindowAndNamesTheLastRestored() {
     Opening<String> opening = new Opening<String>(0, Opening.Source.SESSION);
-    assertEquals("a", opening.landed(opening.add(), "a", true));
-    assertNull(opening.landed(opening.add(), "b", false));
+    assertEquals("a", opening.landed(opening.add(), "a", null));
+    assertNull(opening.landed(opening.add(), "b", "shown"));
     assertNull(opening.unopened(opening.add()));
-    assertNull(opening.landed(opening.add(), "d", false));
+    assertNull(opening.landed(opening.add(), "d", "shown"));
     assertEquals("d", opening.lastLanded());
   }
 
@@ -163,7 +163,7 @@ class OpeningTest {
       opening.add();
     }
     assertEquals(Opening.Source.LAUNCH, opening.source());
-    opening.landed(2, "c", false);
+    opening.landed(2, "c", "shown");
     assertFalse(opening.takeEnd());
     opening.unopened(0);
     opening.shownElsewhere(1);
@@ -174,7 +174,46 @@ class OpeningTest {
   @Test
   void aRestoreNeverEnds() {
     Opening<String> restore = new Opening<String>(0, Opening.Source.SESSION);
-    restore.landed(restore.add(), "a", true);
+    restore.landed(restore.add(), "a", null);
     assertFalse(restore.takeEnd());
+  }
+
+  @Test
+  void aLateFileEndsTheRequestAndStillTakesItsPlace() {
+    Opening<String> opening = new Opening<String>(3, Opening.Source.COMMAND, "shown");
+    opening.add();
+    opening.add();
+    opening.add();
+    assertNull(opening.landed(0, "a", "shown"));
+    opening.placed(0, "a");
+    assertNull(opening.landed(1, "b", "shown"));
+    opening.placed(1, "b");
+    assertEquals("b", opening.late(2));
+    assertTrue(opening.takeEnd());
+    assertEquals(2, opening.index(2, List.of("a", "b", "other")));
+    assertNull(opening.landed(2, "c", "shown"));
+    assertEquals("c", opening.landed(2, "c", null));
+    assertFalse(opening.takeEnd());
+  }
+
+  @Test
+  void aLateSingleFileShowsOnlyWhileTheTabFromTheOpenDoes() {
+    Opening<String> opening = new Opening<String>(1, Opening.Source.COMMAND, "shown");
+    int part = opening.add();
+    assertNull(opening.late(part));
+    assertTrue(opening.takeEnd());
+    assertEquals("a", opening.landed(part, "a", "shown"));
+    assertNull(opening.landed(part, "a", "chosen"));
+    assertEquals("a", opening.landed(part, "a", null));
+  }
+
+  @Test
+  void aLateRestoredFileNeverShowsOverATab() {
+    Opening<String> opening = new Opening<String>(0, Opening.Source.SESSION);
+    int part = opening.add();
+    opening.late(part);
+    assertNull(opening.landed(part, "a", "shown"));
+    assertNull(opening.lastLanded());
+    assertEquals("a", opening.landed(part, "a", null));
   }
 }

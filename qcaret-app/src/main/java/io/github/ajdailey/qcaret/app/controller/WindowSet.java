@@ -28,7 +28,9 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
@@ -101,6 +103,8 @@ public final class WindowSet {
   private final RecoveryController recovery;
   private final SessionController session;
   private final BrowserWindows browsers = new BrowserWindows();
+  private final OpenTurns turns;
+  private final Set<String> reservedBuffers = new HashSet<String>();
   private final RunningCopies copies;
   private final RunningWrites writes = new RunningWrites();
   private final QuitSequence quitSequence;
@@ -157,6 +161,17 @@ public final class WindowSet {
         }
 
         @Override
+        public UnrestoredTabs.Entry entryOf(Session.Tab tab) {
+          for (ApplicationController window : windows) {
+            UnrestoredTabs.Entry entry = window.documents().unrestored().find(tab);
+            if (entry != null) {
+              return entry;
+            }
+          }
+          return null;
+        }
+
+        @Override
         public List<Document> documents(DocumentController asking) {
           List<Document> list = new ArrayList<Document>(asking.openDocuments());
           for (ApplicationController window : windows) {
@@ -193,6 +208,9 @@ public final class WindowSet {
 
         @Override
         public int nextBuffer() {
+          while (reservedBuffers.contains("b" + nextBuffer)) {
+            nextBuffer++;
+          }
           return nextBuffer++;
         }
 
@@ -232,6 +250,7 @@ public final class WindowSet {
     this.ui = ui;
     this.config = config;
     this.budget = budget;
+    this.turns = new OpenTurns(ui);
     this.rememberWindow = rememberWindow;
     this.settings = new Settings(config, workers, ui, preferences);
     this.workspaceDefault = new WorkspaceDefault(settings, workers, ui);
@@ -472,6 +491,7 @@ public final class WindowSet {
     windows.add(window);
     activations.add(window);
     window.documents().setElsewhere(elsewhere);
+    window.documents().setTurns(turns);
     session.attach(window.documents());
     recovery.attach(window.documents());
   }
@@ -542,6 +562,11 @@ public final class WindowSet {
     return macros;
   }
 
+  /** Returns the turns of the files every window opens. */
+  OpenTurns turns() {
+    return turns;
+  }
+
   RecoveryController recovery() {
     return recovery;
   }
@@ -594,6 +619,18 @@ public final class WindowSet {
       buffers.addAll(window.documents().dirtyBuffers());
     }
     return buffers;
+  }
+
+  /**
+   * Keeps the buffer ids a session names from being given out again: a snapshot under the id of a
+   * buffer whose tab has not opened would replace its text.
+   */
+  void reserveBuffers(Session loaded) {
+    for (Session.Window window : loaded.windows()) {
+      for (Session.Tab tab : window.tabs()) {
+        reservedBuffers.add(tab.buffer());
+      }
+    }
   }
 
   /** Returns the documents of the window holding a file, or null. */
@@ -863,8 +900,8 @@ public final class WindowSet {
    * Closes one window, asking about its unsaved documents; a Cancel keeps it open. With {@code
    * session.snapshot} on its unsaved tabs move to the other window activated last first, and only a
    * tab that cannot move ({@link DocumentController#canMove}) is asked about. The last open window
-   * quits instead. Nothing closes while the session restores (the restore holds the window) or
-   * while a quit asks, writes its snapshot or runs.
+   * quits instead. Saved tabs of the window that have not opened yet go to the other window ({@link
+   * SessionRestore#windowClosing}). Nothing closes while a quit asks, writes its snapshot or runs.
    *
    * @param window the window
    */
@@ -875,16 +912,16 @@ public final class WindowSet {
   /**
    * Asks about the unsaved changes of every window, then closes the documents and quits unless the
    * user canceled or a save failed; with {@code session.snapshot} on, writes them as a snapshot and
-   * quits. A snapshot quit during a restore waits for {@link #restoreEnded}: writing one drops the
-   * snapshots of buffers not restored yet. A request while a quit asks does nothing.
+   * quits. Neither waits for a session restore: the session keeps what has not opened yet, and the
+   * snapshot keeps its buffers. A request while a quit asks does nothing.
    */
   public void requestQuit() {
     quitSequence.requestQuit();
   }
 
-  /** Runs a Quit requested during the restore, which has ended. */
-  void restoreEnded() {
-    quitSequence.restoreEnded();
+  /** Returns the window close and quit; for tests. */
+  QuitSequence quitSequence() {
+    return quitSequence;
   }
 
   /** Starts the quit that asks about every dirty document. */
@@ -902,7 +939,16 @@ public final class WindowSet {
    * nothing.
    */
   public void quit() {
-    quitSequence.quit();
+    quit(List.of());
+  }
+
+  /**
+   * Quits as {@link #quit()} does and leaves buffers in recovery files for the next start.
+   *
+   * @param kept the closed buffers whose save did not end
+   */
+  void quit(List<DocumentController.Buffer> kept) {
+    quitSequence.quit(kept);
   }
 
   /**

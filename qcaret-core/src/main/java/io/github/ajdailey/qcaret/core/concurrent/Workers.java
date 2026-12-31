@@ -232,6 +232,32 @@ public final class Workers implements AutoCloseable {
   }
 
   /**
+   * Runs a blocking task on a new thread of its kind and waits for it up to a bound, for a caller
+   * that must go on when the task hangs. Runs it on the calling thread after {@link #close}.
+   *
+   * @param kind names the thread
+   * @param task the task, which goes on past the bound
+   * @param bound the longest wait
+   * @return false when the task did not end within the bound or the wait was interrupted
+   */
+  @WorkerThread
+  public boolean runWithin(Kind kind, Runnable task, Duration bound) {
+    Thread thread;
+    try {
+      thread = start(kind, task);
+    } catch (RejectedExecutionException e) {
+      task.run();
+      return true;
+    }
+    try {
+      return thread.join(bound);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return false;
+    }
+  }
+
+  /**
    * Returns the CPU pool size.
    *
    * @return the size given to the constructor

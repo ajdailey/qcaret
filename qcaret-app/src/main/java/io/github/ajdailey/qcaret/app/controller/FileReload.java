@@ -316,6 +316,20 @@ final class FileReload {
     }
   }
 
+  /**
+   * Gives up a running reload and keeps the text: a reload that hangs otherwise refuses every save
+   * of the document, Save As included.
+   */
+  void cancel(OpenDocument d) {
+    if (d.file.reloading != null) {
+      d.file.reloading.cancel();
+      d.file.reloading = null;
+      d.file.reloadCheck = null;
+      d.file.reloadAttempts = 0;
+      resumeWatch(d);
+    }
+  }
+
   private void reloaded(
       OpenDocument d, CancellationToken token, long revision, Reloaded result, IOException error) {
     try {

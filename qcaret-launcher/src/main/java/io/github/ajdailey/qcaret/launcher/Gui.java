@@ -295,7 +295,10 @@ final class Gui {
       if (server != null) {
         server.close();
       }
-      workers.close();
+      if (!workers.isClosed()) {
+        // The quit has waited for them already.
+        workers.close();
+      }
       if (display != null) {
         BrowserPreview.awaitClosedBrowsers(display);
         display.dispose();

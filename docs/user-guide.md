@@ -366,7 +366,9 @@ its tab, in any window. **File > New** (`Ctrl+N`, macOS: `Cmd+N`) opens an
 untitled document.
 
 A long load shows its progress above the status bar. **Cancel** or `Esc` stops
-every running load, and no tab opens.
+every running load, and no tab opens. When a network share or drive does not
+answer for 5 seconds, a notice names the file, the other files open, and its tab
+appears when the file answers. `Esc` stops waiting for it.
 
 A file that cannot be opened shows a notice with the reason, such as
 `Cannot open CON: the path names a Windows device`. **Open All** skips a
@@ -1219,6 +1221,9 @@ list), and follows a symbolic link.
   again.
 - **Save As...** onto a file open in another tab closes that tab, after asking
   when it has unsaved changes.
+- When the network share or drive does not answer, press `Esc` and use **Save
+  As...** to save to another folder. An exit that cannot save there in 5 seconds
+  keeps the text, and the next start offers it in **Recover Unsaved Buffers**.
 
 ### Save a copy
 
@@ -1771,8 +1776,8 @@ With it on:
 - **File > Exit** asks nothing, and the next start restores unsaved and untitled
   buffers.
 - Closing one of several windows moves its unsaved tabs to another window.
-- An exit during a session restore waits for the restore. **Cancel** on the load
-  progress row ends a slow one, and that tab leaves the next session.
+- An exit during a session restore keeps the tabs that have not opened yet, with
+  their unsaved changes, for the next start.
 
 This applies only to the QCaret that owns the session. A start with `--diff`,
 `-m` or `--no-session`, or while another QCaret owns the session, asks about
@@ -2193,6 +2198,7 @@ or crash file if there is one.
 | `Cannot open <name>: the path names a Windows device` | Rename the file; Windows reserves names such as `CON` and `nul.txt` |
 | A file opens read-only with a notice | It cannot be written back in its encoding. See [Files that open read-only](#files-that-open-read-only) |
 | `Browser preview unavailable; showing Basic` | The system web engine did not start, or the platform has none (Linux with GTK 4). On Windows, QCaret also uses Basic when it cannot set up the browser's data folder in the settings folder; **Help > Show Log** names the reason. Use the Basic renderer; restart QCaret to try Browser again |
+| `Still waiting for <name>; its tab appears when the file answers. Esc stops waiting` | The network share or drive that holds the file does not answer. The other tabs open without it, and the saved session keeps its tab. Check the connection to the share |
 | **View > Always on Top** is disabled | Linux under Wayland or GTK 4: use the window manager's window menu (`Alt+Space`) |
 | A second launch opens its own window instead of a tab in the running QCaret | The running QCaret's handoff file in the settings folder is not owned by you or is open to other accounts, as with a portable copy in a shared folder. **Help > Show Log** names the reason. Make sure only your account can write to the settings folder |
 | `Settings file cannot be read` | QCaret keeps its running settings; the next save copies the file to `qcaret.conf.invalid`. Correct or delete `qcaret.conf` |

@@ -162,7 +162,7 @@ class SessionControllerTest {
 
     Harness second;
     List<String> warnings;
-    try (LogRecords log = new LogRecords(SessionController.class)) {
+    try (LogRecords log = new LogRecords(SessionRestore.class)) {
       second = start(true);
       warnings = log.at(Level.WARNING);
     }
@@ -431,7 +431,8 @@ class SessionControllerTest {
             "1,9",
             List.of(new Session.Comment(1, "mock comment"), new Session.Comment(9, "past")),
             true);
-    documents.restore(
+    Restores.restore(
+        documents,
         tab,
         new java.util.function.Consumer<String>() {
           @Override

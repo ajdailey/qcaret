@@ -58,16 +58,16 @@ UI thread after the quit began.
 When `DocumentOpener` resolves a real path that another window holds, the open
 ends unread, that tab is selected and its window raised
 (`DocumentController.Elsewhere`). This covers every open, not only handed
-files. Two windows opening one file in the same moment can still read it twice,
-and two Save As runs onto one new file can both land; the external-change check
+files. Two windows opening one file in the same moment can read it twice; the
+second load ends at the first one's tab. Two Save As runs onto one new file can both land; the external-change check
 then applies to both tabs.
 
 ## Quit
 
 Exit (`QUIT`, the macOS Quit) runs `requestQuit`. With `session.snapshot` on
 and this instance owning the session it writes the snapshot of every window
-(see [Sessions and recovery](sessions-and-recovery.md#quit-snapshot)); during a
-restore it waits for the restore's end. Otherwise `QuitPrompts` runs:
+(see [Sessions and recovery](sessions-and-recovery.md#quit-snapshot)), also
+during a restore. Otherwise `QuitPrompts` runs:
 
 1. Asks about every dirty document, windows most recently activated first, tabs
    in order; nothing closes or saves. An answer belongs to the `Document`, so a
@@ -78,7 +78,10 @@ restore it waits for the restore's end. Otherwise `QuitPrompts` runs:
    chooser, a declined replace prompt, Reload or Cancel at the save conflict
    prompt) stops the quit with that tab selected: the windows stay open, and
    documents already saved stay saved. A document closed before its save ends
-   counts as saved.
+   counts as saved. A save whose target does not answer for 5 s, 250 ms for each
+   later one, with no write done meanwhile, ends with its text in a recovery
+   file (`QuitSave`), and the quit goes on; when that file cannot be written the
+   quit stops.
 3. Waits for every running Save a Copy As, in any window or of a closed tab,
    then reads the documents again. A failed copy stops the quit. After
    `RunningCopies.BOUND` (30 s) a prompt names each copy still running: Quit
@@ -93,8 +96,9 @@ does nothing; `requestClose` checks `quitRunning`, so the same holds during a
 snapshot write.
 
 A window's close button runs `requestClose`, which asks about that window's
-documents and closes it alone; the last window quits instead, and a further
-window stays open while the session restores. With `session.snapshot` on,
+documents and closes it alone; the last window quits instead. Saved tabs that
+have not opened yet go to the other window ([Tabs not opened
+yet](sessions-and-recovery.md#tabs-not-opened-yet)). With `session.snapshot` on,
 `UnsavedTabsMove` first moves each dirty tab, untitled ones included, to the
 end of the other window activated last through `moveFromClosing`, so the close
 asks nothing. A tab `canMove` refuses stays and is asked about, with no move
@@ -105,8 +109,14 @@ windows open` at INFO, captures the session, queues the last recovery writes,
 stops every window, records the normal bounds and maximized state of the window
 activated last and hides the windows. Then on a `qcaret-lifecycle-` worker it
 saves the settings and the session, finishes recovery, runs the quit listeners,
-closes `Workers`, runs the finish listeners and posts the disposals. With
-`rememberWindow` false (`-m`, a `--window-*` option, a run beside a primary, or
+closes `Workers`, runs the finish listeners and posts the disposals.
+
+These steps share one bound of 5 s (`Workers.CLOSE_BOUND`), with at least 0.5 s
+for the workers; a file that does not answer keeps its worker until the process
+ends. Unsaved text comes first: with buffers to write, recovery gets 30 s
+(`QuitSequence.TEXT_BOUND`). `Gui` does not close the workers again.
+
+With `rememberWindow` false (`-m`, a `--window-*` option, a run beside a primary, or
 the session lock held elsewhere) no window records its placement.
 
 ## Tab commands

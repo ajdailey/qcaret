@@ -51,6 +51,9 @@ taken, whether or not the start names files.
 - The first saved window restores into the window open at start, and each
   further one into a new window at its saved bounds, in saved order.
 - A window left without a tab opens an untitled document.
+- A window can close during the restore. Its tabs that have not opened yet go to
+  the other window activated last (`SessionRestore.windowClosing`); after the
+  restore only those with an unsaved buffer do.
 - Files on the command line open after the restore, in the first window, as one
   request, each in its own tab in request order ([Tab selection on
   open](documents.md#tab-selection-on-open)); a file a restored tab shows
@@ -58,7 +61,7 @@ taken, whether or not the start names files.
 
 | What | Restored |
 |---|---|
-| Tabs | One at a time in their saved order, unselected unless the window shows none, then the saved active tab, else the last tab restored (`DocumentController.restoreEnded`); a tab of a file that does not open, or is too large, is skipped, and one status bar notice, also logged at WARN, names the first five and counts the rest |
+| Tabs | One at a time in their saved order, unselected unless the window shows none; at the window's end the saved active tab, else the last tab restored, unless the user chose another one or the saved one is late (`UnrestoredTabs.finish`); a tab of a file that does not open, or is too large, is skipped, and one status bar notice, also logged at WARN, names the first five and counts the rest |
 | Per view | Selections, top line (kept through the rewraps of a wrapped window), collapsed folds |
 | Per tab | Split arrangement and weights, focused view, tab width, spaces, forced charset, chosen grammar, binary view, bookmarks and comments, read-only state, Markdown view and hex modes |
 | Per window: browser and docks | Workspace folder, browser visibility, shown folder, filter, Hidden state, sash and expanded directories; results dock, Bookmarks list and Outline dock visibility and their sashes; Reopen Closed Tab's files |
@@ -67,6 +70,27 @@ taken, whether or not the start names files.
 
 A remembered charset that the runtime lacks, or that does not decode the file,
 warns and detects.
+
+### Tabs not opened yet
+
+The restore goes on past a file that does not answer ([Files that do not
+answer](documents.md#files-that-do-not-answer)), and a quit does not wait for
+it. `UnrestoredTabs` keeps each saved tab until its own open ends, and
+`SessionRestore.pending` the saved windows not created yet. Every save, during
+the restore too, writes them as they were saved, in their place.
+
+- An entry ends when its file opened, failed or was given up with Esc, never
+  because the user opened the same file. That tab takes the entry's state once
+  the entry's own open answers; with unsaved changes it takes the bookmarks and
+  comments only.
+- An entry can name an unsaved buffer in `snapshot/`. `SnapshotQuit` passes
+  `SessionController.waitingBuffers` to the prune, which keeps those files, and
+  `WindowSet.reserveBuffers` keeps their ids from new buffers. Do not write a
+  snapshot without both: the text exists nowhere else.
+- A buffer whose file has unsaved changes in another tab stays an entry, with a
+  notice.
+- `RecoveryController.restoreSnapshot` bounds its wait for the original. After
+  `SessionRestore.SNAPSHOT_PATIENCE` (10 s) the restore goes on without it.
 
 ### Window display defaults
 
@@ -99,6 +123,8 @@ one WARN per run of failures and DEBUG for the rest, each naming the file and
 `LogText.reason`, never a path. A `REFUSED` write (saving disabled, or over 4
 MiB) is not retried; the next change tries again.
 
+The timer runs during a restore as well.
+
 A quit that asks arms no save from `quitStarted` on. `quitAnswered` keeps the
 windows after the last answer and before the first close, so the last save
 lists every tab and the file an untitled document was saved to at a prompt; the
@@ -130,7 +156,7 @@ write failed
 outside `SessionStore`, so it is written after the store disabled saving too; a
 failed write logs one WARN and the quit runs. That quit is `WindowSet.quit`: no
 prompt, the dirty buffers' recovery files written and kept, and the session
-saved unless the restore was running.
+saved.
 
 `ErrorExitStart` reads the marker in `Gui` before the Display:
 
@@ -206,7 +232,7 @@ stands, retained searches included.
 | `OWNED_ELSEWHERE` | `PREFERENCES_HISTORY_SESSION_OWNED`: close the owning instance and clear again |
 
 Clear History during a restore also reaches the saved windows not restored yet:
-`SessionController` restores them without their searches.
+`SessionRestore` saves and restores them without their searches.
 
 A launch that failed its handoff to a live primary gets Recent Files alone from
 `Session.recentOnly`, so it restores nothing and no file state applies.
@@ -253,10 +279,11 @@ the dialog shows in the window activated last.
 
 | Event | Effect on the buffer's file |
 |---|---|
-| `recovery.intervalSeconds` | Dirty buffers whose revision is not on disk are written from a snapshot; a failed write is retried at the next interval, with one notice |
+| `recovery.intervalSeconds`, from the start on, a session restore included | Dirty buffers whose revision is not on disk are written from a snapshot; a failed write is retried at the next interval, with one notice |
 | Save, undo back to the saved text, close with discard | Deleted |
 | Ordered quit | The instance directory goes |
 | `quit` with dirty buffers (shutdown hook, `UiFailures`) | Written, directory kept, offered at the next start |
+| Save at a quit whose drive does not answer | Written before the quit goes on, kept, offered at the next start |
 | Restore in the dialog | New file written first, then the old one deleted; a failed write keeps the old one until a retry succeeds or the buffer needs no recovery |
 | Rename from the workspace browser | Written again at the next interval with the new path, whatever its revision |
 | Damaged file | Listed, not restorable, kept; Discard is the user's choice |
@@ -282,12 +309,12 @@ buffer opens in the window activated last.
 
 With `session.snapshot` on and this instance owning the session, a quit
 (`SnapshotQuit`) writes every window's dirty buffers to `<settings>/snapshot/`
-and asks about no document; a failed write falls back to the prompts. The write
+and asks about no document; a write that
+fails or takes over 30 s falls back to the prompts. The write
 runs again when the dirty buffers then differ from those written. The quit then
 waits for every running Save a Copy As as the prompted quit does, with the same
 prompt after `RunningCopies.BOUND`, and a failed copy stops it. The tabs name
 their buffers, and the next start opens them dirty. The write deletes every
-snapshot it does not name, and a restored buffer takes a new id, so a Quit
-during a restore waits for `WindowSet.restoreEnded`, called at the end of
-`SessionController.finish`. Without an owner the quit prompts. A shutdown hook
+snapshot except the buffers' and those of [tabs not opened
+yet](#tabs-not-opened-yet). Without an owner the quit prompts. A shutdown hook
 quit goes through recovery files and the dialog instead.

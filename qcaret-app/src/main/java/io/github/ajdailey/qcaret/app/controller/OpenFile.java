@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 
 /**
  * What one open document knows about its file, and the save and reload running on it. A tab move
@@ -21,7 +22,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * file the user declined so it stops reporting, while {@link #baseline} stays, so a save still
  * finds the conflict.
  *
- * <p>Confined to the UI thread; {@link #writing} is the one field a worker touches.
+ * <p>Confined to the UI thread.
  */
 final class OpenFile {
   /** The real path, or null for an untitled document. */
@@ -51,11 +52,20 @@ final class OpenFile {
   /** The guard alone made the document read-only, so a reload that ends the guard clears it. */
   boolean readOnlyByGuard;
 
-  /** Held on a worker while a save writes this file. */
-  final ReentrantLock writing = new ReentrantLock();
+  /** Held on a worker while a save writes {@link #writingTo}. */
+  private ReentrantLock writing = new ReentrantLock();
+
+  /** The target of the last save. */
+  private Path writingTo;
 
   /** Cancels the running save, or null. Cleared by a cancel while the writer still runs. */
   CancellationToken saving;
+
+  /**
+   * Receives the token of each access a save makes to its target and null at its end, for a quit
+   * that waits for the save; or null.
+   */
+  Consumer<CancellationToken> saveAccess;
 
   /** Cancels the running Save a Copy As, or null. */
   CancellationToken copying;
@@ -83,6 +93,21 @@ final class OpenFile {
     this.baseline = baseline;
   }
 
+  /**
+   * Returns the lock a save holds while it writes. Saves of one target share it, so the next one
+   * waits for a canceled in-place write. Another target gets a new one: a save to a drive that
+   * hangs must not hold back Save As to one that answers.
+   *
+   * @param target the file the save writes
+   */
+  ReentrantLock writingLock(Path target) {
+    if (writingTo != null && !writingTo.equals(target)) {
+      writing = new ReentrantLock();
+    }
+    writingTo = target;
+    return writing;
+  }
+
   /** Returns the file a save writes: the path the user opened, or the real path without one. */
   Path target() {
     return given == null ? path : given;
@@ -91,6 +116,13 @@ final class OpenFile {
   /** Returns the baseline a save passes: {@link FileStamp#ABSENT} for a file not yet on disk. */
   FileStamp expected() {
     return baseline == null ? FileStamp.ABSENT : baseline;
+  }
+
+  /** A save's worker is about to reach the target; null once it returned. */
+  void accessing(CancellationToken token) {
+    if (saveAccess != null) {
+      saveAccess.accept(token);
+    }
   }
 
   /** Records that the buffer now matches a file on disk, as a save and a reload do. */

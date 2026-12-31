@@ -1,7 +1,9 @@
 package io.github.ajdailey.qcaret.app.controller;
 
+import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.UnsavedChoice;
 import io.github.ajdailey.qcaret.core.document.Document;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -20,7 +22,8 @@ import java.util.function.Consumer;
  * and Don't Save stands only for the revision it was given on. A Cancel selects the tabs selected
  * at the start again and raises the window that was in front. A save that writes no file (a
  * failure, a canceled chooser, a declined prompt) or a failed copy stops the quit with that tab
- * selected and the documents not yet saved still open. Confined to the UI thread.
+ * selected and the documents not yet saved still open. A save whose drive does not answer ({@link
+ * QuitSave}) leaves its text in a recovery file and the run goes on. Confined to the UI thread.
  */
 final class QuitPrompts {
   /** What the user said about a document at a revision. */
@@ -30,9 +33,14 @@ final class QuitPrompts {
   private final SessionController session;
   private final Runnable stopped;
   private final Map<Document, Answer> answers = new IdentityHashMap<Document, Answer>();
+
+  /** The revisions whose text a save that did not answer left in a recovery file. */
+  private final Map<Document, Long> kept = new IdentityHashMap<Document, Long>();
+
   private final Map<ApplicationController, Document> selected =
       new HashMap<ApplicationController, Document>();
   private final List<ApplicationController> order;
+  private final OpenTurns.Patience patience;
   private boolean raised;
   private boolean ended;
 
@@ -48,6 +56,7 @@ final class QuitPrompts {
     this.session = session;
     this.stopped = stopped;
     this.order = set.activationOrder();
+    this.patience = set.turns().patience();
   }
 
   /** Asks about the first dirty document, or quits when there is none. */
@@ -66,7 +75,7 @@ final class QuitPrompts {
     List<ApplicationController> windows = set.activationOrder();
     for (int i = windows.size() - 1; i >= 0; i--) {
       for (Document document : windows.get(i).documents().dirtyDocuments()) {
-        if (unanswered(document)) {
+        if (!isKept(document) && unanswered(document)) {
           ask(windows.get(i), document);
           return;
         }
@@ -74,7 +83,7 @@ final class QuitPrompts {
     }
     for (int i = windows.size() - 1; i >= 0; i--) {
       for (Document document : windows.get(i).documents().dirtyDocuments()) {
-        if (answers.get(document).choice() == UnsavedChoice.SAVE) {
+        if (!isKept(document) && answers.get(document).choice() == UnsavedChoice.SAVE) {
           save(windows.get(i), document);
           return;
         }
@@ -85,6 +94,11 @@ final class QuitPrompts {
       return;
     }
     finish(windows);
+  }
+
+  private boolean isKept(Document document) {
+    Long revision = kept.get(document);
+    return revision != null && revision.longValue() == document.revision();
   }
 
   private boolean unanswered(Document document) {
@@ -131,10 +145,39 @@ final class QuitPrompts {
     }
   }
 
-  private void save(ApplicationController window, Document document) {
+  private void save(final ApplicationController window, final Document document) {
     answers.remove(document);
     raise(window);
-    window.documents().saveForQuit(document, this::next, this::stop);
+    new QuitSave(
+            set.ui(),
+            set.recovery(),
+            patience,
+            window.documents(),
+            document,
+            new QuitSave.Ended() {
+              @Override
+              public void saved() {
+                next();
+              }
+
+              @Override
+              public void stopped() {
+                stop();
+              }
+
+              @Override
+              public void kept(long revision) {
+                kept.put(document, revision);
+                next();
+              }
+
+              @Override
+              public void notKept() {
+                window.queueNotice(UiText.RECOVERY_WRITE_FAILED.text());
+                stop();
+              }
+            })
+        .start();
   }
 
   private void restoreSelection() {
@@ -156,9 +199,17 @@ final class QuitPrompts {
     ended = true;
     restoreSelection();
     session.quitAnswered();
+    List<DocumentController.Buffer> buffers = new ArrayList<DocumentController.Buffer>();
+    for (ApplicationController window : windows) {
+      for (Document document : window.documents().dirtyDocuments()) {
+        if (isKept(document)) {
+          buffers.add(window.documents().dirtyBuffer(document));
+        }
+      }
+    }
     for (ApplicationController window : windows) {
       window.documents().closeForQuit();
     }
-    set.quit();
+    set.quit(buffers);
   }
 }

@@ -8,10 +8,14 @@ import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import java.time.Duration;
 import java.util.function.BooleanSupplier;
+import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.widgets.Combo;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.Text;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -93,6 +97,19 @@ class MainWindowTest {
     assertEquals(1, requests[0]);
     assertFalse(window.shell().isDisposed());
     window.dispose();
+  }
+
+  @Test
+  void escInATextFieldIsLeftToTheField() {
+    Shell shell = new Shell(display);
+    Event escape = new Event();
+    escape.keyCode = SWT.ESC;
+    assertTrue(MainWindow.escapesNoField(escape, shell));
+    assertFalse(MainWindow.escapesNoField(escape, new Text(shell, SWT.SINGLE)));
+    assertFalse(MainWindow.escapesNoField(escape, new Combo(shell, SWT.DROP_DOWN)));
+    escape.stateMask = SWT.SHIFT;
+    assertFalse(MainWindow.escapesNoField(escape, shell));
+    shell.dispose();
   }
 
   @Test

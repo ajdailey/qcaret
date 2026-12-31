@@ -9,8 +9,9 @@ import java.util.function.Consumer;
 /**
  * The quit with {@code session.snapshot} on. Writes every window's dirty buffers as a snapshot,
  * again while they differ from those written, waits for {@link RunningCopies}, then runs {@link
- * WindowSet#quit}. A failed write shows a notice and falls back to the quit that asks; a failed
- * copy stops the quit. Confined to the UI thread.
+ * WindowSet#quit}. The snapshots of saved tabs that have not opened yet stay. A write that fails or
+ * takes over 30 s shows a notice and falls back to the quit that asks; a failed copy stops the
+ * quit. Confined to the UI thread.
  */
 final class SnapshotQuit {
   private final WindowSet set;
@@ -46,12 +47,29 @@ final class SnapshotQuit {
   void start() {
     running = true;
     final List<DocumentController.Buffer> buffers = set.dirtyBuffers();
+    final boolean[] over = new boolean[1];
+    final Runnable expired =
+        new Runnable() {
+          @Override
+          public void run() {
+            if (!over[0]) {
+              over[0] = true;
+              ended(buffers, false);
+            }
+          }
+        };
+    set.ui().timerExec((int) QuitSequence.TEXT_BOUND.toMillis(), expired);
     recovery.writeSnapshot(
         buffers,
+        set.session().waitingBuffers(),
         new Consumer<Boolean>() {
           @Override
           public void accept(Boolean ok) {
-            ended(buffers, ok);
+            set.ui().cancelTimer(expired);
+            if (!over[0]) {
+              over[0] = true;
+              ended(buffers, ok);
+            }
           }
         });
   }

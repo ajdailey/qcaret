@@ -1,7 +1,6 @@
 package io.github.ajdailey.qcaret.app.controller;
 
 import io.github.ajdailey.qcaret.app.config.WindowState;
-import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.session.Session;
 import io.github.ajdailey.qcaret.app.session.SessionCopy;
 import io.github.ajdailey.qcaret.app.session.SessionLock;
@@ -12,7 +11,6 @@ import io.github.ajdailey.qcaret.app.view.MainView;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
-import io.github.ajdailey.qcaret.core.document.Document;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import java.io.IOException;
 import java.nio.file.InvalidPathException;
@@ -22,18 +20,18 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Restores the session of every window and saves it; one per {@link WindowSet}. {@link #start}
- * takes the loaded file. With {@code restore} true this instance owns the session: the first saved
- * window restores into the window already open, each further one into a new window at its saved
- * bounds, and the tabs open one at a time in their saved order, which keeps the tab order whatever
- * the load times. From then on the instance saves. An instance that did not restore never saves, so
- * {@code -m} cannot replace the session.
+ * Saves the session of every window and has {@link SessionRestore} restore it; one per {@link
+ * WindowSet}. {@link #start} takes the loaded file. With {@code restore} true this instance owns
+ * the session and saves it from then on, during the restore too: a tab or window that has not
+ * opened yet is written as it was saved. An instance that did not restore never saves, so {@code
+ * -m} cannot replace the session.
  *
  * <p>A change arms one timer of {@value #DELAY_MILLIS} ms; further changes before it fires share
  * it, so a burst of edits cannot put the save off for good. The timer captures the state on the UI
@@ -58,9 +56,6 @@ final class SessionController implements DocumentController.FileMemory {
   /** Milliseconds from a change to the save it arms. */
   static final int DELAY_MILLIS = 2000;
 
-  /** The most file names one notice lists. */
-  private static final int NOTICE_NAMES = 5;
-
   private static final Logger LOG = LoggerFactory.getLogger(SessionController.class);
 
   /** The per-file state, least recently used first. */
@@ -80,16 +75,11 @@ final class SessionController implements DocumentController.FileMemory {
   /** One numbered capture. */
   record Capture(long sequence, Session session) {}
 
-  /** A window the restore opened tabs in, and the tab to select at the end. */
-  private record Restored(ApplicationController window, int active) {}
-
   private final WindowSet set;
   private final RecoveryController recovery;
   private final Workers workers;
   private final UiDispatcher ui;
   private final Map<String, Session.FileState> files = new FileLru();
-  private final List<String> skipped = new ArrayList<String>();
-  private final List<Restored> restored = new ArrayList<Restored>();
   private final List<WindowState> placements = new ArrayList<WindowState>();
   private final SessionLimitNotice limits;
   private final Runnable changes =
@@ -125,12 +115,11 @@ final class SessionController implements DocumentController.FileMemory {
 
   private SessionStore store;
   private boolean owner;
-  private boolean restoring;
+  private SessionRestore restoration;
   private boolean armed;
   private boolean closed;
   private long captured;
   private boolean held;
-  private boolean searchesForgotten;
   private List<Session.Window> quitWindows;
   private ApplicationController first;
   private Runnable after =
@@ -189,200 +178,40 @@ final class SessionController implements DocumentController.FileMemory {
       return;
     }
     owner = true;
-    restoring = true;
+    restoreRecent(loaded);
     if (launchFiles) {
       window.windowTitle().hold();
     }
     for (Session.Window saved : loaded.windows()) {
       placements.add(saved.bounds());
     }
-    restoreWindow(loaded, 0);
+    set.reserveBuffers(loaded);
+    SessionRestore started =
+        new SessionRestore(set, recovery, ui, loaded, window, set.turns().patience(), this::finish);
+    restoration = started;
+    started.start();
   }
 
   private void restoreRecent(Session loaded) {
-    List<Path> recent = paths(loaded.recent());
+    List<Path> recent = SessionRestore.paths(loaded.recent());
     for (ApplicationController window : set.windows()) {
       window.recentFiles().restore(recent);
     }
   }
 
-  /**
-   * Restores saved window {@code index}, then the next, then ends the restore. A window that cannot
-   * be created gives its tabs to the first window.
-   */
-  private void restoreWindow(Session loaded, int index) {
-    if (closed) {
-      return;
-    }
-    if (index >= loaded.windows().size()) {
-      finish(loaded);
-      return;
-    }
-    Session.Window saved = loaded.windows().get(index);
-    ApplicationController window = index == 0 ? first : set.openRestored(saved.bounds());
-    if (window == null) {
-      LOG.warn("A session window was not created; its tabs open in the first window");
-      restoreTab(loaded, index, first, 0);
-      return;
-    }
-    restored.add(new Restored(window, saved.active()));
-    WorkspaceBrowse browse = window.workspace().browse();
-    browse.restore(saved.browse().filter(), saved.browse().hidden());
-    browse.restoreFolders(
-        saved.workspace(), saved.browse().folder(), saved.browser(), paths(saved.expanded()));
-    setWeights(window.view(), saved);
-    window.search().restore(searchesForgotten ? List.of() : saved.searches(), saved.results());
-    window.documents().restoreClosed(saved.closed());
-    window.documents().restoreDisplay(saved.display());
-    window.bookmarkList().restore(saved.display().bookmarks());
-    window.outline().restore(saved.display().outline());
-    window.alwaysOnTop().restore(saved.onTop());
-    restoreTab(loaded, index, window, 0);
-  }
-
-  private static void setWeights(MainView view, Session.Window window) {
-    int[] side = SessionText.numbers(window.sideWeights());
-    if (validWeights(side)) {
-      view.setSideWeights(side);
-    }
-    int[] docks = SessionText.numbers(window.dockWeights());
-    if (validWeights(docks)) {
-      view.setDockWeights(docks);
-    }
-    int[] results = SessionText.numbers(window.resultsWeights());
-    if (validWeights(results)) {
-      view.setResultsWeights(results);
-    }
-  }
-
-  private static boolean validWeights(int[] weights) {
-    return weights.length == 2 && weights[0] > 0 && weights[1] > 0;
-  }
-
-  private static List<Path> paths(List<String> names) {
-    List<Path> paths = new ArrayList<Path>();
-    for (String name : names) {
-      try {
-        paths.add(Path.of(name));
-      } catch (InvalidPathException e) {
-        LOG.debug("A session path does not parse");
-      }
-    }
-    return paths;
-  }
-
-  /** Opens a saved window's tab {@code index}, then the next, then moves to the next window. */
-  private void restoreTab(
-      final Session loaded,
-      final int windowIndex,
-      final ApplicationController window,
-      final int index) {
-    if (closed) {
-      return;
-    }
-    List<Session.Tab> tabs = loaded.windows().get(windowIndex).tabs();
-    if (index >= tabs.size()) {
-      restoreWindow(loaded, windowIndex + 1);
-      return;
-    }
-    final Session.Tab tab = tabs.get(index);
-    final DocumentController documents = window.documents();
-    final Runnable next =
-        new Runnable() {
-          @Override
-          public void run() {
-            restoreTab(loaded, windowIndex, window, index + 1);
-          }
-        };
-    final Consumer<String> failed =
-        new Consumer<String>() {
-          @Override
-          public void accept(String name) {
-            skipped.add(name);
-          }
-        };
-    if (tab.buffer().isEmpty()) {
-      documents.restore(tab, failed, next);
-      return;
-    }
-    recovery.restoreSnapshot(
-        tab,
-        documents,
-        new Consumer<String>() {
-          @Override
-          public void accept(String problem) {
-            LOG.warn("A snapshot buffer was not restored: {}", LogText.oneLine(problem));
-            window.queueNotice(problem);
-            if (tab.path().isEmpty()) {
-              skipped.add(tab.title());
-            }
-          }
-        },
-        new Runnable() {
-          @Override
-          public void run() {
-            if (!tab.path().isEmpty() && documentAt(tab.path()) == null) {
-              documents.restore(tab, failed, next);
-            } else {
-              next.run();
-            }
-          }
-        });
-  }
-
-  /** Returns the document of a tab's file in any window; a recovered one may sit in another. */
-  private Document documentAt(String path) {
-    DocumentController holder = set.holderAt(Path.of(path));
-    return holder == null ? null : holder.documentAt(Path.of(path));
-  }
-
-  private void finish(Session loaded) {
-    restoring = false;
-    for (Restored window : restored) {
-      window.window().documents().restoreEnded(window.active());
-    }
+  /** Ends the restore: late tabs still open afterwards. */
+  private void finish(SessionRestore ended) {
     for (ApplicationController window : set.windows()) {
       if (window != first && window.documents().count() == 0) {
         window.documents().newDocument();
       }
     }
     after.run();
-    restoreRecent(loaded);
     set.openHandedLaunches();
-    if (!skipped.isEmpty()) {
-      reportSkipped();
-    }
+    ended.reportSkipped();
     recovery.start();
-    reportDroppedComments(loaded.droppedComments());
+    ended.reportDroppedComments();
     changed();
-    set.restoreEnded();
-  }
-
-  /** Shows the count once; the save {@link #finish} arms clears the key. */
-  private void reportDroppedComments(int dropped) {
-    ApplicationController window = set.target();
-    if (dropped > 0 && window != null) {
-      LOG.warn("The last save left out {} bookmark comments", dropped);
-      window.queueNotice(
-          UiText.SESSION_COMMENTS_DROPPED.format(dropped, SessionStore.MAX_COMMENTS));
-    }
-  }
-
-  private void reportSkipped() {
-    int shown = Math.min(NOTICE_NAMES, skipped.size());
-    String names = String.join(", ", skipped.subList(0, shown));
-    if (shown < skipped.size()) {
-      names = UiText.SESSION_SKIPPED_MORE.format(names, skipped.size() - shown);
-    }
-    String notice = UiText.SESSION_SKIPPED.format(names);
-    if (LOG.isWarnEnabled()) {
-      LOG.warn("{}", LogText.oneLine(notice));
-    }
-    ApplicationController window = set.target();
-    if (window != null) {
-      window.queueNotice(notice);
-    }
-    skipped.clear();
   }
 
   @Override
@@ -430,9 +259,21 @@ final class SessionController implements DocumentController.FileMemory {
     return owner;
   }
 
-  /** Reports whether saved windows and tabs are still opening. */
+  /** Reports whether saved windows and tabs are still opening, late tabs aside. */
   boolean restoring() {
-    return restoring;
+    return restoration != null && restoration.running();
+  }
+
+  /** Returns the ids of the unsaved buffers whose tab has not opened ({@link SessionRestore}). */
+  Set<String> waitingBuffers() {
+    return restoration == null ? Set.of() : restoration.buffers();
+  }
+
+  /** Hands a closing window's waiting tabs on ({@link SessionRestore#windowClosing}). */
+  void windowClosing(ApplicationController window) {
+    if (restoration != null) {
+      restoration.windowClosing(window);
+    }
   }
 
   /** Reports whether the save timer is armed. */
@@ -446,7 +287,7 @@ final class SessionController implements DocumentController.FileMemory {
   }
 
   private void arm(int delay) {
-    if (owner && !restoring && !armed && !closed && !held) {
+    if (owner && !armed && !closed && !held) {
       armed = true;
       ui.timerExec(delay, timer);
     }
@@ -497,7 +338,7 @@ final class SessionController implements DocumentController.FileMemory {
 
   /** Holds further saves while a quit asks about unsaved documents. */
   void quitStarted() {
-    if (owner && !restoring && !closed) {
+    if (owner && !closed) {
       held = true;
       ui.cancelTimer(timer);
       armed = false;
@@ -526,11 +367,11 @@ final class SessionController implements DocumentController.FileMemory {
    * @param done receives the result on the UI thread
    */
   void forgetSearches(final Consumer<SessionRewrite.Result> done) {
-    if (restoring) {
-      searchesForgotten = true;
+    if (restoration != null) {
+      restoration.forgetSearches();
     }
     final boolean own = owner;
-    final Capture capture = owner && !restoring && !closed ? capture(false) : null;
+    final Capture capture = owner && !closed ? capture(false) : null;
     boolean started =
         workers.tryStart(
             Workers.Kind.LIFECYCLE,
@@ -605,13 +446,18 @@ final class SessionController implements DocumentController.FileMemory {
     }
     List<Session.FileState> states = new ArrayList<Session.FileState>(files.values());
     Collections.reverse(states);
-    return new Capture(++captured, new Session(windows, names, states));
+    SessionRestore from = restoration;
+    int dropped = from != null && from.running() ? from.droppedComments() : 0;
+    return new Capture(++captured, new Session(windows, names, states, dropped));
   }
 
   private List<Session.Window> windows(boolean buffers) {
     List<Session.Window> list = new ArrayList<Session.Window>();
     for (ApplicationController window : set.windows()) {
       list.add(window(window, bounds(window, list.size()), buffers));
+    }
+    if (restoration != null) {
+      list.addAll(restoration.pending());
     }
     return list;
   }
@@ -687,15 +533,17 @@ final class SessionController implements DocumentController.FileMemory {
   }
 
   /**
-   * Stops the timer and returns the last capture.
+   * Stops the timer and the restore and returns the last capture.
    *
    * @param buffers true when the dirty buffers were written as snapshots
-   * @return the capture, or null when this instance does not save or a restore is running, whose
-   *     partial tabs must not replace the file
+   * @return the capture, or null when this instance does not save
    */
   Capture close(boolean buffers) {
     closed = true;
     ui.cancelTimer(timer);
-    return owner && !restoring ? capture(buffers) : null;
+    if (restoration != null) {
+      restoration.close();
+    }
+    return owner ? capture(buffers) : null;
   }
 }

@@ -109,17 +109,7 @@ final class DocumentSessions {
     } else {
       markdown.restore(d, tab.markdown());
     }
-    int lines = d.document.text().lineCount();
-    for (int line : SessionText.numbers(tab.bookmarks())) {
-      if (line < lines && !d.bookmarks.contains(line)) {
-        d.bookmarks.toggle(line);
-      }
-    }
-    for (Session.Comment comment : tab.comments()) {
-      if (comment.line() < lines) {
-        d.bookmarks.setComment(comment.line(), comment.text());
-      }
-    }
+    applyMarks(d, tab);
     if (tab.views().size() > 1) {
       owner.split(d, tab.sideBySide());
       int[] weights = SessionText.numbers(tab.weights());
@@ -143,6 +133,32 @@ final class DocumentSessions {
       d.updateTitle();
     }
     view.documentStateChanged();
+  }
+
+  /**
+   * Applies a session tab to the tab the user opened for its file while the entry waited. One with
+   * unsaved changes takes the bookmarks and comments only: its carets and views are the user's.
+   */
+  void applyWaiting(OpenDocument d, Session.Tab tab) {
+    if (d.document.isDirty()) {
+      applyMarks(d, tab);
+    } else {
+      applyTab(d, tab);
+    }
+  }
+
+  private static void applyMarks(OpenDocument d, Session.Tab tab) {
+    int lines = d.document.text().lineCount();
+    for (int line : SessionText.numbers(tab.bookmarks())) {
+      if (line < lines && !d.bookmarks.contains(line)) {
+        d.bookmarks.toggle(line);
+      }
+    }
+    for (Session.Comment comment : tab.comments()) {
+      if (comment.line() < lines) {
+        d.bookmarks.setComment(comment.line(), comment.text());
+      }
+    }
   }
 
   private Session.Tab tab(OpenDocument d, String buffer) {
@@ -200,30 +216,18 @@ final class DocumentSessions {
     }
   }
 
-  /** {@link DocumentController#sessionTabs}. */
-  List<Session.Tab> tabs(boolean buffers) {
+  /** {@link DocumentController#sessionTabs} and the shown tab's index in them. */
+  UnrestoredTabs.Merged saved(boolean buffers, UnrestoredTabs unrestored) {
+    List<OpenDocument> open = new ArrayList<OpenDocument>();
     List<Session.Tab> tabs = new ArrayList<Session.Tab>();
     for (OpenDocument d : documents) {
       boolean snapshot = buffers && d.document.isDirty() && !d.binary;
       if (d.file.path != null || snapshot) {
+        open.add(d);
         tabs.add(tab(d, snapshot ? d.bufferId : ""));
       }
     }
-    return tabs;
-  }
-
-  /** {@link DocumentController#sessionActive}. */
-  int activeIndex(boolean buffers) {
-    int index = 0;
-    for (OpenDocument d : documents) {
-      if (d == selected.get()) {
-        return d.file.path != null || (buffers && d.document.isDirty()) ? index : -1;
-      }
-      if (d.file.path != null || (buffers && d.document.isDirty() && !d.binary)) {
-        index++;
-      }
-    }
-    return -1;
+    return unrestored.merge(open, tabs, open.indexOf(selected.get()));
   }
 
   /** {@link DocumentController#dirtyBuffers}. */

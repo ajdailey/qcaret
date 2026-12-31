@@ -19,6 +19,14 @@ public enum UiText {
   LOAD_PROGRESS,
   /** Several running loads: the count. */
   LOAD_PROGRESS_FILES,
+  /** A file that does not answer: its name. */
+  OPEN_WAITING,
+  /** Several files that do not answer: the first one's name and how many more. */
+  OPEN_WAITING_MORE,
+  /** Esc gave up a file that did not answer: its name. */
+  OPEN_WAITING_STOPPED,
+  /** Esc gave up several files: the first one's name and how many more. */
+  OPEN_WAITING_STOPPED_MORE,
   /** Command label. */
   COMMAND_CLEAR_CLOSED_FILES,
   /** File menu cascade of closed files. */

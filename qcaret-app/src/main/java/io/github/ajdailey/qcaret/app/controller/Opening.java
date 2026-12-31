@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.app.controller;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.List;
 
 /**
@@ -10,8 +11,8 @@ import java.util.List;
  *
  * <p>A multi-file request's tabs take its request order whatever order the loads end in: a new tab
  * goes after the tab of the nearest earlier file that has one, else before the tab of the nearest
- * later file, else at the end. A single open and a restore append, so separate requests keep
- * load-completion order.
+ * later file, else at the end. A restore's tabs take their saved order the same way. A single open
+ * appends, so separate requests keep load-completion order.
  *
  * <p>A landed tab shows when the window shows none or its file is the request's last. When the last
  * file fails, the last file in request order that opened shows once every file has ended. A last
@@ -19,8 +20,9 @@ import java.util.List;
  * selection. A restored tab is never last, so it shows only in an empty window; {@link #lastLanded}
  * names the last one restored.
  *
- * <p>A request ends once every file has landed, failed or shown elsewhere; {@link #takeEnd} reports
- * that once. A restore never ends this way.
+ * <p>A request ends once every file has landed, failed, shown elsewhere or is {@link #late}; {@link
+ * #takeEnd} reports that once. A restore never ends this way. A late file still takes its place in
+ * the order; {@link #mayShow} says when it shows.
  *
  * @param <T> the tab's document
  */
@@ -50,7 +52,9 @@ final class Opening<T> {
 
   private final int count;
   private final Source source;
+  private final T activeAtStart;
   private final List<T> placed = new ArrayList<T>();
+  private final BitSet late = new BitSet();
   private int parts;
   private int ended;
   private boolean lastFailed;
@@ -65,8 +69,20 @@ final class Opening<T> {
    * @param source what started the request
    */
   Opening(int count, Source source) {
+    this(count, source, null);
+  }
+
+  /**
+   * Creates the selection of a request in a window that shows a tab.
+   *
+   * @param count the request's file count; 0 for a session restore
+   * @param source what started the request
+   * @param active the tab the window shows now, or null
+   */
+  Opening(int count, Source source, T active) {
     this.count = count;
     this.source = source;
+    this.activeAtStart = active;
   }
 
   /**
@@ -97,7 +113,7 @@ final class Opening<T> {
    * @return its position in request order, from 0
    */
   int add() {
-    if (parts < count) {
+    if (parts < count || count == 0) {
       placed.add(null);
     }
     return parts++;
@@ -158,10 +174,13 @@ final class Opening<T> {
    *
    * @param part the file's position from {@link #add}
    * @param tab its tab
-   * @param windowShowsNone true when the window shows no tab
+   * @param active the tab the window shows, or null
    * @return the tab to show now, or null
    */
-  T landed(int part, T tab, boolean windowShowsNone) {
+  T landed(int part, T tab, T active) {
+    if (late.get(part)) {
+      return mayShow(part, active) ? tab : null;
+    }
     ended++;
     if (part > best) {
       best = part;
@@ -171,7 +190,7 @@ final class Opening<T> {
     if (fallback != null) {
       return fallback;
     }
-    return windowShowsNone || last(part) ? tab : null;
+    return active == null || last(part) ? tab : null;
   }
 
   /**
@@ -181,6 +200,9 @@ final class Opening<T> {
    * @return the tab to show now, or null
    */
   T unopened(int part) {
+    if (late.get(part)) {
+      return null;
+    }
     ended++;
     if (last(part)) {
       lastFailed = true;
@@ -195,8 +217,46 @@ final class Opening<T> {
    * @return the tab to show now, or null
    */
   T shownElsewhere(int part) {
+    if (late.get(part)) {
+      return null;
+    }
     ended++;
     return fallback();
+  }
+
+  /**
+   * Records a file that did not answer in time: the request goes on as if it had failed.
+   *
+   * @param part the file's position from {@link #add}
+   * @return the tab to show now, or null
+   */
+  T late(int part) {
+    T shown = unopened(part);
+    late.set(part);
+    return shown;
+  }
+
+  /**
+   * Reports whether a file is late.
+   *
+   * @param part the file's position from {@link #add}
+   * @return true after {@link #late}
+   */
+  boolean isLate(int part) {
+    return late.get(part);
+  }
+
+  /**
+   * Reports whether a file may select a tab or raise a window. A late file may in a window that
+   * shows no tab, and as the only file of its request while the window still shows the tab it
+   * showed at the open. A late file of a larger request or of a restore otherwise never does.
+   *
+   * @param part the file's position from {@link #add}
+   * @param active the tab the window shows, or null
+   * @return true when it may
+   */
+  boolean mayShow(int part, T active) {
+    return !late.get(part) || active == null || (count == 1 && active == activeAtStart);
   }
 
   /**
