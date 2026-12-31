@@ -601,6 +601,7 @@ public final class ReplaceController implements ReplaceInput {
                 return applyToDocument(item, replacements);
               }
             },
+            new ReplaceLocks(documents.writes().locks()),
             report,
             clock));
     return true;
@@ -720,7 +721,8 @@ public final class ReplaceController implements ReplaceInput {
     Report report = new Report(UiText.RESTORE_TITLE.format(id), null);
     reports.add(report);
     view.showReplaceReport(report);
-    report.start(ReplaceRun.restore(directory, workers, ui, report));
+    ReplaceLocks locks = new ReplaceLocks(documents.writes().locks());
+    report.start(ReplaceRun.restore(directory, workers, ui, locks, report));
   }
 
   /**

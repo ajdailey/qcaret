@@ -82,7 +82,7 @@ final class LaunchHeadings {
             }
 
             @Override
-            public void unanswered() {
+            public void unanswered(boolean tried) {
               ended();
             }
           });

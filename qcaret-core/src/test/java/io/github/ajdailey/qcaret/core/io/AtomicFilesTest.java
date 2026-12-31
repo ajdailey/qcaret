@@ -26,6 +26,7 @@ import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
@@ -215,6 +216,33 @@ class AtomicFilesTest {
     assertEquals(qualifiedUser(), view.getOwner().getName().toLowerCase(Locale.ROOT));
     assertEquals("body", Files.readString(file, StandardCharsets.US_ASCII));
     assertEquals(List.of("recovery.txt"), names());
+  }
+
+  /** Content past the size at which it is forced to disk meanwhile arrives whole. */
+  @Test
+  void aStreamedSecretLargerThanTheForcedPartsArrivesWhole() throws IOException {
+    Path file = temp.resolve("recovery.txt");
+    final byte[] block = new byte[1 << 20];
+    final int blocks = 2 * AtomicFiles.FORCE_BYTES / block.length + 1;
+    AtomicFiles.writeOwnerOnly(
+        file,
+        new ContentWriter() {
+          @Override
+          public void write(OutputStream out) throws IOException {
+            for (int i = 0; i < blocks; i++) {
+              Arrays.fill(block, (byte) i);
+              out.write(block);
+            }
+            out.write('e');
+          }
+        });
+    byte[] read = Files.readAllBytes(file);
+    assertEquals(blocks * block.length + 1, read.length);
+    for (int i = 0; i < blocks; i++) {
+      assertEquals((byte) i, read[i * block.length]);
+      assertEquals((byte) i, read[(i + 1) * block.length - 1]);
+    }
+    assertEquals('e', read[read.length - 1]);
   }
 
   @Test

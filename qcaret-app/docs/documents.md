@@ -269,8 +269,9 @@ worker while editing goes on, then calls `markSaved`.
   to its end and reports saved.
 - Each write of a chosen file holds that file's lock (`WriteLocks`, reached
   through `RunningWrites.locks`), so two never write one file at once, whichever
-  tab, window or command they come from. A write to another file does not wait,
-  so a save to a drive that hangs does not hold back Save As elsewhere.
+  tab, window or command they come from. A replace in files and its restore wait
+  5 s for it (`ReplaceLocks`), then report the file as failed and go on. A write
+  to another file does not wait, so a save to a drive that hangs does not hold back Save As elsewhere.
 - Esc also gives up a running reload, which otherwise refuses every save of the
   document.
 - A file without write permission fails with `SAVE_FAILED`.
@@ -416,7 +417,8 @@ Both renderers read images through `ImageReads`, one instance for every window.
 A folder has one read at a time. One that does not answer within the
 `OpenTurns` patience is late: the folder's images are skipped, and with 4
 folders late every image is. Once a late read ends, the preview reads its
-skipped images.
+skipped images. An image not tried at the limit leaves its folder alone; it is
+read once there is room (`OpenTurns.whenRoom`).
 
 `MarkdownImages` decodes the shown render's local images on `qcaret-io-`
 workers, one after another, each posted as it arrives; the next render, a

@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.core.io;
 
 import io.github.ajdailey.qcaret.core.util.os.Accounts;
 import java.io.BufferedOutputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -46,6 +47,9 @@ public final class AtomicFiles {
 
   /** Most symbolic links {@link #linkEnd} follows. */
   private static final int MAX_LINKS = 40;
+
+  /** Bytes a {@link ContentWriter}'s file takes before they are forced to disk. */
+  static final int FORCE_BYTES = 8 << 20;
 
   /** Bytes read from a stream at a time. */
   private static final int COPY_BUFFER = 64 * 1024;
@@ -176,7 +180,9 @@ public final class AtomicFiles {
 
   /**
    * Writes a secret atomically from a writer and forces it to disk before the move: as {@link
-   * #writeOwnerOnly(Path, byte[])}, for content too large to hold as one array.
+   * #writeOwnerOnly(Path, byte[])}, for content too large to hold as one array. Content over
+   * {@value #FORCE_BYTES} bytes is also forced each time it has grown by that many, so the writer
+   * goes on only as fast as the disk takes the bytes.
    *
    * @param file the target, in an existing directory
    * @param content writes the bytes
@@ -204,7 +210,7 @@ public final class AtomicFiles {
     try {
       ownerOnlyAcl(temp, false);
       try (FileChannel channel = FileChannel.open(temp, StandardOpenOption.WRITE);
-          OutputStream out = new BufferedOutputStream(Channels.newOutputStream(channel))) {
+          OutputStream out = new BufferedOutputStream(new ForcedOutput(channel))) {
         content.write(out);
         out.flush();
         channel.force(true);
@@ -214,6 +220,27 @@ public final class AtomicFiles {
     } finally {
       if (!moved) {
         Files.deleteIfExists(temp);
+      }
+    }
+  }
+
+  /** Writes to a channel and forces it each {@link #FORCE_BYTES}. */
+  private static final class ForcedOutput extends FilterOutputStream {
+    private final FileChannel channel;
+    private int since;
+
+    ForcedOutput(FileChannel channel) {
+      super(Channels.newOutputStream(channel));
+      this.channel = channel;
+    }
+
+    @Override
+    public void write(byte[] bytes, int from, int length) throws IOException {
+      out.write(bytes, from, length);
+      since += length;
+      if (since >= FORCE_BYTES) {
+        since = 0;
+        channel.force(false);
       }
     }
   }

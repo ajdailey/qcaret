@@ -9,6 +9,7 @@ import io.github.ajdailey.qcaret.app.recovery.RecoveryFile;
 import io.github.ajdailey.qcaret.app.recovery.RecoveryStore;
 import io.github.ajdailey.qcaret.app.view.UnsavedChoice;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -135,6 +138,111 @@ class QuitWritesTest {
     run.awaitQuit();
     assertStays("one");
     assertStays("two");
+  }
+
+  /** Puts a folder in the place of a buffer's recovery file, which fails its writes. */
+  private Path block(HungRun run) throws IOException {
+    String id = run.documents().dirtyBuffers().get(0).id();
+    Path blocked = null;
+    try (DirectoryStream<Path> own =
+        Files.newDirectoryStream(temp.resolve("settings").resolve(RecoveryStore.DIRECTORY))) {
+      for (Path instance : own) {
+        blocked = instance.resolve(id + RecoveryFile.SUFFIX);
+        Files.createDirectories(blocked.resolve("mock"));
+      }
+    }
+    return blocked;
+  }
+
+  private static void unblock(Path blocked) {
+    try {
+      Files.delete(blocked.resolve("mock"));
+      Files.delete(blocked);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  /** Waits for the queue without the UI thread hearing how its tasks ended. */
+  private static void drain(HungRun run) throws InterruptedException {
+    final CountDownLatch done = new CountDownLatch(1);
+    run.windows
+        .set
+        .recovery()
+        .submit(
+            new Runnable() {
+              @Override
+              public void run() {
+                done.countDown();
+              }
+            });
+    assertTrue(done.await(60, TimeUnit.SECONDS));
+  }
+
+  @Test
+  void anErrorExitWritesATextWhoseWriteFailedBeforeAnyoneHeard() throws Exception {
+    HungRun run = start(false, new HungDrive());
+    run.awaitRestore();
+    run.windows.await(run.windows.set.recovery()::idle, "the queue");
+    run.write("draft");
+    Path blocked = block(run);
+    run.windows.ui.runLongTimers();
+    drain(run);
+    unblock(blocked);
+    run.windows.set.quit();
+    run.awaitQuit();
+    assertEquals(List.of("draft"), HungRun.recoveryTexts(temp));
+  }
+
+  /** The write queued before the quit fails after it; so does the quit's own, up to a count. */
+  private void failsDuringTheQuit(final int failures) throws Exception {
+    final HungRun run = start(false, new HungDrive());
+    run.awaitRestore();
+    run.windows.await(run.windows.set.recovery()::idle, "the queue");
+    run.write("draft");
+    final Path blocked = block(run);
+    CountDownLatch held = run.holdRecovery();
+    final AtomicInteger tasks = new AtomicInteger();
+    run.windows
+        .set
+        .recovery()
+        .setAfterTask(
+            new Runnable() {
+              @Override
+              public void run() {
+                // The task that held the queue is the first.
+                if (tasks.incrementAndGet() == failures + 1) {
+                  unblock(blocked);
+                }
+              }
+            });
+    run.windows.ui.runLongTimers();
+    run.windows.set.quit();
+    held.countDown();
+    run.awaitQuit();
+    assertEquals(List.of("draft"), HungRun.recoveryTexts(temp));
+  }
+
+  @Test
+  void anErrorExitWritesATextWhoseQueuedWriteFailsAfterIt() throws Exception {
+    failsDuringTheQuit(1);
+  }
+
+  @Test
+  void anErrorExitTriesItsOwnFailedWriteAgain() throws Exception {
+    failsDuringTheQuit(2);
+  }
+
+  @Test
+  void aLongTextCountsAsProgressWhileItIsWritten() throws Exception {
+    HungRun run = start(false, new HungDrive());
+    run.awaitRestore();
+    run.windows.await(run.windows.set.recovery()::idle, "the queue");
+    run.write("x".repeat(5 << 20));
+    long before = run.windows.set.recovery().steps();
+    run.windows.ui.runLongTimers();
+    drain(run);
+    assertTrue(run.windows.set.recovery().steps() - before > 5);
   }
 
   /** The bound of a quit counts from the last task or file the queue got done. */

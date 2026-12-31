@@ -75,6 +75,17 @@ final class RecoveryController implements RecoveryInput {
    */
   private static final AtomicLong OPENED = new AtomicLong();
 
+  /**
+   * A buffer's write at the quit.
+   *
+   * @param header the header
+   * @param buffer the buffer
+   * @param old the file the buffer was restored from, or null
+   * @param moved a rename moved the buffer's file, so a file with its revision names another path
+   */
+  private record LastWrite(
+      RecoveryFile.Header header, DocumentController.Buffer buffer, Path old, boolean moved) {}
+
   private final WindowSet set;
   private final Workers workers;
   private final UiDispatcher ui;
@@ -84,7 +95,7 @@ final class RecoveryController implements RecoveryInput {
   private final LoadOptions options = LoadOptions.DEFAULTS;
   private final Queue<Runnable> queue = new ConcurrentLinkedQueue<Runnable>();
 
-  /** The revision each buffer's file holds. */
+  /** The revision each buffer's file holds, as the UI thread has heard. */
   private final Map<String, Long> written = new HashMap<String, Long>();
 
   /** The revision of each buffer's write in the queue. */
@@ -122,7 +133,7 @@ final class RecoveryController implements RecoveryInput {
   /** Serializes the queue's tasks; the UI thread never takes it. */
   private final ReentrantLock runLock = new ReentrantLock();
 
-  /** Counts the ended tasks and the snapshot files written. */
+  /** Counts the ended tasks and the blocks of the files written. */
   private final AtomicLong steps = new AtomicLong();
 
   /** Runs on the worker after each of the queue's tasks; a test seam, null otherwise. */
@@ -133,6 +144,12 @@ final class RecoveryController implements RecoveryInput {
 
   /** Guarded by {@link #runLock}. */
   private final List<RecoveryStore.Claim> claims = new ArrayList<RecoveryStore.Claim>();
+
+  /** The revision each buffer's file holds; guarded by {@link #runLock}. */
+  private final Map<String, Long> onDisk = new HashMap<String, Long>();
+
+  /** The writes of the quit, tried twice; guarded by {@link #runLock}. */
+  private final List<LastWrite> lastWrites = new ArrayList<LastWrite>();
 
   /** The buffers whose last write failed; guarded by {@link #runLock}. */
   private final Set<String> unwritten = new HashSet<String>();
@@ -381,7 +398,7 @@ final class RecoveryController implements RecoveryInput {
 
   /**
    * Counts what the queue got done. A wait for the queue ends only when the count stands for its
-   * bound: a slow disk still gets files done, one that hangs none. Callable from any thread.
+   * bound: a slow disk still gets blocks done, one that hangs none. Callable from any thread.
    */
   long steps() {
     return steps.get();
@@ -558,8 +575,9 @@ final class RecoveryController implements RecoveryInput {
       return false;
     }
     try {
-      store.write(header, buffer.snapshot().text());
+      store.write(header, buffer.snapshot().text(), steps::incrementAndGet);
       unwritten.remove(header.id());
+      onDisk.put(header.id(), buffer.snapshot().revision());
       return true;
     } catch (IOException e) {
       LOG.warn("Cannot write a recovery file: {}", LogText.oneLine(e.getMessage()));
@@ -584,6 +602,7 @@ final class RecoveryController implements RecoveryInput {
       deleteRecovered(old);
     }
     unwritten.remove(id);
+    onDisk.remove(id);
     if (store != null) {
       try {
         store.delete(id);
@@ -794,15 +813,21 @@ final class RecoveryController implements RecoveryInput {
         new Runnable() {
           @Override
           public void run() {
-            if (store != null) {
-              try {
-                store.pruneSnapshots(unwritten);
-              } catch (IOException e) {
-                LOG.warn("Cannot delete a snapshot: {}", LogText.oneLine(e.getMessage()));
-              }
-            }
+            deleteSnapshots();
           }
         });
+  }
+
+  /** Deletes the snapshots this run wrote but those of buffers without a recovery file. */
+  @WorkerThread
+  private void deleteSnapshots() {
+    if (store != null) {
+      try {
+        store.pruneSnapshots(unwritten);
+      } catch (IOException e) {
+        LOG.warn("Cannot delete a snapshot: {}", LogText.oneLine(e.getMessage()));
+      }
+    }
   }
 
   /**
@@ -883,7 +908,7 @@ final class RecoveryController implements RecoveryInput {
   // Quit.
 
   /**
-   * Stops the interval and queues the last writes.
+   * Stops the interval and queues the last writes. {@link #finish} tries one that failed again.
    *
    * @param unsaved the buffers to keep for the next start; the directory goes when there are none
    */
@@ -891,7 +916,60 @@ final class RecoveryController implements RecoveryInput {
     closing = true;
     ui.cancelTimer(timer);
     keep = !unsaved.isEmpty() || !staying.isEmpty();
-    write(unsaved);
+    Set<String> ids = new HashSet<String>();
+    for (DocumentController.Buffer buffer : unsaved) {
+      ids.add(buffer.id());
+      tracked.add(buffer.id());
+      lastWrite(
+          new LastWrite(
+              header(buffer), buffer, replaced.get(buffer.id()), renamed.contains(buffer.id())));
+    }
+    for (String id : new ArrayList<String>(tracked)) {
+      if (!ids.contains(id)) {
+        cleaned(id);
+      }
+    }
+  }
+
+  private void lastWrite(final LastWrite last) {
+    submit(
+        new Runnable() {
+          @Override
+          public void run() {
+            lastWrites.add(last);
+            ensure(last);
+          }
+        });
+  }
+
+  /**
+   * Writes a buffer unless its file holds the revision. It runs after the writes queued before the
+   * quit, so it knows which of them failed; the UI thread may not have heard yet.
+   */
+  @WorkerThread
+  private void ensure(LastWrite last) {
+    String id = last.buffer().id();
+    boolean held = Long.valueOf(last.buffer().snapshot().revision()).equals(onDisk.get(id));
+    boolean done = held && !last.moved();
+    if (!done && tryWrite(last.header(), last.buffer()) && last.old() != null) {
+      deleteRecovered(last.old());
+    }
+  }
+
+  /** Writes the texts whose last write failed again: the deletes since then can have made room. */
+  @WorkerThread
+  private void tryLastWritesAgain() {
+    boolean again = false;
+    for (LastWrite last : lastWrites) {
+      if (unwritten.contains(last.buffer().id())) {
+        again = true;
+        ensure(last);
+      }
+    }
+    lastWrites.clear();
+    if (again) {
+      deleteSnapshots();
+    }
   }
 
   /** Runs the queue, closes the claims and releases the instance's lock. Blocking. */
@@ -900,6 +978,7 @@ final class RecoveryController implements RecoveryInput {
     drain();
     runLock.lock();
     try {
+      tryLastWritesAgain();
       closeClaims();
       if (store != null) {
         store.close(keep);

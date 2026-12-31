@@ -130,7 +130,8 @@ deleted. Nothing goes to `java.io.tmpdir`.
   user, since an elevated process's new file is owned by
   `BUILTIN\Administrators`.
 - `writeOwnerOnly(Path, ContentWriter)` takes content too large for one array
-  and forces it to disk before the move.
+  and forces it to disk before the move, and every 8 MiB meanwhile
+  (`FORCE_BYTES`), so a caller that counts blocks sees the disk's progress.
 - On Windows a refused move is tried for up to 250 ms: a target open elsewhere
   without delete sharing refuses it for that moment. `AtomicFiles.deleteIfExists`
   retries a refused delete the same way.

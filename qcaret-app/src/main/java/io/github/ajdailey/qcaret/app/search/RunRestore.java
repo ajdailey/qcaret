@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.app.search;
 
+import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.search.ReplaceRun.Reason;
 import io.github.ajdailey.qcaret.app.search.ReplaceRun.Row;
 import io.github.ajdailey.qcaret.app.search.ReplaceRun.Status;
@@ -17,6 +18,15 @@ import java.util.concurrent.CancellationException;
  */
 final class RunRestore {
   private RunRestore() {}
+
+  /** Restores a backup, or returns null when another write holds the file. */
+  @WorkerThread
+  private static ReplaceBackups.Restored restore(
+      ReplaceRun run, Path directory, ReplaceBackups.Entry entry) {
+    try (ReplaceRun.FileLocks.Held held = run.locks().take(entry.file())) {
+      return held == null ? null : ReplaceBackups.restore(directory, entry, run.token());
+    }
+  }
 
   /** Restores every backup of {@code directory} into {@code run}'s rows. */
   @WorkerThread
@@ -45,7 +55,12 @@ final class RunRestore {
           run.queue(-1, new Row(name, file, Status.NOT_ATTEMPTED, null, 0, null));
           continue;
         }
-        ReplaceBackups.Restored restored = ReplaceBackups.restore(directory, entry, token);
+        ReplaceBackups.Restored restored = restore(run, directory, entry);
+        if (restored == null) {
+          run.queue(
+              -1, new Row(name, file, Status.FAILED, null, 0, UiText.REPLACE_FILE_BUSY.text()));
+          continue;
+        }
         Row row =
             switch (restored.result()) {
               case RESTORED -> new Row(name, file, Status.CHANGED, null, 0, null);

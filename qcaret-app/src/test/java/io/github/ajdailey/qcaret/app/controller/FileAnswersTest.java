@@ -39,7 +39,7 @@ class FileAnswersTest {
         }
 
         @Override
-        public void unanswered() {
+        public void unanswered(boolean tried) {
           outcomes.add("unanswered");
         }
       };

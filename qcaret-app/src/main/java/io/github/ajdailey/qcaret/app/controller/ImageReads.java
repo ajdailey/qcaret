@@ -34,13 +34,13 @@ final class ImageReads {
     /** An image was read, or failed. */
     void landed(int index);
 
-    /** An image's folder does not answer. */
+    /** An image's folder does not answer, or the image was not tried. */
     void skipped(int index);
 
     /** Every image landed or was skipped, or the walk was canceled; runs once. */
     void ended();
 
-    /** A folder of a skipped image answers; does not run after a cancel. */
+    /** A skipped image can be read now; does not run after a cancel. */
     void answered();
   }
 
@@ -77,6 +77,9 @@ final class ImageReads {
     private final OpenTurns.Patience patience = answers.patience();
     private final Set<Path> skipped = new HashSet<Path>();
 
+    /** An image was not tried, since too many files do not answer. */
+    private boolean refused;
+
     Running(List<Path> files, CancellationToken token, Walk walk) {
       this.files = files;
       this.token = token;
@@ -107,6 +110,11 @@ final class ImageReads {
       }
       walk.ended();
       if (skipped.isEmpty() || token.isCanceled()) {
+        return;
+      }
+      if (refused) {
+        skipping.add(this);
+        answers.whenRoom(ImageReads.this::retry);
         return;
       }
       if (late.size() < MAX_LATE && !late.containsAll(skipped)) {
@@ -153,8 +161,12 @@ final class ImageReads {
             }
 
             @Override
-            public void unanswered() {
-              late.add(folder);
+            public void unanswered(boolean tried) {
+              if (tried) {
+                late.add(folder);
+              } else {
+                refused = true;
+              }
               if (!token.isCanceled()) {
                 skip(index);
               }
@@ -172,7 +184,7 @@ final class ImageReads {
     }
   }
 
-  /** Tells the walks that skipped an image that a folder answers. */
+  /** Tells the walks that skipped an image that a folder answers or that reads are tried again. */
   private void retry() {
     List<Running> walks = new ArrayList<Running>(skipping);
     skipping.clear();

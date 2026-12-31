@@ -51,7 +51,7 @@ permission skip where the user writes every file.
 | `OpenTurnsTest` | The patience of a file that does not answer, a slow one that does, and the limits past which files are tried one at a time or not at all |
 | `ManyHungFilesTest` | A session with more files on a hung drive than each limit: the restore ends, the files of other folders open first, the files not tried stay in the session, the user's files open; 300 files opened at once, hung and healthy. Regressions: a share with one folder for each file went past the limit; the 65th hung file stopped every open |
 | `SilentFoldersTest` | The nearest folder with a recorded file decides whether a file lies where nothing answers |
-| `QuitWritesTest` | The recovery and snapshot files after each task of the queue at a quit. Regressions: the text of a hung save was deleted before it was written again; the end of a restore moved the snapshot of a running quit to the recovery dialog; one buffer's written file dropped the snapshot of another whose write failed |
+| `QuitWritesTest` | The recovery and snapshot files after each task of the queue at a quit. Regressions: the text of a hung save was deleted before it was written again; the end of a restore moved the snapshot of a running quit to the recovery dialog; one buffer's written file dropped the snapshot of another whose write failed; an error exit took a failed write for one still queued; one long text counted as a disk that hangs |
 | `HungSaveTest`, `WriteLocksTest` | Two saves of one file, from one tab or two windows, while the first hangs in the middle of a write in place; no lock left. Regression: Save As back to a file wrote it twice at once |
 | `HungDriveTest` | Restore, open, save, Esc, window close and quit with files on a drive that hangs (`HungDrive`), and unsaved text kept through each: a timed save, both quits, an internal error's quit, a kill, starts with the drive hung and back, Clear History. Regressions: the restore stopped at the first hung file; no session was saved during it; a quit waited for its end; a new buffer could take the id of a snapshot not restored yet |
 | `EntryTakeoverTest` | A file the user opens whose session entry was kept or waits: what its tab takes, the request's line and flags, which window's entry goes first, the title's hold, a takeover that fails. Regression: an entry without marks moved the split, the scroll and the focus of the user's tab; the second entry of a file lost its state |
@@ -224,7 +224,7 @@ permission skip where the user writes every file.
 | `BrowserFallbackNoticeTest` | The Browser fallback notice once per window, and none on the user guide tab. Regression: a restored Preview tab showed Basic with no notice |
 | `HeadingJumpTest` | `file.md#id` from the command line, links, Open Path at Caret and Quick Open |
 | `MarkdownOutlineTest`, `OutlineTreeTest` | The Outline dock; heading nesting |
-| `ImageReadsTest` | A hung folder's images skipped and read again once it answers; overtaken renders add no read |
+| `ImageReadsTest` | A hung folder's images skipped and read again once it answers; overtaken renders add no read. Regression: an image not tried at the limit was never read |
 | `MarkdownImagesTest` | Image sizes and decoding on a worker |
 | `PreviewMatchTest` | A source match mapped to its rendered text |
 | `PreviewLinkAskTest` | The prompt before a preview link opens an address or a file on another computer |
@@ -242,7 +242,7 @@ permission skip where the user writes every file.
 | `HyperSearchTest`, `HyperSearchWorkTest` | Documents and folders in one set, the match and memory limits, cancel, the UI posts per search |
 | `SearchResultsTest` | Result-set notes and commands refused while a set runs |
 | `SearchStaleCheckTest` | A file group's stale check past the digest's first block |
-| `ReplaceControllerTest` | Replace across files: skipped and changed files, Stop, Restore Replace Run, `replace.backupDays` on a fixed clock |
+| `ReplaceControllerTest` | Replace across files: skipped and changed files, Stop, Restore Replace Run, `replace.backupDays` on a fixed clock, and a file whose save hangs, reported while the run goes on |
 | `ReplaceRunReasonTest` | A failed replace or restore row's reason: the message on one line, or the class name for a failure without one (regression: `failed: null`) |
 
 ### Workspace and navigation

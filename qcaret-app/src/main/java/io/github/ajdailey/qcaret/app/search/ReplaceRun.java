@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.app.search;
 
+import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.core.buffer.TextSnapshot;
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
@@ -154,6 +155,25 @@ public final class ReplaceRun {
     Row apply(Item item, List<Replacement> replacements);
   }
 
+  /** Keeps two writes from reaching one file at once. */
+  public interface FileLocks {
+    /** A file held for a write. */
+    interface Held extends AutoCloseable {
+      @Override
+      void close();
+    }
+
+    /**
+     * Holds a file.
+     *
+     * @param file the file about to be written
+     * @return the hold, closed on the same thread after the write, or null when another write still
+     *     holds the file after a bounded wait
+     */
+    @WorkerThread
+    Held take(Path file);
+  }
+
   /** Receives progress on the UI thread. */
   public interface Listener {
     /** Rows changed. */
@@ -168,6 +188,7 @@ public final class ReplaceRun {
   private final List<Row> rows = new ArrayList<Row>();
   private final UiDispatcher ui;
   private final Buffers buffers;
+  private final FileLocks locks;
   private final Listener listener;
   private final CancellationToken token = new CancellationToken();
   private final Queue<Done> queue = new ConcurrentLinkedQueue<Done>();
@@ -183,7 +204,8 @@ public final class ReplaceRun {
   private volatile ReplaceBackups backups;
   private volatile boolean finished;
 
-  private ReplaceRun(UiDispatcher ui, Buffers buffers, Listener listener) {
+  private ReplaceRun(UiDispatcher ui, Buffers buffers, FileLocks locks, Listener listener) {
+    this.locks = locks;
     this.ui = ui;
     this.buffers = buffers;
     this.listener = listener;
@@ -202,6 +224,7 @@ public final class ReplaceRun {
    * @param ui receives the results
    * @param budget charged while a file is replaced
    * @param buffers edits open documents
+   * @param locks hold each file on disk while it is replaced
    * @param listener called on the UI thread
    * @param clock dates the backups and the prune before the run
    * @return the running replace
@@ -217,9 +240,10 @@ public final class ReplaceRun {
       UiDispatcher ui,
       final MemoryBudget budget,
       Buffers buffers,
+      FileLocks locks,
       Listener listener,
       final Clock clock) {
-    final ReplaceRun run = new ReplaceRun(ui, buffers, listener);
+    final ReplaceRun run = new ReplaceRun(ui, buffers, locks, listener);
     for (Item item : items) {
       run.rows.add(new Row(item.name(), item.path(), Status.NOT_ATTEMPTED, null, 0, null));
     }
@@ -253,12 +277,13 @@ public final class ReplaceRun {
    * @param directory the run's directory
    * @param workers runs the restore
    * @param ui receives the results
+   * @param locks hold each file while it is restored
    * @param listener called on the UI thread
    * @return the running restore
    */
   public static ReplaceRun restore(
-      final Path directory, Workers workers, UiDispatcher ui, Listener listener) {
-    final ReplaceRun run = new ReplaceRun(ui, null, listener);
+      final Path directory, Workers workers, UiDispatcher ui, FileLocks locks, Listener listener) {
+    final ReplaceRun run = new ReplaceRun(ui, null, locks, listener);
     boolean started =
         workers.tryStart(
             Workers.Kind.SEARCH,
@@ -318,6 +343,11 @@ public final class ReplaceRun {
   /** Stops the run after the file in progress. */
   public void cancel() {
     token.cancel();
+  }
+
+  /** Returns what holds each file while it is written. */
+  FileLocks locks() {
+    return locks;
   }
 
   /** Returns the token {@link #cancel} cancels. */
@@ -474,7 +504,12 @@ public final class ReplaceRun {
       HyperSearch.Limits limits,
       MemoryBudget budget) {
     FileReplace.Outcome outcome;
-    try {
+    // Held before the file is read and backed up, so both see a whole file.
+    try (FileLocks.Held held = locks.take(item.path())) {
+      if (held == null) {
+        queue(index, failed(item, UiText.REPLACE_FILE_BUSY.text()));
+        return;
+      }
       outcome =
           FileReplace.replace(
               new FileReplace.Target(item.path(), item.digest(), item.encoding(), item.spans()),

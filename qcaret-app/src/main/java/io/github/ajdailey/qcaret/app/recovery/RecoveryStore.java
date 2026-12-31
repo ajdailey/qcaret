@@ -269,14 +269,27 @@ public final class RecoveryStore {
   }
 
   /**
-   * Writes a buffer's file.
+   * Writes a buffer's file as {@link #write(RecoveryFile.Header, TextSnapshot, Runnable)} does.
    *
    * @param header the header
    * @param text the buffer's text
    * @throws IOException when the write fails; an older file for the buffer stays
    */
   public void write(RecoveryFile.Header header, TextSnapshot text) throws IOException {
-    RecoveryFile.write(file(own, header.id()), header, text);
+    write(header, text, NOTHING);
+  }
+
+  /**
+   * Writes a buffer's file.
+   *
+   * @param header the header
+   * @param text the buffer's text
+   * @param step runs after each block of the file, as in {@link #writeSnapshots}
+   * @throws IOException when the write fails; an older file for the buffer stays
+   */
+  public void write(RecoveryFile.Header header, TextSnapshot text, Runnable step)
+      throws IOException {
+    RecoveryFile.write(file(own, header.id()), header, text, step);
   }
 
   /**
@@ -550,26 +563,26 @@ public final class RecoveryStore {
    *
    * @param headers the headers
    * @param texts the buffers' texts, in the headers' order
-   * @param done runs after each file
+   * @param step runs after each block of a file; a disk that stops ends the steps
    * @throws IOException when a write fails; the files written before it stay
    */
   public void writeSnapshots(
-      List<RecoveryFile.Header> headers, List<TextSnapshot> texts, Runnable done)
+      List<RecoveryFile.Header> headers, List<TextSnapshot> texts, Runnable step)
       throws IOException {
     SafePaths.settingsDirectory(snapshots);
     for (int i = 0; i < headers.size(); i++) {
-      writeSnapshot(headers.get(i), texts.get(i));
-      done.run();
+      writeSnapshot(headers.get(i), texts.get(i), step);
     }
   }
 
-  private void writeSnapshot(RecoveryFile.Header header, TextSnapshot text) throws IOException {
+  private void writeSnapshot(RecoveryFile.Header header, TextSnapshot text, Runnable step)
+      throws IOException {
     Path file = file(snapshots, header.id());
     if (!written.contains(header.id()) && Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
       throw new IOException("A snapshot of an earlier run has the name " + file.getFileName());
     }
     written.add(header.id());
-    RecoveryFile.write(file, header, text);
+    RecoveryFile.write(file, header, text, step);
   }
 
   /**

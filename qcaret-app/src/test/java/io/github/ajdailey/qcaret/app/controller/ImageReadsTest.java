@@ -138,6 +138,48 @@ class ImageReadsTest {
     assertEquals(1, allHungReads());
   }
 
+  /** An image not tried says nothing about its folder: it is read once reads are tried again. */
+  @Test
+  void anImageRefusedAtTheLimitLoadsOnceThereIsRoom() throws Exception {
+    List<OpenTurns.Turn> hung = new ArrayList<OpenTurns.Turn>();
+    for (int i = 0; i < OpenTurns.MAX_BACKGROUND; i++) {
+      OpenTurns.Turn turn =
+          turns.turn(
+              null,
+              turns.patience(),
+              new Runnable() {
+                @Override
+                public void run() {
+                  // The test ends it.
+                }
+              },
+              new OpenTurns.Late() {
+                @Override
+                public void late() {
+                  // Counted.
+                }
+
+                @Override
+                public void notTried() {
+                  throw new AssertionError("not tried");
+                }
+              });
+      turn.take();
+      hung.add(turn);
+      ui.runLongTimers();
+      ui.runPending();
+    }
+    Recorder refused = new Recorder(LOCAL.resolve("a.png"), LOCAL.resolve("b.png"));
+    refused.await("ended");
+    ui.runPending();
+    assertEquals(List.of("skipped 0", "skipped 1", "ended"), refused.events);
+    hung.get(0).end();
+    refused.await("answered");
+    Recorder again = new Recorder(LOCAL.resolve("a.png"), LOCAL.resolve("b.png"));
+    again.await("ended");
+    assertEquals(List.of("landed 0", "landed 1", "ended"), again.events);
+  }
+
   /** Typing overtakes a render every pause: each new walk waits for the folder's one read. */
   @Test
   void overtakenWalksAddNoReadToAHungFolderAndEndOnce() throws Exception {

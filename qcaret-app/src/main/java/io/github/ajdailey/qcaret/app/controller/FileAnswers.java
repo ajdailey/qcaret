@@ -18,8 +18,13 @@ final class FileAnswers {
      */
     void answered(boolean late);
 
-    /** The read did not answer in time, or the workers are closed; an answer can still come. */
-    void unanswered();
+    /**
+     * The read did not answer in time, or the workers are closed; an answer can still come.
+     *
+     * @param tried false when the read never started, since too many files do not answer: nothing
+     *     is known of this one, and no answer comes
+     */
+    void unanswered(boolean tried);
   }
 
   private final OpenTurns turns;
@@ -42,6 +47,11 @@ final class FileAnswers {
   /** Creates the patience of one request the user did not make. */
   OpenTurns.Patience patience() {
     return turns.backgroundPatience();
+  }
+
+  /** Runs a task on a later UI turn once a read not tried would be; see {@link OpenTurns}. */
+  void whenRoom(Runnable task) {
+    turns.whenRoom(task);
   }
 
   void setBeforeRead(Runnable hook) {
@@ -80,19 +90,19 @@ final class FileAnswers {
               public void run() {
                 if (!start(turn[0], read, answer)) {
                   turn[0].end();
-                  answer.unanswered();
+                  answer.unanswered(true);
                 }
               }
             },
             new OpenTurns.Late() {
               @Override
               public void late() {
-                answer.unanswered();
+                answer.unanswered(true);
               }
 
               @Override
               public void notTried() {
-                answer.unanswered();
+                answer.unanswered(false);
               }
             });
     turn[0].take();

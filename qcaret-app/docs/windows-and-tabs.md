@@ -114,7 +114,8 @@ closes `Workers`, runs the finish listeners and posts the disposals.
 These steps share one bound of 5 s (`Workers.CLOSE_BOUND`), with at least 0.5 s
 for the workers; a file that does not answer keeps its worker until the process
 ends. Unsaved text comes first: with buffers to write, recovery gets 30 s
-(`QuitSequence.TEXT_BOUND`), counted from the last file or task done. `Gui` does not close the workers again.
+(`QuitSequence.TEXT_BOUND`), counted from the last block written or task
+done. `Gui` does not close the workers again.
 
 With `rememberWindow` false (`-m`, a `--window-*` option, a run beside a primary, or
 the session lock held elsewhere) no window records its placement.

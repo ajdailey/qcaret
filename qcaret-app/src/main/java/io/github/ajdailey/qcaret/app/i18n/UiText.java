@@ -1732,6 +1732,8 @@ public enum UiText {
   REPLACE_APPLY,
   /** Notice: a replace already runs. */
   REPLACE_RUNNING,
+  /** Reason of a file not replaced or restored: a save of it still runs. */
+  REPLACE_FILE_BUSY,
   /** Replace report title: text and replacement. */
   REPLACE_REPORT_TITLE,
   /** Report summary while running: files done, files. */

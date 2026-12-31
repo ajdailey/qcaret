@@ -82,7 +82,7 @@ read-only file skip where the user writes read-only files.
 | `DialogMemoryTest`, `MacDialogMemoryTest` | Each system's `DialogMemory` class; on macOS, the CoreFoundation calls linking and nothing remembered after `forget` |
 | `WindowsDeviceNamesTest` | The Windows device and UNC share forms on every OS |
 | `RunnableTypesTest` | The `WINDOWS` and `MAC` extensions in either case, and `PATHEXT` entries |
-| `AtomicFilesTest` | Write, replace and retries, each method's handling of a link at the target; on Windows, the ACL and owner of a secret |
+| `AtomicFilesTest` | Write, replace and retries, each method's handling of a link at the target, a stream larger than the parts forced to disk; on Windows, the ACL and owner of a secret |
 | `LogTextTest`, `UtilTest`, `TestkitTest` | The other classes |
 
 ### Editing commands

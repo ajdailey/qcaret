@@ -274,6 +274,43 @@ class ReplaceControllerTest {
     }
   }
 
+  /** A save that hangs holds its file's lock; the run goes on without the file and says so. */
+  @Test
+  void aReplaceAndARestoreGoOnPastAFileWhoseSaveHangs() throws Exception {
+    Path tree = Files.createDirectories(temp.resolve("tree"));
+    Path held = Files.writeString(tree.resolve("a.txt"), "key a\n");
+    Path free = Files.writeString(tree.resolve("b.txt"), "key b\n");
+    WriteLocks locks = harness.application.documents().writes().locks();
+    String busy = UiText.REPLACE_ROW_FAILED.format(UiText.REPLACE_FILE_BUSY.text());
+    run("key", SearchScope.TREE, tree.toString());
+    ReportInput report;
+    try (WriteLocks.Held save = locks.take(held)) {
+      report = apply(preview("lock"));
+    }
+    assertEquals(
+        List.of("a.txt: " + busy, "b.txt: " + UiText.REPLACE_ROW_CHANGED.format(1)),
+        results(report));
+    assertEquals("key a\n", Files.readString(held));
+    assertEquals("lock b\n", Files.readString(free));
+
+    // The run backed up the one file it wrote.
+    int before = harness.view.reports.size();
+    try (WriteLocks.Held save = locks.take(free)) {
+      report.restore();
+      assertEquals(
+          List.of("b.txt: " + busy), results(awaitReport(harness.view.reports.get(before))));
+    }
+    // Its backup is still there for File > Restore Replace Run.
+    replace.chooseRun();
+    awaitRunChooser();
+    harness.view.runChooser.accept(0);
+    assertEquals(
+        List.of("b.txt: " + UiText.REPLACE_ROW_RESTORED.text()),
+        results(awaitReport(harness.view.reports.get(before + 1))));
+    assertEquals("key b\n", Files.readString(free));
+    assertEquals(0, locks.size());
+  }
+
   @Test
   void restoreReplaceRunPrunesExactlyTheRunsOlderThanTheBackupDaysByItsClock() throws Exception {
     Path root = temp.resolve("runs");

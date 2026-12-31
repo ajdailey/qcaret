@@ -310,7 +310,7 @@ the dialog shows in the window activated last.
 | `recovery.intervalSeconds`, from the start on, a session restore included | Dirty buffers whose revision is not on disk are written from a snapshot; a failed write is retried at the next interval, with one notice |
 | Save, undo back to the saved text, close with discard | Deleted |
 | Ordered quit | The instance directory goes |
-| `quit` with dirty buffers (shutdown hook, `UiFailures`) | Written, directory kept, offered at the next start |
+| `quit` with dirty buffers (shutdown hook, `UiFailures`) | Written unless the file holds the revision, also when an earlier write has just failed; a write that fails is tried once more after the deletes. Directory kept, offered at the next start |
 | Save at a quit whose drive does not answer | Written before the quit goes on, kept when the tab closes (`leave`), offered at the next start |
 | Restore in the dialog | New file written first, then the old one deleted; a failed write keeps the old one until a retry succeeds or the buffer needs no recovery |
 | Rename from the workspace browser | Written again at the next interval with the new path, whatever its revision |
@@ -339,7 +339,7 @@ buffer opens in the window activated last.
 With `session.snapshot` on and this instance owning the session, a quit
 (`SnapshotQuit`) writes every window's dirty buffers to `<settings>/snapshot/`
 and asks about no document; a write that fails falls back to
-the prompts, and so does a recovery queue that gets no file and no task done for
+the prompts, and so does a recovery queue that gets no block written and no task done for
 30 s (`QueueBound`): a slow disk is waited for, a hung one is not. The folder is
 created and checked once per write of all buffers. The write runs again when the dirty buffers then differ from those
 written. The quit then waits for every running Save a Copy As as the prompted

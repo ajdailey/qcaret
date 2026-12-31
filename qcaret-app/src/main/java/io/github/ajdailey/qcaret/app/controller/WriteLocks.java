@@ -1,12 +1,15 @@
 package io.github.ajdailey.qcaret.app.controller;
 
+import io.github.ajdailey.qcaret.app.search.ReplaceRun;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -24,7 +27,7 @@ final class WriteLocks {
   }
 
   /** A write's hold on its target; {@link #close} runs on the thread that took it. */
-  final class Held implements AutoCloseable {
+  final class Held implements ReplaceRun.FileLocks.Held {
     private final Path real;
     private final Object key;
 
@@ -56,17 +59,31 @@ final class WriteLocks {
    */
   @WorkerThread
   Held take(Path target) {
+    return take(target, null);
+  }
+
+  /**
+   * Waits for the target as {@link #take(Path)} does, up to a bound.
+   *
+   * @param target the file about to be written
+   * @param bound the longest wait for each write that holds it, or null for none
+   * @return the hold, or null when another write still holds the target
+   */
+  @WorkerThread
+  Held take(Path target, Duration bound) {
     // A refused path is never read; the write then fails.
     final boolean refused = PathFormText.refusal(target.toString()) != null;
     Path real = refused ? target.toAbsolutePath().normalize() : real(target);
-    lock(real);
+    if (!lock(real, bound)) {
+      return null;
+    }
     boolean taken = false;
     try {
       // Read under the first lock: a write that replaces the file gives it another key. Every
       // write takes the path before the key, so two never wait for each other.
       Object key = refused ? null : key(real);
-      if (key != null) {
-        lock(key);
+      if (key != null && !lock(key, bound)) {
+        return null;
       }
       taken = true;
       return new Held(real, key);
@@ -102,7 +119,7 @@ final class WriteLocks {
   }
 
   @WorkerThread
-  private void lock(Object of) {
+  private boolean lock(Object of, Duration bound) {
     Entry entry;
     guard.lock();
     try {
@@ -115,7 +132,34 @@ final class WriteLocks {
     } finally {
       guard.unlock();
     }
-    entry.lock.lock();
+    boolean held = false;
+    try {
+      if (bound == null) {
+        entry.lock.lock();
+        held = true;
+      } else {
+        held = entry.lock.tryLock(bound.toNanos(), TimeUnit.NANOSECONDS);
+      }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    } finally {
+      if (!held) {
+        leave(of, entry);
+      }
+    }
+    return held;
+  }
+
+  private void leave(Object of, Entry entry) {
+    guard.lock();
+    try {
+      entry.users--;
+      if (entry.users == 0) {
+        entries.remove(of);
+      }
+    } finally {
+      guard.unlock();
+    }
   }
 
   private void unlock(Object of) {
@@ -123,10 +167,7 @@ final class WriteLocks {
     try {
       Entry entry = entries.get(of);
       entry.lock.unlock();
-      entry.users--;
-      if (entry.users == 0) {
-        entries.remove(of);
-      }
+      leave(of, entry);
     } finally {
       guard.unlock();
     }

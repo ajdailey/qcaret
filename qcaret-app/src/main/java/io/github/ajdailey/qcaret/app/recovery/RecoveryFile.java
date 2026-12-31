@@ -60,6 +60,14 @@ public final class RecoveryFile {
 
   private static final int MAX_HEADER_BYTES = 4 << 20;
 
+  private static final Runnable NO_STEP =
+      new Runnable() {
+        @Override
+        public void run() {
+          // Nothing waits for the write.
+        }
+      };
+
   /** Bytes read, or chars written, per {@link CpuSteps} step. */
   private static final int BLOCK_BYTES = 1 << 20;
 
@@ -146,13 +154,27 @@ public final class RecoveryFile {
    * @throws IOException when the write fails; the target is then unchanged
    */
   public static void write(Path file, Header header, final TextSnapshot text) throws IOException {
+    write(file, header, text, NO_STEP);
+  }
+
+  /**
+   * Writes a file as {@link #write(Path, Header, TextSnapshot)} does.
+   *
+   * @param file the file
+   * @param header the header
+   * @param text the buffer's text
+   * @param step runs after each block read or written; a disk that stops ends the steps
+   * @throws IOException as {@link #write(Path, Header, TextSnapshot)} does
+   */
+  static void write(Path file, Header header, final TextSnapshot text, final Runnable step)
+      throws IOException {
     final boolean wide =
         CpuSteps.run(
             null,
             new CpuSteps.Step<Boolean>() {
               @Override
               public Boolean run() {
-                return hasUnpairedSurrogate(text);
+                return hasUnpairedSurrogate(text, step);
               }
             });
     final Header complete = header.withBodyEncoding(wide ? UTF_16BE : UTF_8);
@@ -163,7 +185,7 @@ public final class RecoveryFile {
           public void write(OutputStream out) throws IOException {
             out.write(headerBytes(complete));
             MessageDigest sha = Digests.sha256();
-            writeBody(text, wide, sha, out);
+            writeBody(text, wide, sha, out, step);
             String trailer = "\n" + END + Digests.hex(sha) + "\n";
             out.write(trailer.getBytes(StandardCharsets.US_ASCII));
           }
@@ -171,7 +193,7 @@ public final class RecoveryFile {
   }
 
   /** Reports whether the text holds a surrogate without its partner; pairs may span two chunks. */
-  static boolean hasUnpairedSurrogate(TextSnapshot text) {
+  static boolean hasUnpairedSurrogate(TextSnapshot text, final Runnable step) {
     final boolean[] found = new boolean[1];
     final boolean[] high = new boolean[1];
     text.readChunks(
@@ -187,6 +209,7 @@ public final class RecoveryFile {
               }
               high[0] = Character.isHighSurrogate(c);
             }
+            step.run();
           }
         });
     return found[0] || high[0];
@@ -197,7 +220,11 @@ public final class RecoveryFile {
    * memory, and the calling thread writes.
    */
   private static void writeBody(
-      final TextSnapshot text, final boolean wide, MessageDigest sha, OutputStream out)
+      final TextSnapshot text,
+      final boolean wide,
+      MessageDigest sha,
+      OutputStream out,
+      Runnable step)
       throws IOException {
     final ByteArrayOutputStream pending = new ByteArrayOutputStream();
     final DigestOutputStream digesting = new DigestOutputStream(pending, sha);
@@ -223,6 +250,7 @@ public final class RecoveryFile {
           });
       pending.writeTo(out);
       pending.reset();
+      step.run();
     }
   }
 

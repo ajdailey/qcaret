@@ -105,7 +105,7 @@ final class RecoveryOriginals {
             }
 
             @Override
-            public void unanswered() {
+            public void unanswered(boolean tried) {
               ended.run();
             }
           });
@@ -162,7 +162,7 @@ final class RecoveryOriginals {
           }
 
           @Override
-          public void unanswered() {
+          public void unanswered(boolean tried) {
             LOG.warn("A recovered buffer's file does not answer; a save asks first");
             end(deliver(done, read));
           }

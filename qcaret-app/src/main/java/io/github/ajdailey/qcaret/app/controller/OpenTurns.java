@@ -6,7 +6,9 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -209,12 +211,14 @@ final class OpenTurns {
       state = State.ENDED;
       ui.cancelTimer(timer);
       pump();
+      tellRoom();
     }
   }
 
   private final UiDispatcher ui;
   private final Deque<Turn> queue = new ArrayDeque<Turn>();
 
+  private final List<Runnable> waitingForRoom = new ArrayList<Runnable>();
   private int running;
   private int waiting;
   private boolean pumping;
@@ -308,6 +312,23 @@ final class OpenTurns {
     int held = running + waiting;
     boolean suspect = turn.file == null || turn.patience.silent(turn.file);
     return held < (turn.patience.background && suspect ? MAX_BACKGROUND : MAX_ALL);
+  }
+
+  /**
+   * Runs a task on a later UI turn once fewer than {@link #MAX_BACKGROUND} files run or are late.
+   */
+  void whenRoom(Runnable task) {
+    waitingForRoom.add(task);
+    tellRoom();
+  }
+
+  private void tellRoom() {
+    if (running + waiting < MAX_BACKGROUND) {
+      for (Runnable task : waitingForRoom) {
+        ui.asyncExec(task);
+      }
+      waitingForRoom.clear();
+    }
   }
 
   private void refuse(final Turn turn) {
