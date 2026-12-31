@@ -88,6 +88,14 @@ zip and setup. `qcaret.rc` adds the icon, the version resource and
 | Fault | Dialog `QCaret cannot read <file>[, line <n>]: <reason>.`, exit 1, Java not loaded | The same text on stderr, exit 1, Java not started |
 | Option Java rejects | `JNI_CreateJavaVM` fails: dialog `QCaret could not start Java with the options in <file>.`, exit 1 | Java's message and exit status |
 
+`vmoptions_trusted` checks the per-user file before `bin/qcaret` reads it, since
+an option such as `-javaagent` runs code before `SettingsFolderCheck` does. The
+file and every folder and link on the way must pass the rules of
+`PosixFolderTrust`: change both together. The script then reads the resolved
+path, so a link swapped after the check has no effect. A refused file is skipped
+with a line on stderr. The file in the installation folder is not checked,
+because who can write it can replace the program.
+
 The options are passed to `JNI_CreateJavaVM` or `exec` only after the whole of
 each file is read and checked, so a fault passes none of them. An option
 HotSpot refuses only after parsing ends the process itself, with its message on

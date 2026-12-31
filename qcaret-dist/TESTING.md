@@ -26,7 +26,7 @@ The other test classes are untagged and run in the headless gate half:
 | `VmOptionsTest` (Linux, macOS) | `vmoptions.c`, compiled by the host `cc` under AddressSanitizer and UndefinedBehaviorSanitizer: the format, the limits and memory bounds, the reason texts |
 | `LauncherScriptGlibcTest` (Linux) | `src/bin/qcaret` below glibc 2.34 prints the message and exits 5; at 2.34 or an unreadable version it starts Java |
 | `LauncherScriptShaderCacheTest` (Linux) | `src/bin/qcaret` points the shader caches into a portable or `--settings` folder, owner-only, and keeps a variable already set |
-| `LauncherScriptVmOptionsTest` (Linux) | `src/bin/qcaret` reads both options files in order within the limits, and starts no Java after a fault |
+| `LauncherScriptVmOptionsTest` (Linux) | `src/bin/qcaret` reads both options files in order within the limits, and starts no Java after a fault; a per-user file that other accounts can change, also through a link on the way, is skipped with a message |
 | `NsisFilesTest` | `NsisFiles.java`'s uninstall, held-file and owned-name macros on a mock bundle tree; the install macro is not checked |
 | `NsisScriptTest` | `qcaret.nsi` calls `CheckProgramFiles` for an all-users install before any write, and `check-installer.ps1` expects its exit code |
 | `HfsPlusVolumeTest`, `UdifTest` | The disk image's HFS+ structures, and its UDIF fields, checksums and chunks |
