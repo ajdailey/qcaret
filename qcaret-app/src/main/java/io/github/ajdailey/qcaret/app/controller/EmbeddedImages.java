@@ -13,7 +13,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The image files a page embeds or a print job draws, read on workers before {@link
- * MarkdownHtmlWriter} writes the page or {@link MarkdownPrintJob} lays it out. {@link #read} gives
+ * MarkdownHtmlWriter} writes the page or {@link MarkdownPrintJob} lays it out: at most {@link
+ * MarkdownHtmlWriter#EMBED_BYTES} of them, without an image that would pass it. {@link #read} gives
  * an image read before and fails for any other, which shows as its alt text or a placeholder.
  */
 final class EmbeddedImages implements MarkdownImageFiles {
@@ -21,40 +22,33 @@ final class EmbeddedImages implements MarkdownImageFiles {
 
   private final Map<Path, byte[]> images = new ConcurrentHashMap<Path, byte[]>();
   private final AtomicLong total = new AtomicLong();
-  private final long limit;
   private int unanswered;
-
-  /** Creates the images of a page, at most {@link MarkdownHtmlWriter#EMBED_BYTES} of them. */
-  EmbeddedImages() {
-    this(MarkdownHtmlWriter.EMBED_BYTES);
-  }
-
-  /**
-   * Creates an empty set.
-   *
-   * @param limit the most bytes kept; an image that would pass it is left out
-   */
-  EmbeddedImages(long limit) {
-    this.limit = limit;
-  }
+  private volatile boolean full;
 
   /** Reports whether an image was left out because its drive did not answer. UI thread. */
   boolean incomplete() {
     return unanswered > 0;
   }
 
+  /** Reports whether an image was left out because it would pass the limit. */
+  boolean overLimit() {
+    return full;
+  }
+
   /** Reads one image through {@link MarkdownImageFiles#DISK}. */
   @WorkerThread
   void load(Path path) {
-    if (total.get() >= limit) {
+    if (total.get() >= MarkdownHtmlWriter.EMBED_BYTES) {
+      full = true;
       return;
     }
     try {
       byte[] bytes = DISK.read(path);
-      if (total.addAndGet(bytes.length) <= limit) {
+      if (total.addAndGet(bytes.length) <= MarkdownHtmlWriter.EMBED_BYTES) {
         images.put(path, bytes);
       } else {
         total.addAndGet(-bytes.length);
+        full = true;
       }
     } catch (IOException | SecurityException e) {
       LOG.debug("An image was not read", e);

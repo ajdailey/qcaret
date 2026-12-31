@@ -122,7 +122,7 @@ final class MarkdownRenderJob {
     if (palette != null) {
       html = MarkdownHtmlWriter.preview(tree, folder, grammars, maxLineChars, files, cancel);
       cancel.check();
-      html = html.withPage(MarkdownPage.page("", html.body(), palette, zoom));
+      html = html.withPage(MarkdownPage.preview(html.body(), palette, zoom));
     }
     List<MarkdownImageRequest> images =
         palette != null ? List.<MarkdownImageRequest>of() : MarkdownImages.requests(rendered);

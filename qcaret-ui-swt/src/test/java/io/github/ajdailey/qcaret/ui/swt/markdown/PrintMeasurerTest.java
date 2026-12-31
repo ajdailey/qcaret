@@ -13,6 +13,7 @@ import io.github.ajdailey.qcaret.core.concurrent.Workers;
 import io.github.ajdailey.qcaret.core.markdown.MarkdownRenderer;
 import io.github.ajdailey.qcaret.core.markdown.RenderedMarkdown;
 import io.github.ajdailey.qcaret.ui.swt.platform.PlatformTraits;
+import java.io.ByteArrayOutputStream;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -21,6 +22,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.GC;
+import org.eclipse.swt.graphics.ImageData;
+import org.eclipse.swt.graphics.ImageLoader;
+import org.eclipse.swt.graphics.PaletteData;
 import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.printing.Printer;
 import org.eclipse.swt.printing.PrinterData;
@@ -156,5 +160,63 @@ class PrintMeasurerTest {
     assertEquals(1, rows[2].length);
     assertTrue(rows[0][0] > rows[1][0], "a heading row is taller than a paragraph row");
     assertTrue(widths[0] > 0 && widths[1] >= widths[0], widths[0] + " " + widths[1]);
+  }
+
+  /** Regression: a job held the decoded pixels of every image until its end. */
+  @Test
+  void theDecodedImagesAreNotHeld() {
+    PrinterData data = printer();
+    assumeTrue(data != null, "no printer here");
+    int side = 2400;
+    int count = 40;
+    ImageLoader loader = new ImageLoader();
+    loader.data =
+        new ImageData[] {new ImageData(side, side, 24, new PaletteData(0xff0000, 0xff00, 0xff))};
+    ByteArrayOutputStream png = new ByteArrayOutputStream();
+    loader.save(png, SWT.IMAGE_PNG);
+    loader.data = null;
+    byte[] bytes = png.toByteArray();
+    RenderedMarkdown rendered =
+        new MarkdownRenderer().render("mock\n", null, new CancellationToken());
+    MarkdownPreviewContent content =
+        new MarkdownPreviewContent(
+            rendered,
+            List.<int[]>of(),
+            MarkdownSpans.of(rendered, List.<int[]>of()),
+            List.<MarkdownImageRequest>of());
+    Printer printer = new Printer(data);
+    try {
+      assertTrue(printer.startJob("mock"));
+      GC gc = new GC(printer);
+      MarkdownPrinting printing =
+          new MarkdownPrinting(
+              printer,
+              gc,
+              new Rectangle(0, 0, 20000, 20000),
+              content,
+              display.getSystemFont().getFontData()[0].getName(),
+              PlatformTraits.PLATFORM.monospaceFamily(),
+              true);
+      try {
+        long before = used();
+        for (int i = 0; i < count; i++) {
+          printing.image(new MarkdownImageRequest(i, Path.of("mock.png"), "", 0, 0, 0), bytes);
+        }
+        long held = used() - before;
+        assertTrue(held < 100L << 20, held + " bytes held");
+      } finally {
+        printing.dispose();
+        gc.dispose();
+      }
+      printer.cancelJob();
+    } finally {
+      printer.dispose();
+    }
+  }
+
+  private static long used() {
+    System.gc();
+    Runtime runtime = Runtime.getRuntime();
+    return runtime.totalMemory() - runtime.freeMemory();
   }
 }

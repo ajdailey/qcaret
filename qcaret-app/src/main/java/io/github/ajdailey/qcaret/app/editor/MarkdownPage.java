@@ -68,6 +68,19 @@ public final class MarkdownPage {
   }
 
   /**
+   * Returns the Browser preview's page, whose links and forms ask for no new window ({@link
+   * SameFrameLinks}).
+   *
+   * @param body the HTML fragment, as for {@link #page(String, String, Palette, int)}
+   * @param palette the colors
+   * @param zoom percent of the stylesheet's pixel lengths
+   * @return the page
+   */
+  public static String preview(String body, Palette palette, int zoom) {
+    return page("", SameFrameLinks.apply(body), palette, zoom);
+  }
+
+  /**
    * Returns the stylesheet in a palette's colors.
    *
    * @param p the palette

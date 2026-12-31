@@ -44,6 +44,7 @@ import org.slf4j.LoggerFactory;
  *       release or an Enter or Space key on the browser started, or a top-frame one {@link
  *       BrowserBehavior#followUngestured} takes, to {@link MarkdownPreviewInput#linkFollowed}; any
  *       other one, such as a meta refresh, is dropped.
+ *   <li>No new window opens ({@link NewWindowRefusal}).
  *   <li>Where {@link BrowserBehavior#pageChanged} runs the check, an empty {@code about:blank} page
  *       the pane did not load is replaced by the shown content's page once, after it loads; its
  *       {@code completed} event neither meets a bound nor scrolls.
@@ -173,6 +174,7 @@ final class BrowserPane {
   }
 
   private void listen() {
+    browser.addOpenWindowListener(new NewWindowRefusal());
     browser.addLocationListener(
         new LocationAdapter() {
           @Override

@@ -1891,6 +1891,11 @@ public enum UiText {
    * document, the page count.
    */
   PRINT_SENT_WITHOUT,
+  /**
+   * Notice: a rendered document was printed without images past the limit in all: the document, the
+   * page count.
+   */
+  PRINT_SENT_OVER,
   /** Notice for a second job while one runs. */
   PRINT_RUNNING,
   /** Notice when the system has no printer. */

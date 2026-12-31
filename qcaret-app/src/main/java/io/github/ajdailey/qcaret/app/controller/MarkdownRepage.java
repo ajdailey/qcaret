@@ -76,7 +76,7 @@ final class MarkdownRepage {
   /** Returns content with its page built in a palette and text size. */
   private static MarkdownPreviewContent repaged(
       MarkdownPreviewContent from, Palette palette, int zoom) {
-    String page = MarkdownPage.page("", from.html().body(), palette, zoom);
+    String page = MarkdownPage.preview(from.html().body(), palette, zoom);
     return new MarkdownPreviewContent(
         from.rendered(),
         from.codeTokens(),

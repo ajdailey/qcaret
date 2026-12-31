@@ -76,6 +76,13 @@ change, so the pane's UI-thread work is the `setText` call.
   1 s after a gesture (primary-button release, Enter or Space on the browser)
   to `linkFollowed`, once per gesture, and drops any other. Both are logged at
   debug.
+- No engine window opens (`NewWindowRefusal`): SWT's Edge would open a WebView2
+  window that no `LocationListener` sees. SWT does not give the requested
+  address, so a Ctrl, Shift or middle click for a new window opens nothing. The
+  preview's page has no `target`, `formtarget` or `download` attribute
+  (`SameFrameLinks`), so a plain click on such a link follows it as any other.
+- The engine's own context menu stays, for its Copy. SWT can stop the whole menu
+  (`SWT.MenuDetect`), not one item: its download items connect without a prompt.
 - On win32 (`BrowserBehavior.followUngestured`, `Win32BrowserBehavior`), every
   canceled top-frame navigation goes to `linkFollowed` and is logged as
   followed `with no gesture`: SWT's Edge with JavaScript off reports no mouse

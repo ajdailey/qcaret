@@ -98,8 +98,7 @@ final class MarkdownPrintPreparation {
       ready.failed();
       return;
     }
-    // No limit in all: the job's images are held decoded, which takes more than their files.
-    final EmbeddedImages files = new EmbeddedImages(Long.MAX_VALUE);
+    final EmbeddedImages files = new EmbeddedImages();
     files.loadOnce(
         rendering.files(),
         reads,
