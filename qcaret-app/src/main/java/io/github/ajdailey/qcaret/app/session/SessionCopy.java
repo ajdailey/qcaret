@@ -56,7 +56,8 @@ public final class SessionCopy {
 
   /**
    * Copies the saved session when it has tabs, then deletes the copies past the newest {@link
-   * #KEEP}, never the one just written. A failed copy logs one WARN, a failed delete logs at DEBUG.
+   * #KEEP}, never the one just written, nor in a folder that is a link. A failed copy logs one
+   * WARN, a failed delete logs at DEBUG.
    *
    * @param settings the settings directory
    * @param session the session loaded from it
@@ -83,7 +84,9 @@ public final class SessionCopy {
       return new Result(null, true);
     }
     try {
-      deletePast(folder, KEEP - 1, copy);
+      if (!SafePaths.passesLink(settings, SafePaths.child(settings, FOLDER))) {
+        deletePast(folder, KEEP - 1, copy);
+      }
     } catch (IOException e) {
       LOG.debug("Cannot delete old session copies: {}", LogText.reason(e));
     }

@@ -1769,8 +1769,10 @@ original file. It also lists unsaved text of the last session that no tab could
 open:
 
 - **Restore** opens the buffer with its unsaved changes and leaves the original
-  file alone. When the original cannot be read, or its drive does not answer,
-  the next save asks first.
+  file alone. When the original changed, cannot be read, or its drive does not
+  answer, the next save asks first. **Not checked** means that the original is on
+  a network share or no plain file; QCaret reads it only after you choose
+  **Restore**.
 - **Discard** deletes the recovery file.
 - **Later** keeps it for the next start.
 
@@ -2212,6 +2214,7 @@ or crash file if there is one.
 | `Cannot open <name>: the path names a Windows device` | Rename the file; Windows reserves names such as `CON` and `nul.txt` |
 | A file opens read-only with a notice | It cannot be written back in its encoding. See [Files that open read-only](#files-that-open-read-only) |
 | `Browser preview unavailable; showing Basic` | The system web engine did not start, or the platform has none (Linux with GTK 4). On Windows, QCaret also uses Basic when it cannot set up the browser's data folder in the settings folder; **Help > Show Log** names the reason. Use the Basic renderer; restart QCaret to try Browser again |
+| `Unsaved changes have no recovery files until QCaret restarts: <reason>. Folder: <folder>` | QCaret cannot use its `recovery` folder, for example because it is a link or another account can change it. Save your work, correct the folder and restart QCaret |
 | `Still waiting for <name>; its tab appears when the file answers. Esc stops waiting` | The network share or drive that holds the file does not answer. The other tabs open without it, and the saved session keeps its tab. Check the connection to the share |
 | `Cannot open <name>: too many other files do not answer`, or a notice that files of the last session were not opened | Check the connection to the network share or drive, then restart QCaret. The files stay in the saved session |
 | `<folder> does not answer; the dialog starts in your home folder` | The network share or drive that holds the folder does not answer. Choose a file elsewhere, or check the connection to the share |

@@ -26,6 +26,7 @@ import io.github.ajdailey.qcaret.app.view.ChangeChoice;
 import io.github.ajdailey.qcaret.app.view.MarkdownViewMode;
 import io.github.ajdailey.qcaret.app.view.RecoveryRow;
 import io.github.ajdailey.qcaret.app.view.UnsavedChoice;
+import io.github.ajdailey.qcaret.core.buffer.RopeStorage;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.document.Document;
 import io.github.ajdailey.qcaret.core.document.LoadReservation;
@@ -169,6 +170,61 @@ class RecoveryControllerTest {
     harness.application.documents().save();
     awaitFiles(harness, 0);
     assertEquals("mock alpha\n", Files.readString(a));
+  }
+
+  /** Regression: only the log said that a crash would lose the unsaved text. */
+  @Test
+  void recoveryThatCannotStartSaysSoOnceWithTheReasonAndTheFolder() throws Exception {
+    Path recovery = Files.writeString(settings.resolve(RecoveryStore.DIRECTORY), "in the way");
+    Harness harness = start(false);
+    harness.ui.runPending();
+    harness.application.documents().newDocument();
+    edit(harness, "mock");
+    harness.ui.runLongTimers();
+    awaitIdle(harness);
+    harness.ui.runLongTimers();
+    awaitIdle(harness);
+    harness.ui.runPending();
+    List<String> told = new ArrayList<String>();
+    for (String notice : harness.view.notices) {
+      if (notice.contains(recovery.toString())) {
+        told.add(notice);
+      }
+    }
+    String reason = recovery.toRealPath() + " is not a folder";
+    assertEquals(List.of(UiText.RECOVERY_OFF.format(reason, recovery)), told);
+  }
+
+  /** Regression: a right-to-left override showed another name than the file's. */
+  @Test
+  void theDialogWritesOutControlsAndLineBreaksInNames() throws Exception {
+    RecoveryStore dead = new RecoveryStore(settings, "12-345-1");
+    dead.open();
+    dead.write(
+        new RecoveryFile.Header(
+            "b1",
+            "",
+            "bill\u202Efdp.exe\nsafe",
+            "",
+            "at\u202Enoon",
+            1,
+            "UTF-8",
+            false,
+            "LF",
+            -1,
+            "",
+            "",
+            "",
+            "0,0",
+            ""),
+        RopeStorage.of("mock").snapshot());
+    dead.close(true);
+    Harness harness = start(true);
+    harness.ui.runPending();
+    RecoveryRow row = harness.view.recovery.rows().get(0);
+    assertTrue(row.name().startsWith("bill<U+202E>fdp.exe"), row.name());
+    assertFalse(row.name().contains("\n"), row.name());
+    assertEquals("at<U+202E>noon", row.time());
   }
 
   /** A controller in the harness's window set over its own settings directory, on a clock. */

@@ -483,6 +483,8 @@ public enum UiText {
   RECOVERY_MISSING,
   /** Recovery dialog state: the original file exists and cannot be read. */
   RECOVERY_UNREADABLE,
+  /** Recovery row: the original's path names a device, another computer or no regular file. */
+  RECOVERY_NOT_CHECKED,
   /** Recovery row: the original file's drive does not answer. */
   RECOVERY_UNANSWERED,
   /** Recovery row: the recovery file is damaged. */
@@ -503,6 +505,8 @@ public enum UiText {
   RECOVERY_TAB_DIRTY,
   /** A recovery file could not be written. */
   RECOVERY_WRITE_FAILED,
+  /** Notice: this run writes no recovery files; the reason and the folder. */
+  RECOVERY_OFF,
   /** Preferences field. */
   PREFERENCES_BACKUP_DAYS,
   /** Preferences field. */

@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.core.io;
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.concurrent.CpuSteps;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -80,20 +81,52 @@ public final class Digests {
    */
   @WorkerThread
   public static byte[] bytesOf(Path file, CancellationToken token) throws IOException {
-    final MessageDigest digest = sha256();
-    final ByteBuffer buffer = ByteBuffer.allocate(BLOCK_BYTES);
     try (FileChannel channel = FileChannel.open(file, StandardOpenOption.READ)) {
-      while (true) {
-        token.check();
-        buffer.clear();
-        if (channel.read(buffer) < 0) {
-          break;
-        }
-        buffer.flip();
-        update(digest, buffer, token);
-      }
+      MessageDigest digest = sha256();
+      read(channel, digest, Long.MAX_VALUE, token);
+      return digest.digest();
     }
-    return digest.digest();
+  }
+
+  /**
+   * Digests a regular file of a known size. Another kind of file is refused without waiting on it.
+   *
+   * @param file the file; a symbolic link is followed
+   * @param size its size
+   * @param token checked before each block
+   * @return 64 lower-case hex digits, or null when the file holds more
+   * @throws IOException when the file cannot be read or is not a regular file
+   * @throws java.util.concurrent.CancellationException when canceled
+   */
+  @WorkerThread
+  public static String of(Path file, long size, CancellationToken token) throws IOException {
+    try (FileChannel channel = OsTraits.current().regularOpen().open(file)) {
+      MessageDigest digest = sha256();
+      return read(channel, digest, size, token) ? hex(digest) : null;
+    }
+  }
+
+  /** Digests a channel to its end; false when it holds more than {@code most} bytes. */
+  @WorkerThread
+  private static boolean read(
+      FileChannel channel, MessageDigest digest, long most, CancellationToken token)
+      throws IOException {
+    final ByteBuffer buffer = ByteBuffer.allocate(BLOCK_BYTES);
+    long read = 0;
+    while (true) {
+      token.check();
+      buffer.clear();
+      int count = channel.read(buffer);
+      if (count < 0) {
+        return true;
+      }
+      read += count;
+      if (read > most) {
+        return false;
+      }
+      buffer.flip();
+      update(digest, buffer, token);
+    }
   }
 
   /**

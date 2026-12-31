@@ -68,7 +68,7 @@ read-only file skip where the user writes read-only files.
 | `ChecksumsTest` | Known vectors for all four algorithms, a file past three buffers, a cancel, text split across pieces |
 | `ChecksumListTest` | Line parsing and writing, escaped names, each `ChecksumCheck` outcome |
 | `ChecksumNamesTest` | `ChecksumCheck.checkName` under Windows and Linux traits on every OS; a FIFO and `/dev/zero` unreadable within a bound |
-| `SafePathsTest` | The path rules and each refusal's reason; Windows device names; a settings folder or parent folder others can write refused, and `acceptUntrusted` |
+| `SafePathsTest` | The path rules and each refusal's reason; Windows device names; a settings folder or parent folder others can write refused, `acceptUntrusted`, and `passesLink` |
 | `SettingsLinksTest` | A settings file's link chain followed only through links and folders the user owns |
 | `FolderTrustTest` | `PosixFolderTrust` and `WindowsFolderTrust` on injected and real owners, permissions and ACLs, and the parent checks and walk (regression: a dangling link failed, since `Files.getFileStore` follows the link) |
 | `AncestorWalkTest` | On Windows, a link target without a drive checked on the link's drive (`SubstDrive`) |
@@ -77,7 +77,7 @@ read-only file skip where the user writes read-only files.
 | `RegularOpenTest` | Each `RegularOpen` method on files, folders, links and FIFOs, linked and unlinked; on Linux the calls linking, so a JDK that removes a member fails |
 | `LocalFilesTest` | Links to a local file followed; another computer, a link loop, a device and a read over its limit refused |
 | `LinkHopsTest` | Where each hop leads, and each system's spellings of a network path; on Windows a target without a drive |
-| `FileConfinementTest` | Linux and macOS leaving `BrowserData` alone; on Windows, the user's entry, the contents deleted first, and nothing deleted under a DENY entry for the user |
+| `FileConfinementTest` | Linux and macOS leaving `BrowserData` alone; on Windows, the user's entry, the contents deleted first, and nothing deleted under a DENY entry for the user or behind a junction |
 | `ForegroundRightsTest` | Each system's `ForegroundRights` class; on Windows, user32 `AllowSetForegroundWindow` linking |
 | `DialogMemoryTest`, `MacDialogMemoryTest` | Each system's `DialogMemory` class; on macOS, the CoreFoundation calls linking and nothing remembered after `forget` |
 | `WindowsDeviceNamesTest` | The Windows device and UNC share forms on every OS |
@@ -147,7 +147,7 @@ read-only file skip where the user writes read-only files.
 | `SearchStepsTest` | `IO` tasks spinning in decode leave a task of every kind runnable |
 | `SearchDigestTest` | Only a file with a hit or a skipped line is digested |
 | `LineScanTest` | The `String` line scans equal to the char-by-char path, and a cancel in each |
-| `FileReplaceTest` | Line endings and encodings kept, each skip, a cancel leaving no backup, restore refusals, a damaged backup, pruning |
+| `FileReplaceTest` | Line endings and encodings kept, each skip, a cancel leaving no backup, restore refusals, a damaged backup, pruning, which leaves foreign files and links alone |
 | `FailedReplaceTest` | A failed in-place replace keeps a backup that restores (regression: the backup was deleted with the file cut); the `ulimit -f` cases need `bash` and the `unix` view |
 | `LineDiffTest` | Seeded edits against a dynamic-programming longest common subsequence; hunks; the edit bound |
 | `NetworkLinkListingTest` | A link to another computer listed with its target unread (regression: its target was read) and left out of `FileIndex`; a folder reached through a network link |

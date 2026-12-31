@@ -6,14 +6,17 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.Iterator;
 import org.junit.jupiter.api.Test;
@@ -111,6 +114,21 @@ class SessionCopyTest {
     try (DirectoryStream<Path> files = Files.newDirectoryStream(made.getParent())) {
       assertEquals(SessionCopy.KEEP - 1, SessionCopy.copies(files, made).size());
     }
+  }
+
+  /** Another account can put the link into a settings folder it can write. */
+  @Test
+  void aLinkedLogsFolderTakesTheCopyAndLosesNone() throws Exception {
+    assumeTrue(File.separatorChar == '/', "symbolic links need privileges on Windows");
+    session("one.txt");
+    Path target = Files.createDirectory(temp.resolve("target"));
+    Files.setPosixFilePermissions(target, PosixFilePermissions.fromString("rwx------"));
+    Files.createSymbolicLink(temp.resolve("logs"), target);
+    Path first = keep(Instant.ofEpochSecond(100), 7).copy();
+    for (int i = 1; i <= SessionCopy.KEEP; i++) {
+      assertTrue(Files.exists(keep(Instant.ofEpochSecond(100 + i), 7).copy()));
+    }
+    assertTrue(Files.exists(first));
   }
 
   @Test

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
@@ -19,6 +20,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CancellationException;
@@ -268,6 +270,37 @@ class FileReplaceTest {
         ReplaceBackups.restore(backups.directory(), entries.get(0), NONE).result());
     assertEquals("key 1\n", Files.readString(one));
     assertEquals("edited later\n", Files.readString(two));
+  }
+
+  /** The clean-up deletes backups only, and never through a link in place of a run. */
+  @Test
+  void anExpiredRunKeepsAForeignFileAndALinkLeadsNowhere() throws IOException {
+    Path root = temp.resolve("runs");
+    Instant now = Instant.parse("2026-11-05T10:00:00Z");
+    Path run = ReplaceBackups.start(root, now.minus(Duration.ofDays(30))).directory();
+    Files.writeString(run.resolve("1.bak"), "mock");
+    Files.writeString(run.resolve("thesis.txt"), "mock");
+    Path elsewhere = Files.createDirectory(temp.resolve("elsewhere"));
+    Files.writeString(elsewhere.resolve("1.bak"), "mock");
+    Path link = root.resolve(run.getFileName() + "-2");
+    try {
+      Files.createSymbolicLink(link, elsewhere);
+    } catch (IOException | UnsupportedOperationException e) {
+      assumeTrue(false, "no symbolic links here");
+    }
+    assertEquals(0, ReplaceBackups.prune(root, 7, now));
+    assertFalse(Files.exists(run.resolve("1.bak")));
+    assertTrue(Files.exists(run.resolve("thesis.txt")));
+    assertTrue(Files.exists(elsewhere.resolve("1.bak")));
+    assertTrue(Files.isSymbolicLink(link));
+
+    Path linked = temp.resolve("linked");
+    Path expired = Files.createDirectories(elsewhere.resolve(String.valueOf(run.getFileName())));
+    Files.writeString(expired.resolve("1.bak"), "mock");
+    Files.createSymbolicLink(linked, elsewhere);
+    assertEquals(0, ReplaceBackups.prune(linked, 7, now));
+    assertTrue(Files.exists(expired.resolve("1.bak")));
+    assertEquals(1, ReplaceBackups.prune(elsewhere, 7, now));
   }
 
   @Test

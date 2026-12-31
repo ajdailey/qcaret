@@ -96,13 +96,26 @@ final class CrashLog {
             + System.lineSeparator()
             + LineFormatter.stackTrace(failure);
     AtomicFiles.writeOwnerOnly(file, text.getBytes(StandardCharsets.UTF_8));
-    prune(folder);
+    prune(settings);
     return file;
   }
 
-  /** Deletes the crash files past the newest {@link #KEEP}; a failure logs at DEBUG. */
-  private static void prune(Path folder) {
+  /**
+   * Deletes the crash files past the newest {@link #KEEP}; a failure logs at DEBUG. Not called for
+   * a folder that is a link.
+   */
+  private static void prune(Path settings) {
     List<String> names = new ArrayList<String>();
+    Path folder;
+    try {
+      folder = SafePaths.child(settings, FileLog.FOLDER);
+      if (SafePaths.passesLink(settings, folder)) {
+        return;
+      }
+    } catch (IOException e) {
+      LOG.debug("Cannot resolve the logs folder: {}", LogText.oneLine(e.getMessage()));
+      return;
+    }
     try (DirectoryStream<Path> entries = Files.newDirectoryStream(folder)) {
       for (Path entry : entries) {
         Path name = entry.getFileName();

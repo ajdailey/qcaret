@@ -19,6 +19,8 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -408,6 +410,47 @@ class SafePathsTest {
             }
           },
           name);
+    }
+  }
+
+  /** The base may be a link itself; a name below it may not. */
+  @Test
+  void aLinkBelowTheBaseIsFound() throws Exception {
+    Path base = Files.createDirectory(temp.resolve("base"));
+    Path target = Files.createDirectory(temp.resolve("target"));
+    Files.createDirectory(target.resolve("data"));
+    Files.createDirectories(base.resolve("cache").resolve("data"));
+    Path named = temp.resolve("named");
+    try {
+      Files.createSymbolicLink(named, base);
+      Files.createSymbolicLink(base.resolve("logs"), target);
+    } catch (IOException | UnsupportedOperationException e) {
+      assumeTrue(false, "no symbolic links here");
+    }
+    assertFalse(SafePaths.passesLink(base, base.resolve("cache").resolve("data")));
+    assertFalse(SafePaths.passesLink(named, named.resolve("cache").resolve("data")));
+    assertTrue(SafePaths.passesLink(base, base.resolve("logs")));
+    assertTrue(SafePaths.passesLink(named, named.resolve("logs").resolve("data")));
+  }
+
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void aJunctionBelowTheBaseIsFound() throws Exception {
+    Path base = Files.createDirectory(temp.resolve("base"));
+    Path target = Files.createDirectories(temp.resolve("target").resolve("data"));
+    Path junction = base.resolve("cache");
+    Process mklink =
+        new ProcessBuilder(
+                "cmd", "/c", "mklink", "/J", junction.toString(), target.getParent().toString())
+            .inheritIO()
+            .start();
+    assertEquals(0, mklink.waitFor());
+    try {
+      assertTrue(SafePaths.passesLink(base, junction));
+      assertTrue(SafePaths.passesLink(base, junction.resolve("data")));
+      assertFalse(SafePaths.passesLink(temp, target));
+    } finally {
+      Files.deleteIfExists(junction);
     }
   }
 }

@@ -6,10 +6,15 @@ import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.io.Digests;
 import io.github.ajdailey.qcaret.core.io.FileStamp;
+import io.github.ajdailey.qcaret.core.io.LinkHops;
+import io.github.ajdailey.qcaret.core.io.PathFormException;
 import io.github.ajdailey.qcaret.core.io.ProcessLock;
+import io.github.ajdailey.qcaret.core.io.RealFolders;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.text.LogText;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -22,7 +27,9 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -54,6 +61,16 @@ public final class RecoveryStore {
   /** The file {@link #open} and {@link #claimDead} lock in turn, in the settings directory. */
   static final String GATE = "recovery.lock";
 
+  /** The names of the directories QCaret makes in the recovery directory. */
+  private static final Pattern INSTANCE = Pattern.compile("[0-9]+-[0-9]+-[0-9]+|snapshot-[0-9]+");
+
+  /** The files {@link #cleanUp} deletes, a cut-off write's temporary file included. */
+  private static final Pattern OWN_FILE =
+      Pattern.compile("owner\\.lock|offered|.+\\.qcr|\\.qcaret-[0-9]+\\.tmp");
+
+  /** A private directory of {@code AtomicFiles} on Windows. */
+  private static final Pattern STAGING = Pattern.compile("\\.qcaret-[0-9]+");
+
   /** How long {@link #open} and {@link #claimDead} wait for {@value #GATE} by default. */
   private static final long GATE_WAIT_MILLIS = 2000;
 
@@ -81,6 +98,8 @@ public final class RecoveryStore {
     MISSING,
     /** The file exists and cannot be read. */
     UNREADABLE,
+    /** The path names a device, another computer or something else than a regular file. */
+    NOT_CHECKED,
     /** The file was not compared yet, or does not answer. */
     UNKNOWN
   }
@@ -133,7 +152,7 @@ public final class RecoveryStore {
     public void offered(long now) {
       Path marker = directory.resolve(OFFERED);
       try {
-        if (Files.notExists(marker)) {
+        if (Files.notExists(marker, LinkOption.NOFOLLOW_LINKS)) {
           Files.createFile(marker);
           Files.setLastModifiedTime(marker, FileTime.fromMillis(now));
         }
@@ -148,7 +167,7 @@ public final class RecoveryStore {
       release(directory, lock);
       try {
         if (recoveryFiles(directory).isEmpty()) {
-          deleteDirectory(directory);
+          cleanUp(directory);
         }
       } catch (IOException e) {
         LOG.warn("Cannot clean a recovery directory: {}", LogText.oneLine(e.getMessage()));
@@ -202,7 +221,7 @@ public final class RecoveryStore {
    * Creates this instance's directory and takes its lock, both under {@value #GATE}.
    *
    * @throws IOException when the directory cannot be created or locked, another account owns it or
-   *     the recovery folder or can write either, or the gate stays held
+   *     the recovery folder or can write either, one of them is a link, or the gate stays held
    */
   public void open() throws IOException {
     ProcessLock gate = gate(settings, gateWait);
@@ -211,7 +230,9 @@ public final class RecoveryStore {
     }
     try {
       SafePaths.settingsDirectory(root);
+      RealFolders.check(root);
       SafePaths.settingsDirectory(own);
+      RealFolders.check(own);
       created.run();
       ProcessLock taken = ProcessLock.tryAcquire(own.resolve(LOCK));
       if (taken == null) {
@@ -315,7 +336,7 @@ public final class RecoveryStore {
     lock = null;
     if (!keep) {
       try {
-        deleteDirectory(own);
+        cleanUp(own);
       } catch (IOException e) {
         LOG.warn("Cannot delete the recovery directory: {}", LogText.oneLine(e.getMessage()));
       }
@@ -323,12 +344,13 @@ public final class RecoveryStore {
   }
 
   /**
-   * Finds the directories of dead instances: each whose {@code owner.lock} can be acquired. One
-   * whose files were first offered before the limit goes with them, and so does one without files.
-   * Files no start has offered never go by age. The others are read and the directory stays locked
-   * until its claim closes, so a second start lists it only then. A file that cannot be read is
-   * listed as unreadable and logged; the directory's other files are listed as usual. The locks are
-   * taken under {@value #GATE}; when it stays held, nothing is claimed and the next start lists the
+   * Finds the directories of dead instances: each whose {@code owner.lock} can be acquired. A link
+   * or junction, and a directory without a trace of QCaret, is left alone. One whose files were
+   * first offered before the limit goes with them, and so does one without files. Files no start
+   * has offered never go by age. The others are read and the directory stays locked until its claim
+   * closes, so a second start lists it only then. A file that cannot be read is listed as
+   * unreadable and logged; the directory's other files are listed as usual. The locks are taken
+   * under {@value #GATE}; when it stays held, nothing is claimed and the next start lists the
    * directories. No original file is read.
    *
    * @param oldest the time of the first {@link Claim#offered}, in milliseconds, before which a
@@ -339,14 +361,21 @@ public final class RecoveryStore {
   @WorkerThread
   public List<Claim> claimDead(long oldest) throws IOException {
     List<Claim> claims = new ArrayList<Claim>();
-    if (!Files.isDirectory(root)) {
+    if (!RealFolders.isFolder(root)) {
+      if (Files.exists(root, LinkOption.NOFOLLOW_LINKS)) {
+        leftAlone(root);
+      }
       return claims;
     }
     List<Path> directories = new ArrayList<Path>();
     try (DirectoryStream<Path> stream = Files.newDirectoryStream(root)) {
       for (Path entry : stream) {
-        if (Files.isDirectory(entry)) {
-          directories.add(entry);
+        if (RealFolders.isFolder(entry)) {
+          if (instance(entry)) {
+            directories.add(entry);
+          }
+        } else if (!RealFolders.isFile(entry)) {
+          leftAlone(entry);
         }
       }
     }
@@ -375,6 +404,19 @@ public final class RecoveryStore {
       }
     }
     return claims;
+  }
+
+  /** Reports whether QCaret made a directory: by its name, its lock file or a recovery file. */
+  @WorkerThread
+  private static boolean instance(Path directory) throws IOException {
+    return INSTANCE.matcher(String.valueOf(directory.getFileName())).matches()
+        || RealFolders.isFile(directory.resolve(LOCK))
+        || !recoveryFiles(directory).isEmpty();
+  }
+
+  private static void leftAlone(Path entry) {
+    LOG.warn(
+        "Left alone in the settings folder: {} is a link or no plain file", LogText.oneLine(entry));
   }
 
   /** Takes a directory's lock and holds it; null when another holds it or it cannot be taken. */
@@ -423,7 +465,9 @@ public final class RecoveryStore {
   @WorkerThread
   private static boolean expired(Path directory, long oldest) {
     try {
-      return Files.getLastModifiedTime(directory.resolve(OFFERED)).toMillis() < oldest;
+      Path marker = directory.resolve(OFFERED);
+      return RealFolders.isFile(marker)
+          && Files.getLastModifiedTime(marker, LinkOption.NOFOLLOW_LINKS).toMillis() < oldest;
     } catch (IOException e) {
       // Never offered, or not known to be.
       return false;
@@ -456,7 +500,9 @@ public final class RecoveryStore {
   @WorkerThread
   private static Entry entry(Path file) throws IOException {
     try {
-      RecoveryFile.Header header = RecoveryFile.check(file);
+      // A text larger than the heap opens in no run of this size: its body is not read here.
+      boolean fits = Files.size(file) <= Runtime.getRuntime().maxMemory();
+      RecoveryFile.Header header = fits ? RecoveryFile.check(file) : RecoveryFile.header(file);
       Original original = header.path().isEmpty() ? Original.NONE : Original.UNKNOWN;
       return new Entry(file, header, false, original, false);
     } catch (RecoveryFile.DamagedException e) {
@@ -475,39 +521,63 @@ public final class RecoveryStore {
   }
 
   /**
-   * Compares the original file with the base its header recorded. Reads the user's file, which can
-   * block without end on a network drive; {@link #claimDead} does not call it.
+   * Compares the original file with the base its header recorded. Nobody has chosen the file yet,
+   * so it is read only as a regular file on this computer, its links followed, up to the base's
+   * size. The read can block without end on a mounted drive; {@link #claimDead} does not call it.
    *
    * @param header the recovery file's header
-   * @return how the file stands, never {@link Original#UNKNOWN}
+   * @param token stops the read
+   * @return how the file stands; {@link Original#UNKNOWN} when canceled
    */
   @WorkerThread
-  public static Original original(RecoveryFile.Header header) {
+  public static Original original(RecoveryFile.Header header, CancellationToken token) {
     if (header.path().isEmpty()) {
       return Original.NONE;
     }
-    Path path;
     try {
-      path = Path.of(header.path());
-    } catch (InvalidPathException e) {
-      return Original.MISSING;
-    }
-    try {
+      Path path = onThisComputer(header.path());
+      if (path == null) {
+        return Original.NOT_CHECKED;
+      }
       FileStamp stamp = FileStamp.read(path);
       if (stamp == null) {
         return header.baseSize() < 0 ? Original.NONE : Original.MISSING;
       }
+      if (!Files.isRegularFile(path)) {
+        return Original.NOT_CHECKED;
+      }
       if (stamp.size() != header.baseSize()) {
         return Original.CHANGED;
       }
-      boolean same = Digests.of(path, new CancellationToken()).equals(header.baseSha256());
+      boolean same = header.baseSha256().equals(Digests.of(path, stamp.size(), token));
       return same ? Original.UNCHANGED : Original.CHANGED;
-    } catch (NoSuchFileException e) {
+    } catch (InvalidPathException | NoSuchFileException e) {
       return Original.MISSING;
+    } catch (CancellationException e) {
+      return Original.UNKNOWN;
     } catch (IOException e) {
       LOG.warn("Cannot read a recovered buffer's file: {}", LogText.oneLine(e.getMessage()));
       return Original.UNREADABLE;
     }
+  }
+
+  /**
+   * Returns a path with its links followed, or null when it is not absolute, names a device or
+   * leads to another computer.
+   */
+  @WorkerThread
+  private static Path onThisComputer(String text) throws IOException {
+    try {
+      SafePaths.checkForm(text);
+    } catch (PathFormException e) {
+      return null;
+    }
+    Path path = Path.of(text).normalize();
+    if (!path.isAbsolute() || OsTraits.current().deviceNames().onNetwork(null, path.toString())) {
+      return null;
+    }
+    LinkHops.Reach reach = LinkHops.follow(path);
+    return reach.kind() == LinkHops.Kind.LOCAL ? reach.path() : null;
   }
 
   /** Keeps a directory's lock file out of every open and save while this process holds it. */
@@ -526,29 +596,51 @@ public final class RecoveryStore {
     }
   }
 
+  /** Lists a directory's recovery files by name; an entry that is no regular file stays there. */
   private static List<Path> recoveryFiles(Path directory) throws IOException {
     List<Path> files = new ArrayList<Path>();
     try (DirectoryStream<Path> stream =
         Files.newDirectoryStream(directory, "*" + RecoveryFile.SUFFIX)) {
       for (Path file : stream) {
-        files.add(file);
+        if (RealFolders.isFile(file)) {
+          files.add(file);
+        } else {
+          leftAlone(file);
+        }
       }
     }
     files.sort(Comparator.naturalOrder());
     return files;
   }
 
-  private static void deleteDirectory(Path directory) throws IOException {
-    List<Path> files = new ArrayList<Path>();
+  /**
+   * Deletes the files QCaret writes in an instance's directory, then the directory when nothing
+   * else is in it.
+   */
+  private static void cleanUp(Path directory) throws IOException {
+    if (!RealFolders.isFolder(directory)) {
+      return;
+    }
+    List<Path> entries = new ArrayList<Path>();
     try (DirectoryStream<Path> stream = Files.newDirectoryStream(directory)) {
-      for (Path file : stream) {
-        files.add(file);
+      for (Path entry : stream) {
+        entries.add(entry);
       }
     }
-    for (Path file : files) {
-      Files.deleteIfExists(file);
+    for (Path entry : entries) {
+      String name = String.valueOf(entry.getFileName());
+      if (STAGING.matcher(name).matches()) {
+        // Windows: a write a crash cut off leaves its private directory.
+        cleanUp(entry);
+      } else if (OWN_FILE.matcher(name).matches() && RealFolders.isFile(entry)) {
+        Files.deleteIfExists(entry);
+      }
     }
-    Files.deleteIfExists(directory);
+    try {
+      Files.deleteIfExists(directory);
+    } catch (DirectoryNotEmptyException e) {
+      LOG.info("Files not written by QCaret stay in {}", LogText.oneLine(directory));
+    }
   }
 
   private static Path file(Path directory, String id) throws IOException {
@@ -570,6 +662,7 @@ public final class RecoveryStore {
       List<RecoveryFile.Header> headers, List<TextSnapshot> texts, Runnable step)
       throws IOException {
     SafePaths.settingsDirectory(snapshots);
+    RealFolders.check(snapshots);
     for (int i = 0; i < headers.size(); i++) {
       writeSnapshot(headers.get(i), texts.get(i), step);
     }
@@ -591,10 +684,15 @@ public final class RecoveryStore {
    * @param settings the settings directory
    * @param id the buffer's id
    * @return the file, which may not exist
-   * @throws IOException when the id is not a plain name
+   * @throws IOException when the id is not a plain name or the directory is a link
    */
+  @WorkerThread
   public static Path snapshotFile(Path settings, String id) throws IOException {
-    return file(SafePaths.child(settings, SNAPSHOT), id);
+    Path directory = SafePaths.child(settings, SNAPSHOT);
+    if (Files.exists(directory, LinkOption.NOFOLLOW_LINKS)) {
+      RealFolders.check(directory);
+    }
+    return file(directory, id);
   }
 
   /**
@@ -631,13 +729,16 @@ public final class RecoveryStore {
    * @param directory the directory's name, a plain file name
    * @param except the ids of the buffers whose files stay
    * @return the number of files moved
-   * @throws IOException when a directory cannot be listed or created, a file cannot be moved, or
-   *     the gate stays held; the files not moved stay in {@code snapshot/}
+   * @throws IOException when a directory cannot be listed or created or is a link, a file cannot be
+   *     moved, or the gate stays held; the files not moved stay in {@code snapshot/}
    */
   public static int moveSnapshotsToRecovery(Path settings, String directory, Set<String> except)
       throws IOException {
     Path from = SafePaths.child(settings, SNAPSHOT);
-    if (!Files.isDirectory(from)) {
+    if (!RealFolders.isFolder(from)) {
+      if (Files.exists(from, LinkOption.NOFOLLOW_LINKS)) {
+        leftAlone(from);
+      }
       return 0;
     }
     List<Path> files = new ArrayList<Path>();
@@ -655,7 +756,11 @@ public final class RecoveryStore {
       throw new IOException("Recovery folder is busy");
     }
     try {
-      Path to = SafePaths.settingsDirectory(SafePaths.child(recovery, directory));
+      SafePaths.settingsDirectory(recovery);
+      RealFolders.check(recovery);
+      Path to = SafePaths.child(recovery, directory);
+      SafePaths.settingsDirectory(to);
+      RealFolders.check(to);
       for (Path file : files) {
         Files.move(file, to.resolve(file.getFileName()));
       }

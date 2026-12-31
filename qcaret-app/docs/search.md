@@ -155,7 +155,7 @@ newest set with matches).
 - A file not open goes through `FileReplace` on up to four `qcaret-io-`
   workers, with its original bytes in the run's `ReplaceBackups` under
   `<settings>/replace-backups/<run>/`; each run first deletes runs older than
-  `replace.backupDays`. Cancel (the report's Stop) stops between files.
+  `replace.backupDays`, unless the folder is a link. Cancel (the report's Stop) stops between files.
 - The report lists each file as replaced, skipped with the reason, failed with
   the error, or not attempted. When the run ends, each file group it changed is
   marked stale.

@@ -8,6 +8,8 @@ import io.github.ajdailey.qcaret.app.view.RecoveryInput;
 import io.github.ajdailey.qcaret.app.view.RecoveryRow;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
+import io.github.ajdailey.qcaret.core.text.BidiControls;
+import io.github.ajdailey.qcaret.core.text.LogText;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -85,6 +87,7 @@ final class RecoveryOffer implements RecoveryInput {
   private void offerEnded() {
     if (!offerEnded) {
       offerEnded = true;
+      recovery.originals().cancelComparisons();
       List<Runnable> tasks = new ArrayList<Runnable>(afterOffer);
       afterOffer.clear();
       for (Runnable task : tasks) {
@@ -122,9 +125,15 @@ final class RecoveryOffer implements RecoveryInput {
                   case CHANGED -> UiText.RECOVERY_CHANGED.text();
                   case MISSING -> UiText.RECOVERY_MISSING.text();
                   case UNREADABLE -> UiText.RECOVERY_UNREADABLE.text();
+                  case NOT_CHECKED -> UiText.RECOVERY_NOT_CHECKED.text();
                   case UNKNOWN -> UiText.RECOVERY_UNANSWERED.text();
                 };
-    return new RecoveryRow(name, time(h), state, entry.damaged());
+    return new RecoveryRow(shown(name), shown(time(h)), state, entry.damaged());
+  }
+
+  /** Returns text of a recovery file as the tab titles show a name. */
+  private static String shown(String text) {
+    return BidiControls.visible(LogText.oneLine(text));
   }
 
   private static String time(RecoveryFile.Header header) {

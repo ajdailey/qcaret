@@ -6,21 +6,21 @@ import io.github.ajdailey.qcaret.core.io.ContentWriter;
 import io.github.ajdailey.qcaret.core.io.Digests;
 import io.github.ajdailey.qcaret.core.io.ExternalModificationException;
 import io.github.ajdailey.qcaret.core.io.FileStamp;
+import io.github.ajdailey.qcaret.core.io.RealFolders;
 import io.github.ajdailey.qcaret.core.io.SafePaths;
 import io.github.ajdailey.qcaret.core.io.SafeSave;
+import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
+import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardOpenOption;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -292,6 +292,9 @@ public final class ReplaceBackups {
     HexFormat hex = HexFormat.of();
     try (DirectoryStream<Path> files = Files.newDirectoryStream(run, "*" + SUFFIX)) {
       for (Path file : files) {
+        if (!RealFolders.isFile(file)) {
+          continue;
+        }
         String name = String.valueOf(file.getFileName());
         try {
           int number = Integer.parseInt(name.substring(0, name.length() - SUFFIX.length()));
@@ -322,7 +325,7 @@ public final class ReplaceBackups {
   /** Reads a backup's header line; empty when it has none. */
   private static String header(Path backup) throws IOException {
     byte[] start;
-    try (FileChannel in = FileChannel.open(backup, StandardOpenOption.READ)) {
+    try (FileChannel in = OsTraits.current().regularOpen().openNoFollow(backup)) {
       ByteBuffer buffer = ByteBuffer.allocate(64 * 1024);
       while (buffer.hasRemaining() && in.read(buffer) >= 0) {
         // Fill the buffer: a header is a path and two digests.
@@ -400,7 +403,8 @@ public final class ReplaceBackups {
       throws IOException {
     byte[] block = new byte[BLOCK_BYTES];
     boolean body = false;
-    try (InputStream in = Files.newInputStream(backup)) {
+    try (FileChannel channel = OsTraits.current().regularOpen().openNoFollow(backup);
+        InputStream in = Channels.newInputStream(channel)) {
       while (true) {
         token.check();
         int n = in.read(block);
@@ -417,7 +421,8 @@ public final class ReplaceBackups {
   }
 
   /**
-   * Deletes the runs that started more than {@code days} days before {@code now}.
+   * Deletes the runs that started more than {@code days} days before {@code now}. Does nothing in a
+   * root that is a link, and leaves a link in place of a run.
    *
    * @param root the backups' directory
    * @param days the days a run is kept
@@ -428,13 +433,13 @@ public final class ReplaceBackups {
   public static int prune(Path root, int days, Instant now) {
     Instant oldest = now.minus(Duration.ofDays(days));
     int deleted = 0;
-    if (!Files.isDirectory(root)) {
+    if (!RealFolders.isFolder(root)) {
       return 0;
     }
     try (DirectoryStream<Path> dirs = Files.newDirectoryStream(root)) {
       for (Path dir : dirs) {
         Instant started = started(dir);
-        if (started != null && started.isBefore(oldest) && Files.isDirectory(dir)) {
+        if (started != null && started.isBefore(oldest) && RealFolders.isFolder(dir)) {
           try {
             delete(dir);
             deleted++;
@@ -468,27 +473,21 @@ public final class ReplaceBackups {
     }
   }
 
+  /** Deletes a run's backups, then its directory when nothing else is in it. */
+  @WorkerThread
   private static void delete(Path dir) throws IOException {
-    Files.walkFileTree(
-        dir,
-        new SimpleFileVisitor<Path>() {
-          @Override
-          public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
-              throws IOException {
-            Files.delete(file);
-            return FileVisitResult.CONTINUE;
-          }
-
-          @Override
-          public FileVisitResult postVisitDirectory(Path visited, IOException error)
-              throws IOException {
-            if (error != null) {
-              throw error;
-            }
-            Files.delete(visited);
-            return FileVisitResult.CONTINUE;
-          }
-        });
+    List<Path> backups = new ArrayList<Path>();
+    try (DirectoryStream<Path> files = Files.newDirectoryStream(dir, "*" + SUFFIX)) {
+      for (Path file : files) {
+        if (RealFolders.isFile(file)) {
+          backups.add(file);
+        }
+      }
+    }
+    for (Path file : backups) {
+      Files.deleteIfExists(file);
+    }
+    Files.deleteIfExists(dir);
   }
 
   /** Escapes a backslash, tab, CR and LF so a path fits one header field. */

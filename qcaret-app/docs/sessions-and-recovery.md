@@ -293,6 +293,18 @@ held, `SafePaths.holdLock` makes every open and save of that `owner.lock` fail
 with `RECOVERY_LOCK_REFUSED`: a save replaces the file, the lock stays on the
 old one, and a second start lists the live instance's buffers as a crash's.
 
+The settings folder can hold entries another account planted
+([Settings folder](../../qcaret-core/docs/files-and-encodings.md)):
+
+- A link in place of `recovery/` turns recovery off, one in place of `snapshot/`
+  fails the quit snapshot, and any other link, junction or FIFO there is left
+  alone with a WARN. A recovery file opens through `RegularOpen.openNoFollow`,
+  so none holds the queue.
+- `claimDead` takes a directory by its name, its `owner.lock` or a recovery file
+  in it. `cleanUp` deletes the names QCaret writes; another file stays, and its
+  directory with it.
+- When `open` fails, `RECOVERY_OFF` gives the reason and the folder once.
+
 `RecoveryController` runs one queue on `qcaret-io-` workers under `runLock`, so
 a write cannot land after the delete that follows it. An unsaved
 text's file goes only once the file that replaces it is written. One controller and one
@@ -317,6 +329,7 @@ the dialog shows in the window activated last.
 | Damaged file | Listed, not restorable, kept; Discard is the user's choice |
 | Recovery file cannot be read | Listed as "Recovery file cannot be read" with a WARN, kept; Restore reads it again; the directory's other files are listed as usual |
 | Original cannot be read | Listed as `UNREADABLE`, restorable; the other files of the instance are unaffected |
+| Original is a device, another computer's or no regular file | Listed as `NOT_CHECKED`, not read before Restore: `original` checks the path as `SafePaths.checkForm`, `DeviceNames.onNetwork` and `LinkHops` do, reads at most the base's size, and stops when the dialog ends |
 | Original does not answer | Listed as `UNKNOWN` ("Does not answer"), restorable; a late answer updates the row |
 | `recovery.keepDays` | A dead directory's files go at start, that long after the dialog first showed them (`offered` in the directory). Files never shown do not go by age |
 

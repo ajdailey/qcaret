@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.core.buffer.TextSnapshot;
+import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.document.Document;
 import io.github.ajdailey.qcaret.core.document.UndoLimits;
 import io.github.ajdailey.qcaret.core.io.Digests;
@@ -200,7 +201,7 @@ class RecoveryStoreTest {
     List<RecoveryStore.Claim> claims = own.claimDead(0);
     assertEquals(RecoveryStore.Original.UNKNOWN, claims.get(0).entries().get(0).original());
     RecoveryStore.Original original =
-        RecoveryStore.original(claims.get(0).entries().get(0).header());
+        RecoveryStore.original(claims.get(0).entries().get(0).header(), new CancellationToken());
     RecoveryStore.deleteFile(claims.get(0).entries().get(0).file());
     claims.get(0).close();
     own.close(false);
@@ -238,7 +239,8 @@ class RecoveryStoreTest {
       List<RecoveryStore.Entry> entries = claims.get(0).entries();
       assertEquals(2, entries.size());
       assertEquals(
-          RecoveryStore.Original.UNREADABLE, RecoveryStore.original(entries.get(0).header()));
+          RecoveryStore.Original.UNREADABLE,
+          RecoveryStore.original(entries.get(0).header(), new CancellationToken()));
       assertEquals(RecoveryStore.Original.NONE, entries.get(1).original());
       claims.get(0).close();
     } finally {

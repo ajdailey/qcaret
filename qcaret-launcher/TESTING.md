@@ -16,7 +16,8 @@ reads `RECENT.linesSince(mark)`, so the result does not depend on class order.
 |---|---|
 | `GuiTest` (`swt`) | The composed application: `--window-*` options and the placement per launch mode, a saved theme, a `BESIDE` launch, a quit during a read, a listener that throws, when the quit releases `SessionLock` |
 | `UiFailuresTest` | Which failures keep running and which quit, a browser failure reaching the `BrowserFailures`, the crash file and marker, and a quit that throws or cannot write them |
-| `CrashLogTest` | The crash file's name, and a write keeping the newest 10 crash files and leaving other files |
+| `CrashLogTest` | The crash file's name, and a write keeping the newest 10 crash files and leaving other files, and every file of a linked folder |
+| `PlatformSetupTest` | A WebView2 data folder behind a link refused |
 | `ErrorExitStartTest` | What a start does with the marker, with and without the session, and when the session cannot be copied |
 | `ErrorExitGuiTest` (`swt`) | An `Error` from UI tasks through the composed application: status 4, one recovery file and one crash file, the next starts, the skipped session kept as a copy that restores once copied back, or restored by the next start when no copy could be made |
 | `StartWithFilesGuiTest` (`swt`) | A start with files over a saved session, as the session's owner and with the session lock held elsewhere, and with files from open-document events |
@@ -37,7 +38,7 @@ reads `RECENT.linesSince(mark)`, so the result does not depend on class order.
 | `LogConfiguratorTest` | The planted handlers, levels and properties gone after `install`; the format, level mapping and logger-name shortening |
 | `RetainingLogManagerTest` | `reset()` keeping the handlers once retained |
 | `FileRelayHandlerTest` | Held records written first and once, in order; the bound; a release discarding them |
-| `FileLogTest` | The file's location, levels and per-process name, the roll and its failures, and which files prune deletes. Regression: a FIFO at the file's name blocked the open until a reader came |
+| `FileLogTest` | The file's location, levels and per-process name, the roll and its failures, and which files prune deletes, none in a linked folder. Regression: a FIFO at the file's name blocked the open until a reader came |
 | `HandoffDocumentsTest` (`swt`, one test untagged) | Which launches take the system's files. Untagged: `--help`, `--version` and a usage error load no SWT class (regression: building a `Launcher` loaded SWT's GTK library before `PlatformSetup`) |
 | `LauncherTest` | Help, version, exit 1, `user.home` and the WebView2 data folder per system, a failed handoff running `BESIDE`, a launch claiming the lock of a primary that closes |
 | `SettingsFolderCheckTest` | Each kind of settings folder, trusted, missing or refused: which end the launch and which start with one WARN |

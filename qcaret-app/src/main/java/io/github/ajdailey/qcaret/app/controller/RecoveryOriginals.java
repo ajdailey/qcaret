@@ -42,6 +42,9 @@ final class RecoveryOriginals {
   private final UiDispatcher ui;
   private final FileAnswers answers;
 
+  /** Stops the comparisons for the dialog. */
+  private final CancellationToken comparing = new CancellationToken();
+
   /** Requests whose {@code done} has not run. */
   private final AtomicInteger running = new AtomicInteger();
 
@@ -53,6 +56,11 @@ final class RecoveryOriginals {
   /** Reports whether every request is done; for tests. */
   boolean idle() {
     return running.get() == 0;
+  }
+
+  /** Stops the comparisons that still read: the dialog needs them no more. */
+  void cancelComparisons() {
+    comparing.cancel();
   }
 
   /**
@@ -113,13 +121,14 @@ final class RecoveryOriginals {
     ended.run();
   }
 
-  private static Runnable comparison(
+  private Runnable comparison(
       final RecoveryFile.Header header, final AtomicReference<RecoveryStore.Original> found) {
+    final CancellationToken token = comparing;
     return new Runnable() {
       @Override
       @WorkerThread
       public void run() {
-        found.set(RecoveryStore.original(header));
+        found.set(RecoveryStore.original(header, token));
       }
     };
   }
@@ -176,6 +185,10 @@ final class RecoveryOriginals {
       @Override
       @WorkerThread
       public void run() {
+        if (PathFormText.refusal(buffer.given().toString()) != null) {
+          // A device: not read, and the recorded base stands.
+          return;
+        }
         Path real = SaveAndReload.realFile(buffer.given());
         found.set(
             new RecoveryController.Result(

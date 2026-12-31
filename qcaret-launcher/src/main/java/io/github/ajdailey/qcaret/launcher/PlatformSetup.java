@@ -53,6 +53,9 @@ final class PlatformSetup {
           public Path folder() throws IOException {
             Path folder = SafePaths.child(SafePaths.child(settings.directory(), CACHE), WEBVIEW2);
             SafePaths.settingsDirectory(folder);
+            if (SafePaths.passesLink(settings.directory(), folder)) {
+              throw new IOException(folder + " leads through a link");
+            }
             return folder;
           }
 

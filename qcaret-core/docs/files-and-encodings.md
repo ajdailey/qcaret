@@ -61,6 +61,21 @@ settings folder for its own. The checks go through `OsTraits.folderTrust()`:
   the check is then refused on read and replaced on write, and a FIFO or
   device there is refused without blocking.
 
+No clean-up QCaret does by itself follows a link below the settings folder:
+whoever can write a portable or `--settings` folder could name any folder of the
+user. The settings folder itself may be a link.
+
+- `SafePaths.passesLink` finds a symbolic link or a junction between a folder
+  and a path. `FileLog.prune`, `CrashLog` and `SessionCopy` still write to a
+  linked `logs` folder and delete nothing there. `PlatformSetup` and
+  `WindowsFileConfinement` refuse the WebView2 folder behind one.
+- `RealFolders.isFolder` and `isFile` tell a real entry from a link, junction or
+  FIFO. The recovery folders and `ReplaceBackups.prune` ask it for each entry.
+- A clean-up deletes only names QCaret writes, and a folder only when it is then
+  empty, since an entry can be replaced between the check and the delete. DO NOT
+  delete a tree there with `Files.walkFileTree`: it enters a junction it starts
+  at.
+
 When the user name, or on Windows the `USERPROFILE` accounts, do not resolve,
 `FolderTrust.userLookupFailure` returns the reason, the launch logs it as one
 WARN, and the checks skip the owner part: POSIX still refuses group and other
@@ -398,6 +413,7 @@ one INFO line. Linux and macOS return true without touching `BrowserData`.
 - When it adds the entry, or a directory directly inside lacks a user write
   entry, first deletes the folder's contents without following links: Windows
   does not pass a new inheritable entry to existing children.
+- Fails for a folder that is a link or a junction, before it reads the ACL.
 - Fails on a DENY write entry naming the user, before any delete. A DENY entry
   for a group (Everyone, Users) is not checked: Java cannot test the token's
   group membership.

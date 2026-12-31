@@ -334,7 +334,8 @@ A primary instance started with the file attached runs `FileLog.prune` on a
 `qcaret-lifecycle-` worker. It deletes each regular file in `logs` named
 `qcaret-<pid>.log`, or its rolled `.1`, that was modified more than 7 days ago
 and whose process is not running. Both checks protect a live instance's file.
-`qcaret.log` and other names are never deleted.
+`qcaret.log` and other names are never deleted. In a `logs` folder that is a
+link, neither this nor `CrashLog` deletes anything.
 
 ## Architecture rules
 

@@ -21,6 +21,8 @@ import io.github.ajdailey.qcaret.core.document.LoadOptions;
 import io.github.ajdailey.qcaret.core.document.LoadReservation;
 import io.github.ajdailey.qcaret.core.document.LoadTooLargeException;
 import io.github.ajdailey.qcaret.core.io.FileBaseline;
+import io.github.ajdailey.qcaret.core.io.RealFolders;
+import io.github.ajdailey.qcaret.core.text.BidiControls;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.core.text.TextEncoding;
 import java.io.IOException;
@@ -509,7 +511,26 @@ final class RecoveryController implements RecoveryInput {
       store = opened;
     } catch (IOException e) {
       LOG.warn("Recovery files are off: {}", LogText.oneLine(e.getMessage()));
+      tellOff(PathFormText.message(e));
     }
+  }
+
+  /** Says once in a run that unsaved text has no recovery files. */
+  private void tellOff(final String reason) {
+    ui.asyncExec(
+        new Runnable() {
+          @Override
+          public void run() {
+            ApplicationController window = set.target();
+            if (window != null) {
+              window.queueNotice(
+                  UiText.RECOVERY_OFF.format(
+                      BidiControls.visible(LogText.oneLine(reason)),
+                      BidiControls.visible(
+                          LogText.oneLine(settings.resolve(RecoveryStore.DIRECTORY)))));
+            }
+          }
+        });
   }
 
   /**
@@ -718,6 +739,9 @@ final class RecoveryController implements RecoveryInput {
     LoadReservation reservation = null;
     Path name = file.getFileName();
     try {
+      if (!RealFolders.isFile(file)) {
+        throw new IOException(name + " is not a regular file");
+      }
       LoadCost cost = DocumentFiles.estimate(file, options.limits());
       reservation = LoadReservation.reserve(budget, cost);
       if (reservation == null) {
@@ -927,6 +951,7 @@ final class RecoveryController implements RecoveryInput {
    */
   void quitting(List<DocumentController.Buffer> unsaved) {
     closing = true;
+    originals.cancelComparisons();
     ui.cancelTimer(timer);
     keep = !unsaved.isEmpty() || !staying.isEmpty();
     Set<String> ids = new HashSet<String>();
