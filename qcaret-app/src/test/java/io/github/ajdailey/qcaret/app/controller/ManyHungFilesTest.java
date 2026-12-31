@@ -2,24 +2,35 @@ package io.github.ajdailey.qcaret.app.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.session.Session;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /** A session with more files on a hung drive than {@link OpenTurns} starts side by side. */
 class ManyHungFilesTest {
-  @TempDir Path temp;
+  @TempDir Path given;
+
+  /** The folder's real path: on macOS and Windows the temporary folder has another name too. */
+  private Path temp;
 
   private final HungDrive drive = new HungDrive("h");
   private final List<HungRun> runs = new ArrayList<HungRun>();
+
+  @BeforeEach
+  void create() throws Exception {
+    temp = given.toRealPath();
+  }
 
   @AfterEach
   void close() throws InterruptedException {
@@ -38,14 +49,16 @@ class ManyHungFilesTest {
   }
 
   private static void awaitCount(final HungRun run, final int count) throws InterruptedException {
-    run.windows.await(
-        new BooleanSupplier() {
-          @Override
-          public boolean getAsBoolean() {
-            return run.documents().count() == count;
-          }
-        },
-        count + " tabs");
+    boolean reached =
+        run.windows.ui.runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return run.documents().count() == count;
+              }
+            },
+            Harness.BOUND);
+    assertTrue(reached, count + " tabs, not " + run.documents().labels());
     run.windows.settle("the tabs");
   }
 
@@ -63,7 +76,6 @@ class ManyHungFilesTest {
     first.awaitRestore();
     first.documents().open(files);
     awaitCount(first, hung);
-    // The real path, as the tests open it again: an entry is known by its path.
     open(first, "a.txt");
     first.write("draft");
     first.windows.first().requestQuit();
@@ -191,6 +203,42 @@ class ManyHungFilesTest {
     awaitCount(run, OpenTurns.MAX_BACKGROUND + 2);
     assertEquals(saved, paths(run.documents().sessionTabs(true)));
     assertEquals(files.get(141), run.documents().activePath(), "the saved tab");
+  }
+
+  /** A file named by its real path is no part of a hung folder named through a link. */
+  @Test
+  void aLocalFileOpensThoughTheHungFilesAreNamedThroughALink() throws Exception {
+    Files.createDirectories(temp.resolve("settings"));
+    Path share = Files.createDirectories(temp.resolve("real").resolve("share"));
+    Path link = temp.resolve("names").resolve("link");
+    Files.createDirectories(link.getParent());
+    try {
+      Files.createSymbolicLink(link, share);
+    } catch (IOException | UnsupportedOperationException e) {
+      assumeTrue(false, "no symbolic links here");
+    }
+    List<Path> files = new ArrayList<Path>();
+    Path first = Files.writeString(temp.resolve("a.txt"), "a\n");
+    files.add(first);
+    for (int i = 0; i < OpenTurns.MAX_BACKGROUND + 5; i++) {
+      Files.writeString(share.resolve("h" + i + ".txt"), i + "\n");
+      files.add(link.resolve("h" + i + ".txt"));
+    }
+    Path local = Files.writeString(share.resolve("local.txt"), "local\n");
+    files.add(local);
+    HungRun saves = start(new HungDrive());
+    saves.awaitRestore();
+    saves.documents().open(files);
+    awaitCount(saves, files.size());
+    saves.documents().select(0);
+    saves.windows.first().requestQuit();
+    saves.awaitQuit();
+    HungRun run = start(drive);
+    expireAll(run, files.size());
+    awaitCount(run, 2);
+    assertEquals(List.of(first.toString(), local.toString()), run.documents().labels());
+    assertEquals(OpenTurns.MAX_BACKGROUND, drive.blocked());
+    assertEquals(files.size(), run.documents().sessionTabs(true).size());
   }
 
   /** A share with a folder for each file counts as one place that does not answer. */
