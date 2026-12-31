@@ -100,10 +100,11 @@ public final class WindowSet {
   private final GrammarLibrary grammars;
   private final Keymap defaultKeymap;
   private final boolean rememberWindow;
+  private final OpenTurns turns;
+  private final FileAnswers answers;
   private final RecoveryController recovery;
   private final SessionController session;
   private final BrowserWindows browsers = new BrowserWindows();
-  private final OpenTurns turns;
   private final Set<String> reservedBuffers = new HashSet<String>();
   private final RunningCopies copies;
   private final RunningWrites writes = new RunningWrites();
@@ -250,7 +251,6 @@ public final class WindowSet {
     this.ui = ui;
     this.config = config;
     this.budget = budget;
-    this.turns = new OpenTurns(ui);
     this.rememberWindow = rememberWindow;
     this.settings = new Settings(config, workers, ui, preferences);
     this.workspaceDefault = new WorkspaceDefault(settings, workers, ui);
@@ -278,6 +278,8 @@ public final class WindowSet {
             },
             config.location().directory().resolve("grammars"));
     Options options = preferences.options();
+    this.turns = new OpenTurns(ui);
+    this.answers = new FileAnswers(turns, workers, ui);
     this.recovery =
         new RecoveryController(
             this,
@@ -514,6 +516,16 @@ public final class WindowSet {
     return budget;
   }
 
+  /** Returns the turns every access to a user's file that can hang takes. */
+  OpenTurns turns() {
+    return turns;
+  }
+
+  /** Returns the bounded reads of files outside an open. */
+  FileAnswers answers() {
+    return answers;
+  }
+
   List<Path> recentPaths() {
     return recentPaths;
   }
@@ -560,11 +572,6 @@ public final class WindowSet {
 
   MacroHooks macros() {
     return macros;
-  }
-
-  /** Returns the turns of the files every window opens. */
-  OpenTurns turns() {
-    return turns;
   }
 
   RecoveryController recovery() {

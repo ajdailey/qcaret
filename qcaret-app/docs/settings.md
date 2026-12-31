@@ -55,11 +55,16 @@ uses the settings directory.
 
 | Mode | Write | Read |
 |---|---|---|
-| Explicit, portable | A path whose real path is the base or under it: relative to the base's real path, `/`-separated, `.` for the base itself. Any other path: as given | A value without a root resolves against the base's real path, never the working directory; an absolute value is normalized |
+| Explicit, portable | The base or a path under it, by the base's name as given or its real path: relative to the base, `/`-separated, `.` for the base itself. Any other path: as given | A value without a root resolves against the base's real path, never the working directory; an absolute value is normalized |
 | Per-user | As given | As above |
 
-Real paths make a path reached through a link into the installation relative
-and keep `..` from leaving the base. The `qcaret.conf` keys are
+`InstallPaths` compares the normalized text of a stored path, so `..` cannot
+leave the base, and reads no path but the base. Do not resolve a stored path's
+real path: each one passes at the start before the window and at every save, and
+one on a network drive that does not answer would stop both. A path that reaches
+the installation through a link outside it stays absolute.
+
+The `qcaret.conf` keys are
 `search.history.directory.N`, `workspace.favorite.N` and `workspace.default`;
 the session keys are in [Session file](sessions-and-recovery.md#session-file).
 `Preferences` and `Session` hold resolved absolute paths. `ConfigStore.load`

@@ -6,7 +6,6 @@ import io.github.ajdailey.qcaret.app.recovery.RecoveryStore;
 import io.github.ajdailey.qcaret.app.view.MainView;
 import io.github.ajdailey.qcaret.app.view.RecoveryInput;
 import io.github.ajdailey.qcaret.app.view.RecoveryRow;
-import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import java.time.Instant;
@@ -16,6 +15,7 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * The recovery dialog's rows for one {@link RecoveryController}: dead instances' buffers shown by
@@ -28,17 +28,18 @@ final class RecoveryOffer implements RecoveryInput {
 
   /** One buffer in the dialog. */
   static final class Row {
-    RecoveryStore.Entry entry;
+    final RecoveryStore.Entry entry;
+    RecoveryStore.Original original;
     boolean reading;
 
     Row(RecoveryStore.Entry entry) {
       this.entry = entry;
+      this.original = entry.original();
     }
   }
 
   private final RecoveryController recovery;
   private final WindowSet set;
-  private final UiDispatcher ui;
   private final MemoryBudget budget;
   private final List<Row> rows = new ArrayList<Row>();
   private final List<Runnable> afterOffer = new ArrayList<Runnable>();
@@ -47,10 +48,9 @@ final class RecoveryOffer implements RecoveryInput {
   /** The window showing the dialog; set by {@link #offer}. */
   private MainView dialog;
 
-  RecoveryOffer(RecoveryController recovery, WindowSet set, UiDispatcher ui, MemoryBudget budget) {
+  RecoveryOffer(RecoveryController recovery, WindowSet set, MemoryBudget budget) {
     this.recovery = recovery;
     this.set = set;
-    this.ui = ui;
     this.budget = budget;
   }
 
@@ -96,12 +96,13 @@ final class RecoveryOffer implements RecoveryInput {
   public List<RecoveryRow> rows() {
     List<RecoveryRow> list = new ArrayList<RecoveryRow>();
     for (Row row : rows) {
-      list.add(row(row.entry));
+      list.add(row(row));
     }
     return list;
   }
 
-  private static RecoveryRow row(RecoveryStore.Entry entry) {
+  private static RecoveryRow row(Row row) {
+    RecoveryStore.Entry entry = row.entry;
     RecoveryFile.Header h = entry.header();
     String name;
     if (h == null) {
@@ -114,12 +115,13 @@ final class RecoveryOffer implements RecoveryInput {
             ? UiText.RECOVERY_FILE_UNREADABLE.text()
             : entry.damaged()
                 ? UiText.RECOVERY_DAMAGED.text()
-                : switch (entry.original()) {
+                : switch (row.original) {
                   case NONE -> UiText.RECOVERY_NO_FILE.text();
                   case UNCHANGED -> UiText.RECOVERY_UNCHANGED.text();
                   case CHANGED -> UiText.RECOVERY_CHANGED.text();
                   case MISSING -> UiText.RECOVERY_MISSING.text();
                   case UNREADABLE -> UiText.RECOVERY_UNREADABLE.text();
+                  case UNKNOWN -> UiText.RECOVERY_UNANSWERED.text();
                 };
     return new RecoveryRow(name, time(h), state, entry.damaged());
   }
@@ -155,16 +157,16 @@ final class RecoveryOffer implements RecoveryInput {
    */
   @WorkerThread
   void read(final Row row) {
-    RecoveryController.Result result = recovery.load(row.entry.file());
-    final DocumentController.Recovered recovered = result.recovered();
-    final String problem = result.problem();
-    ui.asyncExec(
-        new Runnable() {
-          @Override
-          public void run() {
-            read(row, recovered, problem);
-          }
-        });
+    recovery
+        .originals()
+        .resolve(
+            recovery.load(row.entry.file()),
+            new Consumer<RecoveryController.Result>() {
+              @Override
+              public void accept(RecoveryController.Result result) {
+                read(row, result.recovered(), result.problem());
+              }
+            });
   }
 
   private void read(Row row, DocumentController.Recovered recovered, String problem) {
@@ -181,7 +183,7 @@ final class RecoveryOffer implements RecoveryInput {
             : recovery.receiver(recovered, window.documents()).addRecovered(recovered, null);
     if (buffer == null) {
       budget.release(recovered.reserved());
-      recovery.notice(UiText.RECOVERY_TAB_DIRTY.format(row(row.entry).name()));
+      recovery.notice(UiText.RECOVERY_TAB_DIRTY.format(row(row).name()));
       return;
     }
     recovery.adopt(buffer, row.entry.file());
@@ -217,6 +219,11 @@ final class RecoveryOffer implements RecoveryInput {
       recovery.releaseClaims();
       offerEnded();
     }
+  }
+
+  /** Repaints a shown dialog after a row's {@link Row#original} was set. */
+  void rowCompared() {
+    dialogChanged();
   }
 
   /** Repaints the dialog; rows exist only once {@link #offer} showed it. */

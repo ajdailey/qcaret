@@ -36,6 +36,12 @@ final class WorkspaceBrowse implements WorkspaceBrowseInput {
   /** Counts folder requests; a check that ends after a newer request is dropped. */
   private int generation;
 
+  /** The session's folders until their worker answers; null otherwise. */
+  private FolderRestore restore;
+
+  /** Runs on the worker before a session's folders are read; a test seam, null otherwise. */
+  private volatile Runnable beforeRestore;
+
   WorkspaceBrowse(
       WorkspaceController workspace,
       MainView view,
@@ -306,7 +312,8 @@ final class WorkspaceBrowse implements WorkspaceBrowseInput {
 
   /**
    * Puts back a session's folders and browser: the real paths are resolved on a {@code qcaret-io-}
-   * worker and a folder that is gone is dropped ({@link WorkspaceController#restored}).
+   * worker and a folder that is gone is dropped ({@link WorkspaceController#restored}). Until then
+   * {@link #sessionFolders} gives the saved values.
    *
    * @param folder the workspace folder, empty for none
    * @param browsedFolder the folder the browser showed instead, empty for none
@@ -321,22 +328,49 @@ final class WorkspaceBrowse implements WorkspaceBrowseInput {
       workspace.restored(null, null, browser, expanded);
       return;
     }
+    List<String> names = new ArrayList<String>();
+    for (Path directory : expanded) {
+      names.add(directory.toString());
+    }
+    final FolderRestore pending =
+        new FolderRestore(
+            workspace, new FolderRestore.Folders(folder, browsedFolder, browser, names));
+    restore = pending;
     workers.tryStart(
         Workers.Kind.IO,
         new Runnable() {
           @Override
           public void run() {
+            Runnable hook = beforeRestore;
+            if (hook != null) {
+              hook.run();
+            }
             final Path real = folder(given);
             final Path other = folder(away);
             ui.asyncExec(
                 new Runnable() {
                   @Override
                   public void run() {
-                    workspace.restored(real, other, browser, expanded);
+                    restore = null;
+                    pending.resolved(real, other);
                   }
                 });
           }
         });
+  }
+
+  /** Returns the folder values the session file keeps for this window. */
+  FolderRestore.Folders sessionFolders() {
+    return restore == null ? FolderRestore.live(workspace) : restore.current();
+  }
+
+  /** Reports whether the session's folders are not resolved yet. */
+  boolean restoring() {
+    return restore != null;
+  }
+
+  void setBeforeRestore(Runnable hook) {
+    beforeRestore = hook;
   }
 
   /** Returns a folder's real path; null for none or one that is not a directory. */

@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.app.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.github.ajdailey.qcaret.app.cli.FileRequest;
+import io.github.ajdailey.qcaret.app.cli.StartupRequest;
 import io.github.ajdailey.qcaret.app.command.CommandId;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.MarkdownViewMode;
@@ -195,6 +196,49 @@ class HeadingJumpTest {
     documents.open(new FileRequest(file, 0, 0, false, null, "part-two"));
     awaitNotice(UiText.MARKDOWN_NO_HEADING.format("part-two", "a.txt"));
     assertEquals(2, caretLine());
+  }
+
+  /** A handed launch splits its heading on a worker; an unanswered name opens whole. */
+  @Test
+  void aHandedNameWithAHashIsCheckedOffTheUiThread() throws Exception {
+    Path file = write("b.md", TEXT);
+    HeldReads held = new HeldReads();
+    harness.application.windowSet().answers().setBeforeRead(held);
+    StartupRequest request =
+        StartupRequest.handoff(
+            List.of(new FileRequest(root.resolve("b.md#part-two"))),
+            false,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null);
+    harness.application.open(request, false);
+    harness.await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return held.holding();
+          }
+        },
+        "the check started");
+    assertEquals(0, documents.count());
+    held.release();
+    awaitCount(1);
+    awaitCaretLine(4);
+    assertEquals(file, documents.activePath());
+
+    HeldReads hung = new HeldReads();
+    harness.application.windowSet().answers().setBeforeRead(hung);
+    try {
+      harness.application.open(request, false);
+      harness.ui.runLongTimers();
+      awaitCount(2);
+      assertEquals(root.resolve("b.md#part-two"), documents.activePath());
+    } finally {
+      hung.release();
+    }
   }
 
   @Test

@@ -468,7 +468,7 @@ class RecoveryControllerTest {
             "",
             "",
             "");
-    FileStamp base = RecoveryController.baseline(header, a).stamp();
+    FileStamp base = RecoveryOriginals.baseline(header, a).stamp();
     assertEquals(now.size(), base.size());
     assertEquals(now.modified().toMillis(), base.modified().toMillis());
     assertNotEquals(now, base);

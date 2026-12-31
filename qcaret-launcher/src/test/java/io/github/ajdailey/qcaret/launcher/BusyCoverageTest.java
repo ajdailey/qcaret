@@ -216,6 +216,8 @@ class BusyCoverageTest {
       "controller.DocumentGrammars#detect",
       "controller.EditorHighlights#highlightBrackets",
       "controller.EditorHighlights#highlightOccurrences",
+      // Reads its callers wait for: a recovered buffer's file, a launch's name with a heading.
+      "controller.FileAnswers#start",
       "controller.FileSettingsReader#readLater",
       "controller.FindHighlights#highlight",
       "controller.FoldScheduling#scheduleFolds",

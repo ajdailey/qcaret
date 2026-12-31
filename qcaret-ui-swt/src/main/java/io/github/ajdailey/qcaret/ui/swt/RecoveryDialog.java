@@ -85,9 +85,12 @@ final class RecoveryDialog {
   private void fill() {
     table.removeAll();
     for (RecoveryRow row : input.rows()) {
-      TableItem item = new TableItem(table, SWT.NONE);
-      item.setText(new String[] {row.name(), row.time(), row.state()});
+      show(new TableItem(table, SWT.NONE), row);
     }
+  }
+
+  private static void show(TableItem item, RecoveryRow row) {
+    item.setText(new String[] {row.name(), row.time(), row.state()});
   }
 
   void open() {
@@ -98,7 +101,10 @@ final class RecoveryDialog {
     return shell;
   }
 
-  /** Shows the rows left; closes the dialog when there are none. */
+  /**
+   * Shows the rows left, all selected, or closes the dialog when there are none. With no row gone
+   * the selection stays: a late answer about an original must not add rows to the next Discard.
+   */
   void refresh() {
     if (shell.isDisposed()) {
       return;
@@ -107,6 +113,12 @@ final class RecoveryDialog {
     if (rows.isEmpty()) {
       decided = true;
       shell.dispose();
+      return;
+    }
+    if (rows.size() == table.getItemCount()) {
+      for (int i = 0; i < rows.size(); i++) {
+        show(table.getItem(i), rows.get(i));
+      }
       return;
     }
     fill();
@@ -131,6 +143,25 @@ final class RecoveryDialog {
   void discardRow(int index) {
     table.setSelection(index);
     discard();
+  }
+
+  /**
+   * Selects one row, for tests.
+   *
+   * @param index the row
+   */
+  void select(int index) {
+    table.setSelection(index);
+  }
+
+  /**
+   * Returns a row's third column, for tests.
+   *
+   * @param index the row
+   * @return how the original file stands
+   */
+  String state(int index) {
+    return table.getItem(index).getText(2);
   }
 
   /**

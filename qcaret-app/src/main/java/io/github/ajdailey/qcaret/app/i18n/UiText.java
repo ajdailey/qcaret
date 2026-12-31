@@ -469,6 +469,8 @@ public enum UiText {
   RECOVERY_MISSING,
   /** Recovery dialog state: the original file exists and cannot be read. */
   RECOVERY_UNREADABLE,
+  /** Recovery row: the original file's drive does not answer. */
+  RECOVERY_UNANSWERED,
   /** Recovery row: the recovery file is damaged. */
   RECOVERY_DAMAGED,
   /** Recovery row: the recovery file cannot be read. */

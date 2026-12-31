@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.app.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
@@ -108,17 +109,74 @@ class InstallPathsTest {
     assertEquals(sibling.toString(), paths.write(sibling.toString()));
   }
 
-  @Test
-  void aLinkIntoTheInstallationWritesRelative() throws IOException {
+  private Path link(Path target) throws IOException {
     Path link = temp.resolve("link");
     try {
-      Files.createSymbolicLink(link, install);
+      return Files.createSymbolicLink(link, target);
+    } catch (IOException | UnsupportedOperationException e) {
+      Assumptions.assumeTrue(false, "symbolic links unavailable: " + e);
+      return null;
+    }
+  }
+
+  @Test
+  void aBaseGivenThroughALinkWritesBothOfItsNamesRelative() throws IOException {
+    Path link = link(install);
+    InstallPaths paths = paths(SettingsMode.PORTABLE, link, link);
+    assertEquals("docs/a.txt", paths.write(link.resolve("docs").resolve("a.txt").toString()));
+    assertEquals("docs/a.txt", paths.write(file.toRealPath().toString()));
+    assertEquals(".", paths.write(install.toRealPath().toString()));
+    assertEquals(file.toRealPath().toString(), paths.read("docs/a.txt"));
+  }
+
+  /** The value a save wrote before only text was compared still reads as the same file. */
+  @Test
+  void aLinkFromOutsideIntoTheInstallationStaysAbsoluteAndBothFormsRead() throws IOException {
+    Path through = link(install).resolve("docs").resolve("a.txt");
+    InstallPaths paths = paths(SettingsMode.PORTABLE, install, install);
+    assertEquals(through.toString(), paths.write(through.toString()));
+    assertEquals(through.toString(), paths.read(through.toString()));
+    assertTrue(Files.isSameFile(through, Path.of(paths.read("docs/a.txt"))));
+  }
+
+  @Test
+  void aLinkInTheInstallationToAFolderOutsideWritesRelative() throws IOException {
+    Path outside = Files.createDirectories(temp.resolve("outside"));
+    Files.writeString(outside.resolve("b.txt"), "b");
+    try {
+      Files.createSymbolicLink(install.resolve("shared"), outside);
     } catch (IOException | UnsupportedOperationException e) {
       Assumptions.assumeTrue(false, "symbolic links unavailable: " + e);
     }
     InstallPaths paths = paths(SettingsMode.PORTABLE, install, install);
-    assertEquals("docs/a.txt", paths.write(link.resolve("docs").resolve("a.txt").toString()));
-    InstallPaths throughLink = paths(SettingsMode.PORTABLE, link, link);
-    assertEquals("docs/a.txt", throughLink.write(file.toString()));
+    Path through = install.resolve("shared").resolve("b.txt");
+    assertEquals("shared/b.txt", paths.write(through.toString()));
+    assertTrue(Files.isSameFile(through, Path.of(paths.read("shared/b.txt"))));
+  }
+
+  @Test
+  void aParentStepInsideStaysInsideAndOneOutLeavesThePathAbsolute() {
+    InstallPaths paths = paths(SettingsMode.PORTABLE, install, install);
+    String within = install.resolve("docs").resolve("..").resolve("x.txt").toString();
+    assertEquals("x.txt", paths.write(within));
+    String escape = install.resolve("docs").resolve("..").resolve("..").resolve("x.txt").toString();
+    assertEquals(escape, paths.write(escape));
+  }
+
+  @Test
+  void onWindowsPathsCompareWithoutCaseInDriveAndNetworkForms() {
+    Assumptions.assumeTrue(File.separatorChar == '\\', "Windows path parsing");
+    InstallPaths drive =
+        paths(SettingsMode.PORTABLE, Path.of("Q:\\Mock\\App"), Path.of("Q:\\Mock\\App"));
+    assertEquals("docs/A.txt", drive.write("q:\\mock\\APP\\docs\\A.txt"));
+    assertEquals("docs/A.txt", drive.write("Q:/Mock/App/docs/A.txt"));
+    assertEquals(".", drive.write("q:\\mock\\app"));
+    InstallPaths share =
+        paths(
+            SettingsMode.PORTABLE,
+            Path.of("\\\\mock.invalid\\Share\\App"),
+            Path.of("\\\\mock.invalid\\Share\\App"));
+    assertEquals("docs/a.txt", share.write("\\\\MOCK.invalid\\share\\app\\docs\\a.txt"));
+    assertEquals("R:\\Mock\\App\\a.txt", drive.write("R:\\Mock\\App\\a.txt"));
   }
 }

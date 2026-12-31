@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.ajdailey.qcaret.app.cli.FileRequest;
+import io.github.ajdailey.qcaret.app.cli.StartupRequest;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
@@ -814,6 +816,74 @@ class HungDriveTest {
       windows.first().documents().closeAll(null);
       windows.close();
     }
+  }
+
+  /** Regression: the title stayed plain for the whole run. */
+  @Test
+  void aHungCommandLineFileEndsTheTitlesHold() throws Exception {
+    Windows before = start(true, new HungDrive());
+    awaitRestore(before);
+    before.open(before.first(), a);
+    before.close();
+    final Windows windows = new Windows(temp, true);
+    open.add(windows);
+    windows.set.turns().setResolver(drive);
+    SessionStore store = store();
+    windows
+        .first()
+        .startSession(
+            store,
+            store.load(),
+            true,
+            StartupRequest.handoff(
+                List.of(new FileRequest(h)), false, null, null, null, null, null, null));
+    await(windows, 1, drive);
+    WindowTitle title = windows.first().windowTitle();
+    assertEquals(UiText.WINDOW_TITLE.text(), title.show(windows.first().documents()));
+    expire(windows);
+    assertEquals(
+        UiText.WINDOW_TITLE_FILE.format("a.txt", a), title.show(windows.first().documents()));
+  }
+
+  /** The check for a heading and the open share one patience. */
+  @Test
+  void aLaunchWithAHungFileWaitsOnceAndKeepsItsTabOrder() throws Exception {
+    Windows windows = start(true, drive);
+    awaitRestore(windows);
+    windows.set.turns().setPatience(OpenTurns.PATIENCE, OpenTurns.PATIENCE.plusSeconds(1));
+    final CountDownLatch back = new CountDownLatch(1);
+    windows
+        .set
+        .answers()
+        .setBeforeRead(
+            new Runnable() {
+              @Override
+              public void run() {
+                awaitUninterruptibly(back);
+              }
+            });
+    windows
+        .first()
+        .open(
+            StartupRequest.handoff(
+                List.of(new FileRequest(temp.resolve("h.txt#part")), new FileRequest(a)),
+                false,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null),
+            false);
+    windows.ui.runPending();
+    assertTrue(windows.ui.longTimerDelays().contains(5000));
+    expire(windows);
+    await(windows, 1, drive);
+    assertTrue(windows.ui.longTimerDelays().contains(6000));
+    assertFalse(windows.ui.longTimerDelays().contains(5000));
+    back.countDown();
+    drive.back();
+    windows.settle("open");
   }
 
   @Test

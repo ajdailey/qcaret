@@ -1756,7 +1756,8 @@ of the settings folder every 30 seconds. After a crash, the next start opens
 original file:
 
 - **Restore** opens the buffer with its unsaved changes and leaves the original
-  file alone. When the original cannot be read, the next save asks first.
+  file alone. When the original cannot be read, or its drive does not answer,
+  the next save asks first.
 - **Discard** deletes the recovery file.
 - **Later** keeps it for the next start.
 

@@ -1372,7 +1372,8 @@ class DocumentControllerTest {
         List.of(
             new FileRequest(file("a.txt", "a\n")),
             new FileRequest(Files.createDirectory(temp.resolve("folder")))),
-        Opening.Source.LAUNCH);
+        Opening.Source.LAUNCH,
+        documents.opener().patience());
     await(ended(ends));
     settle();
     assertEquals(List.of("ended a.txt LAUNCH"), ends);
@@ -1385,7 +1386,8 @@ class DocumentControllerTest {
         List.of(
             new FileRequest(Files.createDirectory(temp.resolve("one"))),
             new FileRequest(Files.createDirectory(temp.resolve("two")))),
-        Opening.Source.HANDOFF);
+        Opening.Source.HANDOFF,
+        documents.opener().patience());
     await(ended(ends));
     settle();
     assertEquals(List.of("ended HANDOFF"), ends);

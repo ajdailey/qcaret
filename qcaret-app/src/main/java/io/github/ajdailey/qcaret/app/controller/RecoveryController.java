@@ -20,19 +20,14 @@ import io.github.ajdailey.qcaret.core.document.LoadOptions;
 import io.github.ajdailey.qcaret.core.document.LoadReservation;
 import io.github.ajdailey.qcaret.core.document.LoadTooLargeException;
 import io.github.ajdailey.qcaret.core.io.FileBaseline;
-import io.github.ajdailey.qcaret.core.io.FileStamp;
 import io.github.ajdailey.qcaret.core.text.LogText;
 import io.github.ajdailey.qcaret.core.text.TextEncoding;
-import io.github.ajdailey.qcaret.core.watch.FileCheck;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.nio.file.attribute.FileTime;
 import java.time.Clock;
-import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,8 +49,9 @@ import org.slf4j.LoggerFactory;
  * thread takes a snapshot of each dirty buffer whose revision changed and queues its write; a save,
  * a close and an undo back to the saved text queue its delete. The queue runs in order on {@code
  * qcaret-io-} workers under {@link #runLock}, so a write cannot land after the delete that follows
- * it. A buffer id is unique in the instance and a moved tab keeps it, so a move leaves the buffer's
- * file and written revision as they are.
+ * it. No task of the queue reads a user's file ({@link RecoveryOriginals}). A buffer id is unique
+ * in the instance and a moved tab keeps it, so a move leaves the buffer's file and written revision
+ * as they are.
  *
  * <p>A revision counts as written only once its file is on disk: a failed write leaves it
  * unwritten, so the next interval retries, with one notice until a write succeeds.
@@ -77,15 +73,6 @@ final class RecoveryController implements RecoveryInput {
    * the other's directory skips it in {@code claimDead} as its own.
    */
   private static final AtomicLong OPENED = new AtomicLong();
-
-  /** File key of a recorded base's stamp; equal to no file system's key. */
-  static final Object RECORDED_KEY =
-      new Object() {
-        @Override
-        public String toString() {
-          return "recorded";
-        }
-      };
 
   private final WindowSet set;
   private final Workers workers;
@@ -147,6 +134,7 @@ final class RecoveryController implements RecoveryInput {
   private boolean closing;
   private volatile boolean keep;
   private final RecoveryOffer offers;
+  private final RecoveryOriginals originals;
 
   RecoveryController(
       WindowSet set,
@@ -165,7 +153,8 @@ final class RecoveryController implements RecoveryInput {
     this.intervalSeconds = intervalSeconds;
     this.keepDays = keepDays;
     this.clock = clock;
-    this.offers = new RecoveryOffer(this, set, ui, budget);
+    this.offers = new RecoveryOffer(this, set, budget);
+    this.originals = new RecoveryOriginals(ui, set.answers());
   }
 
   /** Follows a new window's buffers. */
@@ -391,9 +380,14 @@ final class RecoveryController implements RecoveryInput {
     offers.later();
   }
 
-  /** Reports whether no task is queued or running; for tests. */
+  /** Reports whether no task is queued or running and no original is being read; for tests. */
   boolean idle() {
-    return queue.isEmpty() && !runLock.isLocked();
+    return queue.isEmpty() && !runLock.isLocked() && originals.idle();
+  }
+
+  /** Returns what reads recovered buffers' files, outside the queue. */
+  RecoveryOriginals originals() {
+    return originals;
   }
 
   /** Queues a task; package-private for tests that hold the queue. */
@@ -455,7 +449,9 @@ final class RecoveryController implements RecoveryInput {
         found.add(new RecoveryOffer.Row(entry));
       }
     }
-    ui.asyncExec(
+    originals.compare(
+        found,
+        offers::rowCompared,
         new Runnable() {
           @Override
           public void run() {
@@ -591,7 +587,10 @@ final class RecoveryController implements RecoveryInput {
   /** A buffer read on a worker, or why it was not. */
   record Result(DocumentController.Recovered recovered, String problem) {}
 
-  /** Reserves the buffer's heap and reads its file; nothing stays reserved on a failure. */
+  /**
+   * Reserves the buffer's heap and reads its recovery file; nothing stays reserved on a failure.
+   * The buffer's own file is not read: {@link RecoveryOriginals#resolve} follows.
+   */
   @WorkerThread
   Result load(Path file) {
     LoadReservation reservation = null;
@@ -608,8 +607,8 @@ final class RecoveryController implements RecoveryInput {
       DisplayProjection.Layout layout =
           DisplayProjection.layout(document.text(), 0, new CancellationToken());
       Path given = header.path().isEmpty() ? null : Path.of(header.path());
-      Path real = given == null ? null : SaveAndReload.realFile(given);
-      FileBaseline base = given == null ? null : baseline(header, real);
+      Path real = given == null ? null : given.toAbsolutePath().normalize();
+      FileBaseline base = given == null ? null : RecoveryOriginals.recorded(header);
       long reserved = reservation.keep(loaded.text().retainedBytes(options.limits()));
       return new Result(
           new DocumentController.Recovered(header, document, layout, real, given, base, reserved),
@@ -641,34 +640,6 @@ final class RecoveryController implements RecoveryInput {
     } catch (IllegalArgumentException e) {
       return TextEncoding.of(charset, false);
     }
-  }
-
-  /**
-   * Returns the baseline a recovered buffer starts from: the file as it stands when it still holds
-   * the buffer's base, else the recorded base, which shows the change and makes a save ask. The
-   * recorded base's stamp carries {@link #RECORDED_KEY}, so it equals no file's stamp: a file that
-   * cannot be read keeps its size and time, and Windows gives no file key.
-   */
-  @WorkerThread
-  static FileBaseline baseline(RecoveryFile.Header header, Path real) {
-    try {
-      FileBaseline now = FileCheck.read(real, new CancellationToken());
-      if (now == null || now.digest().equals(header.baseSha256())) {
-        return now;
-      }
-    } catch (IOException e) {
-      LOG.warn("Cannot read a recovered buffer's file: {}", LogText.oneLine(e.getMessage()));
-    }
-    FileTime modified = FileTime.fromMillis(0);
-    try {
-      modified = FileTime.from(Instant.parse(header.baseModified()));
-    } catch (DateTimeParseException e) {
-      LOG.debug("A recovery file names no base time");
-    }
-    return new FileBaseline(
-        new FileStamp(header.baseSize(), modified, RECORDED_KEY),
-        header.baseSha256(),
-        System.currentTimeMillis());
   }
 
   // Snapshots.
@@ -766,11 +737,12 @@ final class RecoveryController implements RecoveryInput {
     } finally {
       final Path file = found;
       final Result read = result;
-      ui.asyncExec(
-          new Runnable() {
+      originals.resolve(
+          read,
+          new Consumer<Result>() {
             @Override
-            public void run() {
-              snapshotRead(tab, documents, file, read, failed, done);
+            public void accept(Result resolved) {
+              snapshotRead(tab, documents, file, resolved, failed, done);
             }
           });
     }

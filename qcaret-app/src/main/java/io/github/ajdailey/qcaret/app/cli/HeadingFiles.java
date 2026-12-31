@@ -1,42 +1,42 @@
 package io.github.ajdailey.qcaret.app.cli;
 
 import io.github.ajdailey.qcaret.core.markdown.HeadingPath;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
- * Splits {@code file.md#heading} into a file and its {@link FileRequest#heading}, before a launch
- * hands its files on. A path naming an existing file keeps its {@code #} ({@link
- * HeadingPath#resolve}). Reads the file system.
+ * Splits {@code file.md#heading} into a file and its {@link FileRequest#heading}. A path naming an
+ * existing file keeps its {@code #} ({@link HeadingPath#resolve}).
  */
 public final class HeadingFiles {
   private HeadingFiles() {}
 
   /**
-   * Returns a launch with each file's heading split off.
+   * Reports whether a file's name can end with a heading. Reads no file.
    *
-   * @param request the parsed launch
-   * @return the launch; {@code request} itself when no file names a heading
+   * @param file the file as parsed
+   * @return true when {@link #resolve} must look at the file system
    */
-  public static StartupRequest resolve(StartupRequest request) {
-    List<FileRequest> files = new ArrayList<FileRequest>();
-    boolean changed = false;
-    for (FileRequest file : request.files()) {
-      HeadingPath split = file.heading() == null ? HeadingPath.resolve(file.path()) : null;
-      if (split == null || split.heading() == null) {
-        files.add(file);
-      } else {
-        changed = true;
-        files.add(
-            new FileRequest(
-                split.path(),
-                file.line(),
-                file.column(),
-                file.readOnly(),
-                file.encoding(),
-                split.heading()));
-      }
+  public static boolean mayName(FileRequest file) {
+    return file.heading() == null && HeadingPath.split(file.path()).heading() != null;
+  }
+
+  /**
+   * Returns a file with its heading split off. Reads the file system, so it can block without end
+   * on a network drive.
+   *
+   * @param file the file as parsed
+   * @return the file; {@code file} itself when it names no heading
+   */
+  public static FileRequest resolve(FileRequest file) {
+    HeadingPath split = file.heading() == null ? HeadingPath.resolve(file.path()) : null;
+    if (split == null || split.heading() == null) {
+      return file;
     }
-    return changed ? request.withFiles(files) : request;
+    return new FileRequest(
+        split.path(),
+        file.line(),
+        file.column(),
+        file.readOnly(),
+        file.encoding(),
+        split.heading());
   }
 }

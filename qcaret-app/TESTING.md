@@ -71,6 +71,9 @@ permission skip where the user writes every file.
 | `RecoveryFileTest` | Recovery file round trip over every buffer size, surrogates, damage |
 | `RecoveryStoreTest` | Liveness by lock, age limits, claims of a dead instance's files. Regression: a sibling's claim deleted the directory before `recovery.lock` was taken |
 | `ErrorExitMarkerTest` | The marker's states and the crash file it names; no write through a link into a folder others can write |
+| `RecoveryHangTest` | Buffers whose original does not answer (`HeldReads`): recovery writes go on, the row, a restore and a snapshot tab on the recorded base. Regression: the recovery queue read originals and stopped behind a hung one |
+| `FileAnswersTest` | A read that answers, one given up and its late answer, closed workers |
+| `FolderRestoreTest` | A session's folders that do not answer: kept in the session, a folder chosen meanwhile. Regression: the next save dropped them |
 | `RecoveryControllerTest` | The recovery lifecycle, the dialog's choices, failed writes, the snapshot quit, `recovery.keepDays`. Regression: a save replaced an unreadable original on Windows without asking |
 | `ConfigStoreTest` | `qcaret.conf`: merging stores, round trip and defaults, invalid and oversized files, encodings, owner-only creation, saves through links, and a FIFO in its place not blocking the load |
 | `SettingsTest` | The ordered write queue and `refresh`, a read-only directory, `setFrom` |
@@ -80,7 +83,7 @@ permission skip where the user writes every file.
 | `SnapshotDefaultTest`, `SnapshotDefaultFormTest` | `session.snapshot`'s default per settings mode, a stored value winning, and the effective value in Preferences |
 | `HelpControllerTest` | Show Log clearing the warning state without a window set |
 | `TipSettingsTest` | `help.tipsOnStartup` and `help.nextTip` |
-| `InstallPathsTest` | Paths relative to the installation in every mode, written relative when inside it and as given outside it, Windows separators and links |
+| `InstallPathsTest` | Paths relative to the installation in every mode, written relative when inside it and as given outside it, Windows separators, case and network paths, links. Regression: every stored path was resolved, so one on a hung drive stopped the start |
 | `ConfigPathsTest`, `SessionPathsTest` | Path keys of `qcaret.conf` and the session: relative in portable mode and valid after the installation moves, absolute in per-user mode, older absolute paths rewritten once |
 | `WorkspaceDefaultTest` | `workspace.default` for a new window and a start without the session, a missing default, a portable session across a move of the installation |
 
