@@ -31,9 +31,7 @@ The launcher creates one instance and closes it at shutdown.
 - `shutdownHook(task)` creates the JVM shutdown hook's platform thread,
   `qcaret-shutdown`, unstarted and outside the live set, so `close` neither
   waits for nor interrupts it.
-- No task starts after `close` returns: `start` checks `closed`, adds the
-  thread to the live set and starts it under a read lock, and `close` sets
-  `closed` under the write lock, so the set only shrinks afterwards.
+- No task starts after `close` returns.
 - Pool threads are daemon threads, so a missed `close` cannot keep the JVM
   alive.
 - Code that catches `InterruptedException` restores the interrupt flag and
@@ -48,13 +46,9 @@ of its work this way: a virtual thread that computes holds its carrier, and the
 carrier pool has `availableProcessors()` threads, so that many computing tasks
 stall every virtual task, including quit and the settings saves.
 
-- The calling thread does the reads and writes; a step does not block on I/O.
-  File loops hand over one block at a time: `LoadPass` (load and reload),
-  `DocumentFiles.save`, `Digests`, `Checksums.ofFile` and `RecoveryFile` read
-  or write a block of 1 MiB (1 Mi chars when encoding) and run its digest,
-  decode or encode as a step. Whole-text work (the load's text build and
-  layout, a search's decode, match and digest, `FileReplace`'s checks and
-  replacement, the replace preview, save cleanup, grammar parsing) is one step.
+- The calling thread does the reads and writes; a step must not block on I/O.
+  A file loop hands over 1 MiB (1 Mi chars when encoding) per step.
+  Whole-text work, such as a load's text build or a regex replace, is one step.
 - A cancel while the step is queued ends the wait with a
   `CancellationException` and the step never runs; a running step is waited
   for, since it may use the caller's buffers and reservation, and checks the

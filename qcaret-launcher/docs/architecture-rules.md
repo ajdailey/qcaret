@@ -2,11 +2,11 @@
 
 The ArchUnit rules of [qcaret-launcher](../README.md).
 
-`ArchitectureTest` checks every class except the bootstrap, which
-`BootstrapArchitectureTest` keeps on the JDK; test classes and test jars are
-not imported. A rule is never deleted to pass a build. A needed violation is
-an `ignoreDependency` or a narrowed predicate naming the class, approved and
-recorded with the design's rule table.
+`ArchitectureTest` checks every class of `qcaret-core`, `qcaret-app`,
+`qcaret-ui-swt` and `qcaret-launcher`; test classes and test jars are not
+imported. `BootstrapArchitectureTest` keeps the bootstrap on the JDK. A rule is
+never deleted to pass a build. A needed violation is an `ignoreDependency` or a
+narrowed predicate naming the class, approved first and named in its row below.
 
 A rule with a fixture test is shown to fail: a fixture class in an
 `archfixture` package of the test sources breaks it, and the test asserts that
@@ -16,9 +16,9 @@ the rule's report names the violation.
 |---|---|
 | SWT only in `ui.swt` and `launcher` | Model and controllers test without a display |
 | No dependency on `org.eclipse.swt.internal` | Public SWT API only, so GTK3 and GTK4 behave the same |
-| `Class.forName`, `getDeclared*`, `getField`, `getMethod` and `setAccessible` only in `Gtk4ToolItemSizing`, `Win32Stacking`, `CocoaStacking`, `GtkX11Stacking`, `CocoaPrintJobNaming`, `Gtk3NativeNames`, `Win32BrowserBehavior`, `Win32ListBox`, `Win32FieldTheme`, `GtkX11Raise`, `Win32ElevatedDrop`, `Win32MenuThemes` (all `ui.swt.platform`), `core.io.Flock`, `core.util.os.WindowsForegroundRights` and `core.util.os.PosixRegularOpen` with its nested `Calls` | SWT internals differ per platform, and `Flock`, `Win32MenuThemes`, `Win32ElevatedDrop`, `WindowsForegroundRights` and `PosixRegularOpen` link the Java 21 foreign-function API; only these classes reach them by reflection |
+| `Class.forName`, `getDeclared*`, `getField`, `getMethod`, `setAccessible` and `trySetAccessible` only in `Gtk4ToolItemSizing`, `Win32Stacking`, `CocoaStacking`, `GtkX11Stacking`, `CocoaPrintJobNaming`, `Gtk3NativeNames`, `Win32BrowserBehavior`, `Win32ListBox`, `Win32FieldTheme`, `GtkX11Raise`, `Win32ElevatedDrop`, `Win32MenuThemes` (all `ui.swt.platform`), `core.io.Flock`, `core.util.os.WindowsForegroundRights` and `core.util.os.PosixRegularOpen` with its nested `Calls` | SWT internals differ per platform, and `Flock`, `Win32MenuThemes`, `Win32ElevatedDrop`, `WindowsForegroundRights` and `PosixRegularOpen` link the Java 21 foreign-function API; only these classes reach them by reflection |
 | `SWT.getPlatform()` and the string `SWT_GTK4` only in `ui.swt.platform`; no `System.getenv` elsewhere in `ui.swt` or in `launcher` (`platformOnlyInTraits`) | View-layer platform code stays in `ui.swt.platform`, behind a seam `PlatformTraits` chooses |
-| Strings starting `org.eclipse.swt.internal.` (system properties, class names) only in `ui.swt.platform` and the reflection exception classes (`swtInternalNamesOnlyInPlatformClasses`, read from each class file's constant pool) | SWT internal properties and class names go through `PlatformTraits` |
+| Strings starting `org.eclipse.swt.internal.` (system properties, class names) only in `ui.swt.platform` (`swtInternalNamesOnlyInPlatformClasses`, read from each class file's constant pool) | SWT internal properties and class names go through `PlatformTraits` |
 | Outside `ui.swt.platform` and `core.util.os`, no call of a boolean `PlatformTraits` or `OsTraits` method other than the value traits (`behaviorOnlyThroughSeams`) | Platform behavior goes through a seam interface the traits choose; a trait answers a value |
 | No call of `Display.getSystemMenu`, `getSystemTray`, `getSystemTaskBar`, `isSystemDarkTheme` or `Program.findProgram` outside `ui.swt.platform` (`platformQueriesOnlyInThePlatformPackage`) | Their answer is the platform; shared code takes it from a seam or a value trait |
 | `Program` only in `SwtSystemPrograms` (`programOnlyInSystemPrograms`) | Every desktop launch goes through the `SystemPrograms` a window is built with, so a test's stub starts no program |
@@ -29,12 +29,12 @@ the rule's report names the violation.
 | `setImage` on `ToolItem`, `MenuItem`, `Button`, `TableItem`, `TreeItem`, `Item` and `CTabItem` only in `ToolIcons` | `ToolIcons` picks the icon's ink for the background it shows on |
 | `Dialog.open` (file, folder, print and message dialogs) is called only in `ui.swt.NativeDialogs` (`nativeChoosersOnlyThroughNativeDialogs`) | A window rebuild for a theme switch waits only for a dialog `NativeDialogs` counts |
 | A native `TabFolder` is created only in `ui.swt.platform` (`tabFoldersOnlyThroughDialogTabs`) | A dialog takes its folder from `PlatformTraits.dialogTabs`: `Win32DialogTabs` while win32's native theme is dark, `NativeDialogTabs` or `CocoaDialogTabs` otherwise |
-| A `List` is created only in `Dialogs.list` (`listsOnlyThroughDialogs`) | Every list takes its style and any per-platform handling there |
+| A `List` is created only in `Dialogs` (`listsOnlyThroughDialogs`) | Every list takes its style and any per-platform handling from `Dialogs.list` |
 | `Table.setLinesVisible` is called only in `ui.swt.platform` (`gridLinesOnlyThroughDialogColors`) | A table shows its lines through `Dialogs.gridLines`, drawn dark in a dark win32 dialog |
 | A string starting `org.eclipse.swt.internal.win32.Table` only in `Win32HeaderLines` (`headerLineKeyOnlyInWin32HeaderLines`) | The header divider color key is a Public SWT API exception confined to one class |
 | `core` does not depend on `app`, `ui` or `launcher`; `app` not on `ui` or `launcher` | Layering |
-| `app.view` not on `app.{controller, search, config, session, recovery, cli, ipc}`; `app.editor` not on `app.controller`; `ui.swt` not on `core.{concurrent, io, buffer, edit, syntax, search, diff, watch, workspace}` or `app.{config, session, recovery, cli, ipc}` | Layering |
-| Core layers, lowest first: `util`, `concurrent`, `io`, `text`, `buffer`, `document`, then `edit`, `syntax`, `search`, `diff`, `format`, `markdown`, which do not use each other; `watch` and `workspace` use `io` and below | Layering; an empty layer passes |
+| `app.view` not on `app.{controller, search, config, session, recovery, cli, ipc}`; `app.editor` not on `app.controller`; `ui.swt` not on `core.{concurrent, io, buffer, edit, syntax, search, diff, format, watch, workspace}` or `app.{config, session, recovery, cli, ipc}` | Layering |
+| Core layers, lowest first: `util`, `concurrent`, `io`, `text`, `buffer`, `document`, then `edit`, `syntax`, `search`, `diff`, `format`, `markdown`, `hex`, which do not use each other; `markdown` does not use `io` or `buffer`, `hex` not `document`; `watch` and `workspace` use `io` and below | Layering; an empty layer passes |
 | No package cycles | Layering |
 | `core.util` depends on no other QCaret package | Utilities stay leaf classes |
 | `ui.swt` does not call `Document.apply`, `undo` or `redo` | Every edit goes through a controller |

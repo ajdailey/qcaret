@@ -2,8 +2,9 @@
 
 Composes the application: parses the command line, configures logging and the
 platform, then runs the SWT event loop. It is the only module that configures
-java.util.logging (through `slf4j-jdk14`), and its test class path sees every
-module except the bootstrap, so it holds the architecture rules.
+java.util.logging (through `slf4j-jdk14`), and its class path holds
+`qcaret-core`, `qcaret-app` and `qcaret-ui-swt`, so its tests hold the
+architecture rules.
 
 ## Map
 
@@ -42,8 +43,8 @@ and the JVM exits on its own.
 ## Before the Display
 
 `Launcher` resolves the settings directory (`SettingsLocation.fromSystem`),
-checks it (`SettingsFolderCheck`) and loads `qcaret.conf`. Before the load, `PlatformSetup` sets, from
-`OsTraits.current()`:
+checks it (`SettingsFolderCheck`) and loads `qcaret.conf`. Before the load,
+`PlatformSetup` sets, from `OsTraits.current()`:
 
 | Property | When | Value | Why |
 |---|---|---|---|
@@ -51,11 +52,11 @@ checks it (`SettingsFolderCheck`) and loads `qcaret.conf`. Before the load, `Pla
 | `org.eclipse.swt.browser.EdgeDataDir` | Windows, every mode | `<settings>/cache/webview2`, created and granted to the user | An embedded WebView2 browser keeps its data in the settings directory |
 
 `PlatformSetup.apply` runs on the main thread. When the grant deletes the
-folder's contents, it logs one INFO line. When the folder cannot be created or
-granted, it logs a WARN and returns false; `Launcher` passes that to
-`Gui.withBrowserData`, which marks the Display (`BrowserPreview.withoutData`)
-before the first window. The Browser preview renderer is then unavailable and a
-saved Browser choice shows Basic with its notice, without creating a `Browser`.
+WebView2 folder's contents, it logs one INFO line. When the folder cannot be
+created or granted, it logs a WARN and returns false, and `Gui` marks the
+Display (`BrowserPreview.withoutData`) before the first window: the Browser
+preview renderer is then unavailable and a saved Browser choice shows Basic with
+its notice.
 
 ### Single-instance handoff
 
@@ -66,9 +67,10 @@ this launch the primary, or `InstanceClient.handOff` sends the launch to the
 primary and `run` returns 0, before `-l` attaches a log file. The primary may
 still be starting; the client then waits for its first window, up to 35 s. A
 failed claim or settings directory logs one WARN and runs `ALONE` at once; it
-restores only if it takes the session lock. A JDK where `flock` cannot be
-linked ([`ProcessLock`](../qcaret-core/docs/files-and-encodings.md#process-lock))
-is such a failure; `RecoveryController` then also logs `Recovery files are off`.
+restores the session unless another instance holds the session lock. A JDK where
+`flock` cannot be linked
+([`ProcessLock`](../qcaret-core/docs/files-and-encodings.md#process-lock)) is
+such a failure; `RecoveryController` then also logs `Recovery files are off`.
 
 The primary groups handed launches arriving within 200 ms of each other into
 one request
@@ -78,22 +80,17 @@ opens it once no modal dialog or native dialog shows in any window
 so its window raise and prompts do not cover a modal out of reach.
 
 Before `InstanceClient.handOff` the launch calls `ForegroundRights.grantAny`
-(`OsTraits.foregroundRights`). On Windows only the foreground process, or one
-it permits, brings a window to the front, and a launch from Explorer's Open
-With holds that right while the primary does not: without the grant, the
-primary's raise only flashes its taskbar button. `WindowsForegroundRights`
-calls `AllowSetForegroundWindow(ASFW_ANY)`; a failure is logged at debug and
-the handoff goes ahead.
+(`OsTraits.foregroundRights`): on Windows the primary's raise otherwise only
+flashes its taskbar button. A failure is logged at debug and the handoff goes
+ahead.
 
 A handing launch that names no file, diff or session mode first calls
-`LaunchDocuments.await` through `HandoffDocuments.beforeHandoff`
-(`Launcher.withDocumentEvents` replaces the events in tests). On cocoa
-(`CocoaLaunchDocuments`) Finder Open With can start a second copy of the bundle
-with no arguments and send the files as `SWT.OpenDocument` once a Display
-exists, so the wait creates a Display without a window, dispatches events until
-200 ms pass after the last file or 1 s passes with none, disposes the Display,
-and the launch hands off what came, possibly nothing. `NativeLaunchDocuments`
-returns none at once without a Display.
+`LaunchDocuments.await` through `HandoffDocuments.beforeHandoff`. On cocoa
+Finder Open With can start a second copy of the bundle with no arguments and
+send the files as `SWT.OpenDocument` once a Display exists, so the wait runs a
+Display without a window for up to 1 s, or until 200 ms after the last file, and
+the launch hands off what came, possibly nothing. Elsewhere it returns none
+without a Display.
 
 After a failed handoff `Launcher.awaitSuccessor` polls every 50 ms, so when a
 primary quits or dies one launch becomes the primary and the others hand over to
@@ -105,13 +102,11 @@ it. It compares against the endpoint the failed handoff used
 | `InstanceServer.claim` succeeds | Primary: restores and saves as any primary |
 | `claim` throws | Logged at debug, tried again at the next poll: on Windows another launch's read can hold the endpoint file the claim deletes |
 | A different endpoint appears | Hands off again, at most 3 attempts in all |
-| Neither, with an endpoint file present, for 2 s (`ENDPOINT_WAIT`), and the poll reads as the one before | One WARN, then `Handoff.BESIDE` |
-| Neither, with no endpoint file, for 10 s (`SUCCESSOR_WAIT`), and the poll reads as the one before | The same; the longer bound covers a successor that holds the lock but has not written its endpoint |
+| Neither, with an endpoint file present, for 2 s (`ENDPOINT_WAIT`) | One WARN, then `Handoff.BESIDE` |
+| Neither, with no endpoint file, for 10 s (`SUCCESSOR_WAIT`) | The same; the longer bound covers a successor that holds the lock but has not written its endpoint |
 
-A poll reads the endpoint, then checks whether a file is present. A successor
-can delete the failed endpoint and write its own between the two, which reads as
-no endpoint with a file present; requiring two polls that read the same keeps
-that poll from ending the wait on the 2 s bound.
+A bound ends the wait only at a poll that reads the same as the one before,
+since a successor can replace the endpoint inside one poll.
 
 A `HandoffConfigurationException` (user name, `USERPROFILE` or profile ACL
 check), or a launch naming more than 256 files, skips the poll: one WARN, then
@@ -120,28 +115,28 @@ check), or a launch naming more than 256 files, skips the poll: one WARN, then
 `BESIDE` runs next to the primary: `Gui` reads Recent Files from the session, and
 restores and saves no session and no window placement.
 
-An endpoint file another account could have written (`EndpointCheck`) is
-waited on for 2 s and polled for 2 s more, so the launch opens its own window
-after 4 s. A primary that never answers costs a launch 37 s before its window.
-`-d` and `-l` of a launch that hands off apply to that process only, and so
-does `--session`: the running instance restored its session at its own start.
-A launch that does not hand off opens the debug log file when `-l` or
-`log.debugFile` asks for it.
+A launch opens its own window after 4 s when `EndpointCheck` refuses the
+endpoint file, and after 37 s when the primary never answers. `-d` and `-l` of a
+launch that hands off apply to that process only, and so does `--session`: the
+running instance restored its session at its own start. A launch that does not
+hand off opens the debug log file when `-l` or `log.debugFile` asks for it.
 
 ### Names a launch does not open
 
-On Windows the Java launcher hands a name outside the ANSI code page over with
-`?` in place of those characters, and expands an unquoted argument holding `*`
-or `?` into the files it matches before `main` runs. `Main` compares the
-arguments with `sun.java.command`, which holds them unexpanded
-(`WildcardExpansion`); after an expansion `UnopenedNames` drops every file and
-`--diff` of the launch, since an expanded name can be another file. A file
-argument holding `?` or `*` that is not a valid path is left out by the parser
-(`CommandLine.unpassed`). Either way `Launcher` logs the message at INFO and the
-first window shows it in a dialog after the session starts. Such a launch never
-hands off: with a primary running it runs `BESIDE`, so the message shows in its
-own window. `qcaret.cmd` passes the arguments through the environment, where
-neither applies (`qcaret-bootstrap`).
+On Windows the Java launcher replaces characters outside the ANSI code page with
+`?`, and expands an unquoted argument holding `*` or `?` into the files it
+matches before `main` runs:
+
+- `Main` finds an expansion through `sun.java.command` (`WildcardExpansion`);
+  `UnopenedNames` then drops every file and `--diff` of the launch, since an
+  expanded name can be another file.
+- The parser leaves out a file argument holding `?` or `*` that is not a valid
+  path (`CommandLine.unpassed`).
+
+Either way the first window shows a message. Such a launch never hands off: with
+a primary running it runs `BESIDE`, so the message shows in its own window.
+`qcaret.cmd` passes the arguments through the environment, where neither applies
+(`qcaret-bootstrap`).
 
 Under `qcaret.cmd` `CmdStreams` closes standard output and error once the first
 window is open, so a caller reading them through a pipe reaches the end;
@@ -158,27 +153,21 @@ caller's batch line keeps the pipe open until QCaret exits
 2. Without `-m`, on a start `StartupRequest.restoresSession` accepts (no
    `--diff` or `--no-session`, with or without files, or `--session`), takes
    `SessionLock`, then restores the session and owns it
-   (`StartupRequest.ownsSession`); otherwise, or when another instance holds
-   the lock, only Recent Files and per-file state apply
-   ([session lock](../qcaret-app/docs/sessions-and-recovery.md#session-lock)).
-   It then reads the error-exit start (`ErrorExitStart`),
-   `qcaret_session.conf` and the theme file `ui.editorColors` names. With
-   `session.restore` off and no `--session`, the owning start opens none of
-   the saved windows
+   (`StartupRequest.ownsSession`). Any other start opens no saved window and
+   takes Recent Files and per-file state, or Recent Files only when it runs
+   `BESIDE` or another instance holds the lock
+   ([session lock](../qcaret-app/docs/sessions-and-recovery.md#session-lock),
+   which also says when a quit releases it). It then reads the error-exit start
+   (`ErrorExitStart`), `qcaret_session.conf` and the theme file
+   `ui.editorColors` names. With `session.restore` off and no `--session` the
+   owning start opens none of the saved windows
    ([session restore preference](../qcaret-app/docs/sessions-and-recovery.md#session-restore-preference)).
-   The first quit listener releases the lock once the quit has written the
-   session and finished recovery, so a launch during the quit takes it at once
-   and restores the session; `run` releases it on any other end. A quit
-   canceled at a prompt keeps it.
 3. `Display.setAppName("QCaret")`, then the Display. A start that names
    nothing takes the files of the open-document events
    (`LaunchDocuments.collect`).
 4. `SwtThemeService.open`, before the first Shell, starts the platform's
-   `ThemeFollow`: `GtkThemeFollow` sets the native theme for light and dark and
-   leaves system to the OS; `Win32ThemeFollow` sets it for every mode, and a
-   later change of side rebuilds the main windows through the `WindowViews`
-   passed to `setWindowRebuild`; `CocoaThemeFollow` pins the application
-   appearance to the resolved side, and `CocoaChrome` recolors the shells.
+   `ThemeFollow`. On win32 a later change of side rebuilds the main windows
+   through the `WindowViews` passed to `setWindowRebuild`.
 5. The `WindowSet`, whose documents draw on `MemoryBudget.fromRuntime()`, and
    its factory for later windows; `AppMenu.hook` connects the macOS application
    menu through `MenuBehavior.hookAppMenu` (a no-op except
@@ -187,8 +176,8 @@ caller's batch line keeps the pipe open until QCaret exits
 6. The window is placed from the `--window-*` options, else the session's first
    window on a restoring start, else the `window.*` bounds of `qcaret.conf`, and
    maximized when it was maximized and no `--window-*` option is given. It opens
-   and logs `Main window open: client area <w>x<h>, location <x>,<y>, size
-   <w>x<h>, work area <x>,<y> <w>x<h>, zoom <percent>` at INFO.
+   and logs its geometry in a `Main window open` line at INFO, which the bundle
+   checks wait for.
 7. `ApplicationController.startSession` restores every saved window, then file
    arguments and `--diff` open in the first window through
    `WindowCommands.open` as the `LAUNCH` request, and a file a restored tab
@@ -240,14 +229,13 @@ its stack, so the recent-log warning marker shows.
 | Failure | Action |
 |---|---|
 | Exception or `SWTError` | The loop continues |
-| Exception or `SWTError` with a stack frame in `org.eclipse.swt.browser.`, in the failure or a cause | `PreviewFailures` calls `MainWindow.failBrowserPreview` on every open main window, through its `MainWindowSlot` so a window a theme switch rebuilt is reached: each Browser preview pane shows Basic and the Browser renderer stays unavailable until the Display ends. The loop continues |
+| Exception or `SWTError` with a stack frame in `org.eclipse.swt.browser.`, in the failure or a cause | `PreviewFailures` calls `MainWindow.failBrowserPreview` on every open main window: each Browser preview pane shows Basic and the Browser renderer stays unavailable until the Display ends. The loop continues |
 | More than 10 exceptions or `SWTError`s within 1 s | Quit |
 | Any other `Error` (`VirtualMachineError`, `LinkageError` and the rest) | Quit |
 
 The browser row exists because WebView2 throws its initialization failure
 (`Aborting Edge initialization after 5 retries`) from a callback in the event
-loop, outside every `BrowserPane` call; without it the pane falls back only
-when its 60 s start bound expires.
+loop, outside every `BrowserPane` call.
 
 The quit, on the UI thread and in order:
 
@@ -280,13 +268,8 @@ later does not start it. It posts a probe through the dispatcher every 250 ms.
 
 - A probe waiting over 100 ms logs a WARN with the UI thread's stack, then an
   INFO with the whole delay.
-- A stall whose probe was posted before the "Main window open" line logs at
-  INFO ("before the main window opened"), even when its 100 ms end after the
-  line: the first paint passes 100 ms on slow machines.
-- A stall inside a native dialog's own code logs at INFO ("in a native
-  dialog"): Windows takes over 100 ms to open its folder dialog. The innermost
-  QCaret frame of the stack is then `NativeDialogs`; a QCaret task that blocks
-  while a dialog is open still logs at WARN.
+- A stall whose probe was posted before the "Main window open" line, or inside a
+  native dialog's own code, logs at INFO.
 - It never interrupts the UI thread.
 
 ## Logging
@@ -320,8 +303,7 @@ The uncaught exception handler logs the throwable with its stack trace.
 
 Every handler formats with `LineFormatter` and publishes on the logging thread:
 `2026-11-04 12:00:00,123 WARN  [thread] i.g.a.q.l.Launcher - message`, then
-the stack trace when there is one. The logger name is cut to 20 characters by
-shortening packages from the left. CR, LF, NEL, U+2028 and U+2029 in the
+the stack trace when there is one. CR, LF, NEL, U+2028 and U+2029 in the
 message become `_`, a backstop behind `LogText.oneLine` at the call sites.
 
 ### Log file
@@ -333,19 +315,16 @@ symbolic link at the file's name is deleted and the file opened with no link
 followed, so a log line never goes where a link points. Any other file there
 that is not regular, such as a FIFO, fails the open without blocking.
 
-From the command-line parse until the attach, `Launcher` holds the file's
-records (`LogConfigurator.holdForFile`): `FileRelayHandler` keeps each one,
-formatted, at the file's level, up to 1,048,576 characters, and counts the
-records past that. The attach writes the kept records first, then one WARN
-with the dropped count, so a WARN logged before the file opens, such as a
-refused handoff, is in the file once. A launch that hands off, opens no file or
-fails to open it discards the kept records and writes no file. The hold does
-not change stderr or Show Log.
+From the command-line parse until the attach, `FileRelayHandler` holds the
+file's records (`LogConfigurator.holdForFile`), up to 1,048,576 characters, and
+the attach writes them first, so a WARN logged before the file opens, such as a
+refused handoff, is in the file once. A launch that hands off or opens no file
+discards them.
 
 | Event | Action |
 |---|---|
 | A write would take the file past 10 MiB | Moves the file to `<name>.1` and starts a new one |
-| The move fails | Reopens the file, keeps appending and logs one WARN; the move is tried again after another 10 MiB or at the next start |
+| The move fails | Reopens the file, keeps appending and logs one WARN |
 | A write fails, or the open at a roll | Detaches the file and logs an ERROR |
 | The open at the start fails | Logs a WARN; the launch continues without the file |
 
@@ -353,20 +332,15 @@ not change stderr or Show Log.
 
 A primary instance started with the file attached runs `FileLog.prune` on a
 `qcaret-lifecycle-` worker. It deletes each regular file in `logs` named
-`qcaret-<pid>.log` (the name `FileLog.fileName` gives a process without the
-lock), or its rolled `qcaret-<pid>.log.1`, that was modified more than 7 days
-ago and whose process is not running. `FileLog.running` counts a process as
-running when `ProcessHandle.of` finds it and its reported command, if any, is
-`java`, `javaw` or `qcaret`: Windows ignores the low two bits of a process id,
-so `ProcessHandle.of(1111)` finds a running process 1108. Both checks protect
-a live instance's file: its process runs, and its writes keep it young.
+`qcaret-<pid>.log`, or its rolled `.1`, that was modified more than 7 days ago
+and whose process is not running. Both checks protect a live instance's file.
 `qcaret.log` and other names are never deleted.
 
 ## Architecture rules
 
-`ArchitectureTest` holds QCaret's ArchUnit rules for every class except the
-bootstrap; each rule, its reason and its fixture test are in
-[Architecture rules](docs/architecture-rules.md).
+`ArchitectureTest` holds QCaret's ArchUnit rules for every module the
+application runs except the bootstrap; each rule, its reason and its fixture
+test are in [Architecture rules](docs/architecture-rules.md).
 
 ## Testing
 

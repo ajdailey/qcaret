@@ -36,16 +36,12 @@ a key that ran as a no-op (Undo with nothing to undo) leaves no step that would
 fail on playback. `Recordability.of` classifies every `CommandId` in a switch
 with no `default`:
 
-| Class | Commands | Recording |
+| Class | Commands, for example | Recording |
 |---|---|---|
-| `COMMAND` | caret, selection and block moves, multi-caret, line, case, comment, indent, sort, codec, format, fold and bookmark commands, Cut, Copy, Paste, Delete, Newline, Tab, Undo, Redo, Undo and Redo Selection, line-ending conversions, tab widths 2, 4 and 8, Indent with Spaces, Column Mode, Esc | a `command` step |
-| `OWN_STEP` | Find, Replace, Find Next, Find Previous, Go to Line, Tab Width > Other, Insert Date and Time, Insert Number Sequence, Complete Word | the step its result produces |
-| `NOTICE` | file, print, export, compare, HyperSearch and results, checksum, tab and window switching, Read Only, Preferences, Play Recorded Macro, Run Multiple Times, Save Recorded Macro, Manage Macros | nothing; the status bar names the command |
-| `SILENT` | view, theme, zoom, split, focus region, Markdown mode, palette and help commands, Record Macro | nothing |
-
-An `incremental` find replays forward from the primary selection's start, where
-the bar searches from the position the selection started at when the bar opened
-or the last match was found.
+| `COMMAND` | caret and selection moves, line, case, indent, codec, format and fold commands, Cut, Copy, Paste, Undo, Redo, Esc | a `command` step |
+| `OWN_STEP` | Find, Replace, Go to Line, Insert Date and Time, Complete Word | the step its result produces |
+| `NOTICE` | file, print, compare, HyperSearch and checksum commands, tab and window switching, Preferences, the Macros menu but Record Macro | nothing; the status bar names the command |
+| `SILENT` | view, theme, zoom, split and help commands, Record Macro | nothing |
 
 ## Playback
 
@@ -56,34 +52,25 @@ a macro.
 - A macro without Undo or Redo steps runs as one undo step: a `Document` group
   opens before the first step and closes on every exit path, the window
   closing included. A macro with them runs without the group, since Undo cannot
-  run inside an open one. The group closes as one composed batch, so Undo and
-  Redo apply a run as one change and each view redraws once.
+  run inside an open one.
 - While a run is active, `EditorController` drops `type`, `execute`,
   `replaceFromView`, `preeditFromView`, the mouse selection calls and the
   completion choice for every view of the document, and the find bar's search,
   Replace and Replace All do nothing on it. `ApplicationController.execute`
   runs only `SILENT` commands. Esc (`CANCEL`) in a view of the document stops
-  the run and cancels its worker commands; the notice names the awaited command
-  or find step, else the next step to run. The player's own steps pass the
-  hold. The completion list stays closed.
+  the run and cancels its worker commands.
 - Steps run in UI turns of at most `MacroPlayer.TURN_NANOS` (8 ms), each turn
   posted through the `UiDispatcher`; one step longer than that is not split.
   After a command step the run resumes through `BusyCounter.whenIdle` on the
-  editor's busy cursor, which counts every worker command from command to
-  apply, so a sort or codec result applies before the next step. A find step
-  resumes from `MacroFind`'s outcome. While a rewrap of the run's view is out,
-  as after a tab-width change in wrap mode, the next step waits for
-  `FoldScheduling.whenWrapped`, so Up and Down read the new rows.
-- The run's view holds its redraws (`EditorView.holdRedraw`) from start to
-  end, since the widget's selection and highlight redraws otherwise take most
-  of each turn ([redraw hold](../../qcaret-ui-swt/docs/editor.md#redraw-hold)).
-  Every `MacroPlayer.REFRESH_NANOS` (100 ms) a refresh turn releases the view,
-  runs no step and posts the next turn after the view paints
-  (`EditorView.afterPaint`, at most `PAINT_TIMEOUT_MILLIS`, 50 ms, as for a
-  hidden window). Without these turns cocoa paints neither the editor nor the
-  status bar, and win32 leaves the macro progress field unpainted. The
-  window's status fields, title and edit state update in the refresh turns and
-  once after the run.
+  editor's busy cursor, so a sort or codec result applies before the next step.
+  A step waits while a rewrap of the run's view is out
+  (`FoldScheduling.whenWrapped`), so Up and Down read the new rows.
+- The run's view holds its redraws (`EditorView.holdRedraw`) from start to end
+  ([redraw hold](../../qcaret-ui-swt/docs/editor.md#redraw-hold)). Every
+  `MacroPlayer.REFRESH_NANOS` (100 ms) a refresh turn releases the view, runs no
+  step and posts the next turn after the view paints. Without these turns cocoa
+  paints neither the editor nor the status bar, and win32 leaves the macro
+  progress field unpainted.
 - A step fails when its command is disabled, a find or Replace finds no match
   (playback never wraps), a worker command ends with an error notice
   (`EditorMacros.failed`: a stale result, a codec refusal, a format or path
@@ -96,11 +83,9 @@ a macro.
   document end is zero or did not decrease; a find with no match ends it as
   done. A completed run shows `Macro ran 3 times`.
 
-Replaying a recording on a copy of the starting text, selections, clipboard
-and settings reproduces the text and selections. The settings that steer the
-result are auto-close, the grammar's indent rules, tab width, Indent with
-Spaces, fold state and wrap width; Paste reads the clipboard and Insert Date
-and Time the clock at replay.
+A replay reproduces the text and selections only from the same starting text,
+selections, clipboard and settings: auto-close, the grammar's indent rules, tab
+width, Indent with Spaces, fold state and wrap width.
 
 ## Macro files
 
@@ -152,29 +137,21 @@ A saved macro's menu item, palette row (`Macros: <name>`) and key call
 `ApplicationController.runMacro`, enabled by `CommandStates.savedMacroEnabled`:
 no recording or run in the window and an editable document selected. The
 dialogs' checks are `MacroController.nameProblem` (`MacroNames`) and
-`MacroBindings.keyProblem`; a refused field disables OK and shows the reason.
-A recording's start and stop and a run's start and end call
-`documentStateChanged`, so the window syncs the items: a sync while a run is
-active disables them, and a disabled item's accelerator does not fire.
+`MacroBindings.keyProblem`.
 
-`MacroHooks` sets the status bar's macro field
-(`MacroDialogs.showMacroStatus`): `Recording macro` in the recording window
-while it records, and during a run `MacroStatus`, the listener every run gets,
-shows `Macro 12 of 50` or, for a run to the end, `Macro 37, 45%` once per UI
-turn and clears the field at the end.
+The status bar's macro field (`MacroDialogs.showMacroStatus`) shows `Recording
+macro` in the recording window, and `Macro 12 of 50` or, for a run to the end,
+`Macro 37, 45%` during a run (`MacroStatus`).
 
 ## Saved macros and keys
 
 `SavedMacros` keeps the last `MacroStore.list` of the folder. `reload` lists it
-again after Save, Rename, Delete, Set Key and when Manage Macros opens; when
-the readable macros or their keys change, `WindowSet` rebuilds its keymap with
-`Keymap.withMacroKeys(MacroKeys)` and gives every window the new keymap, whose
-menu bar replaces its saved macro items. `Keymap.macros` returns the
-`MacroBindings` that resolve the keys over the keymap's bindings. Setting a key
-in Manage Macros writes the file from its parsed steps, so comment lines are
-dropped.
+at the start, after Save, Rename, Delete and Set Key, and when Manage Macros
+opens; when the readable macros or their keys change, `WindowSet` rebuilds its
+keymap with `Keymap.withMacroKeys(MacroKeys)` and gives every window the new
+keymap. Setting a key in Manage Macros writes the file from its parsed steps, so
+comment lines are dropped.
 
-`MacroKeys` lists the readable macros in menu order, each with its key or none.
 A macro key is a window key: `SavedMacroItems` sets it as the macro's menu item
 accelerator, so the items exist from `MainMenuBar.build` on.
 `MacroBindings.macro` resolves a stroke to a macro name:
@@ -193,8 +170,3 @@ the main window's Display filter:
 |---|---|---|
 | GTK 4; win32 with focus in a `Browser` | every window binding, macro keys included | `MacroBindings.windowBindingTarget` |
 | GTK 3, cocoa; win32 elsewhere | a command's second keys only; macro keys stay with the menu accelerators | `MacroBindings.windowTarget` |
-
-Help > Keyboard Shortcuts (`Keymap.reference`) lists each macro with a key
-under Macros as `Macros: <name>`. The Preferences Shortcuts page lists every
-saved macro as a row without key buttons; selecting one says that Manage Macros
-sets the key, and Add refuses a key a macro holds.

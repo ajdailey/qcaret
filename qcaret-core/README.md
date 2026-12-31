@@ -30,7 +30,7 @@ A package uses only lower layers (`ArchitectureTest.coreLayers` in
 | `core.search` | 7 | `TextMatcher`, `TextSearch`, `FileSearch`, `FileReplace`, `ReplaceBackups` | [Search](docs/search.md) |
 | `core.diff` | 7 | `LineDiff` | [Search](docs/search.md#line-diff) |
 | `core.format` | 7 | `Formats`, `FormatLayout`, `FormatResult`, `FormatError`, `KeptContent`: XML and JSON Pretty Print, Minify and Check; `CaretPath` | [Documents](docs/documents.md#xml-and-json-formatting) |
-| `core.markdown` | 7, on `util`, `concurrent`, `text` and `document` | `MarkdownRenderer`, `RenderedMarkdown` and its records, `LinkTarget`, `HeadingPath` | [Markdown](docs/markdown.md) |
+| `core.markdown` | 7, on `util`, `concurrent` and `text` | `MarkdownRenderer`, `RenderedMarkdown` and its records, `LinkTarget`, `HeadingPath` | [Markdown](docs/markdown.md) |
 | `core.xml` | uses no QCaret package | `SecureXml`: every JDK XML parser and schema factory, each locked down | [Grammars](docs/grammars.md#xml-parsers) |
 | `core.watch` | above `io` | `FileCheck`, `FileMonitor` | [External changes](docs/external-changes.md) |
 | `core.workspace` | above `io` | `WalkRules`, `DirectoryListing`, `ListingOptions`, `NameFilter`, `FileIndex`, `FileOperations`, `HomeFolder` | [Search](docs/search.md#workspace-folder) |
@@ -65,20 +65,14 @@ The layer 7 packages do not use each other.
 | `FileHexSource` | The file on disk, any size. Each read opens, reads and closes the file, so no handle is held between reads; the `FileStamp` taken at `open` is compared before and after each read, and a mismatch throws `HexSourceChangedException` | ISO-8859-1 |
 | `EncodedHexSource` | A `TextSnapshot` as Save writes it, BOM first, read through its `ByteOffsets`. A char the charset cannot encode, or a lone surrogate, reads as the encoder's replacement bytes, set in the read's `replaced` bits | The document's |
 
-- `ByteOffsets` maps char offsets to byte offsets for one text version. Blocks
-  are 64 Ki chars. One-byte-per-char charsets and UTF-16 map arithmetically.
-  Every other charset keeps each block's first byte offset (8 bytes per block),
-  which `build` computes by encoding the whole text and `update` recomputes
-  from the block before the first changed char. A lookup encodes at most one
-  block.
-- `HexBlocks` caches 16 blocks of 64 KiB per source, evicting the least
-  recently used and reusing its arrays. `load` reads missing blocks; `copy`
-  reads only the cache and never blocks. A `HexSourceChangedException` from `load` clears
-  the cache, and a block read before a `clear` is dropped.
-- `HexRows` lays a row out in character cells: offset (8 hex digits, 16 above 4
-  GiB), hex pairs in groups of 8, then one text cell per byte, ASCII 0x20 to
-  0x7E and `.` otherwise. Bytes per row is 8, 16 or 32. `row` builds a `HexRow`
-  from the cache, or returns null when a block is missing.
+- `ByteOffsets` maps char offsets to byte offsets for one text version. Except
+  for one-byte charsets and UTF-16, `build` encodes the whole text; `update`
+  encodes again from the block before the first changed char.
+- `HexBlocks` caches 16 blocks of 64 KiB per source. `load` reads missing
+  blocks; `copy` reads only the cache and never blocks. A
+  `HexSourceChangedException` from `load` clears the cache.
+- `HexRows` lays out rows of 8, 16 or 32 bytes in character cells. `row` builds
+  a `HexRow` from the cache, or returns null when a block is missing.
 - `HexViewport` maps `long` rows onto an `int` scroll bar, scaled past 2^30
   rows.
 - `HexPattern` parses hex pairs with `??` wildcards, or encodes text in the

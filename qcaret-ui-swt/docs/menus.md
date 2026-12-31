@@ -10,8 +10,8 @@ checked and enabled state come from `qcaret-app` (`CommandId`, `MenuTable`,
 
 ## Menu bar
 
-`MainMenuBar` builds one menu per `CommandGroup` from `MenuTable` and applies
-`CommandStates`; it reads no controller getter for item state.
+`MainMenuBar` builds one menu per `CommandGroup` that has one, from `MenuTable`,
+and applies `CommandStates`; it reads no controller getter for item state.
 
 - Each item's text shows the command's first key (`Keymap.menuKeyText`): GTK
   parses the text after the tab as one accelerator. Only the first window
@@ -33,12 +33,10 @@ checked and enabled state come from `qcaret-app` (`CommandId`, `MenuTable`,
     since the window's native accelerators never see one. The consumed key is
     marked handled, so WebView2 does not also act on it (Ctrl+F would open
     WebView2's find box).
-- Alt and a letter or digit in the Markdown preview's `Browser` reaches no
-  menu bar mnemonic on win32 either. `BrowserBehavior.menuMnemonics`
+- Alt and a letter or digit in the Markdown preview's `Browser` reaches no menu
+  bar mnemonic on win32 either. `BrowserBehavior.menuMnemonics`
   (`Win32BrowserBehavior`) consumes such a key that the window filter left and
-  posts `WM_SYSCOMMAND` with `SC_KEYMENU` and the key to the shell, through
-  SWT's `Control.handle` and `internal.win32.OS.SendMessage` by reflection. A
-  member that does not resolve logs one WARN, and the key opens nothing.
+  opens the menu through the shell.
 - A new keymap, from Preferences or the macros folder, keeps the bar
   (`MainMenuBar.apply`): each item takes its new keys and accelerator and the
   saved macro items are replaced. Do not replace the bar: on GTK 4 a replaced
@@ -69,12 +67,10 @@ menu bar rather than on `Show`, so their keys work before the menu first opens.
 
 The Encoding menu holds Reopen with Encoding and Save with Encoding cascades
 (`EncodingCascade`): the common charsets from the start, and an Other cascade
-disabled until `EncodingChoices` arrives from a worker, filled again when a
-keymap change rebuilds the menus. `EncodingCascade.fill` adds `SLICE` charsets
-per posted task and enables Other after the last, since one fill of every
-charset blocks the UI thread for over a second on GTK 4. Reopen with Encoding
-starts with Automatic Detection, which calls
-`ApplicationController.reopenWithDetection`.
+disabled until `EncodingChoices` arrives from a worker. `EncodingCascade.fill`
+adds `SLICE` charsets per posted task, since one fill of every charset blocks
+the UI thread for over a second on GTK 4. Reopen with Encoding starts with
+Automatic Detection, which calls `ApplicationController.reopenWithDetection`.
 
 ### Radio items
 
@@ -113,8 +109,6 @@ leaves out
 - The Window menu starts with Minimize (`CommandId.MINIMIZE`, `Cmd+M`) and Zoom
   (`CommandId.ZOOM_WINDOW`, no key), then a separator; SWT adds neither to an
   application-defined Window menu.
-- The Workspace Browser deletes on Backspace too (`BrowserKeys`): the key
-  labeled delete on a Mac keyboard sends Backspace.
 
 Unverified: the Finder Open With menu, Hide Others and Show All.
 
@@ -133,6 +127,6 @@ controller; other platforms build none.
   [Hex view](hex-view.md)), which run on the tool window. Both stay enabled.
 - Minimize and Zoom act on the tool window (Minimize through
   [`WindowStacking.minimize`](main-window.md#always-on-top)).
-- The bars sync enablement with the main window's and are rebuilt on a keymap
-  change. A modal dialog gets none, so no command runs in a main window it
+- The bars sync enablement with the main window's and take a new keymap in
+  place. A modal dialog gets none, so no command runs in a main window it
   blocks.

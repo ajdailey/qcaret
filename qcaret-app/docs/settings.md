@@ -15,10 +15,11 @@ regular file (portable), else on Linux `<qcaret.home>/bin` when either sits
 beside the `bin/qcaret` script (portable, `OsTraits.launcherDirectory`), else
 the per-user directory of the OS. A `qcaret.home`, `XDG_CONFIG_HOME` or
 `APPDATA` value that is not an absolute path is ignored (`EnvPaths.absolute`).
-SWT's native libraries never load from the settings directory
-(`NativesLocation` in the bootstrap): another account could replace one there.
-In explicit and portable mode on Linux, `PlatformSetup` moves `user.home` to
-the settings directory through `FileConfinement.confineHome`.
+SWT's native libraries load from the installation's `lib/swt`, else from the
+per-user cache (`NativesLocation` in the bootstrap). They are never unpacked
+into the settings directory, where another account could replace one. In
+explicit and portable mode on Linux, `PlatformSetup` moves `user.home` to the
+settings directory through `FileConfinement.confineHome`.
 
 ## Directory contents
 
@@ -27,22 +28,23 @@ the settings directory through `FileConfinement.confineHome`.
 | `qcaret.conf` | Settings (Java properties, `version=1`), written at the first save |
 | `qcaret_session.conf` | Each window's tabs and docks, Recent Files, the state of the last 500 files ([Sessions and recovery](sessions-and-recovery.md)) |
 | `recovery/` | Recovery files of unsaved buffers, one directory per running instance |
+| `recovery.lock` | Held while an instance opens its recovery directory or claims dead ones |
 | `snapshot/` | Unsaved buffers a quit wrote with `session.snapshot` on |
 | `instance.lock`, `instance.endpoint` | Single-instance lock and handoff endpoint ([Single instance](single-instance.md)) |
 | `qcaret_session.lock` | Held by the instance that restores and saves the session (`SessionLock`) |
 | `qcaret_error.flag` | Written by a quit after an internal error, naming its crash file; the next start that would restore the session skips its windows (`ErrorExitMarker`) |
-| `logs/` | `qcaret.log`, `qcaret-<pid>.log` and `crash-<time>-<pid>.log` (newest 10 kept) |
+| `logs/` | `qcaret.log`, `qcaret-<pid>.log`, `crash-<time>-<pid>.log` and `session-<time>-<pid>.conf`, the session copies [Error exit](sessions-and-recovery.md#error-exit) makes (newest 10 of each kept) |
 | `cache/` | `guide.html` for User Guide in Web Browser; on Linux the shader cache in `cache/shaders` (explicit and portable mode, set by `bin/qcaret`); on Windows the WebView2 data in `cache\webview2`, which QCaret grants the current user full access to at each start |
 | `grammars/`, `themes/`, `macros/` | User grammars, theme files, saved macros |
 | `replace-backups/` | Original bytes of the files a replace run rewrote |
 
-In explicit and portable mode on Linux, `user.home` is the settings directory,
-so GTK's `.swt/trims.prefs` lands there, and `bin/qcaret` points
-`MESA_SHADER_CACHE_DIR` and `__GL_SHADER_DISK_CACHE_PATH` at `cache/shaders`
-unless either is set; programs QCaret starts inherit both. Outside the settings
-directory QCaret then writes only an empty `~/.config/ibus/bus` and, while the
-Markdown preview uses the Browser renderer, WebKitGTK's files under `~/.cache`
-and `~/.local/share`.
+In explicit and portable mode on Linux, GTK's `.swt/trims.prefs` lands in the
+settings directory, and `bin/qcaret` points `MESA_SHADER_CACHE_DIR` and
+`__GL_SHADER_DISK_CACHE_PATH` at `cache/shaders` unless either is set; programs
+QCaret starts inherit both. Outside the settings directory QCaret then writes
+only an empty `~/.config/ibus/bus`, SWT's libraries in the per-user cache when
+the installation has no `lib/swt`, and, while the Markdown preview uses the
+Browser renderer, WebKitGTK's files under `~/.cache` and `~/.local/share`.
 
 ## Saved paths
 
@@ -60,32 +62,28 @@ Real paths make a path reached through a link into the installation relative
 and keep `..` from leaving the base. The `qcaret.conf` keys are
 `search.history.directory.N`, `workspace.favorite.N` and `workspace.default`;
 the session keys are in [Session file](sessions-and-recovery.md#session-file).
-`Preferences` and `Session` hold resolved absolute paths, so per-file state
-matches a relative and an absolute key for one file. `ConfigStore` writes only
-changed keys, so `ConfigStore.load` rewrites the file when `InstallPaths.write`
-changes a stored path key: an absolute value under the base becomes relative,
-and the rest of the file is written as a save writes it. Per-user mode and a
-read-only settings directory leave the file as it is. Recovery file and replace
-backup headers keep absolute paths: after a move the recovery list names the
-old location.
+`Preferences` and `Session` hold resolved absolute paths. `ConfigStore.load`
+rewrites the file when `InstallPaths.write` changes a stored path key: an
+absolute value under the base becomes relative. Per-user mode and a read-only
+settings directory leave the file as it is. Recovery file and replace backup
+headers keep absolute paths: after a move the recovery list names the old
+location.
 
 ## Preferences record
 
 `Preferences` holds `ui.theme`, `window.*`, `log.debugFile` (attaches the debug
 log file at the next start), `Options` (the Preferences dialog's settings),
-`UiState` (search toggles, histories, recent grammars, dialog sizes, the
-toolbar, right margin, indent guide and modified-line mark choices, the last
-date format, and `ViewDefaults`, the display state a window starts from),
-`ShortcutOverrides` and `Appearance` (`editor.fontFamily`, and
-`ui.editorColors` as a scheme or a theme file). `TipSettings` holds `help.tipsOnStartup` and `help.nextTip`.
-`PreferenceKeys` maps them to and from `qcaret.conf`. A new setting is a record
-component and its lines in `PreferenceKeys`, plus a `PreferencesForm` field when
-the dialog shows it.
+`UiState` (what the UI remembers, with `ViewDefaults`, the display state a
+window starts from), `ShortcutOverrides` and `Appearance` (`editor.fontFamily`,
+and `ui.editorColors` as a scheme or a theme file). `TipSettings` holds
+`help.tipsOnStartup` and `help.nextTip`. `PreferenceKeys` maps them to and from
+`qcaret.conf`. A new setting is a record component and its lines in
+`PreferenceKeys`, plus a `PreferencesForm` field when the dialog shows it.
 
 ## Settings file
 
-`ConfigStore` has two blocking calls, serialized by a lock. Both run off the UI
-thread, apart from the first load before the Display:
+The calls of `ConfigStore` block and are serialized by a lock. They run off the
+UI thread, apart from the first load before the Display:
 
 | Call | Effect |
 |---|---|
@@ -96,10 +94,9 @@ thread, apart from the first load before the Display:
 `merge(base, theirs, mine)` applies the keys that differ from `base` to
 `theirs` over `mine`, except keys `mine` also changed. The file is Java
 properties, sorted keys, no date comment, `version=1`, written as ASCII with
-Unicode escapes. `PropertiesFiles` reads it as UTF-8 after dropping one
-leading BOM, or as ISO-8859-1 when a strict UTF-8 decoder reports a malformed
-sequence, so a file an editor saved in either encoding keeps its non-ASCII
-text. Lists use indexed keys read from 0 until the first gap.
+Unicode escapes. `PropertiesFiles` reads it as UTF-8 after dropping one leading
+BOM, or as ISO-8859-1 when it holds a malformed UTF-8 sequence. Lists use
+indexed keys read from 0 until the first gap.
 
 | Condition | Behavior |
 |---|---|
@@ -156,7 +153,7 @@ boxes change only the defaults, and Toolbar, Right margin, Indent guides,
 Modified line marks and Memory indicator apply to every window, as their View
 menu items do. Apply writes only the View boxes changed since the dialog opened
 or the last Apply, so a View menu toggle made while the dialog shows keeps its
-value. The Editor tab's new-file lists leave open documents alone.
+value.
 
 `clearHistory` empties every `search.history.*.N` list and `SearchController`'s
 last run at once, apart from `apply`, so Cancel does not restore them. It runs
@@ -164,9 +161,8 @@ last run at once, apart from `apply`, so Cancel does not restore them. It runs
 `qcaret_session.conf` at the same press (see [Sessions and
 recovery](sessions-and-recovery.md#clear-history)). A failed save shows
 `PREFERENCES_HISTORY_NOT_REMOVED`: the lists stay empty for the run and the
-entries stay in the file. `PreferencesController` keeps the settings the file
-holds, and the next press saves from them through `Settings.setFrom`; `set`
-would write nothing, since the running settings already match.
+entries stay in the file. The next press must save through `Settings.setFrom`:
+`set` would write nothing, since the running settings already match.
 
 ## Key binding overrides
 
@@ -177,9 +173,10 @@ that does not parse or that types text (`KeyStroke.types`), with one WARN
 naming the key; a key naming no command stays in the file. `KeyStroke.stored`
 is the platform-free form: `Mod+Alt+K`. The dialog refuses a key another
 command or a saved macro holds. A saved macro's key is in its macro file, not
-in `qcaret.conf` ([Macros](macros.md#saved-macros-and-keys)). `Keymap.conflicts`,
-such as a conflict written by hand, is logged at start and on a change and
-listed at the end of Help > Keyboard Shortcuts.
+in `qcaret.conf` ([Macros](macros.md#saved-macros-and-keys)).
+`Keymap.conflicts`, such as a conflict written by hand, is logged at start and
+on a change and ends the unfiltered text that Copy in Help > Keyboard Shortcuts
+takes; the window's table does not show it.
 
 ## Keys
 
@@ -202,7 +199,7 @@ listed at the end of Help > Keyboard Shortcuts.
 | `ui.numberSequence.start`, `ui.numberSequence.step` | Whole numbers in 64 bits: the start and step Insert Number Sequence used last | 1, 1 | Edit > Insert Number Sequence |
 | `ui.numberSequence.width` | 0 to 64: the zero-padded width Insert Number Sequence used last | 0 | Edit > Insert Number Sequence |
 | `ui.numberSequence.base` | `decimal`, `hexUpper`, `hexLower`: the base Insert Number Sequence used last | `decimal` | Edit > Insert Number Sequence |
-| `window.x`, `.y`, `.width`, `.height`, `.maximized` | The normal position, client size and maximized state at the last exit | none | Window close and Exit, unless the run was given `-m` or a `--window-*` option, or runs beside a primary or without the session |
+| `window.x`, `.y`, `.width`, `.height`, `.maximized` | The normal position, client size and maximized state at the last exit | none; `.maximized` `false` | Window close and Exit, unless the run was given `-m` or a `--window-*` option, runs beside a primary, or found the session lock held |
 | `log.debugFile` | `true`, `false`: the debug log file is attached at start | `false` | Help > Debug Log File |
 | `help.tipsOnStartup` | `true`, `false`: Tip of the Day opens at start, after the session restore and the recovery prompt | `false` | Help > Tip of the Day, Show tips on startup |
 | `help.nextTip` | 0 to 9999: the tip shown next; past the last tip it wraps | 0 | Each tip shown |
@@ -244,8 +241,6 @@ listed at the end of Help > Keyboard Shortcuts.
 | `workspace.favorite.N` | The workspace browser's favorite folders in the order added, 20 at most | none | The browser's Favorites menu |
 | `tabs.closeShowsLastUsed` | `true`, `false`: closing the shown tab shows the open tab used most recently; off, the tab after it, else the one before | `false` | Tools > Preferences, Files |
 | `workspace.default` | A folder, empty for none: the workspace folder of a window not restored from the session ([Window display defaults](sessions-and-recovery.md#window-display-defaults)); over 4,096 chars or with a control char reads as none | empty | Tools > Preferences, Search and Workspace |
-
-A value out of range falls back to its default with one warning naming the key.
 
 `ui.editorColors` names a built-in scheme (`follow`, `light`, `dark`,
 `sandstone`, `nightwater`, `garden-light`, `garden-dark`, `legal-pad`, `paper`,

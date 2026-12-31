@@ -18,18 +18,18 @@ SpotBugs. Input is generated, never read from the repository.
 | `StorageHarness` | W2 and W4 latency percentiles; live heap after W1 and after W3 |
 | `StartupHarness` | Process start to the first paint of file text, for `qcaret.jar` or a bundle launcher |
 | `ProjectionBenchmark` | `DisplayProjection` on a `Document`: `build`, `rewrap` at a width change, `foldAndUnfold`, `foldAllAndUnfoldAll`, `toDisplay`, `toModel`, `edit`, `editLineBreak` |
-| `FoldHarness` | UI thread time of Fold All and Unfold All on 480,005 lines of `JAVA` and of a Sort Lines edit on 1,000,001 lines with every region collapsed, regions from the Java grammar; the listener reads each change's replaced and inserted text as `StyledText` does on Windows, and the sort also runs with no reading |
+| `FoldHarness` | UI thread time of Fold All and Unfold All on 480,005 lines of `JAVA` and of a Sort Lines edit on 1,000,001 lines with every region collapsed, with a listener that reads the changed text as `StyledText` does on Windows |
 | `SearchTree` | Seeded tree in a temporary directory: 20,000 files of 2 KiB and 4 of 16 MiB; the four `Query` values, literal and regex, few and many hits |
 | `SearchBenchmark` | Time to complete, `fileSearch` into a counting sink and `hyperSearch` into a `ResultSet` |
 | `SearchHarness` | Time to first result, cancel latency, and a finished set's live heap against its charge |
 | `MultiCaretBenchmark` | One keystroke at 1,000 and 10,000 carets on 10 MiB, unwrapped and wrapped: `Document.apply` of a `TYPING` batch with a `DisplayProjection` following; sampled, so p50 and p99 per keystroke |
 | `UndoBenchmark` | Undo and redo of one 100,000-replacement Replace All step and of Sort Lines on 200,000 lines, with a projection following |
-| `HighlightBenchmark` | `SyntaxEngine` on the 1,000,000-line `JAVA` text: `typeChar` and `openComment` run an edit to idle and fold regions; `installRegions` is the UI thread's copy and `DisplayProjection.setFoldRegions` of the region list |
+| `HighlightBenchmark` | `SyntaxEngine` on the 1,000,000-line `JAVA` text: `typeChar` and `openComment` run an edit to idle; `installRegions` is the UI thread's share of a new region list |
 | `WorkspaceBenchmark` | Quick Open index build of 100,000 files, a 50,000-entry Workspace Browser listing, and `Fuzzy` scoring over the whole index and over the 2,000 paths matched on the UI thread |
 | `MarkdownHarness` | Markdown preview on generated 100 KiB, 1 MiB and 10 MiB documents: `MarkdownRenderer.render` and the code blocks' `SyntaxEngine` pass, median and maximum of 5 after 2 warm-ups |
 | `ByteOffsetsBenchmark` | The hex pane's `ByteOffsets` on 16 and 256 Mi chars of `ASCII` and `MIXED` in UTF-8 and GB18030: `build`, `update` from the middle, `charOffset` of a random byte, and `readPage`, one 64 KiB `EncodedHexSource` read |
-| `MacroHarness` | Macro playback with a fake view: each `MacroBench.Workload` (typing, typing wrapped at 60 columns, caret moves, find and type, Replace, line commands) over generated 256 KiB, 1 MiB and 4 MiB documents, 1,000 times and to the end. A `PlaybackTimer` times each UI task: turns, the tasks that ran steps, against the 8 ms budget, with the longest step, and the other tasks; then one Undo and one Redo of the run |
-| `SymbolHarness` | Go to Symbol on generated 1,000,000-line `JAVA` (a definition every 7 lines), `JAVA_SPARSE` (every 200) and `MARKDOWN` (a heading every 120): the first scan, the filter and sort a cached list leaves, `rescan` and a whole scan after one-line edits at lines 1,006 and 500,006, clear of the Markdown fences, with their results compared, and a `SymbolScan`'s live heap against its charge |
+| `MacroHarness` | Macro playback with a fake view: each `MacroBench.Workload` (typing, typing wrapped at 60 columns, caret moves, find and type, Replace, line commands) over generated 256 KiB, 1 MiB and 4 MiB documents, 1,000 times and to the end: the UI tasks against the 8 ms turn budget (`PlaybackTimer`), then one Undo and one Redo of the run. `-Dqcaret.bench.kib` (comma list) replaces the sizes |
+| `SymbolHarness` | Go to Symbol on generated 1,000,000-line `JAVA` (a definition every 7 lines), `JAVA_SPARSE` (every 200) and `MARKDOWN` (a heading every 120): the first scan, the filter and sort a cached list leaves, `rescan` against a whole scan after one-line edits near the top and at the middle, and a `SymbolScan`'s live heap against its charge |
 
 ## Running
 
@@ -69,10 +69,11 @@ reproduce.
 
 ### Heap
 
-`StorageHarness`, `SearchHarness`, `SymbolHarness`, `FoldHarness`, `MarkdownHarness` and `MacroHarness` run at the shipped launchers'
+Every harness but `StartupHarness` runs at the shipped launchers'
 `-XX:MaxRAMPercentage=50`: a JVM started without a heap option relaunches the
-harness with it, and the first output line prints the options in force. A heap option on the command line
-(`-Xmx`, `-XX:MaxRAMPercentage`, `-XX:MaxRAM`, `-XX:MaxHeapSize`) runs in place;
+harness with it, and the first output line prints the options in force. A heap
+option on the command line (`-Xmx`, `-XX:MaxRAMPercentage`, `-XX:MaxRAM`,
+`-XX:MaxHeapSize`) runs in place;
 `-Dqcaret.bench.heap=jvm` runs in place at the JVM default (25% of RAM). Give a
 run with JFR or native memory tracking a heap option: without one, both JVMs
 apply them.
@@ -107,9 +108,8 @@ The scripts use `$JAVA_HOME/bin/java` when set; build `qcaret-bench` first.
 that many files of `qcaret.bench.lines` lines (2,000 by default), shows the
 first tab and times Close All: `task` is the command's UI task, `withQueued`
 adds the UI work it queued, and `longestQueued` is the longest of those queued
-tasks. `qcaret.bench.repeat` (1 by default) repeats each count. A thread
-samples the UI thread's stack every millisecond during each `task` and prints
-the most frequent frames per count.
+tasks. `qcaret.bench.repeat` (1 by default) repeats each count. It also prints
+the UI thread's most frequent stack frames per count.
 
 ```sh
 xvfb-run -a ./mvnw -pl qcaret-ui-swt -am package -Dtest=TabsProbe \

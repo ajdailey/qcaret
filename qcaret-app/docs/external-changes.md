@@ -10,9 +10,9 @@
 `ExternalChanges` checks each open document's file through `FileCheck` on the
 `FileMonitor`'s `qcaret-watch-` thread: every `file.pollSeconds`, on window
 activation (`ApplicationController.windowActivated`), on a directory event
-(none on macOS) and after Restore Run. It checks the path the user opened,
-kept per document beside the real path that names the tab and deduplicates
-opens.
+(none on macOS) and after Restore Run, Save a Copy As or a checksum list wrote
+the file. It checks the path the user opened, kept per document beside the real
+path that names the tab and deduplicates opens.
 
 A result reaches `FileReload` on the UI thread only when the document's
 watch generation is unchanged: a save or a reload pauses the watch and raises
@@ -25,10 +25,10 @@ once per pass for all changed files.
 
 | Check result | Clean document | Dirty document |
 |---|---|---|
-| Same bytes, newer stamp | Stamp taken as the save baseline | Same, unless the user kept a change |
+| Same bytes, another stamp | Stamp taken as the save baseline | Same, unless the user kept a change |
 | Other bytes | Reload; with `file.autoReloadClean` off, the prompt | Prompt: Keep Mine, Reload, Compare |
 | No file | Kept, marked missing in the tab and dirty | Same |
-| File back with the same bytes | Missing mark cleared; clean again when the text is unchanged since | Missing mark cleared |
+| File back with the same bytes and another stamp | Missing mark cleared; clean again when the text is unchanged since | Missing mark cleared |
 
 Save of a missing file writes it without a prompt and clears the mark. A
 delete from the workspace browser checks the documents under the deleted entry
@@ -57,7 +57,8 @@ afterwards, and undo returns to the text before, dirty.
 - A document edited during the read reloads again, up to three reads in all
   (`SaveAndReload.RELOAD_ATTEMPTS`), then stops with a notice. An edit that
   made a clean document dirty stops the reload: the text stays and the change
-  prompt shows. An edit during a reload the user confirmed over dirty text is
+  prompt shows, or the Reload from Disk prompt when the user started the
+  reload. An edit during a reload the user confirmed over dirty text is
   replaced, and undo returns it.
 - Reload applies the file's `roundTrips` as an open does. Bytes that do not
   round trip set `bytesGuarded` and read-only, with the open's notice text in

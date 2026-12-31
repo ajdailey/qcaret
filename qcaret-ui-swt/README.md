@@ -35,9 +35,9 @@ which `ArchitectureTest` in `qcaret-launcher` excepts by name:
 ## UI thread
 
 Every class here runs on the UI thread, except `SwtImageDecoder` on the
-Markdown controller's worker and `PrintJob`, `MarkdownPrinting` and
-`PrintMeasurer` on the print worker. `SwtUiDispatcher` is the only class that
-posts to the Display (`asyncExec`, `timerExec`, `execute`). No code calls
+Markdown controller's worker and `PrintJob`, `MarkdownPrinting`, `PrintLines`
+and `PrintMeasurer` on the print worker. `SwtUiDispatcher` is the only class
+that posts to the Display (`asyncExec`, `timerExec`, `execute`). No code calls
 `Display.syncExec` or `syncCall`, and no call in `ui.swt` blocks. The
 dispatcher drops submissions after the Display is disposed, and a timer
 canceled or posted after disposal does nothing.

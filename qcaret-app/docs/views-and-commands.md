@@ -33,12 +33,8 @@ the `--window-*` geometry, `--settings`, `-m`, `-n`, `--session` or
 - An unknown option, a bad value, a position with no file after it, or `-n`
   with `-m` throws `CommandLineException` with one line naming the argument.
 
-`StartupRequest.placesWindow` reports whether any `--window-*` option was
-given; `restoresSession` applies the session default, `ownsSession` adds `-m`
-and a session lock held elsewhere, and `restoresWindows` applies
-`session.restore`
-([Session restore preference](sessions-and-recovery.md#session-restore-preference)).
-`Version.get` reads `Implementation-Version` from this module's jar manifest.
+Which start owns and restores the session is in [Session restore
+preference](sessions-and-recovery.md#session-restore-preference).
 `LaunchTerminal` reports whether a launch came from a terminal (the
 `qcaret.terminal` property when set, else `System.console()`) or runs under CI
 (a non-empty `CI` variable); the launcher shows a start failure in a message
@@ -58,14 +54,9 @@ shows its own progress; input is never blocked. `MainWindow` and each
 
 - While the window's counter is active, `WindowBusyCursor` (`qcaret-ui-swt`)
   shows the cursor over the shell, every editor in the window and every shell
-  the window owns, including each `StyledText` in those, which otherwise shows
-  its own I-beam. An editor or owned shell opened meanwhile starts busy; idle
-  restores each one's own cursor.
+  the window owns.
 - An editor's counter drives `EditorView.setBusy`. An editor shows busy while
   its own counter or its window's is active.
-- `PlatformTraits.busyCursor` is `CURSOR_APPSTARTING` on GTK and win32 and
-  `CURSOR_WAIT` on cocoa, where SWT draws `CURSOR_APPSTARTING` as a plain arrow
-  and `CURSOR_WAIT` as an arrow with a spinner.
 
 `BusyWork` raises the counter at `start` and runs `work` on a worker, then
 `finished` on the UI thread after `work` returns or throws and after every task
@@ -73,33 +64,21 @@ shows its own progress; input is never blocked. `MainWindow` and each
 every path. A refused start returns false with the counter idle and `finished`
 not run. A new user-started operation uses it.
 
-The window counter is raised by hand where one operation spans several worker
-steps:
+The window counter is raised by hand only where one operation spans several
+worker steps or posts its result under a lock, as in `DocumentOpener`,
+`CompareController`, `SearchController.start`, `ReplaceController.Report` and
+`SaveAndReload.write`.
 
-| Operation | Span |
-|---|---|
-| `DocumentOpener` | The path check, the read and the listener's answer |
-| `SaveAndReload.write` | Until its result is posted, while it holds the file's write lock, so a later save's result lands after it |
-| `CompareController` | An IO read then a CPU build; `dispose` ends it too |
-| `SearchController.start` | A HyperSearch or Replace in Files search until the set ends, over the window and its open search dialog |
-| `ReplaceController.Report` | A Replace in Files run or restore until it ends |
-
-Editor commands that run on a worker (Add Next Occurrence, Go to Matching
-Bracket, Fold All, line transforms, `CodecRuns`, `FormatRuns`, `CaretPathRuns`,
-`SelectionCommands`) use `BusyWork` on `EditorController.busyCursor`.
-`DocumentEncodings` raises the window's counter and the counter of each view of
-the document.
+Editor commands that run on a worker use `BusyWork` on
+`EditorController.busyCursor`.
 
 `LaunchCursor` holds one operation for 1 s on a UI timer after
 `MainView.launch` or `launchUrl` returns true, since the launched application's
 window appears later.
 
-HyperSearch, file reruns, Replace in Files, the checksum dialogs, statistics,
-printing, the Quick Open index and symbol scan, the find bar and the workspace
-browser's listings show their own progress. Upkeep the user did not start
-(highlighting, folds, rewraps, the overview strip, line changes, polling,
-session, settings and recovery writes), per-keystroke work in a popup or dialog
-and small reads of QCaret's own files show nothing.
+An operation that shows its own progress needs no cursor. Upkeep the user did
+not start, per-keystroke work in a popup or dialog and small reads of QCaret's
+own files show nothing.
 
 `BusyCoverageTest` in `qcaret-launcher` lists every `Workers` submission in
 this module with what it shows. It fails on an unlisted submission, and on a
@@ -165,14 +144,7 @@ notice and its action until the condition behind it ends.
   `EditorInput.viewportChanged`, and shows find matches through
   `EditorView.showMatches`.
 - A tab's `markdownView` is its Markdown preview pane (`MarkdownPreviewView`),
-  which forwards clicks, scrolls, Browser navigations, a Browser failure, a
-  widening and the render request as `MarkdownPreviewInput` and decodes images
-  through its `MarkdownImageDecoder`.
-- An editor view shows its overview strip's `OverviewMarks` (`showOverview`,
-  `setOverviewShown`), reports the strip's height through
-  `EditorInput.overviewResized`, and shows the format error mark
-  (`showErrorMark`).
-- The find bar reads `FindState` and listens as a `FindListener`.
+  which forwards its input as `MarkdownPreviewInput`.
 
 ### Window placement
 
@@ -204,19 +176,6 @@ Every `MenuTable` item has a mnemonic (`&` before the letter, `&&` a literal
 ampersand), unique within its menu. Listed entries have none: grammars,
 charsets, saved macros, and Recent and Window entries past the ninth.
 
-| Menu | Holds, `\|` between groups |
-|---|---|
-| File | New, Open, Reload from Disk \| Recent Files, Reopen Closed Tab, Recently Closed \| Set Workspace Folder, Quick Open, Open Path at Caret, Open Bytes in Hex Viewer \| the saves, Export as HTML \| Close, Close All, Close Multiple Tabs \| Print, Print Selection, Print Rendered Markdown \| Exit |
-| Edit | Undo, Redo \| clipboard \| Select All \| the Line, Sort Lines, Convert Case, Encode/Decode Text and Format XML and JSON cascades \| comments \| indent, Tab Width, Indent with Spaces \| Complete Word, Insert Date and Time, Insert Number Sequence, Transpose, Delete Word Back and Forward \| Read-Only |
-| Selection | Select Line, Expand Selection, Select to Matching Bracket \| carets and occurrences, Split into Lines \| Column Selection Mode \| Undo and Redo Selection |
-| Search | Find, Find Next, Find Previous, Replace \| HyperSearch and its results \| Go to Line, Go to Symbol, Go to Matching Bracket, Go Back, Go Forward \| Bookmarks \| Bookmarks List |
-| View | Display toggles \| Syntax, Folding \| Split, Compare \| Markdown View \| Hex View \| zoom \| Theme, Toolbar, Memory Indicator, Workspace Browser, Always on Top, Full Screen \| Command Palette |
-| Encoding | The charset cascades \| Line Endings |
-| Tools | A cascade per checksum algorithm \| Verify Checksums \| Document Statistics \| Preferences ([Tools](tools.md)) |
-| Macros | Record, Play Recorded, Run Multiple Times \| Save Recorded Macro, Manage Macros ([Macros](macros.md)) |
-| Window | Minimize, Zoom \| New Window, Move to New Window \| Next Tab, Previous Tab, Switch Document \| Focus Next Region, Focus Previous Region; the view lists the windows and documents |
-| Help | User Guide, User Guide in Web Browser, Keyboard Shortcuts, Command-Line Options, Tip of the Day \| logs and folders \| Report an Issue, Check for Updates \| About |
-
 The `EDITOR` group holds the caret moves, block selection keys, Tab, Enter,
 Backspace, Delete and Esc, which have no menu. On macOS About, Exit and
 Preferences sit in the application menu (`MenuTable.APP_MENU_COMMANDS`) and are
@@ -247,46 +206,21 @@ Keyboard Shortcuts all read it.
 - `reference(filter)` lists the bindings whose group, command or keys contain
   the filter.
 
-Platform choices in the defaults, with the conflict each avoids:
+`Keymap.defaults` holds every default, and its Javadoc explains most platform
+choices. The others, with the conflict each avoids:
 
 | Command | Keys | Reason |
 |---|---|---|
-| Redo `Ctrl+Y`, Insert and Delete clipboard keys | Off macOS only | - |
-| Upper and lower case | None on Linux | IBus takes Ctrl+Shift+U |
-| Block selection | Alt+Shift with an arrow key; Command+Option+Shift on macOS | macOS Option+Shift with Left or Right selects words |
-| Find Next, Find Previous | F3, Shift+F3; on macOS Cmd+G and Cmd+Shift+G first, so the menu shows them | - |
-| Exit | Ctrl+Q off macOS | macOS Quit is the application menu's Command+Q |
 | Replace | Mod+H; Cmd+Option+F on macOS | Cmd+H hides the application |
 | Add Caret Above and Below | Ctrl+Shift+Up and Down on every platform | Linux desktops take Ctrl+Alt+Up and Down, and GNOME Ctrl+Alt+Shift+Up and Down, for workspaces |
 | Edit Bookmark Comment | Mod+Shift+F2 | Alt+F2 opens the GNOME and KDE run dialogs; Ctrl+F2 focuses the macOS menu bar |
-| Complete Word | Ctrl+Space; Option+Esc on macOS | macOS Ctrl+Space switches the input source |
-| Go Back, Go Forward | Alt+Left, Alt+Right; Control+Command+Left and Right on macOS | macOS Option+Left and Right move by word |
-| Select Line, Transpose | Ctrl+L, Ctrl+T; Control+L and Control+T on macOS | Command+L is Go to Line on macOS |
-| Delete Word Back and Forward | Ctrl+Backspace, Ctrl+Delete; Option on macOS | The word-move modifier of each platform |
 | Title Case, Swap Case | None | Ctrl+Alt+letter is AltGr on Windows and types a char on many layouts |
-| Fold All, Unfold All | Alt+[ and Alt+]; Cmd+Option+[ and ] on macOS | Windows delivers AltGr as Ctrl+Alt, and AltGr+[ types a char on layouts such as US-International |
 | Save All | Cmd+Option+S on macOS only | Ctrl+Alt+S off macOS is AltGr+S on Windows |
-| Toggle Block Comment | Mod+Shift+/; Cmd+Option+/ on macOS | macOS Cmd+Shift+/ opens the Help menu search |
-| Expand Selection | Mod+Shift+Space; Control+Command+Shift+Right on macOS | macOS Cmd+Shift+Space opens the Ask Siri panel |
-| Full Screen | F11; Control+Command+F on macOS | Each platform's full-screen key |
 | Cycle Markdown View | Mod+Shift+M | Ctrl+Alt+letter is AltGr on Windows; Cmd+M is Minimize on macOS; Mod+Shift+V is paste without formatting in other programs |
 | Cycle Hex View | Mod+Shift+X | Mod+Shift+H is Replace in Results; IBus takes Ctrl+Shift+U; Ctrl+Alt+letter is AltGr on Windows |
-| Minimize | Cmd+M on macOS only | The macOS Window menu key; elsewhere the item is in the title bar |
 
-Other defaults: Find Mod+F; Focus Next Region and Focus Previous Region F6 and
-Shift+F6 on every platform, which call `MainView.cycleFocus` (the window picks
-the regions and their order); Fold and Unfold Mod+Shift+[ and ], as editor
-bindings; bookmarks Mod+F2 (toggle), F2 and Shift+F2 (next, previous); Go to
-and Select to Matching Bracket Mod+B and Mod+Shift+B; Command Palette
-Mod+Shift+P; HyperSearch Mod+Shift+F, Next and Previous Result F4 and Shift+F4;
-Quick Open Mod+P and Switch Document Mod+Shift+O; Go to Symbol Mod+R; Record
-and Play Recorded Macro Mod+Shift+R and Mod+Shift+E; Keyboard Shortcuts F1.
-Select All Occurrences Alt+Enter and Skip Occurrence Mod+K, as editor bindings;
-Preferences Mod+,.
-
-`Keymap.defaults` holds every default. The Print commands have none, since
-Mod+P is Quick Open. User overrides are in
-[Settings](settings.md#key-binding-overrides).
+The Print commands have no key, since Mod+P is Quick Open. User overrides are
+in [Settings](settings.md#key-binding-overrides).
 
 ## Menu and status state
 
@@ -302,10 +236,10 @@ controller getters (ArchUnit `viewsTakeCheckStateFromCommandStates`).
 | Read-only document | Not the edits or the line-ending conversions; Copy stays. Save is off while its file's bytes do not encode back |
 | Binary file's view | Also not Save, Save As, Save a Copy As, Read-Only or either encoding cascade |
 | Undo, Redo | A step in the document's history |
-| Cut, Copy | A selection (`EditorController.hasSelection` walks the carets, never the text) |
-| Next and Previous Result | A match in a retained set |
+| Cut, Copy | A selection (`EditorController.hasSelection` walks the carets, never the text); Copy also with one in the focused hex pane |
+| Next and Previous Result, Replace in Results | A match in a retained set |
 | Go Back, Go Forward | A position that way |
-| Open All, Clean Up, Clear Recent Files, Clear Recently Closed | A listed file |
+| Open All, Clean Up, Clear Recent Files, Reopen Closed Tab, Clear Recently Closed | A listed file |
 | Reload from Disk | A file on the document |
 | Close to the Left, Close to the Right | A tab on that side of the selected one |
 | Minimize | `MainView.minimizeSupported` |
@@ -336,19 +270,15 @@ notice.
 | No old generation, collection usage reported (`Shenandoah`) | The pools' usage after their last collection, summed |
 | No collection usage reported, or the sum above is 0 | The live used heap |
 
-G1, Parallel and Serial update the old generation's collection usage only at an
-old or concurrent collection, so it reads 0 before the first one and lags later
-promotions; its usage now covers both. The maximum is `Runtime.maxMemory()`,
-the heap `MemoryBudget` takes its 60% of. The tool tip adds the live used heap,
-the open documents' reservation against that budget and the `-Xmx` hint.
+The maximum is `Runtime.maxMemory()`, the heap `MemoryBudget` takes its 60% of.
+The tool tip adds the live used heap, the open documents' reservation against
+that budget and the `-Xmx` hint.
 
 ## Command palette
 
 View > Command Palette opens the view's palette over `CommandPalette`: every
-menu command and saved macro with its menu, keys and enabled state. A query
-matches when its non-blank chars appear in order in the title, ignoring case,
-else in the menu path and title. Rows sort by score, then enabled before
-disabled, then menu order. Choosing an enabled row runs the command.
+other menu command and each saved macro with its menu, keys and enabled state.
+Choosing an enabled row runs the command.
 
 The palette, Keyboard Shortcuts and the Preferences Shortcuts tab show
 `CommandId.qualifiedTitle`: the cascade title, a colon and the item title

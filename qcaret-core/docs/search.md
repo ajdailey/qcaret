@@ -23,9 +23,8 @@ invalid regex throws `PatternSyntaxException` and empty text
   catastrophic regex stops on cancel. A `StackOverflowError` in the regex
   engine becomes `PatternTooComplexException`.
 - A case-sensitive query whose matches all start with a literal of 3 or more
-  chars runs the regex only where that literal occurs. The literal is a literal
-  query's text, or a regex's `SearchQuery.requiredPrefix`; its conditions are
-  in the Javadoc of `SearchQuery.compile`.
+  chars runs the regex only where that literal occurs; the conditions are in the
+  Javadoc of `SearchQuery.compile`.
 - `ReplaceTemplate` parses a regex replacement once: `$n`, `${name}`, `\n`,
   `\t`, and a backslash before any other char inserts that char. A missing
   group or a dangling `\` or `$` throws `IllegalArgumentException`. A literal
@@ -42,13 +41,11 @@ matched text and a snippet of the first line, trimmed of whitespace but not
 control chars, and cut to 500 chars around the match on a longer line. Optional
 ranges limit it to the selections; a match then lies inside one.
 
-- A line over `maxLineChars` is not searched. One chunked pass finds those
-  lines; each searched stretch ends before a skipped line, so no match runs
-  into one. `skippedLines` counts each such line once when it or its break lies
-  in a searched range.
-- A `PatternTooComplexException` ends the search: the stretch is searched again
-  line by line, each line read through a view that ends at the line, and
-  `tooComplexLine` names the line that overflowed. The hits before it are kept.
+- A line over `maxLineChars` is not searched, and no match runs into one.
+  `skippedLines` counts each such line once when it or its break lies in a
+  searched range.
+- A `PatternTooComplexException` ends the search: `tooComplexLine` names the
+  line that overflowed, and the hits before it are kept.
 - `limit` bounds the hits; `limited` reports that more existed.
 
 ## File search
@@ -69,19 +66,16 @@ most four at a time, decoded on the bulk pool and matched on the CPU pool.
 | `MemoryBudget` refuses five bytes per file byte for the read | `Skip.NO_MEMORY` |
 | Otherwise | Decoded with `EncodingDetector` (malformed input as U+FFFD), matched; `FileHits` with encoding, `FileStamp` and SHA-256 of the bytes read when it has hits, skipped lines or a regex failure |
 
-The SHA-256 is computed on the CPU pool after the match, and only for a file
-`FileHits` reports; the file's bytes are held until the match ends, within the
-five-byte reservation. The `Sink` receives results on worker threads in no
-fixed order; its `room()` bounds the hits, and 0 ends the walk.
+The `Sink` receives results on worker threads in no fixed order; its `room()`
+bounds the hits, and 0 ends the walk.
 
-Cancel stops the walk; `run` returns once the reads in flight end. The
-`CancellationToken` is checked before each 64 KiB block (`BLOCK_BYTES`) of the
-file read, each strict decode that picks the encoding, the decode and the
-SHA-256.
+Cancel stops the walk; `run` returns once the reads in flight end, each at its
+next 64 KiB block.
 
-`FileSearch.searchFile` reads, decodes and matches one file on the calling
-thread, as the walk does each file, for a per-file rerun. Its `FileHits` has a
-null digest when the outcome has no hits, skipped lines or regex failure.
+`FileSearch.searchFile` searches one file as the walk does each, for a per-file
+rerun: the calling thread reads it, and the decode and match run as `CpuSteps`.
+Its `FileHits` has a null digest when the outcome has no hits, skipped lines or
+regex failure.
 
 ## File replace
 
@@ -120,9 +114,8 @@ A write that does not happen deletes it.
   the bytes the run left; a file changed since is refused, and one already
   holding its original reports unchanged. A restore that fails partway records
   the bytes it left the same way, so a retry works.
-- Its digests and the copy stream 1 MiB blocks through the backup's body. The
-  digest of the body is checked before the write, since `SafeSave` can write in
-  place.
+- The digest of the backup's body is checked before the write, since `SafeSave`
+  can write in place.
 - `prune` deletes runs older than the days kept.
 
 ## Line diff
@@ -151,8 +144,8 @@ with `*`, `?`, `[...]`, `[!...]` and `{a,b}`) applies to files only; a
 directory always lists. The app parses it ignoring case where file names do
 (`NameFilter.PLATFORM_IGNORES_CASE`: Windows and macOS). With `hidden` on,
 hidden entries list and excluded directory names stay out
-(`WalkRules.excludes`). It reads at most 50,000 entries, in directory order,
-and reports the cut.
+(`WalkRules.excludes`). It lists at most 50,000 entries, the first in directory
+order, and reports the cut.
 
 `LinkEntries` decides how a symbolic link lists. It finds where the link leads
 with `LinkHops.follow` before anything reads the target, since a stat of a
@@ -180,9 +173,10 @@ char from the `MemoryBudget`; the walk stops at its file limit (`MAX_FILES`,
 `CancellationException` with nothing left charged; the owner returns
 `charged()` when it drops the index. An unreadable directory is skipped.
 `withChange` returns a copy with one file taken out and one put in, for a
-file created, renamed or deleted below the root, charging the added path; it
-returns null for a cut or full index, a path outside the root or a refused
-reservation, and the caller builds the index again.
+file created, renamed or deleted below the root. The copy reserves the charge of
+all its paths while the old index still holds its own. `withChange` returns null
+for a cut or full index, a path outside the root or a refused reservation, and
+the caller builds the index again.
 
 `FileOperations` creates, renames, counts and permanently deletes browser
 entries on a worker. None follows a symbolic link or a Windows junction: a link
@@ -190,6 +184,6 @@ is renamed, counted and deleted as the link itself. A rename to a name that
 differs only in case goes through a temporary name, since `Files.move` returns
 without renaming when source and target are the same file. `delete` removes a
 directory's tree children first, stops at the first entry it cannot delete or
-at a cancel, and reports that entry with the counts left. `HomeFolder.find` is
-the browser's Home: `qcaret.userHome` where the launcher set it before moving
-`user.home` to the settings directory, else `user.home`.
+at a cancel, and reports that entry, with the counts left unless canceled.
+`HomeFolder.find` is the browser's Home: `qcaret.userHome` where the launcher
+set it before moving `user.home` to the settings directory, else `user.home`.

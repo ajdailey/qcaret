@@ -38,8 +38,7 @@ A session keeps 1,000 bookmark comments over all tabs, while one document may
 hold 1,000; the first tabs in saved order keep theirs. `SessionStore` writes
 the count a save leaves out as `droppedComments`, because a quit save has no
 window for a notice. The next restore shows one notice in the window activated
-last, and the save `finish` arms clears the key; `Session.droppedComments` is
-part of the record's equality, so that save writes even with no other change.
+last, and the save after it clears the key.
 
 ## Restore and save
 
@@ -59,7 +58,7 @@ taken, whether or not the start names files.
 
 | What | Restored |
 |---|---|
-| Tabs | One at a time in their saved order, unselected unless the window shows none, then the saved active tab, else the last tab restored (`DocumentController.restoreEnded`); a tab of a file that does not open, or is too large, is skipped and every name goes in one status bar notice, logged at WARN |
+| Tabs | One at a time in their saved order, unselected unless the window shows none, then the saved active tab, else the last tab restored (`DocumentController.restoreEnded`); a tab of a file that does not open, or is too large, is skipped, and one status bar notice, also logged at WARN, names the first five and counts the rest |
 | Per view | Selections, top line (kept through the rewraps of a wrapped window), collapsed folds |
 | Per tab | Split arrangement and weights, focused view, tab width, spaces, forced charset, chosen grammar, binary view, bookmarks and comments, read-only state, Markdown view and hex modes |
 | Per window: browser and docks | Workspace folder, browser visibility, shown folder, filter, Hidden state, sash and expanded directories; results dock, Bookmarks list and Outline dock visibility and their sashes; Reopen Closed Tab's files |
@@ -88,19 +87,15 @@ per run.
 
 ### Save timing
 
-A change arms one 2 s timer, and changes before it fires share it, so a burst
-of edits cannot put a save off. The timer numbers a capture on the UI thread,
-and a lifecycle worker writes it under `saveLock`, skipping any capture a later
-one has written. An unchanged session writes nothing. New windows, closed
-windows and tab moves arm the same timer.
+A change arms one 2 s timer, and changes before it fires share it. The timer
+numbers a capture on the UI thread, and a lifecycle worker writes it under
+`saveLock`, skipping any capture a later one has written. An unchanged session
+writes nothing. New windows, closed windows and tab moves arm the same timer.
 
-A timed save whose write fails (`SessionStore.Write.FAILED`, as when Windows
-refuses the replace while another process holds the file open) re-arms the
-timer on the UI thread at the `SaveBackoff` delay: 2 s after the first failure,
-doubling to at most 60 s, so the session reaches the file without a further
-change. The `owner`, `closed` and quit-hold checks of a change apply, so no
-retry follows `close` or runs during a quit prompt. `SessionStore` logs one
-WARN per run of failures and DEBUG for the rest, each naming the file and
+A timed save whose write fails (`SessionStore.Write.FAILED`) re-arms the timer
+at the `SaveBackoff` delay: 2 s after the first failure, doubling to at most 60
+s. No retry follows `close` or runs during a quit prompt. `SessionStore` logs
+one WARN per run of failures and DEBUG for the rest, each naming the file and
 `LogText.reason`, never a path. A `REFUSED` write (saving disabled, or over 4
 MiB) is not retried; the next change tries again.
 
@@ -145,17 +140,15 @@ saved unless the restore was running.
 | Any other: `--no-session`, `--diff` without `--session`, `-m`, `BESIDE`, the session lock held elsewhere | Restores none, as usual | `SESSION_ERROR_EXIT_LOG_FILE`, or `SESSION_ERROR_EXIT_LOG` without a crash file | `noticeShown` |
 
 A marker holding `noticeShown` shows no notice. The `_FILE` notices name the
-crash file; a marker naming anything but a `CrashLog` name counts as none. A start that skips the windows opens one
-window as a start over a session without windows does: placed from
-`qcaret.conf`, display toggles from the `ui.*` keys, `workspace.default` from
-`WorkspaceDefault`. Command-line files open in it. Before the Display it moves
-every file in `snapshot/` to `recovery/snapshot-<ms>/`
-(`RecoveryStore.moveSnapshotsToRecovery`), where the recovery dialog lists
-them: only the skipped tabs named those buffers, and the next snapshot quit
-would delete them. It owns the session, so the save its restore arms replaces
-the skipped windows 2 s after the start. `SessionCopy` first copies the session
-file to `logs/session-<time>-<pid>.conf`, the newest 10 kept, and
-`SESSION_KEPT` names it; a failed copy logs one WARN.
+crash file; a marker naming anything but a `CrashLog` name counts as none. A
+start that skips the windows opens one window, as a start over a session
+without windows does. Before the Display it moves every file in `snapshot/` to
+`recovery/snapshot-<ms>/` (`RecoveryStore.moveSnapshotsToRecovery`), where the
+recovery dialog lists them: only the skipped tabs named those buffers, and the
+next snapshot quit would delete them. It owns the session, so the save its
+restore arms replaces the skipped windows 2 s after the start. `SessionCopy`
+first copies the session file to `logs/session-<time>-<pid>.conf`, the newest
+10 kept, and `SESSION_KEPT` names it; a failed copy logs one WARN.
 
 The notice goes to the first window's status bar before the restore.
 
@@ -171,11 +164,12 @@ The notice goes to the first window's status bar before the restore.
 | No option, with `--diff` | No | No |
 | `--no-session`, `-m` | No | No |
 
-An owning start with the preference off runs as an error-exit skip does
-([Error exit](#error-exit)): `Session.withoutWindows`, the snapshot files moved
-to `recovery/snapshot-<ms>/`, one window with the named files or an untitled
-document. It still takes the session lock and saves the session, so Recent
-Files and per-file state carry on. An error exit takes precedence and shows its notice.
+An owning start with the preference off runs as an error-exit skip does ([Error
+exit](#error-exit)), but keeps no session copy: `Session.withoutWindows`, the
+snapshot files moved to `recovery/snapshot-<ms>/`, one window with the named
+files or an untitled document. It still takes the session lock and saves the
+session, so Recent Files and per-file state carry on. An error exit takes
+precedence and shows its notice.
 
 ### Clear History
 
@@ -202,15 +196,15 @@ A launch that failed its handoff to a live primary gets Recent Files alone from
 
 ## Per-file state
 
-`SessionController` keeps the per-file LRU (`FileLru`, `SessionStore.MAX_FILES`,
-500 entries) behind `DocumentController.FileMemory`, keyed by the opened
-document's real path (caret, top line, tab settings, forced charset, chosen
-grammar, Markdown view mode, hex mode); a relative `file.N.path` reads as its
-resolved path. A closing file's state goes in; an opening file's comes out, in
-`DocumentOpener.Listener.options` for the charset and after the load for the
-rest. Reopen Closed Tab therefore lands where the file was. A width or
-indentation the file declares replaces the remembered and session tab settings
-([Per-file settings](documents.md#per-file-settings)).
+`SessionController` keeps the per-file LRU (`FileLru`,
+`SessionStore.MAX_FILES`, 500 entries) behind `DocumentController.FileMemory`,
+keyed by the opened document's real path (caret, top line, tab settings, forced
+charset, chosen grammar, Markdown view mode, hex mode); a relative
+`file.N.path` reads as its resolved path. A closing file's state goes in; an
+opening file's comes out, in `DocumentOpener.Listener.options` for the charset
+and after the load for the rest. A width or indentation the file declares
+replaces the remembered and session tab settings ([Per-file
+settings](documents.md#per-file-settings)).
 
 ## Recovery files
 
@@ -221,21 +215,18 @@ char at a time, because the JDK's coders replace such a char.
 `RecoveryStore` holds `<settings>/recovery/<instance>/`, where `<instance>` is
 the process id, the start time in milliseconds and a count of the instance
 directories the process opened. `owner.lock`, held through a `ProcessLock`,
-decides liveness. `claimDead` gets null for this process's own directory; the
-count keeps two window sets of one JVM opening in one clock tick from sharing a
-directory. `claimDead` locks each dead directory until its claim
-closes, so two starts cannot list one buffer. `open` creates its directory and
-takes its `owner.lock` while holding `<settings>/recovery.lock`, and `claimDead`
+decides liveness. `claimDead` locks each dead directory until its claim closes,
+so two starts cannot list one buffer. `open` creates its directory and takes
+its `owner.lock` while holding `<settings>/recovery.lock`, and `claimDead`
 takes directory locks only while holding it: otherwise a sibling's claim locks
 the new, empty directory and deletes it, and the start runs with recovery off.
-Each waits up to 2 s for
-`recovery.lock`; a start that gets none runs with recovery off, a claim that gets
-none lists nothing until the next start. `moveSnapshotsToRecovery` fills its
-new directory under the same lock. On a JDK without `flock`, `open`
-fails and recovery files are off. While the lock is held, `SafePaths.holdLock`
-makes every open and save of that `owner.lock` fail with
-`RECOVERY_LOCK_REFUSED`: a save replaces the file, the lock stays on the old
-one, and a second start lists the live instance's buffers as a crash's.
+Each waits up to 2 s for `recovery.lock`; a start that gets none runs with
+recovery off, a claim that gets none lists nothing until the next start.
+`moveSnapshotsToRecovery` fills its new directory under the same lock. On a JDK
+without `flock`, `open` fails and recovery files are off. While the lock is
+held, `SafePaths.holdLock` makes every open and save of that `owner.lock` fail
+with `RECOVERY_LOCK_REFUSED`: a save replaces the file, the lock stays on the
+old one, and a second start lists the live instance's buffers as a crash's.
 
 `RecoveryController` runs one queue on `qcaret-io-` workers under `runLock`, so
 a write cannot land after the delete that follows it. One controller and one
@@ -259,22 +250,23 @@ the dialog shows in the window activated last.
 `addRecovered` opens the buffer dirty and writes nothing. A buffer with no
 session tab takes its file's remembered Markdown pick, else
 `markdown.openMode`, as an open does (`DocumentSessions.applyRecovered`). When
-the original still holds the buffer's base, the document takes the file's current baseline;
-otherwise, or when the file cannot be read, it keeps the recorded base, so
-`ExternalChanges` shows the change prompt and a save asks first. The recorded
-base's stamp carries a file key no file has (`RecoveryController.RECORDED_KEY`).
-Do not use a null key: Windows gives no file key, so the stamp would equal an
-unreadable original's and `SafeSave` would replace it without asking. A clean
-tab of the file gives way, in the window holding it; a dirty one keeps its text and
-the row stays. Any other buffer opens in the window activated last.
+the original still holds the buffer's base, the document takes the file's
+current baseline. When it holds other bytes or cannot be read, the document
+keeps the recorded base, so `ExternalChanges` shows the change prompt and a
+save asks first. A missing original leaves no baseline, and a save creates the
+file. The recorded base's stamp carries a file key no file has
+(`RecoveryController.RECORDED_KEY`). Do not use a null key: Windows gives no
+file key, so the stamp would equal an unreadable original's and `SafeSave`
+would replace it without asking. A clean tab of the file gives way, in the
+window holding it; a dirty one keeps its text and the row stays. Any other
+buffer opens in the window activated last.
 
 ## Quit snapshot
 
 With `session.snapshot` on and this instance owning the session, a quit
 (`SnapshotQuit`) writes every window's dirty buffers to `<settings>/snapshot/`
 and asks about no document; a failed write falls back to the prompts. The write
-runs again when the dirty buffers then differ from those written, matched by
-buffer id and revision, not by position. The quit then
+runs again when the dirty buffers then differ from those written. The quit then
 waits for every running Save a Copy As as the prompted quit does, with the same
 prompt after `RunningCopies.BOUND`, and a failed copy stops it. The tabs name
 their buffers, and the next start opens them dirty. The write deletes every

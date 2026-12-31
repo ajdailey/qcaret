@@ -24,10 +24,10 @@ permission skip where the user writes every file.
 
 | Class | Covers |
 |---|---|
-| `HandoffTest` | Client and server over loopback in one JVM: what a handoff carries, token checks, stale endpoints with and without a live lock, the endpoint `HandoffFailedException` names, a killed child JVM releasing the lock, 16 concurrent launches, `ERR` replies, one retry of an exchange dropped before `END` taken once and none after `END`, an owner-only endpoint in a shared settings directory (POSIX and Windows) |
-| `EndpointCheckTest` | The owner-only check on `instance.endpoint`: each group or other bit (POSIX), a link, a directory, a file renamed away and back while open, a FIFO swapped in before the open (regression: a plain open blocked until a writer came), and on Windows a broad allow entry and an `Administrators` owner |
+| `HandoffTest` | The handoff between client and server over loopback: what it carries, token checks, stale endpoints, `ERR` replies, the retry, a killed primary, an owner-only endpoint in a shared settings directory |
+| `EndpointCheckTest` | Which `instance.endpoint` files the check refuses, on POSIX and Windows, and a file changed while it is read. Regression: a FIFO swapped in before the open blocked until a writer came |
 | `AclCheckTest` | Which ACL entries refuse `instance.endpoint`: an allow entry for another account; deny, audit, alarm and inherit-only entries accepted |
-| `HandoffLimitsTest` | Each bound on a peer (`MAX_LINE`, `MAX_REQUEST`, `MAX_OPEN`, `EXCHANGE_BOUND`, `MAX_UNPROVEN`, `MAX_CONNECTIONS`), a malformed line, a request without `END` not taken, and the next launch taken after a dropped peer. A peer stalled 6 s after `PROOF` is still taken (regression: a paged-out launch broke the exchange at a 5 s bound) |
+| `HandoffLimitsTest` | Each bound on a peer, and the next launch taken after a dropped peer. Regression: a launch paged out for 6 s broke the exchange at a 5 s bound |
 | `RefusalLogTest` | One WARN a minute for failed proofs and closed connections, the next one counting each kind between |
 | `ConnectionLimitsTest` | A new connection taking the place of the oldest unproven one once its grace has passed, never of a proven one |
 | `HandoffBurstTest` | 100 launches started before the server all taken |
@@ -35,19 +35,20 @@ permission skip where the user writes every file.
 | `EndpointTest` | `instance.endpoint` round trip and every malformed field refused, with the 4,096-byte cap |
 | `InstanceServerInterruptTest` | The accept loop and a held handoff returning on an interrupted thread with the flag still set |
 | `WindowSetTest` | What the windows share, handoff targets, the one-buffer rule, close and quit |
-| `HandoffGroupsTest` | `HandoffGroups` over a recorded timer: one request per quiet time, a request opened alone (`-n`, `--window-*`, `--diff`, another target), per-file options, the hold one request at a time, a quit during the wait |
+| `HandoffGroupsTest` | `HandoffGroups`: one request per quiet time, requests that open alone, the hold, a quit during the wait |
 | `HandoffGroupingTest` | Handoffs through `WindowSet.receiveHandoff` opening as one request ending on the last arrival |
 | `PristineUntitledTest` | A lone pristine Untitled closing when a request's tab or a handoff lands; a dirty, named or accompanied tab, a restore, a tab move and New keeping it |
 | `QuitSequenceTest` | Finish listeners, a quit with the workers closed |
 | `WindowCommandsTest` | The Window menu's labels and indexes, Show Window, moving a tab to another window |
-| `WindowSessionTest` | Launches and quits during a restore or the recovery dialog, multi-window capture and restore, Clear History in every window and the session file, the notices of a failed write and of a session another instance owns |
-| `TabMoveTest` | The state a tab move carries, refusals, saves, copies, transforms, replace runs and word lookups that end after a move, close and quit around a move; the memory budget released once per document |
-| `EmptiedWindowTest` | A tab move that takes a window's last tab, with `tabs.closeWindowWithLastTab` off and on: an untitled document or the window closing, only after the move returned; Move to New Window on the only tab and its placement |
-| `UnsavedTabsMoveTest` | A window close with `session.snapshot` on after a tab moved out: unsaved tabs moving to the other window without a prompt, and the prompt with the setting off |
-| `ViewRebindTest` | `DocumentController.stageViews` and `rebindViews`: every tab bound again in order with its view state, split, composition, completion and preview, and tabs changed during staging |
+| `WindowSessionTest` | Capture and restore over several windows, launches and quits during a restore or the recovery dialog, Clear History |
+| `TabMoveTest` | The state a tab move carries, its refusals, work that ends after a move, close and quit around a move, the memory budget released once |
+| `EmptiedWindowTest` | A tab move that takes a window's last tab, with `tabs.closeWindowWithLastTab` off and on |
+| `UnsavedTabsMoveTest` | A window close with `session.snapshot` on moving its unsaved tabs to the other window, and the prompt with it off |
+| `ViewRebindTest` | `DocumentController.stageViews` and `rebindViews`: every tab bound again with its state, and tabs changed during staging |
 | `DocumentLifecycleTest` | An `OpenDocument` entry moving across windows with its settings, buffer id and grammar, and a rename or close racing the move |
 | `QuitPromptsTest` | The quit's unsaved prompts: answers, Cancel, each way a save ends the quit, edits during the saves, Compare at a save conflict |
-| `QuitAndCloseSavesTest` | A quit's save racing a window close's save of the same document; a quit with `session.snapshot` on in a window set that does not own the session (`-m`) |
+| `QuitAndCloseSavesTest` | A quit's save racing a window close's save of the same document; a quit without the session asking although `session.snapshot` is on |
+| `OpeningTest`, `TabSelectionTest` | Which tab an open or a restore selects: at most two selections, ending on the request's last file or the saved active tab |
 | `LastTabTest` | The untitled document opened after the last tab closes or moves out, `tabs.closeWindowWithLastTab`, and the untitled document left out of the session |
 | `TabCloseTest` | The tab shown after each close command, unsaved prompts in tab order, `tabs.closeShowsLastUsed` |
 | `AlwaysOnTopTest` | The toggle, its disabled state where unsupported, and the per-window saved flag |
@@ -56,28 +57,28 @@ permission skip where the user writes every file.
 
 | Class | Covers |
 |---|---|
-| `SessionStoreTest` | Session file round trip, limits, malformed, oversized and unknown-version files, one WARN per run of failed writes, no write through a link into a folder others can write |
+| `SessionStoreTest` | Session file round trip, limits, malformed, oversized and unknown-version files, failed writes, no write through a link into a folder others can write |
 | `SessionCopyTest` | One copy per start, the newest 10 kept, no copy without a session, and every copy deleted for Clear History with the crash files left |
 | `SessionOverflowTest` | Each save limit reached by one entry past it: the count left out and the file holding exactly the limit |
-| `StartWithFilesTest` | A start with files and `session.snapshot` on: the named files opening after the restore, and their unsaved buffers restored by the next start. The window title naming no restored tab before the named file. Regressions: the title named each restored tab selected before the named file; a File > Open or handoff ending before the launch open wrote its own title |
+| `StartWithFilesTest` | A start with files and `session.snapshot` on: the files open after the restore, and their unsaved buffers return at the next start. Regressions: the window title named each restored tab before the named file; an open ending before the launch open wrote its own title |
 | `SessionLockTest` | The session lock held by a child JVM and by this one, and refused as a user file |
-| `SessionControllerTest` | Restore through real files with marks, splits and the closed-file list; a missing file and one opened read-only named in a notice and a log line; debounced and shutdown saves on racing workers; the notices past a limit; the startup notices shown in turn (regression: each replaced the one before) |
+| `SessionControllerTest` | Restore through real files, the order of concurrent saves, and the notices. Regression: each startup notice replaced the one before |
 | `SessionSaveRetryTest` | The retry of a failing timed save, its end once the save succeeds, and no retry armed after `close` or during a quit |
 | `SaveBackoffTest` | The retry delay doubling from 2 s to the 60 s cap |
 | `RecoveryFileTest` | Recovery file round trip over every buffer size, surrogates, damage |
-| `RecoveryStoreTest` | Liveness by lock, age limits, claims of a dead instance's files, a sibling's claim racing `open` (regression: the directory was deleted before `recovery.lock` was taken), a held `recovery.lock` |
-| `ErrorExitMarkerTest` | The error exit marker's write, shown, pending and clear states; the crash file name a pending marker holds; no write through a link into a folder others can write |
-| `RecoveryControllerTest` | Each recovery lifecycle step, the dialog's choices, failed writes, the snapshot quit, unreadable originals and recovery files, and `recovery.keepDays` on a fixed clock. Regression: a save replaced an unreadable original on Windows without asking |
-| `ConfigStoreTest` | `qcaret.conf`: merging stores, every key's round trip and default, invalid values and files, the `.invalid` copy, the 1 MiB cap, a read-only directory, owner-only creation, UTF-8 (with and without a BOM) and ISO-8859-1 files, a save through a link the user owns, none through a link into a folder others can write, and a FIFO as `qcaret.conf` refused without blocking the load |
+| `RecoveryStoreTest` | Liveness by lock, age limits, claims of a dead instance's files. Regression: a sibling's claim deleted the directory before `recovery.lock` was taken |
+| `ErrorExitMarkerTest` | The marker's states and the crash file it names; no write through a link into a folder others can write |
+| `RecoveryControllerTest` | The recovery lifecycle, the dialog's choices, failed writes, the snapshot quit, `recovery.keepDays`. Regression: a save replaced an unreadable original on Windows without asking |
+| `ConfigStoreTest` | `qcaret.conf`: merging stores, round trip and defaults, invalid and oversized files, encodings, owner-only creation, saves through links, and a FIFO in its place not blocking the load |
 | `SettingsTest` | The ordered write queue and `refresh`, a read-only directory, `setFrom` |
-| `ViewDefaultsTest` | The `ui.*` window defaults for a new window and a start without the session, a View toggle or the browser's Hide button changing its window only and writing the key, and a restored window keeping its own state |
+| `ViewDefaultsTest` | The `ui.*` window defaults: which windows take them, and a toggle changing its window only and writing the key |
 | `NewFileDefaultsTest` | `editor.newLineEnding` and `editor.newEncoding` on New, and their lists in Preferences |
-| `PreferencesControllerTest` | Each Preferences setting's effect on the running window, except those tested with their area (`ExternalChangeTest`, `SearchControllerTest` and others), zoom against the Preferences size, Clear History. The theme and font listing waits up to 120 s because it scans the host's real font folders |
+| `PreferencesControllerTest` | Each Preferences setting's effect on the running window, except those tested with their area, zoom, Clear History |
 | `SnapshotDefaultTest`, `SnapshotDefaultFormTest` | `session.snapshot`'s default per settings mode, a stored value winning, and the effective value in Preferences |
 | `HelpControllerTest` | Show Log clearing the warning state without a window set |
 | `TipSettingsTest` | `help.tipsOnStartup` and `help.nextTip` |
 | `InstallPathsTest` | Paths relative to the installation in every mode, written relative when inside it and as given outside it, Windows separators and links |
-| `ConfigPathsTest`, `SessionPathsTest` | Every path key of `qcaret.conf` and the session written relative in portable mode and resolved after the installation moves; absolute in per-user mode; an earlier version's absolute paths rewritten once |
+| `ConfigPathsTest`, `SessionPathsTest` | Path keys of `qcaret.conf` and the session: relative in portable mode and valid after the installation moves, absolute in per-user mode, older absolute paths rewritten once |
 | `WorkspaceDefaultTest` | `workspace.default` for a new window and a start without the session, a missing default, a portable session across a move of the installation |
 
 ### Commands and Help
@@ -87,15 +88,15 @@ permission skip where the user writes every file.
 | `ApplicationControllerTest` | The theme save, the quit's placement save, licenses read on a worker, About, the unopened-names notice and its WARN line |
 | `CommandDispatchTest` | Every `CommandId` with no document, two selections, and every region collapsed in a split: none throws or leaves an activity running |
 | `CommandStatesTest` | Every command's checked and enabled state with no document, a text document and a binary view; the status fields |
-| `ShellCommandsTest` | Every command but open and close on a binary view leaving the file and folder unchanged; encoding, line ending and tab commands; Help commands and their failure notices; the zoom bounds |
-| `GuideTabTest` | User Guide opens one read-only Basic tab in Preview with Browser chosen, its images read from the jar and nothing written to the settings directory; a second request selects it at a heading; no session tab or dirty buffer holds it; Find and Outline work in it; User Guide in Web Browser launches the written copy |
+| `ShellCommandsTest` | No command changing a file opened as binary; encoding, line ending, tab and Help commands and their failure notices; the zoom bounds |
+| `GuideTabTest` | The User Guide tab: read-only and Basic whatever renderer is chosen, reused by a second request, out of the session and recovery, nothing written to the settings directory |
 | `UserGuideCopyTest` | The guide copy replacing a symbolic link at its name, the file the link named unchanged |
 | `UserGuidePageTest` | The shipped guide page: every `#` link names a heading anchor, images embedded, no script or other reference, the content security policy first |
 | `LicenseNoticesTest` | The Licenses text naming every bundled component at the versions the parent POM pins |
 | `KeymapTest` | No stroke bound twice on any platform, each platform's key choices, the lookups, saved macro keys and their conflicts, and the `CONTROL` fold off macOS |
 | `ShortcutAddTest` | The shortcut editor's Add and each refusal |
 | `CommandIdTest` | Every qualified title, with no cascade title repeated |
-| `CommandPaletteTest` | `Fuzzy`, the listed commands, running only an enabled one, and enabled commands above disabled ones of equal score (regression: `o` listed a disabled command first) |
+| `CommandPaletteTest` | `Fuzzy`, the listed commands, running only an enabled one. Regression: `o` listed a disabled command first |
 | `MemoryIndicatorTest` | View > Memory Indicator, no read while hidden, a click's collection on a `qcaret-cpu-` worker |
 | `MemoryStatusTest` | The shown heap figure for each collector's pools |
 | `BusyWorkTest` | The busy indicator through a task's result and failures, and closed workers |
@@ -113,28 +114,28 @@ permission skip where the user writes every file.
 
 | Class | Covers |
 |---|---|
-| `DocumentOpenerTest` | Each way a load ends (closed window, budget refusal, failure, cancel) releasing its reservation; `SLOW_PANE_LINES` deferring the pane by a UI turn; at most `OPENED_PER_TURN` opens per UI turn |
+| `DocumentOpenerTest` | Each way a load ends releasing its reservation, and a burst of loads leaving the UI thread free between turns |
 | `LargeOpenNoticeTest` | The `LOAD_PREPARING` notice and busy state while a 500,001-line editor is built |
-| `DocumentControllerTest` | Open, edit, save, Save As, links, the unsaved prompt, `closeAll`, the heap refusal; reopens and saves held in the codec with edits meanwhile; each way an open ends, leaving nothing for the next; a request's end with its `Opening.Source` and the latest-landed file, null when none opened |
-| `OpenFailureTest`, `PathFormTextTest` | The open failure text for each exception and each `PathFormException` reason, Windows device paths included on any host, a failure without a message |
+| `DocumentControllerTest` | Open, edit, save, Save As, links, the unsaved prompt, `closeAll`, the heap refusal, reopens and saves with edits meanwhile |
+| `OpenFailureTest`, `PathFormTextTest` | The open failure text for each exception and each `PathFormException` reason, Windows device paths included on any host |
 | `SaveRefusalTest` | Save refused for a file that does not round-trip (regression: `ED 40` became `FA 5C`), without write permission, or without an encoder |
 | `FileCommandsTest` | Reload from Disk, Recently Closed, encoding detection overrides, tab defaults, the title, drops, Esc on a sort and a comparison |
 | `EditingSettingsTest` | Save All, Reopen Closed Tab, Read-Only, the tab settings, Go to Line |
 | `EncodingChoicesTest`, `LineConversionTest` | The charset list; the line-ending conversion |
-| `FileSettingsControllerTest` | `.editorconfig` and modelines through open, the precedence table, the save cleanup as one undo step, `end_of_line` and `charset` over each kind of file |
+| `FileSettingsControllerTest` | `.editorconfig` and modelines through open and save: the precedence, the save cleanup, `end_of_line` and `charset` |
 | `SaveCleanupTest` | The trim and final-newline table |
 | `SaveCopyTest` | Save a Copy As: refusals, the document left dirty, a copy over another tab's file, cancel, and a quit waiting for a copy |
 | `OpenAllTest` | Open All in Recent Files and Recently Closed over open, missing and closed files |
 | `PrintControllerTest` | Print, Print Selection and Print Rendered Markdown on a platform worker: page ranges, selections, cancel, failures, a second job refused |
 | `PrintLayoutTest` | Page breaks, wrapping, tabs, wide and control chars, line numbers, token state across pages |
 | `MarkdownPageLayoutTest` | Rendered Markdown pagination: where paragraphs, code, tables and headings break, repeated table headers |
-| `HexControllerTest` | The hex pane over an in-memory source: rows read on demand, a stale read dropped, caret and status, Copy and its bound, Go to Offset, Find and Esc, a changed file, a read, copy or find failure without a message |
+| `HexControllerTest` | The hex pane over an in-memory source: reads on demand, a stale read dropped, caret, Copy and its bound, Go to Offset, Find, a changed file |
 | `HexHoldTest` | The frame kept while a gated source's reads wait: jumps, drags, a replaced source or view, slow, failed and refused reads, a changed file, input during the hold |
-| `HexPaneTest` | A tab's hex pane: View > Hex View modes, the mode kept per file and in the session, caret sync over multi-byte chars, rows dimmed until the rebuild, the exclusion with the Markdown preview |
+| `HexPaneTest` | A tab's hex pane: its modes and where they are kept, caret sync, the rebuild after an edit, the exclusion with the Markdown preview |
 | `HexViewerTest` | Hex Viewer windows: the binary prompt's answers, the too-large refusal's button, Open in Hex Viewer, Reload after a change, closing |
 | `HexCursorTest`, `HexOffsetTextTest` | The hex caret's moves, clicks and drags; offset parsing, the status line and Copy as Hex text |
 | `HexBytesPerRowTest`, `HexModeSessionTest` | `hex.bytesPerRow` (8, 16 or 32); the hex mode a tab and a remembered file keep |
-| `HexTextRebuildTest` | `HexText`'s incremental rebuild against a full `ByteOffsets` build after random edits in UTF-8 and GB18030; the rebuild reuses offsets before the first change, which one edit alone does not exercise |
+| `HexTextRebuildTest` | `HexText`'s incremental rebuild against a full build after random edits in UTF-8 and GB18030; one edit alone does not reuse earlier offsets |
 | `HexRebindTest` | Hex mode and the Hex Viewer surviving a tab move and a window replacement |
 
 ### External changes
@@ -142,11 +143,7 @@ permission skip where the user writes every file.
 | Class | Covers |
 |---|---|
 | `ExternalChangesTest` | A truncate and a later write reported once |
-| `ExternalChangeTest` | Reload of a clean document, the prompt for a dirty one with Keep Mine and Overwrite, deleted and returning files, a retargeted link, budget refusals, typing during a reload, Compare from the prompt, `RELOAD_ATTEMPTS` |
-
-Each check in `ExternalChangeTest` runs on window activation; a case that
-asserts nothing was reported waits for two finished check passes requested
-after the change.
+| `ExternalChangeTest` | Reload of a clean document, the prompt for a dirty one, deleted and returning files, a retargeted link, budget refusals, Compare from the prompt |
 
 ### Editor
 
@@ -157,7 +154,7 @@ after the change.
 | `MultiCaretTest` | Caret moves and selection, block selection into virtual space, add caret, line commands restoring every caret on undo, composition |
 | `EditorRandomTest` | 1,000 fixed seeds of 300 random commands checked after each step and undone and redone; no command joins a CR and an LF. `-Dqcaret.editor.seed=N` runs one seed, `-Dqcaret.editor.seeds=N` the first N |
 | `SplitViewTest` | Two views over one text, arrangement, focus, Unsplit |
-| `ProductivityTest` | Typed pairs, line transforms on a worker and their stale results, unchanged-lines notices, bookmarks, bracket matching across `BRACKET_REACH` and `BRACKET_SCAN`, completion |
+| `ProductivityTest` | Typed pairs, line transforms and their stale results, bookmarks, bracket matching past the UI-thread scan, completion |
 | `CodecRunsTest` | Encode and Decode over several ranges on a worker as one undo step, refusals, stale results, indentation conversions |
 | `SelectionCommandsTest` | Select All Occurrences, Skip Occurrence, Expand Selection, the selection history, word and case commands, grapheme-cluster moves |
 | `EditorAdditionsTest` | Right Margin, Document Statistics, Insert Date and Time |
@@ -173,7 +170,7 @@ after the change.
 
 | Class | Covers |
 |---|---|
-| `MacroPlaybackTest` | Every step kind recorded through the real entry points and replayed, before and after the text format; worker steps; one Undo per run; Esc, failures and the input hold; counted runs and runs to the end |
+| `MacroPlaybackTest` | Every step kind recorded live and replayed, one Undo per run, Esc, failures, the input hold, counted runs and runs to the end |
 | `MacroRewrapTest` | A step after a rewrap landing where it did live |
 | `MacroRedrawHoldTest` | The run's view held for a run and released at its end and on a refresh turn |
 | `MacroRandomTest` | Live equals replay over 36 seeded runs of 40 actions, after a write and parse of the text format |
@@ -186,9 +183,9 @@ after the change.
 
 | Class | Covers |
 |---|---|
-| `DisplayProjectionTest` | The projection against a display text built from `RowBreaks` after 1,500 seeded random edits, wrap on and off; stale rewraps and the large-change fallback |
+| `DisplayProjectionTest` | The projection against a display text built from `RowBreaks` after seeded random edits; stale rewraps and the large-change fallback |
 | `ProjectionWorkTest` | Text reads and lines measured per layout, viewport, fold and edit at two document sizes, independent of the runner |
-| `FoldingTest` | The projection with collapsed lines over 80 seeded rounds (`-DfoldRounds=N` runs more); expand rules, offered regions, Fold All results that go stale |
+| `FoldingTest` | The projection with collapsed lines over seeded rounds (`-DfoldRounds=N` sets how many), offered regions, stale Fold All results |
 | `FoldingCommandsTest` | The fold commands and margin, caret moves and edits over hidden lines, split views |
 | `MergedFoldSourceTest`, `GrammarFoldingTest` | Two fold sources merged; grammar fold regions and Fold All over 110,000 lines |
 | `ColumnMetricsTest`, `RowIndexTest` | Column 150 at a 7.22 px advance; `RowIndex.replaceAll` against `replace` |
@@ -202,12 +199,12 @@ after the change.
 |---|---|
 | `SyntaxHighlighterTest` | The highlighter on real workers: edits shift tokens at once, and outputs for an older revision never overwrite newer text |
 | `SyntaxControllerTest` | Grammar detection, the manual choice across reload and session, the recent list, user grammars, comment commands |
-| `MarkdownPreviewTest` | `MarkdownPreview` on real workers: when it renders, stale results dropped, scroll sync, link clicks allowed and dropped per renderer (an address with a space dropped), a network file link asking first, also through a symbolic link (regression: both opened unasked), an overtaken file check opening nothing, the Browser renderer's fallback and palette rebuild, the shown images decoded again once after `paneWidened` |
+| `MarkdownPreviewTest` | `MarkdownPreview` on real workers: when it renders, stale results dropped, scroll sync, link clicks, the Browser renderer's fallback. Regression: a link to a file on another computer, also through a symbolic link, opened unasked |
 | `MarkdownFindTest` | Find, Replace and HyperSearch on a Markdown tab in Split and Preview |
-| `MarkdownHtmlWriterTest`, `MarkdownPageTest`, `InertTagsTest` | The Browser and export HTML, its content security policy and stylesheets, and `<meta`, `<link` and `<iframe` disarmed in the body; the TOC entry limit, and a page of many TOCs in bounded time (regression: each copied the heading list); an image linked to `/dev/zero` or a FIFO shown as alt text (regression: the read filled the heap or blocked the render) |
+| `MarkdownHtmlWriterTest`, `MarkdownPageTest`, `InertTagsTest` | The Browser and export HTML, its content security policy, and `<meta`, `<link` and `<iframe` disarmed in the body. Regressions: each TOC copied the heading list; an image naming `/dev/zero` or a FIFO filled the heap or blocked the render |
 | `MarkdownExportTest` | File > Export as HTML: the page, images, refusals |
 | `MarkdownCommandsTest`, `MarkdownOpenModeTest` | View > Markdown View, Cycle Markdown View, Sync Scrolling; `markdown.openMode` and a picked mode kept |
-| `BrowserFallbackNoticeTest` | The Browser fallback notice once per window on a restored or opened preview, and none on the user guide tab (regression: a restored Preview tab showed Basic for a saved Browser choice with no notice) |
+| `BrowserFallbackNoticeTest` | The Browser fallback notice once per window, and none on the user guide tab. Regression: a restored Preview tab showed Basic with no notice |
 | `HeadingJumpTest` | `file.md#id` from the command line, links, Open Path at Caret and Quick Open |
 | `MarkdownOutlineTest`, `OutlineTreeTest` | The Outline dock; heading nesting |
 | `MarkdownImagesTest` | Image sizes and decoding on a worker |
@@ -258,7 +255,5 @@ after the change.
 bidirectional controls, round-tripping through `Mnemonics.plain`),
 `PseudoBundleTest` (the `en-XA` pseudo bundle), `RecentLogTest`
 (`linesSince` after the buffer drops lines),
-`EventLoopWatchdogTest` and `NoticeQueueTest` (order, 8 s each, repeats, the
-bound, `showNow` and the notice it puts back, `end`, `clear`, a move to another
-line) cover the rest, and
+`EventLoopWatchdogTest` and `NoticeQueueTest` cover the rest, and
 `ManualUiDispatcherTest` the harness dispatcher.

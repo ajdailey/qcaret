@@ -35,32 +35,20 @@ block is the window's creation or one tab:
    bounds, and starts `DocumentController.stageViews`.
 2. Builds one tab's views in the hidden window per turn (`StagedTabs.step`).
    The old window stays shown, keeps every tab bound and takes all input.
-3. Swaps. Reads the old window's bounds, maximized, full screen and minimized
-   state, the side, dock and results weights and the Workspace Browser's
-   expanded folders, and calls `MainWindowSlot.replace`. Gives the new
-   Workspace Browser the text of the path and filter fields
-   (`BrowseBar.takeFields`) and the new results dock the old one's expanded
-   sets and groups and selected row (`ResultsDock.takeState`). Then
-   `DocumentController.rebindViews` closes each tab in the old window and
-   attaches its editors to the staged views, with the split arrangement and
-   weights, focused pane, top rows, Markdown preview content and an open
-   completion list; `HexViewers.rebind` opens each Hex Viewer again. An input
-   method composition is first kept as typed text. The swap then opens the new
-   shell, reopens the tool windows ([Tool windows](#tool-windows)), hides the
-   old shell and the windows it owns, and activates the window that was
-   active.
+3. Swaps. `RebuildState` reads the old window's state, `MainWindowSlot.replace`
+   switches the slot, and `DocumentController.rebindViews` attaches each tab's
+   editors to the staged views and opens each Hex Viewer again. An input method
+   composition is first kept as typed text. The swap then opens the new shell,
+   reopens the tool windows ([Tool windows](#tool-windows)), hides the old shell
+   and the windows it owns, and activates the window that was active.
 4. Disposes the old shell on the next turn and redraws the frames of the new
-   window and the windows it owns (`WindowPlacement.redrawFrame`), since an
-   inactive win32 caption can keep the old shade.
+   window and the windows it owns (`WindowPlacement.redrawFrame`).
 
 A staged pane follows its document and selections, since `DisplayProjection`
 takes one listener per pane. Its `StagedInput` holds the width, viewport,
 overview height and modified-line reports the hidden pane would send to the
-editor, and forwards the last of each at the swap. Each step first closes the
-staged views of a tab that closed, moved to another window, was split or
-unsplit, or was moved out of the staged tabs' order, and stages it again later;
-a tab opened during the build is staged at its place. The swap adds views for
-a tab still without staged ones, so no tab is lost or shown twice.
+editor, and forwards the last of each at the swap. The swap adds views for a tab
+still without staged ones, so no tab is lost or shown twice.
 
 A hidden window takes the side without a rebuild, a window whose controller is
 quitting gets none, and a build under way for either is canceled.
@@ -84,20 +72,16 @@ rebuild meanwhile. A switch back during a build disposes the hidden window and
 leaves the old one; a later switch starts again.
 
 From `rebuild` until the swap, the old window's selected tab keeps its editor
-colors (`WindowViews.replacing`, read by `EditorTab.setPalette`): each
-`StyledText` color change resets the line cache over the whole document, which
-blocks the UI thread for seconds on a file of millions of lines. A window that
+colors (`WindowViews.replacing`, read by `EditorTab.setPalette`). A window that
 waits for a menu or a hold takes the colors at once, so Preferences left open
 shows the new palette.
 
 ## Tool windows
 
-`RebuildState` reads, before the swap, the old window's placement, minimized
-and full screen state, the active shell and the modeless windows it owns, and
-reopens them on the new window. `WindowPlacement.restore` gives each new
-window the bounds of the window it replaces. Under monitor-specific scaling
-`getBounds` and `setBounds` round to whole points, so a window grows by 1 px;
-`Win32WindowPlacement` sets the difference with `SetWindowPos`.
+`RebuildState` reads, before the swap, the old window's placement, minimized and
+full screen state, the active shell and the modeless windows it owns, and
+reopens them on the new window. `WindowPlacement.restore` gives each new window
+the bounds of the window it replaces.
 
 `WindowPlacement.restack` (win32; elsewhere nothing) then stacks the reopened
 tool windows in the old ones' order without activating them, and the shell
@@ -113,5 +97,4 @@ that was active is activated. The order comes from `ActivationOrder`, which
 | Hex Viewers | Opened by `HexViewers.rebind` at the bounds `WindowHexViews.reopenAt` holds |
 | Statistics, Checksums, Generate, Tip of the Day | Closed; each controller holds the closed window's display. Closing Statistics or Checksums cancels a running count or checksum run |
 
-A reopened window loses its scroll position and selection. The modal windows
-(Manage Macros, Quick Open, the command palette, Search) hold the swap.
+A reopened window loses its scroll position and selection.

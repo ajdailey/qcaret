@@ -100,16 +100,10 @@ groups.
 - The caller sets the line limit and the count: Go to Symbol skips lines over
   10,000 chars, keeping the tokenizer's state, and stops at 10,000 symbols. A
   name is cut at 200 chars.
-- `scanAll` returns a `SymbolScan`: the result, the tokenizer state at the start
-  of a line every 1,024 lines or more, the skipped lines and the scan's
-  `Tokenizer`, whose interned state ids no other tokenizer reads;
-  `SymbolScan.bytes` is the heap the app charges to the `MemoryBudget` while it
-  keeps the scan.
-- `rescan` consumes a `SymbolScan` after edits, given the chars they left
-  unchanged at the start and the end, and returns what `scanAll` of the edited
-  text returns. It scans from the last checkpoint before the first changed line
-  until, past the changed lines, the tokenizer state equals the recorded one,
-  and takes the rest shifted.
+- `scanAll` returns a `SymbolScan`, whose `bytes` the app charges to the
+  `MemoryBudget` while it keeps the scan. `rescan` takes that scan and the chars
+  the edits left unchanged at the start and the end, and returns what `scanAll`
+  of the edited text returns. It consumes the scan: pass one at most once.
 - A rule sees one line. A definition whose name follows its keyword on a later
   line is not found, nor is a Markdown setext heading. C, C++ and Objective-C
   functions are found when defined at column 0 with the name and `(` on one
@@ -123,12 +117,9 @@ Plain text, XML, HTML, JSON, CSV, TSV and log files have no symbol rules.
 token at a position is the first rule matching there. A backreference or named
 group is refused: the alternation renumbers groups.
 
-Each rule's possible first chars come from matching its regex, without its
-lookbehinds, `\b` and `\B`, against each ASCII char. `FirstChars` computes them
-and must only widen the set: a position it skips must be one where the rule
-cannot match. Each context keeps one alternation per distinct set of rules a
-position may start, so the tokenizer tries only those, none inside most
-identifiers, and every rule at a non-ASCII char.
+`FirstChars` computes each rule's possible first chars, and the tokenizer tries
+a rule only at those. It must only widen the set: a position it skips must be
+one where the rule cannot match.
 
 A span becomes a context of its own (escape, end, inner rules); a span without
 `end`, or not `multiLine`, closes at the line's end. Inside an embedded grammar
@@ -141,21 +132,17 @@ may repeat 16 times at one position before a char is skipped.
 In a `nested` span the `begin` opens one more level, closed by its own `end`
 (Rust and Haskell block comments). A `\1` in a span's `end` or `escape` is the
 text the `begin`'s first group matched: Lua's `\[(=*)\[` closes only at `]`
-with as many `=` and `]`, a Ruby here document only at its own identifier. Such
-a span compiles to a template, and `Syntax.derive` adds one context per
-captured text on first use: at most 512 per grammar, each for a text of at most
-64 chars without a backslash. Past those limits the `begin` colors itself and
-opens nothing. A `nested` span cannot also be `bodyNextLine`.
+with as many `=` and `]`, a Ruby here document only at its own identifier. A
+grammar takes at most 512 captured texts, each of at most 64 chars without a
+backslash. Past those limits the `begin` colors itself and opens nothing. A
+`nested` span cannot also be `bodyNextLine`.
 
 ### Here documents
 
 A `bodyNextLine` span's body starts at the next line, so a here document's
-opening line keeps tokenizing as code after the marker. The `begin` pushes a
-pending context (`Syntax.pending`); until the line's end the rules of the
-context below it apply, and a `pop` or span end removes that context and keeps
-the pending one. At the line's end `Tokenizer` turns each pending context into
-its span's body, in marker order. Ruby, Perl, PHP, shell, Dockerfile and HCL
-here documents use it with a `\1` end.
+opening line keeps tokenizing as code after the marker. The bodies of several
+markers on one line follow in marker order. Ruby, Perl, PHP, shell, Dockerfile
+and HCL here documents use it with a `\1` end.
 
 ## Tokenizer
 
@@ -163,35 +150,26 @@ here documents use it with a `\1` end.
 an interned context stack of at most 256 contexts. A deeper push is skipped, so
 unclosed nested comments do not grow the states without bound. A line over the
 limit (10,000 chars by default) gets no tokens and keeps its state. Each search
-reads the line through a `BoundedChars` that checks the `CancellationToken` and
-ends the search after `4 * (rules + 2) * remaining chars + 65,536` reads. All
-searches of a line share `LINE_READS_PER_CHAR * (length + 1) + 65,536` reads
-(256 per char), so a line that makes every position retry a long search stays
-linear in its length; the per-search count alone does not bound that. Either
-count, or a `StackOverflowError`, leaves the rest of the line plain.
+reads the line through a `BoundedChars` with a read limit, and all searches of a
+line share 256 reads per char plus 65,536: the limit per search alone does not
+bound a line that makes every position retry a long search. Either limit, or a
+`StackOverflowError`, leaves the rest of the line plain.
 
 ## SyntaxEngine
 
 `SyntaxEngine` highlights one document on one thread at a time:
 
-- It stores each line's start state and fold counts, 4 bytes each, and for a
-  grammar with region markers their counts, 4 more. `edit` shifts them by each
-  edit's line range widened by one line on each side (a CR
-  and an LF that join or part stay inside it) and moves the frontier back.
-- It copies up to 256 lines, at most 256 Ki chars, in one read: a `LineView`
-  locates its line from the start of its leaf, so line by line reads scan each
-  leaf once per line.
+- It stores each line's start state and fold counts, 8 bytes per line (12 with
+  region markers). Lines before the frontier hold correct values. The caller
+  passes `edit` every change in order; an edit moves the frontier back.
 - `run` returns the `request`ed lines first, then tokenizes from the frontier
-  until a deadline, the end, or the frontier passing the last view line it had
-  not reached. After the last edited line, and after a stopped frontier that an
-  edit moved back, a line ending in the state its successor already holds ends
-  the work: the edit has converged.
+  until a deadline, the end, or the last view line it had not reached. When the
+  states after an edit match the stored ones, the rest stays as it is.
 - The frontier returns the lines of each view range (`setViewport`) as it
-  passes them; a requested line beyond it is tokenized from a stored state, or
-  from the initial state, and returned again when the frontier passes.
-- At the end `FoldRegionPass` computes the fold regions ([Folding](#folding))
-  from the counts and the line states, and the engine counts the lines over the
-  limit.
+  passes them. A requested line beyond it may start from the initial state, and
+  is returned again when the frontier passes.
+- At the end the engine returns the fold regions ([Folding](#folding)) and the
+  count of lines over the limit.
 
 ## Grammar set and detection
 

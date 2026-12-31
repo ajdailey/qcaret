@@ -57,7 +57,7 @@ method reference does not qualify; annotate that `run` instead. A
 `@WorkerThread` method is called only from such code, so annotating a UI-thread
 method fails at its caller.
 
-Controllers run work on these `Workers` pools:
+This module runs work on these `Workers` pools:
 
 | Thread prefix | Work |
 |---|---|
@@ -69,6 +69,7 @@ Controllers run work on these `Workers` pools:
 | `qcaret-lifecycle-` | Settings and session writes, the end of a quit, Help commands |
 | `qcaret-ipc-` | The handoff server's accept and connection tasks |
 | `qcaret-print-` | One print job, on a platform thread |
+| `qcaret-watchdog-` | `EventLoopWatchdog`, started by the launcher |
 
 Every worker result carries its generation or the document revision it read,
 and is dropped on the UI thread when either is stale. Views read menu and

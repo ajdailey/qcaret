@@ -54,7 +54,7 @@ from the network.
 
 Installing from the package repository or Homebrew uses the network. Every
 downloaded file in [Downloads](#downloads) installs without a network
-connection.
+connection, a Linux package only where GTK 3 is already installed.
 
 ## Install QCaret
 
@@ -102,31 +102,35 @@ repository.
 
    ![Windows setup: components page with Add to Explorer right-click menu](images/guide/installer-components.png)
 
-4. Choose the install folder. When **Next** refuses it, see the folder rules
-   below.
+4. Choose the install folder. Setup refuses these folders and shows the reason
+   when you click **Install**:
+   - A folder whose path holds characters outside the Windows code page for
+     non-Unicode programs, such as a profile folder with a Japanese user name
+     on an English system. For **For me only**, this can include the default
+     folder. Install for all users, or choose a folder without those
+     characters.
+   - For all users, a folder outside Program Files.
+   - For all users and for me only, a folder that holds a portable copy
+     (`portable.txt` or `qcaret.conf`).
+   - For a portable copy, a folder that holds an installed QCaret, a folder
+     under Program Files or Windows, or a folder you cannot write to.
+
+   For a portable copy, choose a folder that only your account can write to.
 
    ![Windows setup: install folder](images/guide/installer-folder.png)
 
-5. On the last page, select **Create a desktop shortcut** if you want one,
-   and leave **Run QCaret** selected to start QCaret. QCaret starts without
-   administrator rights.
+5. Click **Install**.
+6. On the last page, select **Create a desktop shortcut** if you want one (not
+   offered for a portable copy). Clear **Run QCaret** if you do not want QCaret
+   to start now. QCaret starts without administrator rights.
 
    ![Windows setup: last page with Run QCaret and the desktop shortcut box](images/guide/installer-finish.png)
+
+7. Click **Finish**.
 
 For all users and for me only, setup adds a Start menu shortcut, QCaret under
 **Open With** for text and source files, and an entry in **Installed apps**:
 **QCaret** for all users, **QCaret (current user)** for you only.
-
-Setup refuses a folder QCaret cannot start from, and **Next** on the folder
-page shows the reason:
-
-- A folder whose path holds characters outside the Windows code page for
-  non-Unicode programs, such as a profile folder with a Japanese user name on
-  an English system. For **For me only**, this can include the default folder.
-  Install for all users, or choose a folder without those characters.
-- For a regular install, a folder that holds a portable copy (`portable.txt`
-  or `qcaret.conf`).
-- For all users, a folder outside Program Files.
 
 To install without prompts, use silent setup, described in
 `docs/installing.md`.
@@ -210,11 +214,16 @@ registers nothing with the system.
    Windows, **Portable** in setup gives the same result. In a folder other
    accounts can write to, such as one on a shared drive, QCaret logs a
    warning at each start ([Fix a settings folder that QCaret refuses](#fix-a-settings-folder-that-qcaret-refuses)).
-2. Run `qcaret.exe` on Windows, or `bin/qcaret` on Linux.
+2. Run `qcaret.exe` in the `qcaret` folder on Windows, or `qcaret/bin/qcaret`
+   on Linux.
 
 The folder holds `portable.txt`, which keeps QCaret's files in the folder. To
-upgrade, extract the newer archive over the old folder: an archive holds no
-`qcaret.conf`, so the settings stay.
+upgrade, quit QCaret and extract the newer archive over the old folder: an
+archive holds no `qcaret.conf`, so the settings stay.
+
+The universal `qcaret-<version>.zip` runs on every platform with Java 21
+installed: run `qcaret/bin/qcaret`, or `qcaret\qcaret.cmd` on Windows. It holds
+no `portable.txt`, so it keeps its settings per user.
 
 Keep the `lib` folder together, in the universal zip too: `lib/swt` holds the
 system libraries. `qcaret.jar` without it, and the macOS app, unpack their
@@ -226,18 +235,18 @@ does not start. On Linux, `XDG_CACHE_HOME` sets another folder.
 
 | Install | Upgrade |
 |---|---|
-| Windows setup | Run the newer setup. It upgrades the existing install in place, including a portable folder |
+| Windows setup | Run the newer setup. It upgrades the existing install in place. For a portable copy, choose **Portable** and the folder that holds it |
 | Package repository | The system's updates install the new version (`sudo apt upgrade`, `sudo dnf upgrade`) |
 | Downloaded `.deb` or `.rpm` | Install the newer package with the same command |
 | Homebrew | `brew upgrade` |
 | Disk image | Drag the new QCaret onto the Applications folder and replace the old one |
-| Portable copy | Extract the newer archive over the old folder |
+| Portable copy | Quit QCaret and extract the newer archive over the old folder |
 
 An upgrade keeps your settings. On Windows, setup and the uninstaller stop when
 QCaret is running from the install folder: close every QCaret window and click
-**Retry**, or click **Cancel** to leave QCaret as it is. They show the same
-prompt, naming the file, when another program holds a file in the install
-folder open.
+**Retry**, or click **Cancel** to leave QCaret as it is. When another program
+has a file in the install folder open, a second message names the file: close
+that program and click **Retry**.
 
 ### Open files from the file manager
 
@@ -249,9 +258,10 @@ Installing QCaret never makes it the default program for a file type.
 | Linux | Right-click the file and choose **Open With**, then QCaret |
 | macOS | Right-click the file and choose **Open With**, then QCaret, or drop the file on the QCaret icon in the Dock |
 
-Where a file type has programs but no default, Windows asks which app to use
-the next time you open such a file. A file type with no program of its own
-opens in QCaret.
+Setup adds QCaret under **Open With** for text and source files. When one of
+these file types has programs but no default, Windows asks which app to use the
+next time you open such a file. When it has no other program, the file opens in
+QCaret.
 
 A portable copy registers nothing. To add the file manager entries for your
 account only:
@@ -290,18 +300,16 @@ document.
 | Part | Shows |
 |---|---|
 | Title bar | The selected document's name, `*` while it has unsaved changes, and its path |
-| Toolbar | New, Open, Save, Save All, Print, Undo, Redo, Cut, Copy, Paste, Find, Replace, HyperSearch, Zoom In and Zoom Out; for a Markdown tab, the preview buttons and the Markdown actions menu. A tool tip names each button's keys. In a narrow window, a **More** button at the end lists the buttons that do not fit. **View > Toolbar** hides the toolbar in every window |
+| Toolbar | New, Open, Save, Save All, Print, Undo, Redo, Cut, Copy, Paste, Find, Replace, HyperSearch, Zoom In and Zoom Out; for a Markdown tab, the preview buttons and the Markdown actions menu. A tool tip names each button's keys. In a narrow window, the **More toolbar buttons** arrow at the end lists the buttons that do not fit. **View > Toolbar** hides the toolbar in every window |
 | Tab row | One tab per document. See [Tabs](#tabs) |
 | Gutter | Line numbers, bookmarks and fold marks |
 | Overview strip | Beside the scroll bar: find matches, HyperSearch matches, bookmarks and an XML or JSON format error across the whole document. Click or drag to scroll there |
 | Docks | **View > Workspace Browser**, **Search > Search Results**, **Search > Bookmarks > Bookmarks List** and **View > Markdown View > Outline** |
 | Status bar | Notices, the read-only marker, line and column, the selection, encoding, line endings, language and, while a Markdown preview shows, its renderer. Click the language, encoding or line endings to change them. A **Warnings** link appears when QCaret logs a warning and opens **Help > Show Log** |
 
-A command that works in the background, such as a load, a save or a search,
-shows its progress and a **Cancel** button, and the window stays usable.
-
-On Linux and Windows, common menu items show the same icon as their toolbar
-button. macOS menus show no icons.
+The window stays usable while QCaret loads, saves, searches or prints. A long
+load and a print job show their progress and a **Cancel** button. `Esc` cancels
+a save, and **Stop** in the search results stops a search.
 
 ### Find a command or key
 
@@ -390,8 +398,8 @@ the preview. Preview links, the command line, **Open Path at Caret** and Quick
 Open accept this form. A file already open has its tab selected and its caret
 moved.
 
-The link name follows GitLab's rules: lower case, a space as `-`, other
-punctuation dropped, and `-1`, `-2` added to repeated headings.
+The link name follows GitLab's rules: lower case, a space as `-`, punctuation
+other than `-` and `_` dropped, and `-1`, `-2` added to repeated headings.
 
 When no heading has that name, or the file is not Markdown, the file opens and
 the status bar shows `No heading #<id> in <file>`.
@@ -403,9 +411,9 @@ documents, 60% of the maximum Java heap. No file over 2 GiB opens. With nothing
 else open, an ASCII file of about half the maximum heap opens, and a file of
 non-ASCII text about a quarter of it.
 
-A file that does not fit is refused before it is read. The notice names its
-size, the memory it needs and the `-Xmx` value to start QCaret with. Its
-**Open in Hex Viewer** button shows the file's bytes instead.
+A file that does not fit is not opened. The notice names its size, the memory it
+needs and the `-Xmx` value to start QCaret with. Its **Open in Hex Viewer**
+button shows the file's bytes instead.
 
 QCaret sets the maximum heap to half of the physical memory. To raise it:
 
@@ -434,8 +442,8 @@ editor takes its lines, and the status bar shows
 `Preparing <name> for display: <n> lines`.
 
 **Note:** A theme or font change, a zoom, and the commands that replace the
-whole text (Sort Lines, the **Edit > Line** commands, Encode/Decode Text,
-Format XML and JSON, line-ending conversion) pause the window: about one to
+whole text (Sort Lines, the clean-up commands in **Edit > Line**, Encode/Decode
+Text, Format XML and JSON, line-ending conversion) pause the window: about one to
 two seconds for a file of a million lines.
 
 ### Reload a file
@@ -451,7 +459,7 @@ QCaret takes a file's encoding from the first of these that applies:
 
 1. An encoding you chose for the file with **Reopen with Encoding** or
    **Save with Encoding**.
-2. A byte order mark.
+2. A byte order mark, or the byte pattern of UTF-16 text without one.
 3. An XML or HTML declaration or a coding line, then a vim or Emacs modeline,
    then an `.editorconfig` `charset` (see
    [Per-file settings](#per-file-settings)). A declared encoding that does not
@@ -466,8 +474,10 @@ file without line breaks.
 
 ### Reopen a file in another encoding
 
+The command is gray while the document has unsaved changes.
+
 1. Select **Encoding > Reopen with Encoding**, or click the encoding in the
-   status bar.
+   status bar and select **Reopen with Encoding**.
 2. Choose the encoding, or **Other** for the full list.
 
 QCaret reads the file again in that encoding and remembers it for the file.
@@ -483,7 +493,7 @@ writes the file in it.
 Select **Encoding > Line Endings**, then **Windows (CR LF)**, **Unix (LF)** or
 **Classic Mac (CR)**, or click the line endings in the status bar. Every line
 break converts in one undo step. A file with mixed line endings keeps them until
-converted, and `Enter` inserts the ending last converted to.
+converted, and `Enter` inserts the ending the file has most of.
 
 ### Files that open read-only
 
@@ -607,14 +617,17 @@ to one view. Each view folds on its own.
 
 ### Close windows and quit
 
-**File > Exit** (`Ctrl+Q`; macOS: **Quit** in the QCaret menu, `Cmd+Q`) asks
-about unsaved documents in every window before anything closes. **Cancel**
-leaves everything open, and a save that fails stops the quit. Closing a window
-asks about its own documents; closing the last window quits.
+**File > Exit** (`Ctrl+Q`; macOS: **Quit** in the QCaret menu, `Cmd+Q`) closes
+every window and quits. Closing the last window quits too. What happens to
+unsaved documents depends on [Quit without asking](#quit-without-asking):
 
-With **Quit without asking** on (see [Quit without asking](#quit-without-asking)),
-closing a window that is not the last asks nothing: its unsaved tabs move to the
-window used last, and its saved tabs close.
+- On, the default except in a portable copy or with `--settings`: quitting asks
+  nothing, and the next start restores the unsaved documents. Closing a window
+  that is not the last moves its unsaved tabs to the window used last and closes
+  its saved tabs.
+- Off: quitting asks about unsaved documents in every window before anything
+  closes. **Cancel** leaves everything open, and a save that fails stops the
+  quit. Closing a window asks about its own documents.
 
 ## Edit text
 
@@ -692,8 +705,8 @@ Linux, use the menu: the input method takes `Ctrl+Shift+U`.
 ### Complete words
 
 `Ctrl+Space` (macOS: `Option+Esc`) completes the word at the caret from the
-words of the open documents. `Up`, `Down`, `Enter`, `Tab` and `Esc` work in the
-list, and typing narrows it.
+words of the documents open in the window. `Up`, `Down`, `Enter`, `Tab` and
+`Esc` work in the list, and typing narrows it.
 
 To open the list automatically, set **Word characters before completion opens** on
 the **Editor** tab of **Tools > Preferences...** to the number of characters to
@@ -733,6 +746,7 @@ naming the selection by its number from the top.
 1. Select **Edit > Insert Date and Time...**.
 2. Choose a format. Each shows the current time; the format used last is
    selected.
+3. Click **Insert**.
 
 The chosen text replaces every selection, as one undo step. The first format is
 set by **Date and time format** on the **Editor** tab of
@@ -742,15 +756,16 @@ set by **Date and time format** on the **Editor** tab of
 ### Insert a number sequence
 
 1. Select **Edit > Insert Number Sequence...**.
-2. Enter a start, a step and a width, and choose a base: decimal, or hex in
-   upper or lower case. The dialog starts from the values used last.
+2. Enter the **Start**, the **Step** and the **Zero-pad to width** value, and
+   choose the **Base**: decimal, or hex in upper or lower case. The dialog
+   starts from the values used last.
 3. Click **OK**.
 
 QCaret writes one number at each caret, in text order, or on each row of a block
 selection from the top, replacing selected text, as one undo step.
 
-- Start and step can be negative and take `0x` before hex digits.
-- Width pads with zeros after any minus sign: `-1` at width 3 is `-01`. Hex is
+- The start and the step can be negative and take `0x` before hex digits.
+- The width pads with zeros after any minus sign: `-1` at width 3 is `-01`. Hex is
   written with a minus sign, never as two's complement.
 
 ![The Insert Number Sequence dialog with a hex sequence](images/guide/number-sequence.png)
@@ -878,7 +893,7 @@ expression shows its error and the column where it fails. `Esc` closes the bar.
 
 Each field keeps a history. The arrow beside the field or `Down` opens the list;
 `Up` and `Down` move through it, and `Enter` or a click puts the entry in the
-field and finds it. `Esc` closes only the list.
+field. `Esc` closes only the list.
 
 ### Replace in a document
 
@@ -886,7 +901,8 @@ field and finds it. `Esc` closes only the list.
    adds the replace row.
 2. Enter the text to find and the replacement. A regex replacement can name
    groups with `$1` or `${name}`.
-3. Click **Replace** or **Replace All**.
+3. Click **Replace** to replace the selected match and go to the next one, or
+   **Replace All** to replace every match in the document.
 
 Each is one undo step. **Replace All** keeps running when you switch tabs.
 Closing its document cancels it, and an edit to the document before it finishes
@@ -905,8 +921,9 @@ cancels it with a notice.
    | Folder | The files of one folder |
    | Folder and subfolders | A folder and its subfolders |
 
-3. Optional: in **Files** and **Exclude**, enter masks separated by `;`, such as
-   `*.java;*.xml`.
+3. Optional, for a folder search: in **Files** and **Exclude**, enter masks
+   separated by `;`, such as `*.java;*.xml`. Check **Hidden files** to search
+   hidden files and folders too.
 4. Click **Search**.
 
 ![The HyperSearch dialog](images/guide/hypersearch.png)
@@ -1011,12 +1028,13 @@ or unfold. A collapsed region's first line ends in a box with an ellipsis.
 
 **View > Folding > Toggle Fold** folds or unfolds at the caret.
 
-Regions come from the language's brackets, block keywords or section headers,
-such as Markdown headings, TOML tables, INI sections, Dockerfile stages and diff
-files and hunks, and from indentation otherwise. Multi-line comments and strings
-fold in every language, as do Markdown code fences and region markers: `#region`
-in C# and VB.NET, `#pragma region` in C and C++, and `// #region` in
-JavaScript, TypeScript, Java and Kotlin, each closed by its `endregion` line.
+Regions come from the language's brackets, tags, block keywords or section
+headers, such as Markdown headings, TOML tables, INI sections, Dockerfile stages
+and diff files and hunks, and from indentation otherwise. Multi-line comments
+and strings fold in every language, as do Markdown code fences and region
+markers: `#region` in C# and VB.NET, `#pragma region` in C and C++, and
+`// #region` in JavaScript, TypeScript, Java and Kotlin, each closed by its
+`endregion` line (`#End Region` in VB.NET).
 
 An edit inside a collapsed region expands it. A command that puts the caret in
 hidden lines, such as a find or **Go to Line**, expands the regions hiding it.
@@ -1033,8 +1051,8 @@ hidden lines, such as a find or **Go to Line**, expands the regions hiding it.
 | **Modified Line Marks** | Lines added (green) or changed (amber) since the file was opened, saved or reloaded, and a red triangle where lines were removed |
 
 Saving clears the modified-line marks, and so does undoing back to the saved
-text. A document or saved text over 100,000 lines or 16 Mi characters shows no
-marks, and the gutter's tool tip says so.
+text. A document or saved text over 100,000 lines or 16,777,216 characters shows
+no marks, and the gutter's tool tip says so.
 
 ## Browse a workspace folder
 
@@ -1102,10 +1120,14 @@ with the reason. To open a file it names, use **File > Open...**. Quick Open
 does not list files behind such a link, and a restored session leaves the link
 collapsed.
 
-Hidden entries and the excluded folders (`.git`, `.svn`, `.hg`, `target`,
-`node_modules` and `build`) stay out of the browser, Quick Open and folder
-searches. **Excluded folders** on the **Search and Workspace** tab of
+The excluded folders (`.git`, `.svn`, `.hg`, `target`, `node_modules` and
+`build`) stay out of the browser, Quick Open and folder searches.
+**Excluded folders** on the **Search and Workspace** tab of
 **Tools > Preferences...** changes the list.
+
+Hidden entries stay out of Quick Open, out of the browser unless **Hidden** is
+checked, and out of a folder search unless **Hidden files** is checked in the
+HyperSearch dialog.
 
 ### Manage files and folders
 
@@ -1191,8 +1213,10 @@ list), and follows a symbolic link.
   not kept.
 - A file you have no write permission for is not saved, and a message says so.
 - A file in a folder you cannot write to is written in place, and so is a file
-  with hard links on Linux and macOS, which keeps its links. Once an in-place
-  write has begun, `Esc` does not stop it.
+  with hard links on Linux and macOS, which keeps its links. `Esc` does not stop
+  an in-place write once it has begun, and one that fails, for example on a full
+  disk, can leave the file partly written: keep the document open and save it
+  again.
 - **Save As...** onto a file open in another tab closes that tab, after asking
   when it has unsaved changes.
 
@@ -1224,11 +1248,12 @@ with `.pdf`, and write one copy to it.
    **Print**.
 
 The job prints the document as it stood when you chose the command, with the
-file name and `Page N of M` at the top of each page, line numbers, and the Light
-theme's syntax colors on white, in the editor's font at 10 points. Folded text
-is included, word wrap is ignored, and a line wider than the page wraps. Progress
-and **Cancel** show above the status bar while you keep editing. A window runs
-one print job at a time; closing the window cancels it.
+file name and `Page N of M` at the top of each page, line numbers when
+**View > Line Numbers** is on, and the Light theme's syntax colors on white, in
+the editor's font at 10 points. Folded text is included, word wrap is ignored,
+and a line wider than the page wraps. Progress and **Cancel** show above the
+status bar while you keep editing. A window runs one print job at a time;
+closing the window cancels it.
 
 - **Print...** opens on the selection when text is selected. The Windows 11
   dialog has no selection choice; use **Print Selection...** there.
@@ -1271,10 +1296,12 @@ The Markdown actions button after the mode buttons offers **Basic**,
   1 MiB of text renders only when you click **Render** above the preview.
 - **View > Markdown View > Sync Scrolling**, on by default, scrolls the editor
   and the preview together in Split.
-- Find, Replace and HyperSearch act on the source. In Split and Preview, the
-  preview scrolls to each match, and the Basic renderer also selects the
-  match's rendered text where it appears once in its block. The find bar keeps
-  the focus, and closing it returns the focus to the preview.
+- Find, Replace and HyperSearch act on the source. In Preview, the preview
+  scrolls to each match, and the Basic renderer also selects the match's
+  rendered text where it appears once in its block. The find bar keeps the
+  focus, and closing it returns the focus to the preview. In Split, the match is
+  selected in the editor, and the preview follows the editor's scrolling while
+  **Sync Scrolling** is on.
 - Preview text can be selected and copied. In the Basic preview, `Ctrl+A`
   (macOS: `Cmd+A`) selects all of it and `Ctrl+C` (macOS: `Cmd+C`) copies the
   selection; its context menu has **Copy** and **Select All**.
@@ -1286,14 +1313,15 @@ name in the status bar. The choice applies to every window.
 
 | Renderer | Shows |
 |---|---|
-| Basic | QCaret's own view: headings, emphasis, lists and task lists, quotes, alerts, footnotes, tables fitted to the preview's width, code blocks with syntax colors, and local PNG, JPEG, GIF, BMP and TIFF images. An SVG, an image that does not decode, or a remote image shows as a box with its name or alt text |
+| Basic | QCaret's own view: headings, emphasis, lists and task lists, quotes, alerts, footnotes, tables fitted to the preview's width, code blocks with syntax colors, and local PNG, JPEG, GIF, BMP and TIFF images. An SVG or an image that does not decode shows as a box with its file name, a remote image as its alt text and address |
 | Browser | A web page in the system's browser control, styled like GitLab, with HTML in the document shown as written. JavaScript is off; local images are embedded, and a remote image shows as a link |
 
-- An image on another computer does not load, and shows as its alt text: on
-  Windows, a `\\server\share` path on a share other than the document's; on
-  Linux and macOS, a path under `/net/<host>` for another host than the
-  document's. An image that is not a regular file,
-  such as a device or a pipe, also shows as its alt text.
+- An image on another computer does not load: on Windows, a `\\server\share`
+  path on a share other than the document's; on Linux and macOS, a path under
+  `/net/<host>` for another host than the document's. An image that is not a
+  regular file, such as a device or a pipe, does not load either. The Browser
+  preview shows the alt text instead, the Basic preview the alt text and path or
+  a box with the file name.
 - A paragraph, heading or table cell with more than 1,000 `[` and `{`
   characters, or many thousands of `*`, `_` and `~` characters, shows as
   written, without links or formatting.
@@ -1313,7 +1341,8 @@ name in the status bar. The choice applies to every window.
 
 Click a link in the preview:
 
-- A link to a heading or footnote scrolls there.
+- A link to a heading or footnote scrolls there. On macOS, it does nothing in
+  the Browser preview.
 - A local file, as a path relative to the document or a `file:` address, opens
   in QCaret; with `#heading`, at that heading.
 - A file on another computer, as described for images above, opens after the
@@ -1325,8 +1354,9 @@ Click a link in the preview:
 - On Windows, a link to a device name such as `CON` does nothing.
 - An `http`, `https`, `mailto` or `ftp` address opens in the system browser
   after a prompt that shows the full address. **Cancel** is the default for
-  `Enter` and `Esc`. An address that contains a space or a control character
-  does nothing.
+  `Enter` and `Esc`. In the Basic preview, an address that contains a space or
+  a control character does nothing; the Browser preview asks, with a space shown
+  as `%20`.
 - A link with any other scheme does nothing. Nothing loads without a click.
 
 ### Navigate with the Outline
@@ -1471,7 +1501,7 @@ The comparison is a read-only window with the two sides scrolling together.
 
 - A side over 100,000 lines or 16 MiB of text is not compared, and a notice
   says so.
-- Past 1,000 inserted and removed lines, the rest of a comparison shows as
+- Past 1,000 added and removed lines, the rest of a comparison shows as
   removed, then added.
 - A line over 10,000 characters shows cut, with a notice.
 
@@ -1497,8 +1527,10 @@ such as `a/x.txt`. Save the list in that common folder so that
 ### Verify a checksum list
 
 1. Optional: open the checksum list in QCaret and select its tab.
-2. Select **Tools > Verify Checksums...**. QCaret checks the selected
-   document's saved file, or click **Choose List...** to check another list.
+2. Select **Tools > Verify Checksums...**. QCaret checks the list as the
+   selected tab shows it, with any unsaved changes. The list of an untitled
+   document is checked only once the document is saved.
+3. To check another list, click **Choose List...**.
 
 Each file shows `OK`, `FAILED`, `MISSING` or `unreadable` with the reason, and
 the totals end the list. Lines that are not checksum lines are listed.
@@ -1527,8 +1559,8 @@ The recording stays until the next recording or until QCaret exits. A run is one
 undo step: one **Undo** restores the text and selections from before it, unless
 the macro recorded **Undo** or **Redo**.
 
-While a macro runs, its document takes no typing, the window runs only view
-commands, and `Esc` stops the run. The status bar shows the iteration, such as
+While a macro runs, its document takes no typing, the window runs only view and
+help commands, and `Esc` stops the run. The status bar shows the iteration, such as
 `Macro 12 of 50`. A run never wraps a find. It stops at a step that cannot run:
 a disabled command, a find with no match, or a command that fails. The notice
 names the iteration and the step, and the steps before it stay done.
@@ -1581,6 +1613,7 @@ These run but are not recorded, and the status bar names each one:
 - Mouse clicks, drags, drops and middle-click paste in the text.
 - Switching tabs or windows, **Go Back**, **Go Forward**, Quick Open,
   **Go to Symbol** and **Switch Document**.
+- **Edit Bookmark Comment** and **Bookmarks List**.
 - File commands, printing, **Export as HTML**, Compare, HyperSearch and its
   results, checksums, **Read-Only**, encodings, Preferences and the Macros
   menu's commands.
@@ -1616,7 +1649,7 @@ number.
 | Line | Step |
 |---|---|
 | `key Mod+Shift+1` | The macro's key, once; `Mod` is `Ctrl`, or `Cmd` on macOS |
-| `command CARET_DOWN` | A command, by its name in the `shortcut.` lines of `qcaret.conf` |
+| `command CARET_DOWN` | A command, by its internal name. To find a name, record the command, save the macro and open its file |
 | `type "text"` | Typed text; auto-close and indent act as when typed |
 | `insert "text"` | Text an input method committed |
 | `complete "word"` | A word chosen from the completion list |
@@ -1761,11 +1794,20 @@ Recent Files and file positions are kept. To report the error, see
 That start keeps the earlier session, with its windows, tabs and bookmarks, as
 `logs/session-<time>-<pid>.conf` in the settings folder, and a notice names the
 file. QCaret keeps the newest 10, and **Clear History** in Preferences deletes
-them. To go back to the earlier session:
+them.
 
-1. Quit QCaret. Otherwise it saves its own windows over the session.
-2. Copy the file over `qcaret_session.conf` in the settings folder.
-3. Start QCaret.
+**Warning:** Before you go back to the earlier session, save every document, the
+recovered ones too. Going back drops the session that QCaret saves when it
+quits, and the text that was unsaved then is lost.
+
+To go back to the earlier session:
+
+1. In **Recover Unsaved Buffers**, click **Restore** for each buffer you want to
+   keep.
+2. Save every unsaved document.
+3. Quit QCaret. Otherwise it saves its own windows over the session.
+4. Copy the file over `qcaret_session.conf` in the settings folder.
+5. Start QCaret.
 
 ## Customize QCaret
 
@@ -1847,7 +1889,7 @@ command reads `(changed)`. A saved macro's key is set in
 ### Change the theme
 
 Select **View > Theme**, then **Light**, **Dark** or **System**. Every window
-changes at once. Under Dark, dialogs are dark too.
+changes at once.
 
 | System | Theme |
 |---|---|
@@ -2007,19 +2049,23 @@ When the check refuses the folder:
 
 QCaret also checks the folders above the settings folder. When another account
 can rename or replace one of them, QCaret starts with any kind of settings
-folder and logs a warning naming that folder and the account. Folders and links
-that your account or the administrator (root on Linux and macOS; `SYSTEM`,
-`Administrators` or `TrustedInstaller` on Windows) owns pass, as does a shared
-folder such as `/tmp` with the sticky bit set. The warning names only the
-first folder that fails, counting from the top, so fixing it can bring up a
-warning for the next one. To clear the warning, have the folder's owner remove
+folder and logs a warning naming that folder and the account. A folder passes
+when your account or the administrator (root on Linux and macOS; `SYSTEM`,
+`Administrators` or `TrustedInstaller` on Windows) owns it and no other account
+can rename what it holds. A shared folder with the sticky bit set, such as
+`/tmp`, also passes when your account or the administrator owns that folder and
+the next one on the path. A link passes when your account or the administrator
+owns it. The warning names only the first folder that fails, counting from the
+top, so fixing it can bring up a warning for the next one. To clear the warning, have the folder's owner remove
 write permission for other accounts, or move the settings folder to a folder of
 your own.
 
-In the per-user folder, a folder inside it, such as `macros` or `recovery`,
-that another account owns or can write to is not used, and QCaret logs a
-warning or shows a message naming the reason. A portable or `--settings`
-folder uses its folders either way.
+QCaret also checks the folders inside the settings folder, such as `macros`,
+`themes`, `grammars` and `recovery`. When another account owns one or can write
+to it, QCaret writes nothing there, reads no macros, themes or grammars from
+it, and logs a warning or shows a message naming the reason. The folders inside
+a settings folder that QCaret uses with a warning, about the folder itself or a
+folder above it, have no such check.
 
 To fix the folder:
 
@@ -2082,7 +2128,7 @@ Windows launchers and the JVM options file format are in
 | `--diff <a> <b>` | Open the read-only comparison of two files |
 | `--window-width <px>`, `--window-height <px>` | Window size in pixels, without the frame, for this run, not saved; without them, the remembered size, else 1024 x 768 |
 | `--window-x <px>`, `--window-y <px>` | Window position for this run; ignored on Wayland and under GTK 4 |
-| `--settings <dir>` | Use this [settings folder](#settings-folder), created for your account only when missing. When another account owns the folder or can write to it, QCaret starts and logs a warning |
+| `--settings <dir>` | Use this [settings folder](#settings-folder), created when missing: on Linux and macOS for your account only, on Windows with the permissions of the folder above it. When another account owns the folder or can write to it, QCaret starts and logs a warning |
 | `--gtk4` | Linux, `bin/qcaret` only: start with the experimental GTK 4 toolkit (linux-x86_64). Without the GTK 4 libraries QCaret starts on GTK 3 and logs a warning. `java -jar`, `qcaret.exe` and `qcaret.cmd` reject it |
 | `--` | End of options; the remaining arguments are files, a `+<line>` too |
 | `file` | Opened in a tab. A missing file opens an empty document that saves to that path. Without a file, an untitled document opens |
@@ -2174,7 +2220,7 @@ or crash file if there is one.
 | Package repository or downloaded package | Debian and Ubuntu: `sudo apt remove qcaret`. Fedora and RHEL: `sudo dnf remove qcaret` |
 | macOS disk image or zip | Delete `QCaret.app` from Applications, and the `/usr/local/bin/qcaret` link if you made one |
 | Homebrew | `brew uninstall --cask qcaret` (or `qcaret@beta`). `brew uninstall --zap --cask qcaret` also deletes the settings |
-| Portable copy | If you ran `register-associations.cmd` or `bin/install-desktop-entry`, run `register-associations /u` or `bin/install-desktop-entry --uninstall`. Then delete the folder |
+| Portable copy | If you ran `register-associations.cmd` or `bin/install-desktop-entry`, first run `register-associations /u` or `bin/install-desktop-entry --uninstall` in the folder. Then delete the folder, which also deletes the settings in it |
 
 Uninstalling keeps the per-user settings folder. To delete your settings, delete
 the folder after uninstalling:

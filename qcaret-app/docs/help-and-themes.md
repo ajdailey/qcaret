@@ -7,11 +7,9 @@ The Help commands, the user guide build, UI text and logs (`app.controller`,
 ## Help commands
 
 `HelpController` runs the Help commands; `TipOfTheDay` runs Tip of the Day. A
-result that arrives after the window began closing is dropped. Every launch of
-a file, folder or address goes through `LaunchCursor`: when an application takes
-it, the busy cursor shows for `LaunchCursor.MILLIS` (1,000 ms) on a
-`UiDispatcher` timer, since nothing reports when that application's window
-appears.
+result that arrives after the window began closing is dropped. Its launches of
+a file, folder or address go through `LaunchCursor` ([Busy
+cursor](views-and-commands.md#busy-cursor)).
 
 | Item | Behavior |
 |---|---|
@@ -22,7 +20,7 @@ appears.
 | Tip of the Day | Opens one modeless dialog per window, or raises it (below) |
 | Show Log | Shows the `RecentLog` lines and clears the status-bar marker, which a WARN or ERROR line on any thread sets through one posted task at a time |
 | Debug Log File | Attaches or detaches the log file on a worker and saves `log.debugFile`; its check follows `LogFiles.attached` |
-| Open Log Folder, Open Settings Folder | Create the folder owner-only when missing; a folder another account owns or can write shows `NOTICE_FOLDER_FAILED` with the reason |
+| Open Log Folder, Open Settings Folder | Create the folder owner-only when missing; a folder another account owns or can write shows `NOTICE_FOLDER_FAILED` with the reason, unless the launch accepted it ([Settings file](settings.md#settings-file)) |
 | Report an Issue | Collects the About details on a worker, puts them on the clipboard and opens `AboutInfo.ISSUES_URL` through `MainView.launchUrl` |
 | Check for Updates | Opens `AboutInfo.RELEASES_URL` through `MainView.launchUrl`, with `NOTICE_LAUNCH_FAILED` when no application takes it |
 | About, Licenses | Read on workers; `showLicenses` shows `LICENSE`, `NOTICE` and `THIRD-PARTY.txt` from the jar through `MainView.showText` |
@@ -32,24 +30,21 @@ project link in About and a Markdown preview's web link, which asks first. It
 makes no connection itself.
 
 User Guide in Web Browser passes the copied page to `showGuideElsewhere`: the
-system's HTML application opens it, else a notice names the file. No guide
-path creates a `Browser`. WebKitGTK, which the Markdown Browser renderer
-starts, writes `~/.cache/QCaret` and `~/.local/share/QCaret` outside the
-settings directory. Do not move them through `XDG_CACHE_HOME` and
-`XDG_DATA_HOME`: set before the Display, that hides `~/.local/share/fonts` and
-passes to launched programs; set later, it moves nothing because GLib caches
-both. The shader caches move: `bin/qcaret` sets `MESA_SHADER_CACHE_DIR` and
-`__GL_SHADER_DISK_CACHE_PATH`, which only the graphics drivers read, to
-`<settings>/cache/shaders`, and programs QCaret launches inherit them.
+system's HTML application opens it, else a notice names the file. No guide path
+creates a `Browser`. WebKitGTK, which the Markdown Browser renderer starts,
+writes `~/.cache/QCaret` and `~/.local/share/QCaret` outside the settings
+directory. Do not move them through `XDG_CACHE_HOME` and `XDG_DATA_HOME`: set
+before the Display, that hides `~/.local/share/fonts` and passes to launched
+programs; set later, it moves nothing because GLib caches both. The shader
+caches do move ([Directory contents](settings.md#directory-contents)): only the
+graphics drivers read their variables.
 
-`TipList` holds the tips as `UiText` patterns, each with the command it names;
-the command's first key comes from the window set's `Keymap` at show time, and
-a command without a key shows none. Each tip shown saves `help.nextTip`,
-wrapping, so the next show in any window continues the list. With
-`help.tipsOnStartup` on, the dialog opens after the session restore once
-`RecoveryController.afterOffer` reports the recovery offer ended, and waits
-while `MainView.promptShown` reports a modal dialog in any window. A launch
-handed to a running instance shows no tip.
+`TipList` holds the tips. Each tip shown saves `help.nextTip`, wrapping, so the
+next show in any window continues the list. With `help.tipsOnStartup` on, the
+dialog opens after the session restore once `RecoveryController.afterOffer`
+reports the recovery offer ended, and waits while `MainView.promptShown`
+reports a modal dialog in any window. A launch handed to a running instance
+shows no tip.
 
 ## View settings from the controller
 
@@ -59,8 +54,6 @@ handed to a running instance shows no tip.
   win32 rebuilds each main window, moving its tabs through
   `DocumentController.stageViews` and `rebindViews`
   ([Theme rebuild](../../qcaret-ui-swt/docs/theme-rebuild.md)).
-- `Settings` queues each change for a worker; see
-  [Settings](settings.md#running-settings).
 - Zoom In, Zoom Out and Reset Zoom (`ZoomCommands`) act on the Markdown preview
   while `MainView.previewFocused` holds, else on the editor font. `PaneFocus`
   records whether an editor or a preview had the focus last; focus in the find
@@ -68,26 +61,15 @@ handed to a running instance shows no tip.
 - On the editor (`EditorZoom`) Zoom In and Zoom Out step `editor.fontZoom` one
   point from the size drawn, from 4 to 72; a step back to `editor.fontSize`, or
   to the platform size when that is 0, stores 0. Reset Zoom sets it to 0, the
-  Preferences size. The view changes the font in place. A change of `editor.fontFamily` reaches the view
-  through `MainView.setFontFamily`.
+  Preferences size.
 - On the preview they step `markdown.previewZoom` 10 percent, from 50 to 300,
   and Reset Zoom sets 100; the previews draw again at that size
   ([Documents](documents.md#markdown-preview)).
 - A wheel turn with Ctrl (Command on macOS) zooms the pane under the pointer,
   whatever has the focus: `EditorPane` and `PreviewWheel` call
   `ApplicationController.wheelZoom` with the pane's kind.
-- View > Right Margin toggles `ui.rightMargin`; `MainView.setRightMargin`
-  passes every editor `editor.rightMargin` while it is on, else 0, and again
-  when either setting changes.
-- `EditorAids` holds View > Indent Guides (`ui.indentGuides`) and View >
-  Modified Line Marks (`ui.lineChanges`), passed through
-  `MainView.setIndentGuides` and `MainView.setLineChangesShown` at start and on
-  a change, and runs Edit > Line > Wrap Paragraph at `editor.rightMargin`.
 - `PreferencesInput.loadChoices` lists the theme files and the monospace
-  families on a `qcaret-io-` worker; the dialog appends the files to Editor
-  colors and fills the font list when they arrive.
-- A change of `ui.theme` calls `MainView.showThemeMode`, so an open
-  Preferences dialog shows the setting View > Theme chose.
+  families on a `qcaret-io-` worker.
 
 ## UI text, About and logs
 
@@ -98,20 +80,17 @@ one pattern, never concatenated, so a translation can reorder the parts: a tool
 tip with keys is `TOOL_TIP_KEYS`, a command listed outside its menu
 `COMMAND_IN_CASCADE`. Text from data (a path, file name, user-chosen name or
 message) set on a menu item, label, button, tab or tab tooltip goes through
-`Mnemonics.literal`, which doubles each `&`; SWT otherwise drops a single `&`
-and takes the next character as the mnemonic. `Mnemonics.plain` is the
-inverse, for text read back from such a widget, such as an accessible name.
-`AboutInfo` collects the version, Java, OS,
-toolkit and settings directory for About and Copy Details.
+`Mnemonics.literal`. It doubles each `&`, which SWT otherwise drops, taking the
+next character as the mnemonic, and writes out each bidirectional control, so a
+name cannot reorder the text after it. `Mnemonics.plain` turns such a widget's
+text back, for an accessible name.
 
 `RecentLog` holds the last 500 log lines, each cut at 2,000 chars, for the
-launcher's `RecentHandler`. `appended()` counts every line appended, dropped
-lines included; `linesSince(mark)` returns the held lines appended after that
-count. `LogFiles` is the debug log file's contract.
+launcher's `RecentHandler`. `LogFiles` is the debug log file's contract.
 `EventLoopWatchdog` reports UI-thread stalls at `-d 2` and above, or with the
 debug log file attached at start. `LOGGING` logs a stall at WARN, or at INFO
-when its probe was posted before `windowOpened` or a native dialog holds the
-UI thread (`inNativeDialog`).
+when its probe was posted before `windowOpened` or a native dialog holds the UI
+thread (`inNativeDialog`).
 
 ## User guide build
 
@@ -149,34 +128,17 @@ to the other side (`dark`), which a fixed scheme leaves out of the palette.
 controls; under the light or dark scheme a system change moves native controls
 and leaves the palette.
 
-`Palette` is the editor color scheme as toolkit-free `Rgb` values: text,
-background, selection and selected text, current line, gutter and line numbers,
-caret, whitespace marks, the find-match, occurrence and bracket backgrounds,
-the overview strip's find and HyperSearch marks, the commented-bookmark mark,
-the comparison window's rows (`diffRemoved`, `diffAdded`, `diffChanged`), the
-hidden-tab count beside the tab list button (`tabText`), the right margin line
-(`rightMargin`), the indent guides (`indentGuide`), the modified-line marks
-(`lineAdded`, `lineChanged`, `lineRemoved`), and a `TokenStyle` (color, bold,
-italic, underline) for every `TokenRole`. A grammar names token types, never
-colors, and `TokenCache` paints each type with the role of the same name, so a
-scheme colors every grammar.
+`Palette` is the editor color scheme as toolkit-free `Rgb` values, with a
+`TokenStyle` (color, bold, italic, underline) for every `TokenRole`. A grammar
+names token types, never colors, and `TokenCache` paints each type with the
+role of the same name, so a scheme colors every grammar.
 
-`PaletteTest` holds every scheme to these ratios:
+`PaletteTest` holds every scheme to a contrast ratio of 4.5 for text, tokens,
+selected text, line numbers and tab labels, and of 3 for the caret, the
+bookmark mark and the modified-line marks, on the backgrounds it lists.
 
-| Colors | On | Ratio |
-|---|---|---|
-| Text, every token | Background, current line, find match, occurrence, bracket | 4.5 |
-| Selected text | Selection, gutter | 4.5 |
-| Unselected tab label | Gutter | 4.5 |
-| Text | Comparison rows | 4.5 |
-| Line numbers | Gutter, background | 4.5 |
-| Bookmark mark | Gutter | 3 |
-| Caret | Background | 3 |
-| Modified-line marks | Background, current line | 3 |
-
-`BundledSchemes` start from published terminal palettes and plain pairs; a
-color below its floor moves toward black on a light background or white on a
-dark one, only as far as the floor needs. No palette file is copied.
+`BundledSchemes` start from published terminal palettes and plain pairs. No
+palette file is copied.
 
 ### Theme files
 
@@ -187,10 +149,6 @@ dark one, only as far as the floor needs. No palette file is copied.
 - A known key with a bad value logs one WARN and keeps the built-in color; any
   other line is ignored.
 - A file over 64 KiB, missing or unreadable logs one WARN and sets nothing.
-- A token color keeps its role's font style.
-- `over` lays the colors on a built-in palette and returns that palette itself
-  for a side with no colors, so `Palette.LIGHT` and `Palette.DARK` stay the
-  values in use without a file.
 - A file is chosen in place of a scheme (`Appearance` holds it with follow), so
   the side applied is the one `ui.theme` resolves to.
 - `ThemeColors.list` returns at most 256 names, sorted. It leaves out a name
@@ -209,17 +167,8 @@ UI thread before the scheme applies.
 
 `FontFiles` lists the monospace families for Preferences. `Display.getFontList`
 and any measuring GC run only on the UI thread (`Device.checkDevice`), so a
-worker reads font files instead, with no toolkit. It opens `.ttf`, `.otf`,
-`.ttc` and `.otc` files and reads the `cmap`, `hhea`, `hmtx` and `name` tables.
-The check is the same on every platform; only the folders differ:
-
-| Platform | Folders |
-|---|---|
-| Linux | `~/.fonts`, `$XDG_DATA_HOME/fonts`, `fonts` under each `$XDG_DATA_DIRS` |
-| Windows | `%WINDIR%\Fonts`, `%LOCALAPPDATA%\Microsoft\Windows\Fonts` |
-| macOS | `/System/Library/Fonts`, `/Library/Fonts`, `~/Library/Fonts` |
+worker reads font files instead, with no toolkit. The check is the same on
+every platform; only the folders (`OsTraits.fontDirectories`) differ.
 
 A face is monospace when `i`, `W` and `0` have glyphs with one nonzero advance.
-`post.isFixedPitch` is not read, since fonts set it wrongly both ways. A face
-whose family differs from its typographic family (name IDs 1 and 16) is one
-weight of that family and is left out. Bitmap and Type 1 fonts are not listed.
+Bitmap and Type 1 fonts are not listed.

@@ -19,9 +19,6 @@ no socket.
 `InstanceServer.claim` takes the lock. The lock decides liveness, never the
 endpoint file: the OS releases it when the process dies, and the holder deletes
 any stale endpoint, binds an ephemeral loopback port and writes a new token.
-The delete goes through `AtomicFiles.deleteIfExists`, which retries on Windows
-while another launch's `EndpointCheck` read holds the file open without delete
-sharing.
 `close` stops accepting, deletes the endpoint, then releases the lock; in any
 other order a new primary can lose its own endpoint. Close it before
 `Workers.close`, which waits for the accept thread.
@@ -38,13 +35,12 @@ and does not refuse the file.
 ## Protocol
 
 `InstanceClient.handOff` runs in the launcher before the Display exists. It
-waits up to 2 s (`ENDPOINT_WAIT`) for a missing or refused endpoint, runs
-`Protocol.warm` (the first `SecureRandom` and HMAC use can take over a second),
-connects within 1 s (`CONNECT_BOUND`), then runs the exchange on non-blocking
-channels against one 35 s deadline (`LineChannel`), because the ArchUnit rules
-ban `java.net.Socket` and its timeouts. Lines are printable ASCII, at most 16
-KiB, 256 `OPEN` lines and 1 MiB per connection. A launch naming more than 256
-files is not handed off; it opens its own window as a failed handoff does.
+waits up to 2 s (`ENDPOINT_WAIT`) for a missing or refused endpoint, connects
+within 1 s (`CONNECT_BOUND`), then runs the exchange on non-blocking channels
+against one 35 s deadline (`LineChannel`), because the ArchUnit rules ban
+`java.net.Socket` and its timeouts. Lines are printable ASCII, at most 16 KiB,
+256 `OPEN` lines and 1 MiB per connection. A launch naming more than 256 files
+is not handed off; it opens its own window as a failed handoff does.
 
 ```text
 C: QCARET 1 HELLO nonceC
@@ -58,12 +54,12 @@ C: END
 S: OK | ERR
 ```
 
-- Nonces are 32 bytes from `SecureRandom`, compared with
-  `MessageDigest.isEqual`.
+- Nonces are 32 bytes from `SecureRandom`. A proof is HMAC-SHA256 under the
+  token, compared with `MessageDigest.isEqual`; the token itself is never sent.
 - Paths, encoding names and headings travel as base64url of their UTF-8 bytes,
   so a file name holding a line break cannot split a line.
-- The client sends the heading field only for a file with a heading, so a
-  primary that reads five fields still takes every other file.
+- The client sends the heading field only for a file with a heading. A primary
+  that reads five fields refuses a request holding one and takes any other.
 - The server proves the token first, so a client sends no file to a process
   without it; a peer that fails `AUTH` gets no reply.
 - A path must be absolute and an encoding known to the runtime, else the
@@ -80,14 +76,10 @@ S: OK | ERR
 - A lost `OK` after the primary acted opens the files twice: the launch cannot
   tell.
 - A failed step throws `HandoffFailedException`, whose `endpointId` names the
-  endpoint the handoff read (null when it read none), or
-  `HandoffConfigurationException`. The launcher then waits for a successor
-  primary, an `InstanceClient.endpointId` other than the failed one.
-  `InstanceClient.endpointMissing` picks the wait's bound: 2 s while an
-  endpoint file is present, `SUCCESSOR_WAIT` (10 s) while none is. The wait
-  ends only at a poll that reads the same endpoint and file presence as the
-  poll before, since a successor can replace the endpoint between the two
-  reads of one poll.
+  endpoint the handoff read (null when it read none). The launcher then waits
+  for a successor primary, an `InstanceClient.endpointId` other than the failed
+  one. `InstanceClient.endpointMissing` picks the wait's bound: 2 s while an
+  endpoint file is present, `SUCCESSOR_WAIT` (10 s) while none is.
 
 ## Endpoint check
 
@@ -111,16 +103,19 @@ modification time refuses the file: a rename sets `ctime`, so a file renamed
 away and back while open is refused.
 
 `AclCheck` accepts deny, audit and alarm entries and inherit-only entries for
-any account, since they give no right on the file. It trusts the user, and
-through `AclTrust.profileAccounts` the owner of the profile directory (`USERPROFILE`) and the accounts its allow
-entries give write, append, delete, delete child, write ACL or write owner:
-`SYSTEM` and `Administrators` on a default profile. Windows localizes their
-names, so they are not looked up by name. `user.home` is not used, since the
-launcher and the tests repoint it. A user name that does not resolve, a
-`USERPROFILE` that is not an absolute path, or a profile directory ACL that
-cannot be read throws `HandoffConfigurationException` instead of a refusal:
-every attempt fails the same way, so the client does not wait for the
-endpoint and the launcher does not wait for a successor.
+any account, since they give no right on the file. It trusts:
+
+- the user;
+- the owner of the profile directory (`USERPROFILE`) and the accounts its allow
+  entries give write, append, delete, delete child, write ACL or write owner
+  (`AclTrust.profileAccounts`): `SYSTEM` and `Administrators` on a default
+  profile. Windows localizes their names, so they are not looked up by name.
+  `user.home` is not used, since the launcher and the tests repoint it.
+
+A user name that does not resolve, a `USERPROFILE` that is not an absolute
+path, or a profile directory ACL that cannot be read throws
+`HandoffConfigurationException` instead of a refusal: every attempt fails the
+same way, so neither the client nor the launcher waits.
 `AtomicFiles.writeOwnerOnly` sets the file's owner to the user, since an
 elevated process creates files owned by `Administrators`.
 
@@ -141,19 +136,15 @@ Simultaneous launches queue. `ConnectionLimits` counts the connections:
 
 | Connection | Limit | When full |
 |---|---|---|
-| Authenticated, in a slot | `MAX_CONNECTIONS` (4) | The next one waits for a slot in arrival order, up to `WINDOW_BOUND` (30 s) from its accept, then gets `ERR` |
+| Authenticated, in a slot | `MAX_CONNECTIONS` (4) | The next one waits for a slot in arrival order, up to `WINDOW_BOUND` (30 s) from its admission, then gets `ERR` |
 | Authenticating, or waiting for a slot | `MAX_UNPROVEN` (32) | A new connection waits for a place, or takes the place of the oldest one that has not proved the token within 2 s (`ConnectionLimits.GRACE`) of its admission, which is closed |
 | Not accepted | `BACKLOG` (128) | A connect fails and the launch opens its own window |
 
 - A connection that does not prove the token never takes a slot.
 - A connection reads authentication and the request within 20 s
-  (`InstanceServer.EXCHANGE_BOUND`), the wait for a slot not counted, long
-  enough for a launch or primary stalled by paging.
+  (`InstanceServer.EXCHANGE_BOUND`), the wait for a slot not counted.
 - `RefusalLog` writes at most one WARN a minute for failed proofs and closed
   connections, with the count of each since the last one; the rest are DEBUG.
-- `ConnectionLimits.admit` does not wait for the closed connection's thread:
-  `LineChannel.abort` fails that thread's wait, and the thread closes the
-  socket.
 - After a failed accept, `AcceptRetry` pauses 250 ms and accepts again. `close`
   or an interrupt ends the pause. It logs at most one WARN a minute, with the
   count.

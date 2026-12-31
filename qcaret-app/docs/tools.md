@@ -1,12 +1,11 @@
 # Tools and checksums
 
-The Tools menu sits between Encoding and Macros. It holds one cascade per
-algorithm (MD5,
-SHA-1, SHA-256, SHA-512), each with Generate, Generate from Files and Generate
-from Selection into Clipboard, then Verify Checksums, Document Statistics
-([Editor](editor.md)) and, off macOS, Preferences. No checksum command has a
-default key. `ChecksumTools` dispatches the commands and answers
-`CommandStates` for them; the digest, list and check code is in `core.io`.
+The Tools menu holds one cascade per algorithm (MD5, SHA-1, SHA-256, SHA-512),
+each with Generate, Generate from Files and Generate from Selection into
+Clipboard, then Verify Checksums, Document Statistics ([Editor](editor.md)) and,
+off macOS, Preferences. No checksum command has a default key. `ChecksumTools`
+dispatches the commands and answers `CommandStates` for them; the digest, list
+and check code is in `core.io`.
 
 | Command | Controller | Runs on |
 |---|---|---|
@@ -44,39 +43,38 @@ that algorithm reports unreadable.
 Generate from Files writes `<lowercase hex>  <name>` per file as it ends
 (`FileChecksums.names`):
 
-- Every name is the path below the files' common folder, joined with `/` on
-  every platform: `a/x.txt`, `b/y.txt`. Files in one folder get their file
-  names.
-- The GNU escape applies only to a name holding a backslash or a line break.
+- A name is the path below the files' common folder, joined with `/` on every
+  platform: `a/x.txt`, `b/y.txt`. Files on two Windows drives have no common
+  folder and keep their whole paths.
 
-Save As starts in the common folder, so a list saved there verifies. It writes
-UTF-8 with LF breaks through `SafeSave`, as a document save does: a held lock
-file is refused, and a failed write leaves an existing list whole unless
-`SafeSave` writes it in place (a hard-linked list, a folder that is not
-writable). A target under a folder a Workspace Browser rename holds
-(`DocumentsUnder.holds`) is refused with a notice. A list written over a file
-open in a tab, in any window, reaches that tab at once as a change by another
-program (`DocumentController.checkWritten`, as Save a Copy As). The default
-name is `MD5SUMS`, `SHA1SUMS`, `SHA256SUMS` or `SHA512SUMS`. A file that cannot be read gets no line; the status line
-counts it and names the first.
+Save As starts in the common folder, so a list saved there verifies:
+
+- It writes UTF-8 with LF breaks through `SafeSave`, as a document save does. A
+  held lock file is refused, and a failed write leaves an existing list whole
+  unless `SafeSave` writes it in place (a hard-linked list, a folder that is
+  not writable).
+- A target under a folder a Workspace Browser rename holds
+  (`DocumentsUnder.holds`) is refused with a notice.
+- A list written over a file open in a tab, in any window, reaches that tab at
+  once as a change by another program (`DocumentController.checkWritten`).
+- A file that cannot be read gets no line; the status line counts it and names
+  the first.
 
 ## Verify
 
 The list is the selected document's text when the document has a file, unsaved
 edits included, or a file chosen with Choose List, read as UTF-8 with malformed
 bytes replaced. Names resolve against the list file's folder; an absolute local
-name stands as written. The dialog shows a line per entry in list order, then
-each bad line, then the totals.
+name stands as written.
 
 `ChecksumCheck.file` checks each name before the size total or the digest
-touches it. On Windows (`OsTraits.deviceNames`, `WindowsDeviceNames`) it
-refuses a name `SafePaths.checkForm` refuses (`CON`, `\\.\`, `\\?\`) and a UNC name whose
-`\\server\share` differs from the list folder's, ignoring the case of ASCII
-letters only: opening a UNC name connects to the host with the user's
-credentials. `Checksums.ofFile` then opens only a regular file, so a FIFO
-cannot block the worker in `open` and a device cannot read without end. The
-attribute read and the open are two calls; a FIFO swapped in between still
-blocks.
+touches it. On Windows (`OsTraits.deviceNames`, `WindowsDeviceNames`) it refuses
+a name `SafePaths.checkForm` refuses (`CON`, `\\.\`, `\\?\`) and a UNC name
+whose `\\server\share` differs from the list folder's, ignoring the case of
+ASCII letters only: opening a UNC name connects to the host with the user's
+credentials. `Checksums.ofFile` then opens only a regular file, so a FIFO cannot
+block the worker in `open` and a device cannot read without end. The attribute
+read and the open are two calls; a FIFO swapped in between still blocks.
 
 | Outcome | When |
 |---|---|
@@ -84,9 +82,6 @@ blocks.
 | FAILED | The digest differs |
 | MISSING | The lookup reports no file at the name (`NoSuchFileException`), a broken link included |
 | unreadable | Any other lookup, open or read failure; not a regular file; a name `ChecksumCheck.file` refuses or that is not a valid path here; an unavailable algorithm |
-
-An unreadable line names its reason; a refused name shows its `PathFormText`
-reason, such as `the path names a Windows device`.
 
 ## Selection bytes
 
@@ -105,17 +100,13 @@ digest. The command is disabled without a selection.
 
 ## Runs, progress and cancel
 
-`ChecksumRun` owns one dialog: its lines (the model Copy and Save As read), its
-running run and Cancel. Choose starts a new run and cancels the running one;
-closing the dialog cancels it. The worker reports through a `Feed`:
+`ChecksumRun` owns one dialog: its lines, its running run and Cancel. Choose
+starts a new run and cancels the running one; closing the dialog cancels it. The
+worker reports through a `Feed`:
 
-- Progress is the bytes read over the summed size of every file, taken before
-  the first read, posted when the whole percent or the file changes.
-- Lines go in batches of 64.
 - A post from a canceled or replaced run is dropped.
 - An unexpected exception ends the run with a status line and reaches the
   workers' failure handler.
 
-`Checksums.ofFile` reads 64 KiB at a time and checks the cancel token before
-each read, so Cancel stops mid-file; each 1 MiB is digested as a `CpuSteps`
-step on a `qcaret-bulk-` worker.
+`Checksums.ofFile` checks the cancel token before each 64 KiB read, so Cancel
+stops mid-file, and digests on a `qcaret-bulk-` worker.

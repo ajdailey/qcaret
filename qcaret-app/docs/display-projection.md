@@ -20,27 +20,20 @@ break; a model offset at a break maps to the start of the next row.
   of a batch's edits in one range), since `StyledText` shifts its per-line
   caches once per change and a change per edited line multiplies that cost
   with many carets.
-- `RowBreaks` places a line's breaks: a row ends where the next char would pass
-  the wrap column, after the row's last space or tab when it has one, and holds
-  at most `MAX_ROW_CHARS` chars and 128 control chars. Columns count from the
-  row start (tab stops, wide chars and control chars 2), and a surrogate pair
-  is never split. The control cap bounds the paint of a row
-  ([editor pane](../../qcaret-ui-swt/docs/editor.md#control-chars)); without
-  wrap, the scan that finds long lines also counts control chars.
-- `RowIndex` keeps only the lines with breaks, sorted, with their breaks in one
-  array; edits replace a line range and shift the tail. A batch with several
-  line groups goes through `replaceAll`, one pass over all entries; a replace
-  per group shifts the tail once per group, which dominates a many-caret
-  keystroke on a wrapped document.
+- `RowBreaks` places a line's breaks; a surrogate pair is never split. The
+  control cap bounds the paint of a row
+  ([editor pane](../../qcaret-ui-swt/docs/editor.md#control-chars)).
+- `RowIndex` keeps only the lines with breaks. A batch with several line groups
+  goes through `replaceAll`, one pass over all entries; a replace per group
+  shifts the tail once per group, which dominates a many-caret keystroke on a
+  wrapped document.
 - A document change recomputes the changed lines' rows on the UI thread. A
   change over 1 Mi chars with wrap on gets only the long-line splits there, and
   the projection asks its owner for a rewrap.
-- `textRange` copies through `DisplayText`: one line lookup at the start, then
-  one chunk read per run of shown lines, with `\n` inserted at virtual breaks
-  and each collapsed span skipped by the model offsets its `FoldLayer` position
-  gives. `StyledText` on Windows reads every change's replaced and inserted
-  text on the UI thread ([editor pane](../../qcaret-ui-swt/docs/editor.md)),
-  so a lookup per row makes Fold All on a large document take seconds.
+- `textRange` copies through `DisplayText` with one line lookup at the start.
+  `StyledText` on Windows reads every change's replaced and inserted text on
+  the UI thread ([editor pane](../../qcaret-ui-swt/docs/editor.md)), so a
+  lookup per row makes Fold All on a large document take seconds.
 
 ### Rewrap
 
@@ -54,17 +47,13 @@ and the owner asks again.
 
 `setFoldRegions` gives the regions a view offers, one per start line; `fold`,
 `foldAt`, `unfold`, `foldAll`, `unfoldAll` and `reveal` change the collapsed
-set, each as one display change over the lines it affects. `ProjectionFolds`
-holds a projection's collapsed and offered regions, runs these commands and
-maps offsets and rows between the unfolded and folded display.
+set, each as one display change over the lines it affects (`ProjectionFolds`).
 
-`FoldLayer` holds the collapsed regions, sorted by start line, and the hidden
-spans they merge into: region `(a, b)` hides lines `a + 1` to `b`, and line `a`
-is followed by line `b`'s delimiter. Each span keeps the chars and rows it
-hides and where its hidden text starts in the unfolded display, so a display
-lookup is a binary search over spans and reads no text. A model offset in
-hidden text maps to the end of the span's first line; `visibleOffset` gives a
-shown offset in either direction.
+`FoldLayer` holds the collapsed regions and the hidden spans they merge into:
+region `(a, b)` hides lines `a + 1` to `b`, and line `a` is followed by line
+`b`'s delimiter. A display lookup is a binary search over spans and reads no
+text. A model offset in hidden text maps to the end of the span's first line;
+`visibleOffset` gives a shown offset in either direction.
 
 | Edit | Collapsed region |
 |---|---|
@@ -73,31 +62,18 @@ shown offset in either direction.
 | Leaves its hidden lines without their wrap, under a deferred rewrap (over 1 Mi chars) | Expands |
 | `setFoldRegions` with no offered region starting on its first line | Expands; an offered region takes a changed end |
 
-Spans after an edit move by the change's char and row deltas; spans inside it
-are measured again. Offered regions follow edits approximately until the next
-`setFoldRegions`. An edit that starts above a region's last line and ends below
-its first expands it, and an offered region inside one edit is dropped, both
-without a text lookup, so an edit over the whole text (Sort Lines) costs no
-lookup per region.
+Offered regions follow edits approximately until the next `setFoldRegions`. An
+edit over the whole text (Sort Lines) must cost no text lookup per region.
 
 ## Highlight composition
 
 `HighlightComposer` composes what one view paints on a row: the syntax tokens'
 foreground (`TokenSource`) and one background per char, taken from the first
 layer that covers it in the order secondary selection (which also sets the
-foreground), bracket pair, find match, word occurrence. It returns runs of role
-and background ordinals; the view maps them to its toolkit styles.
+foreground), bracket pair, find match, word occurrence.
 
-`TokenCache` holds the tokens of the last 2,000 painted lines, maps each token
-type to the `TokenRole` of the same name and shifts entries through a change;
-`copy` gives a worker the entries held.
-
-| Edit | Cached tokens |
-|---|---|
-| Without breaks | Moved within its line |
-| Insert with breaks | The line's tokens split around it |
-| A CR and LF joining or parting at an edit (line count off from the edits' sum) | Every line dropped |
-| Any other edit | The lines it touches dropped |
+`TokenCache` holds the tokens of the last 2,000 painted lines and shifts them
+through each change; `copy` gives a worker the entries held.
 
 `FoldRegionSource` is the fold layer's input: `{start, end}` line pairs per
 revision, null while that revision's are not computed. `TokenBracketFilter`
@@ -110,22 +86,11 @@ reads a `TokenSource` and leaves comment, string and escape brackets out of
 of the line through a `BoundedChars`; a regex that reaches the read bound or
 overflows the stack does not match.
 
-`IndentFoldSource` opens a region on a non-blank line when the next non-blank
-line is indented deeper, and ends it on the last non-blank line before a line
-indented no deeper; blank lines stay outside.
-
-`SmartIndent`:
-
-- Enter copies the caret line's leading whitespace up to the caret.
-- After an opener (`IndentRules.increase`) it adds a tab or a tab width of
-  spaces as the document indents, and with a closer after the caret
-  (`IndentRules.decrease`) the closer moves to its own line at the old
-  indentation.
-- After a block-ending statement (`IndentRules.dedentNext`, Python's `return`
-  and `pass`) the new line takes one level less.
-- A closer typed after only whitespace outdents the line to the previous
-  non-blank line's indentation, within 1,000 lines, one level less unless that
-  line opens one, and never indents it further.
+`SmartIndent` indents a new line after an opener (`IndentRules.increase`),
+takes one level off it after a block-ending statement
+(`IndentRules.dedentNext`) and outdents a line when a closer is typed after
+only whitespace, from the previous non-blank line within 1,000 lines.
+`IndentFoldSource` gives the fold regions of indentation.
 
 ## Column metrics
 
@@ -147,20 +112,8 @@ its line's text. Each bookmark has an optional comment: one line (`clean` turns
 breaks and other control chars into spaces), at most 1,000 chars, at most 1,000
 per document; removing the bookmark removes it.
 
-`Bookmarks` listens to the document and, for each edit that removes text, works
-in the coordinates before the edit:
-
-| Edit | Bookmark |
-|---|---|
-| Replaces the line, and the inserted text holds a line with the same text (Move Line, Sort) | Moves to that line |
-| Removes the line's text and its break, or the last line's text and the break before it | Removed |
-| Joins its line to a bookmarked line above | Removed; the upper one stays |
-| Anything else | Follows its anchor |
-
-`RemovedBookmarks` keeps a removed bookmark with the removed text's length and
-hash and two anchors around the inserted text, for the newest 1,000 such edits.
-An undo or redo that puts the same text back between those anchors restores the
-bookmark with its comment. Toggle, Clear and Remove are not undoable, and Clear
-drops the kept ones.
-
-`LineEnds` names the break after a line for the line-ending marks.
+An edit that replaces a bookmarked line with text holding the same line (Move
+Line, Sort) keeps its bookmark; an edit that removes the line removes it.
+`RemovedBookmarks` keeps the bookmarks of the newest 1,000 such edits, and an
+undo or redo that puts the text back restores them with their comments. Toggle,
+Clear and Remove are not undoable, and Clear drops the kept ones.

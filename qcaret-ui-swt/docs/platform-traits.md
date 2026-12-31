@@ -42,27 +42,28 @@ directions:
 ## Seams
 
 A seam is an interface in `ui.swt.platform` with one class per platform where
-the behavior differs, which a `PlatformTraits` method returns; a stateless seam
-also has a `PLATFORM` constant. Callers call every method on every platform; a
-class implements each method, with an empty body where nothing happens, and no
-default method carries behavior.
+the behavior differs, which a `PlatformTraits` method returns; a seam with one
+instance per process also has a `PLATFORM` constant, except `DialogColors`
+(`platform()`) and `CaretPlacement`. Callers call every method on every
+platform; a class implements each method, with an empty body where nothing
+happens, and no default method carries behavior.
 
 | Seam | win32 | cocoa | GTK 3 | GTK 4 | Caller |
 |---|---|---|---|---|---|
-| `ChromeColors` (per window) | `Win32ChromeColors`: neutral grays for the window's rows, docks and their controls under dark | `NativeChromeColors`, no-op | `GtkChromeColors`: faded disabled tool items on the light ink | As GTK 3 | `MainWindow` ([Chrome colors](win32-dark.md#chrome-colors)) |
-| `DialogColors` | `Win32DialogColors`: dialog colors, field hints, grid lines and header dividers under a dark start | `NativeDialogColors` | As cocoa | As cocoa | `Dialogs.shell`, `Dialogs.gridLines`, `HistoryField`, `DiffWindow` ([Dialog colors](win32-dark.md#dialog-colors)) |
+| `ChromeColors` (per window) | `Win32ChromeColors`: neutral grays for the window's rows, docks and their controls under dark | `NativeChromeColors`, no-op | `GtkChromeColors`: faded disabled tool items on the light ink | As GTK 3 | `MainWindow`, `WindowHexViews` ([Chrome colors](win32-dark.md#chrome-colors)) |
+| `DialogColors` | `Win32DialogColors`: dialog colors, field hints, grid lines and header dividers under the dark native setting | `NativeDialogColors` | As cocoa | As cocoa | `Dialogs.shell`, `Dialogs.gridLines`, `HistoryField`, `DiffWindow` ([Dialog colors](win32-dark.md#dialog-colors)) |
 | `DialogTabs` (per dialog) | `Win32DialogTabs` (a `CTabFolder`) under the dark native setting, else `NativeDialogTabs` | `CocoaDialogTabs`: the native `TabFolder`, focus kept across a tab change | `NativeDialogTabs` | As GTK 3 | `Dialogs.tabs` ([Dialog tabs](theme-and-icons.md#dialog-tabs)) |
 | `ThemeFollow` | `Win32ThemeFollow`: sets and polls the native theme; a side change recolors and [rebuilds](theme-rebuild.md) | `CocoaThemeFollow`: pins the appearance; polls | `GtkThemeFollow`: switches the GTK theme live; raises link contrast | As GTK 3 | `SwtThemeService` ([Live switch](theme-and-icons.md#live-switch)) |
-| `MenuBehavior` | `Win32MenuBehavior`: menu icons in the ink of the shown menu side; reasons in tool tips | `CocoaMenuBehavior`: no menu icons; the application menu; tool window menus; `popupLocation` | `Gtk3MenuBehavior`: padded menu icons; faded disabled icons on dark | `Gtk4MenuBehavior`: no menu icons; a disabled item's reason in its label | `MainMenuBar`, `AppMenu`, `ToolMenuBars`, `MenuIcons`, `ToolIcons`, `StatusMenus`, `ToolbarOverflow`, `MarkdownToolItems` |
+| `MenuBehavior` | `Win32MenuBehavior`: menu icons in the ink of the shown menu side; reasons in tool tips | `CocoaMenuBehavior`: no menu icons; the application menu; tool window menus; `popupLocation` | `Gtk3MenuBehavior`: padded menu icons; faded disabled icons on dark | `Gtk4MenuBehavior`: no menu icons; a disabled item's reason in its label | `MainMenuBar`, `AppMenu`, `ToolMenuBars`, `MenuIcons`, `ToolIcons`, `StatusMenus`, `ToolbarOverflow`, `MarkdownToolItems`, `KeyCapture`, `KeyboardMenu`, `EditorPane`, `Dialogs`, `DiffWindow` |
 | `ToolItemSizing` | `NativeToolItemSizing` | `NativeToolItemSizing` | `NativeToolItemSizing` | `Gtk4ToolItemSizing`: keeps the icon's size through SWT internals | `ToolIcons` ([Icons](theme-and-icons.md#icons)) |
-| `KeyBehavior` | `Win32KeyBehavior`: window keys for a key in a `Browser` | `CocoaKeyBehavior`: Option and a key types the character | `Gtk3KeyBehavior` | `Gtk4KeyBehavior`: the window filter runs accelerators and macro keys | `EditorPane.route`, `MainWindow.dispatchWindowKeys` ([Menu bar](menus.md#menu-bar)) |
+| `KeyBehavior` | `Win32KeyBehavior`: window keys for a key in a `Browser` | `CocoaKeyBehavior`: Option and a key types the character | `Gtk3KeyBehavior` | `Gtk4KeyBehavior`: the window filter runs accelerators and macro keys; Shift+F10 opens a context menu | `EditorPane.route`, `MainWindow.dispatchWindowKeys` ([Menu bar](menus.md#menu-bar)); each control with a [keyboard context menu](main-window.md#keyboard-context-menus) |
 | `BrowserBehavior` | `Win32BrowserBehavior`: follows a top-frame link with no gesture; Alt mnemonics from the page | `CocoaBrowserBehavior` | `Gtk3BrowserBehavior`: scrolls to anchors; checks for a stray `about:blank` | `Gtk4BrowserBehavior`: as GTK 3; no `Browser` may be created | `BrowserPane`, `LinkGestures`, `BrowserPreview` ([Browser pane](markdown-preview.md#browser-pane)) |
 | `PrintSupport` | `Win32PrintSupport`: notice on an empty printer list | `CocoaPrintSupport`: the empty-list notice; names the job | `Gtk3PrintSupport` | `Gtk4PrintSupport`: a PDF file instead of the dialog | `MainWindow.choosePrinter` ([Printing](printing.md)) |
 | `FullScreen` (per window) | `NativeFullScreen` | `CocoaFullScreen` | `NativeFullScreen` | `NativeFullScreen` | `MainWindow` ([Full Screen](main-window.md#full-screen)) |
 | `WindowStacking` | `Win32Stacking` | `CocoaStacking` | `GtkX11Stacking` on X11, else `WindowManagerStacking` | `WindowManagerStacking` | `MainWindow`, `MainMenuBar` ([Always on Top](main-window.md#always-on-top)) |
 | `WindowRaise` | `NativeRaise`: `forceActive` | `NativeRaise` | `GtkX11Raise` on X11: focus with the X server time; else `NativeRaise` | `NativeRaise` | `MainWindow.toFront` ([Raise](main-window.md#raise)) |
 | `WindowPlacement` | `Win32WindowPlacement`: placed again with the measured trim and fitted to the work area | `NativeWindowPlacement` | `GtkWindowPlacement`: no position under Wayland; maximized again after `open`; placed size at the first unmaximize | `Gtk4WindowPlacement`: no position; maximized again after `open` | `MainWindow` ([Placement](main-window.md#placement)), `RebuildState`, `PreferencesDialog.openOver`, `WindowDialogs`, `HexWindow` |
-| `NativeNames` | `NoNativeNames` | `NoNativeNames` | `Gtk3NativeNames`: names native widgets through ATK | `NoNativeNames` | `ToolBarNames`, `OutlineDock` ([Accessible names](main-window.md#accessible-names)) |
+| `NativeNames` | `NoNativeNames` | `NoNativeNames` | `Gtk3NativeNames`: names native widgets through ATK | `NoNativeNames` | `ToolBarNames`, `OutlineDock`, `WorkspaceDock`, `BookmarksDock`, `ResultsDock` ([Accessible names](main-window.md#accessible-names)) |
 | `AccessibleLabels` | `NativeAccessibleLabels` | `CocoaAccessibleLabels`: name as description; group role; show-menu action; tab strip children | `NativeAccessibleLabels` | `NativeAccessibleLabels` | `AccessibleName`, `EditorPane`, `MarkdownPane`, `ResultsMenu`, `BookmarksMenu`, `WorkspaceDock`, `TabStrip` ([Keyboard context menus](main-window.md#keyboard-context-menus)) |
 | `LaunchDocuments` | `NativeLaunchDocuments` | `CocoaLaunchDocuments`: collects open-document events at start and before a handoff | `NativeLaunchDocuments` | `NativeLaunchDocuments` | `Gui`, `HandoffDocuments` ([qcaret-launcher](../../qcaret-launcher/README.md#single-instance-handoff)) |
 | `ElevatedDrop` | `Win32ElevatedDrop`: the classic `WM_DROPFILES` drop when elevated | `NativeElevatedDrop` | `NativeElevatedDrop` | `NativeElevatedDrop` | `MainWindow` ([File drop](main-window.md#file-drop-and-the-load-row)) |
@@ -75,9 +76,6 @@ window, the theme rebuild's included, over `SystemPrograms.DESKTOP`
 (`SwtSystemPrograms`, over SWT's `Program.launch`); tests pass
 `RecordingPrograms`, which starts nothing.
 
-`CocoaCaretPlacement` exists because SWT cocoa places a caret after a
-cluster such as `e` and U+0301 one char to the right.
-
 ## Rules
 
 `PlatformTraits.of` builds any platform's traits, so `PlatformTraitsTest`
@@ -89,7 +87,7 @@ checks every value and seam class of all four on Linux, and fails on a boolean
 |---|---|
 | `platformOnlyInTraits` | A `SWT.getPlatform()` call or an `SWT_GTK4` string outside `ui.swt.platform`, or a `System.getenv` call in `ui.swt` or the launcher outside it |
 | `swtInternalNamesOnlyInPlatformClasses` | A string starting `org.eclipse.swt.internal.`, such as a GTK property name, in a class outside that package and the reflection classes |
-| `behaviorOnlyThroughSeams` | A call outside `ui.swt.platform` and `core.util.os` of a boolean `PlatformTraits` or `OsTraits` method other than the value traits `macKeys`, `linuxKeys`, `fileNamesIgnoreCase`, `hidden` and `runsInsteadOfOpening` |
+| `behaviorOnlyThroughSeams` | A call outside `ui.swt.platform` and `core.util.os` of a boolean `PlatformTraits` or `OsTraits` method other than the value traits `macKeys`, `linuxKeys`, `fileNamesIgnoreCase`, `hidden`, `runsInsteadOfOpening` and `watchServiceByDefault` |
 | `platformQueriesOnlyInThePlatformPackage` | A call outside `ui.swt.platform` of `Display.getSystemMenu`, `getSystemTray`, `getSystemTaskBar`, `isSystemDarkTheme` or `Program.findProgram`; `SwtThemeService` reads the system setting through `NativeTheme.systemDark` |
 | `programOnlyInSystemPrograms` | A use of `Program` outside `SwtSystemPrograms` |
 | `valueTraitsOnlyInReviewedCallers` | A caller of a boolean or enum value trait not listed in `VALUE_TRAIT_CALLERS` |

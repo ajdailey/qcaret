@@ -19,18 +19,13 @@ Inline parsing goes through `GuardedInlineParser`, a subclass of commonmark's
 
 - The token is checked before each block's inline parse (paragraph, heading,
   table cell), and before and after the parse and before every rendered block.
-- A block with more than `MAX_BLOCK_OPENERS` (1,000) `[` and `{` chars is not
-  parsed for inlines: each line becomes a `Text` node, soft breaks between, so
-  it renders as written. commonmark's bracket and image-attribute processing is
-  superlinear in such a block.
-- A block whose `EmphasisCost` passes `MAX_EMPHASIS_COST` (50,000,000) is not
-  parsed for inlines either: the `*`, `_` and `~` chars that can close
-  emphasis, times the chars that can start a node. commonmark walks back from
-  each closer over the nodes before it, to the block's start when it finds no
-  opener.
-- `InlineParserImpl` is in `org.commonmark.internal`, which commonmark's
-  `module-info` does not export. QCaret runs on the class path, where it links;
-  a commonmark upgrade that changes the class fails the compile.
+- A block with more than `MAX_BLOCK_OPENERS` (1,000) `[` and `{` chars, or an
+  `EmphasisCost` over `MAX_EMPHASIS_COST` (50,000,000), is not parsed for
+  inlines and renders as written: commonmark's parse of such a block is
+  superlinear and cannot be canceled.
+- `InlineParserImpl` is in a package commonmark does not export. QCaret runs on
+  the class path, where it links; a commonmark upgrade that changes the class
+  fails the compile.
 
 `parse(text, cancel)` returns the parse alone as a `MarkdownTree` (the
 commonmark tree, its source and each heading's GitLab anchor), and
@@ -39,18 +34,17 @@ parse: the Browser preview's HTML is written from it in qcaret-app.
 `MarkdownTree.MULTILINE_QUOTE` and `TOC` are the node classes of the two
 GitLab blocks, for a renderer to register.
 
-`core.markdown` uses `concurrent` and `text` and not `core.syntax`
-(`ArchitectureTest.coreLayers`), so code blocks carry their language and the
-caller colors them.
+`core.markdown` must not use `core.syntax` (`ArchitectureTest.coreLayers`), so
+code blocks carry their language and the caller colors them.
 
 ## Rendered text
 
 `RenderedMarkdown` is immutable. Its text is plain, lines separated by `\n`;
 offsets are UTF-16 indexes. Sibling blocks are separated by one empty line
 carrying the enclosing list and quote depth; items of a tight list are not.
-Each control char other than CR and LF is its `ControlChars.visibleKeepingBreaks`
-text, such as `<1B>`, appended by `MarkdownOutput`, so every run, link, cell
-and image range spans the widened text. Heading text and anchors keep the char.
+Each control char other than CR and LF shows as its
+`ControlChars.visibleKeepingBreaks` text, such as `<1B>`, and every range spans
+that text. Heading text and anchors keep the char.
 
 | Source | Rendered |
 |---|---|
@@ -122,9 +116,9 @@ before the `#` names a regular file, since `#` is legal in a file name.
 so a table of contents links to headings below it. The id follows GitLab: the
 text without HTML, lower case; letters, digits, `_` and `-` kept; spaces to
 `-`; other chars dropped; a run of `-` joined; a repeat gets `-1`, `-2`.
-commonmark's `heading-anchor` extension keeps `-` runs (`a  b` gives `a--b`),
-so it is not a dependency. `MarkdownTree.headingSourceLine` finds a heading's
-source line by its id from a parse alone, with the ids a render gives.
+commonmark's `heading-anchor` extension does not join `-` runs; do not use it.
+`MarkdownTree.headingSourceLine` finds a heading's source line by its id from a
+parse alone, with the ids a render gives.
 
 ## Source map
 

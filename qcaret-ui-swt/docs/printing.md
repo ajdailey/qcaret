@@ -37,16 +37,13 @@ quit straight after a job can lose it, and a delivery error reaches no notice.
 ## Page output
 
 `PrintJob` draws the `PrintTarget.Page` rows at 10 points in the editor font's
-family, placing each span at its column times the measured advance, with 0.75
-inch margins from the paper's edge (`computeTrim`). Colors are `Palette.LIGHT`
-on white whatever the window's theme or editor colors; plain text and the
-header are black. A device depth of 1 prints all black.
+family, with 0.75 inch margins from the paper's edge (`computeTrim`). Colors
+are `Palette.LIGHT` on white whatever the window's theme or editor colors;
+plain text and the header are black. A device depth of 1 prints all black.
 
 A control char is a span of its own (`PrintLayout`), two columns wide, drawn
-with `ControlBoxes.drawRuled`. The outline is four filled bands 0.75 pt thick,
-at least one device pixel, since a 1-unit stroke prints as a hairline. The label
-prints at the largest whole point size, at most 10, that fits inside the outline
-(`ControlBoxes.labelArea`).
+with `ControlBoxes.drawRuled`, whose outline is filled bands, since a 1-unit
+stroke prints as a hairline.
 
 ## Rendered Markdown
 
@@ -59,9 +56,9 @@ depth 1).
 
 | Class | Role |
 |---|---|
-| `PrintLines` | Builds a rendered line's `TextLayout` on the `Printer` with styles from `MarkdownStyler.apply`. A paragraph wraps at the body width less its quote and list indent; a table row is one `TextLayout` per cell, wrapped and aligned in its column, with 8 px cell padding (`CELL_PADDING`). Basic's pixel constants scale by the printer's dpi over 96 |
-| `PrintMeasurer` | All measuring: cell widths through `SpanWidths` with the printer's `GC`, row heights through each line's `TextLayout`, a table row's height as its tallest cell's |
-| `MarkdownPrinting` | Decodes images, draws placed rows clipped to the body, and paints what `MarkdownPainter` paints except block spacing and code boxes: a flat code shade, the header row's shade, quote bars, rules, heading lines, table borders, list markers, images and placeholders |
+| `PrintLines` | Builds a rendered line's `TextLayout` on the `Printer` with styles from `MarkdownStyler.apply`, or one per cell for a table row. Basic's pixel constants scale by the printer's dpi over 96 |
+| `PrintMeasurer` | All measuring: cell widths and row heights |
+| `MarkdownPrinting` | Decodes images, draws placed rows clipped to the body, and paints what `MarkdownPainter` paints except block spacing and code boxes |
 
 Measuring and drawing run on the job's worker. `TextLayout` measuring on a
 `Printer` off the UI thread is verified on GTK 3, GTK 4 and win32
@@ -69,11 +66,9 @@ Measuring and drawing run on the job's worker. `TextLayout` measuring on a
 printer. If it fails there, measure on the UI thread in bounded turns inside
 `PrintMeasurer` alone and keep drawing on the worker.
 
-An image decodes with `ImageLoader` from the bytes the job read, first frame
-only, sized as `SwtImageDecoder.size` sizes it in 96-dpi pixels, scaled to the
-printer's dpi and fitted inside the body. An `Image` exists only while its row
-draws. A file that was not read or does not decode prints as a box with its file
-name.
+An image prints its first frame, sized as in Basic and fitted inside the body.
+An `Image` exists only while its row draws. A file that was not read or does
+not decode prints as a box with its file name.
 
 ## Copies and ranges
 
@@ -88,19 +83,14 @@ platform. On macOS that sets `NSPrintOperation.jobTitle` after `NSPrintPanel`
 has closed, too late for the panel's PDF > Save as PDF sheet.
 
 On cocoa, `CocoaPrintSupport.choose` calls `CocoaPrintJobNaming.name` before
-`PrintDialog.open`. It writes `PdfPrinter.jobName` (`PdfPrinter.fileName`
-without `.pdf`: `d1d` for `d1d.txt`) into `NSPrintInfo.sharedPrintInfo`'s
-`printSettings` under `com_apple_print_JobInfo_PMJobName` (Core Printing's
-`kPMJobNameKey`), through SWT's `internal.cocoa` bindings by reflection;
-`PrintDialog.open` copies the shared print info for its panel. A reflective
-failure logs one WARN, names no later job, and the sheet proposes "Untitled";
-printing is unaffected. win32 and GTK name no job.
+`PrintDialog.open`. It writes `PdfPrinter.jobName` (the document's name
+without its extension) into the shared `NSPrintInfo`, which `PrintDialog.open`
+copies for its panel, through SWT's `internal.cocoa` bindings by reflection. A
+reflective failure logs one WARN, names no later job, and the sheet proposes
+"Untitled"; printing is unaffected.
 
 Do not set `PrinterData.fileName` for the sheet: SWT passes it as
 `NSPrintSavePath`, which the sheet ignores.
-
-`PrintJobNamingTest` on the macOS CI runner checks that the SWT members resolve
-and that the name survives the copy.
 
 ## GTK 4
 
@@ -114,5 +104,5 @@ page, one copy, with no printer, range or scope choice; Print Selection prints
 the selection. A print system without a Print to File printer shows the
 no-printer notice.
 
-The save dialog is the `FileDialog` Save As uses. Under Xvfb on GTK 4 it opens
-no X window, so `PrintOutputTest` replaces it through `MainWindow.setPdfChooser`.
+Under Xvfb on GTK 4 the save dialog opens no X window, so `PrintOutputTest`
+replaces it through `MainWindow.setPdfChooser`.

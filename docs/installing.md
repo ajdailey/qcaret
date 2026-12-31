@@ -14,8 +14,21 @@ and Homebrew casks. The interactive install on each platform is in the
 | `-setup.exe`, portable | A folder you choose outside Program Files and Windows, with `portable.txt`, so the settings stay in that folder. Nothing is registered with Windows. Choose a folder only your account can write to; in any other folder QCaret logs a warning at each start |
 | `.dmg` (macOS) | `/Applications/QCaret.app`, dragged there from the disk image |
 
-Uninstalling keeps the settings: `%APPDATA%\QCaret` on Windows,
+Uninstalling keeps the per-user settings: `%APPDATA%\QCaret` on Windows,
 `~/.config/qcaret` on Linux, `~/Library/Application Support/QCaret` on macOS.
+
+A portable copy has no uninstaller.
+
+**Warning:** Deleting the folder of a portable copy also deletes the settings
+and the unsaved text QCaret keeps in it.
+
+To remove a portable copy:
+
+1. If you ran `register-associations.cmd` (Windows) or
+   `bin/install-desktop-entry` (Linux), run `register-associations /u` or
+   `bin/install-desktop-entry --uninstall` in the folder. Once the folder is
+   deleted, the script is gone and the menu entries stay.
+2. Delete the folder.
 
 ## Windows setup rules
 
@@ -25,15 +38,19 @@ Uninstalling keeps the settings: `%APPDATA%\QCaret` on Windows,
   administrator rights.
 - The all-users and current-user installs add **Open With** for the extensions
   `register-associations.cmd` lists, and never make QCaret the default program.
-- Running setup again upgrades in place, release candidates included. Over a
-  portable folder it keeps `portable.txt` and the settings.
-- A regular install refuses a folder that holds `portable.txt` or
-  `qcaret.conf`.
+- Running setup again upgrades in place, release candidates included.
+- To upgrade a portable copy, choose **Portable** and the folder that holds the
+  copy: setup proposes `QCaret` in your Documents folder wherever the copy is.
+  The upgrade keeps `portable.txt` and the settings.
+- An install for all users or for me only refuses a folder that holds
+  `portable.txt` or `qcaret.conf`.
+- A portable install refuses a folder that holds an installed QCaret, a folder
+  under Program Files or Windows, and a folder you cannot write to.
 - Every install type refuses a folder whose path holds characters outside the
   Windows code page for non-Unicode programs, such as a profile folder with a
   Japanese user name on an English system, because QCaret cannot start from
   it.
-- The Windows zips hold `register-associations.cmd`. It adds **Open With** for
+- A portable copy holds `register-associations.cmd`. It adds **Open With** for
   the extensions it lists and **Edit in QCaret** for the current user only
   (`HKCU`). `register-associations /u` removes them.
 
@@ -46,7 +63,7 @@ Run setup with `/S` and these switches:
 | `/MACHINE`, `/USER`, `/PORTABLE` | Install type. `/MACHINE` requires an administrator command prompt and a folder under Program Files |
 | `/DESKTOP` | Desktop shortcut; ignored for portable |
 | `/NOEXPLORERMENU` | Leaves out **Edit in QCaret** |
-| `/D=<folder>` | Install folder; must come last and be unquoted |
+| `/D=<folder>` | Install folder; must come last and be unquoted. To upgrade a portable copy, give its folder: `/PORTABLE` alone installs into `QCaret` in the Documents folder |
 
 For example, from an administrator command prompt:
 
@@ -68,13 +85,14 @@ status and write the reason to standard error:
 | 0 | Success |
 | 2 | The folder is refused, including an all-users folder outside Program Files or an existing all-users install outside it |
 | 3 | Current user only: Windows gives the account no `%LOCALAPPDATA%` |
-| 5 | `/MACHINE` from a caller that is not elevated |
+| 5 | `/MACHINE`, or the uninstaller of an all-users install, from a caller that is not elevated |
 | 6 | The folder holds characters outside the code page |
 | 7 | QCaret runs from the folder; nothing changed |
 | 8 | Another program holds open a file that setup or the uninstaller would change; nothing changed |
 
-`uninstall.exe` returns 7 or 8 only when run as
-`"<folder>\uninstall.exe" /S _?=<folder>`.
+`uninstall.exe` returns 5, 7 or 8 only when run as
+`"<folder>\uninstall.exe" /S _?=<folder>`. Run that way, it leaves
+`uninstall.exe` and the folder, which you then delete.
 
 ## Package repository channels
 
@@ -93,7 +111,8 @@ To remove the repository:
 1. Remove QCaret: `sudo apt remove qcaret` or `sudo dnf remove qcaret`.
 2. Debian and Ubuntu: delete `/etc/apt/sources.list.d/ajdailey.sources` and
    `/etc/apt/keyrings/ajdailey-packages.asc`. Fedora and RHEL: delete
-   `/etc/yum.repos.d/ajdailey.repo`.
+   `/etc/yum.repos.d/ajdailey.repo`. QLogg comes from the same repository, so
+   it gets no updates either once these files are gone.
 
 Package versions replace `-` with `~`, so `0.2.0-rc1` is `0.2.0~rc1` and sorts
 before `0.2.0`.
@@ -112,5 +131,6 @@ before `0.2.0`.
 - Each cask links `qcaret` on the path to
   `QCaret.app/Contents/Resources/bin/qcaret`, a script that runs the app.
 - The two casks conflict; uninstall one before installing the other.
-- `brew uninstall --zap --cask qcaret` (or `qcaret@beta`) removes the app and
-  its settings.
+- To remove QCaret together with its settings, run
+  `brew uninstall --zap --cask qcaret` (or `qcaret@beta`). Without `--zap`, the
+  settings stay.

@@ -30,13 +30,9 @@ control created later under one takes its colors from `SWT.Skin`.
 | Push and arrow `Button`, `List`, `Spinner`, `ProgressBar`, `StyledText`, `Browser` | Unchanged, not descended into |
 | `CTabFolder`, a control with `ChromeColors.PALETTE_COLORED` | Unchanged, not descended into |
 
-The tree background image is there because win32 SWT lightens a sorted column's
-cells and the area below the last row unless the tree has a background image.
-
-Under the dark chrome a check box's enabled label takes `TEXT`. On the light
-side under the dark native setting (a window waiting for its rebuild) an
-enabled label takes `COLOR_WIDGET_FOREGROUND`, since the dark native box draws
-it near-white without colors.
+Under the dark chrome a check box's enabled label takes `TEXT`. In a window
+built under the dark native setting that waits for its rebuild on the light
+side, an enabled label takes `COLOR_WIDGET_FOREGROUND`.
 
 A checked tool item draws the checked background of the current native setting
 whatever the bar's color, and that background is light under the light setting.
@@ -48,11 +44,7 @@ sets the selection and the ink (`MarkdownSwitch`, `ToolbarOverflow`).
 
 After each change `ChromeColors` re-inks the main toolbar's and the Workspace
 Browser's `ToolIcons` from the toolbar's background and calls `fadeDisabled`:
-every tool item takes the faded copy as its `setDisabledImage`. SWT's own
-disabled copy is brighter than the enabled light-ink icon, so a disabled item
-would look enabled; `ChromeColorsTest` checks the contrast of each. Menu icons
-take the ink of the side the popup menus show (`MenuBehavior.ink`,
-`Win32MenuBehavior`, `Win32MenuThemes.shownDark`).
+every tool item takes the faded copy as its `setDisabledImage`.
 
 ### List and combo selection
 
@@ -72,8 +64,9 @@ QCaret paints neither.
 
 `DialogColors.apply` runs on every dialog shell: `Dialogs.shell` calls it beside
 `inheritIcons`, and `ArchitectureTest.ownedShellsTakeDialogColors` fails on a
-`new Shell` elsewhere without it. The main window and the completion popup keep
-native colors. GTK and cocoa (`NativeDialogColors`) change nothing.
+`new Shell` elsewhere without it. The main window, colored by `ChromeColors`,
+and the completion popup are exempt. GTK and cocoa (`NativeDialogColors`) change
+nothing.
 
 Under the dark native setting `Win32DialogColors` sets the colors below, forces
 the body color onto children so push button corners match, and colors controls
@@ -88,40 +81,30 @@ theme-and-icons.md](theme-and-icons.md#live-switch)).
 
 | Control | Background | Text |
 |---|---|---|
-| Shell, `Composite`, `Label`, `Link`, `Group`, check box, radio button, `TabFolder` page | `#202020`, the title bar | White; link color raised to 4.5:1 |
-| `Text`, drop-down `Combo`, `List`, `Table` and its header, `Tree`, `Spinner` | `#2b2b2b` | White |
+| Shell, `Composite`, `Label`, `Link`, `Group`, check box, radio button, `CTabFolder` page | `#202020`, the title bar | White; link color raised to 4.5:1 |
+| `Text`, drop-down `Combo`, `List`, `Table` and its header, `Tree`, `Spinner`, `StyledText` | `#2b2b2b` | White |
 | Read-only `Combo` | `#333333`, the push button face | White |
 | Push button | Native `#333333` face | Native white; disabled `#808080` (`Win32DisabledButton`) |
 | `ProgressBar` | `#202020` | Native bar color |
 | `Slider` (the Hex Viewer's scroll bars) | Native track | Native |
-
-- A disabled push button reads as enabled under the dark theme, so
-  `Win32DisabledButton` fills its face and draws the label from `SWT.Paint`;
-  main window push buttons with the dark theme take it from `Win32ChromeColors`.
-- A forced background makes a read-only combo draw its text in the foreground
-  color, black by default, so it gets explicit colors.
-- SWT fills a `Slider`'s track with any background it has or inherits, so a
-  slider takes no colors and its parent takes `SWT.INHERIT_DEFAULT`, which keeps
-  the shell's forced body color off it.
 
 A table with grid lines calls `Dialogs.gridLines` in place of
 `setLinesVisible(true)`; `ArchitectureTest.gridLinesOnlyThroughDialogColors`
 fails a `setLinesVisible` call outside `ui.swt.platform`. The win32 list view
 draws native grid lines light under dark, and no public API colors them. While
 `Win32DialogColors` colors the dialog, the native lines are off and
-`Win32GridLines`, an `SWT.Paint` listener, draws them. Rules below the last item
-step by the last two items' pitch: a multiple of `getItemHeight` drifts at a
-fractional zoom and crosses the text within a dozen rows.
+`Win32GridLines`, an `SWT.Paint` listener, draws them.
 
 SWT draws the header dividers of a table with header colors in a light color
 unless the Display data key
 `org.eclipse.swt.internal.win32.Table.headerLineColor` holds a color. `apply`
 sets it through `Win32HeaderLines` under dark and clears it under light once no
-dark dialog is open. The key is Display-wide, and only a dark dialog's
-tables have header colors. This is a listed Public SWT API exception;
+dark dialog is open. The key is Display-wide. `Win32ChromeColors` does not set
+it, so the Bookmarks table's header dividers stay light until a dark dialog has
+opened. This is a listed Public SWT API exception;
 `ArchitectureTest.headerLineKeyOnlyInWin32HeaderLines` keeps the key in that
 class. If an SWT upgrade drops the key, the dividers draw light and
 `DialogGridLinesTest` fails on win32.
 
-Public API leaves these light or gray: `Spinner` arrow buttons, disabled `Text`,
-`Label` and check box text, and the Guide's page, which its HTML colors.
+Public API leaves these light or gray: `Spinner` arrow buttons, and disabled
+`Text`, `Label` and check box text.

@@ -26,8 +26,7 @@ The index and the browser leave out hidden entries and
   leaves such a link collapsed (`BrowserListings.expandRestored`), and the index
   leaves it out.
 - A directory that cannot be listed shows one error row
-  (`BrowserListings.failure`): `Access denied: <folder>` for an
-  `AccessDeniedException`, else `Cannot list:` and the exception's message.
+  (`BrowserListings.failure`).
 - Each row carries its Size and Modified texts, built with the listing on the
   worker (`BrowserRows`), so no row reads the disk on the UI thread.
 - Refresh lists every listed directory again, keeping the old rows until the
@@ -43,9 +42,7 @@ The index and the browser leave out hidden entries and
   `ApplicationController.openDropped`, where `DroppedFiles` leaves out every
   directory, following links, on a `qcaret-io-` worker and opens the rest.
 - A file row opens on activation. The row menu is
-  `WorkspaceSelectionInput.MENU`: Open, Open in Default Application and Open
-  in Hex Viewer, the file operations below, then Copy Path, Search in Folder
-  and Set as Workspace Folder.
+  `WorkspaceSelectionInput.MENU`.
 
 Open in Default Application refuses a file the system would run, through
 `OsTraits.runsInsteadOfOpening` on a worker. Both extension lists are
@@ -91,11 +88,10 @@ file operations and Reveal Active File; the index changes only for an
 operation under the workspace folder.
 
 - The path field takes an absolute path, a path relative to the shown folder,
-  or `~` for the home folder. Parent shows the shown folder's parent, Home the
-  home folder, and Workspace the workspace folder again. Home is `user.home` as
-  the JVM started (`HomeFolder`): in explicit and portable mode on Linux the
-  launcher points `user.home` at the settings directory and keeps the first
-  value in `qcaret.userHome`.
+  or `~` for the home folder. Home is `user.home` as the JVM started
+  (`HomeFolder`): in explicit and portable mode on Linux the launcher points
+  `user.home` at the settings directory and keeps the first value in
+  `qcaret.userHome`.
 - A typed path's text is checked first on a `qcaret-io-` worker
   (`PathFormText.check`); a rejected one, such as a Windows device name, shows
   `BROWSE_REFUSED` with its reason.
@@ -104,8 +100,7 @@ operation under the workspace folder.
   and shows a notice.
 - A new shown folder drops every listing; a listing still running is canceled
   and its result dropped.
-- Favorites are `workspace.favorite.N`, shared by every window: Add Shown
-  Folder, Remove Shown Folder, and a favorite opens like a typed path.
+- Favorites are `workspace.favorite.N`, shared by every window.
 - The filter (`NameFilter`, such as `*.java;*.md`) applies to files, never to
   directories, and ignores case on Windows and macOS. The Hidden check box
   lists hidden entries; `workspace.excludedDirectories` stays out either way. A
@@ -131,9 +126,7 @@ link or a Windows junction.
   `SafePaths.checkNewName` rejects a name ending in a dot or space, which
   Windows would drop. A taken name is refused, so nothing is replaced. New File
   opens the new file in a tab.
-- Rename keeps the entry in its directory. A case-only rename on a
-  case-insensitive file system goes through a temporary name, since
-  `Files.move` returns without renaming when source and target are one file.
+- Rename keeps the entry in its directory.
 - Rename moves every open document under the entry, in every window
   (`PathMove`, applied by `DocumentsUnder`): real path, opened path, watch, tab
   and window titles, grammar detection, per-file settings ([Per-file
@@ -196,22 +189,9 @@ replaced or stale index and window close return its charge.
 File > Quick Open (`QuickOpen`) lists the open documents that match, in tab
 order among equals, then the index's files, at most 100 rows.
 
-- `Fuzzy` scores the file name; a file whose name does not match is scored on
-  its path below the folder and ranks after every name match.
-- A file open in a tab is listed once, as the document.
-- A typed query also matches the Recent Files neither open nor in the index,
-  after the workspace files, without a folder too.
-- An empty query lists the open documents in tab order, then the Recent Files
-  not open, newest first, and the summary counts the indexed files.
-- A row's detail is the path below the folder, the whole path outside it, or
-  empty for an untitled document; `QuickOpenRow.open` marks an open document.
-- A query ending in `:line` or `:line:column` opens there.
-- A query `name#id`, with no `/` after the last `#`, matches `name` and on open
-  calls `DocumentController.jumpToHeading` with the decoded id.
-- A query with `@` matches symbols ([Go to Symbol](#go-to-symbol)). `@text`
-  lists the selected document's symbols; `file@text` matches files by the text
-  before the first `@` and, on open, moves the caret to the symbol that `Fuzzy`
-  scores highest for the text after it or shows a notice when none matches.
+- The query forms (`:line`, `#heading`, `@symbol`), the ranking and the Recent
+  Files rows are in the class's Javadoc.
+- A query with `@` matches symbols ([Go to Symbol](#go-to-symbol)).
 - An index of up to 2,000 files is matched on the UI thread, a larger one on a
   `qcaret-cpu-` worker canceled by the next query or the popup's close.
 
@@ -228,23 +208,16 @@ column is the kind and the line.
   `SymbolScanner` ([Symbol
   rules](../../qcaret-core/docs/grammars.md#symbol-rules)).
 - `SymbolCache`, one per window (`DocumentController.symbolCache`), keeps each
-  open document's last finished scan. A request at its revision and grammar
-  lists it without a scan. Any other request resumes it with
-  `SymbolScanner.rescan` from the first line its edits changed, the unchanged
-  start and end counted by a `DocumentListener`; a grammar change scans from
-  the first line.
+  open document's last finished scan. A later request reuses or resumes it.
 - The kept scan is charged to the `MemoryBudget` at `SymbolScan.bytes`; one the
   budget refuses is listed and not kept. Closing or moving the document
   cancels its scan and releases the charge.
 - A result read at an older revision than the document's is dropped and
-  requested again, at most three times per popup; the summary then says the
-  document kept changing.
+  requested again. After three requests the summary says the document kept
+  changing.
 - Choosing a row records the caret for Go Back (`EditorController.jumping`) and
   moves it to the name's start, the line and column clamped to the current
   text.
-- `file@symbol` requests the symbols after the file opens. The jump is dropped
-  when the document changed, the caret moved or the editor closed during the
-  scan.
 
 ## Navigation history
 
@@ -255,15 +228,11 @@ menu), at most 100.
   Previous Bookmark, a Bookmarks list row, a search result, Quick Open, Go to
   Symbol (`EditorController.jumping`), and a change of the selected document,
   which records the caret of the document left.
-- A jump in the turn a document was selected records nothing more, so opening a
-  result in another document adds one position. Ordinary caret moves record
-  nothing.
 - A position in an open document is an `Anchor` and follows edits. When the
   document closes it becomes the file's line and column, and an untitled
   document's positions are dropped.
 - Going to a closed file's position checks on a `qcaret-io-` worker that the
-  file exists, then opens it; a missing file's position is dropped with a
-  notice and the move goes on.
+  file exists, then opens it.
 
 ## Recent Files
 

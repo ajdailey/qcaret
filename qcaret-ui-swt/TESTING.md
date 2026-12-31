@@ -6,27 +6,20 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
 [GUI tests](../docs/building.md#gui-tests).
 
 - `HangWatchdog`, registered through `META-INF/services`, runs around every
-  test class: a test that goes 120 s (`qcaret.test.hangSeconds`) without
+  test: a test that goes 120 s (`qcaret.test.hangSeconds`) without
   entering `EventLoop.runUntil` or `drain` prints every thread's stack and
   halts the test JVM, so a native call that blocks the main thread ends the CI
   job with a stack. The bound restarts at each entry, so a long test is not
   halted for its total time.
-- SWT GTK caches window trim in `~/.swt/trims.prefs` (under surefire,
-  `target/test-home`, or `target/test-home-gtk4` with `SWT_GTK4=1`), so a trim
-  one test records sizes every later shell. `TrimCacheRestore`, registered like
-  `HangWatchdog`, restores the file before and after each test.
-- GTK keeps the dark theme preference for the process, past the `Display` that
-  set it. `DarkPreferenceReset`, registered like `HangWatchdog`, turns it off
-  after each `swt`-tagged class.
-- `ModalStackingCheck`, registered like `HangWatchdog`, adds an `SWT.Show`
-  filter to the Display current on the test thread after `@BeforeEach` and
-  fails the test when a shell shows while a visible modal shell does not own
-  it. A Display created in the test method itself is not covered, and a test
-  marked `@ModalStackingCheck.Stacks` (`WindowIconsTest`, which opens every
-  dialog at once to read its icons) is skipped. Only `swt`-tagged tests are
-  checked: touching `Display` loads the SWT natives, and under
-  `-Dqcaret.target=<target>` the fragment is another platform's, so SWT exits
-  the test JVM.
+- `TrimCacheRestore`, registered like `HangWatchdog`, restores SWT GTK's window
+  trim cache, `~/.swt/trims.prefs`, before and after each test, so a trim one
+  test records does not size every later shell.
+- `DarkPreferenceReset`, registered like `HangWatchdog`, turns GTK's dark theme
+  preference off after each `swt`-tagged class; GTK keeps it for the process.
+- `ModalStackingCheck`, registered like `HangWatchdog`, fails a `swt`-tagged
+  test when a shell shows while a visible modal shell does not own it. It
+  covers the Display `@BeforeEach` created, not one created in the test method.
+  Mark a test that opens several dialogs at once `@ModalStackingCheck.Stacks`.
 - A test waits on the effect it asserts, never a fixed time, through
   `EventLoop` with `EventLoop.BOUND` (30 s):
   - `runUntil` dispatches events until a condition holds.
@@ -40,18 +33,12 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
 
   A fixed wait stays only for an elapsed time under test or a "nothing
   happened" check with no later marker.
-- `IBusDriver` sends a probe key after focusing an editor until the engine
-  composes it, then cancels it: the input context's focus reaches the IBus
-  daemon with no completion signal, and an earlier key is inserted as typed.
-- `PostedInput.move` waits for the next SWT MouseMove, since a GtkButton drops a
-  press that comes before its enter event. `PostedInput.hover` waits only for
-  the cursor location, for a move onto a WebKit view, which can take the motion
-  with no SWT MouseMove.
+- Post input through `PostedInput`: `move` waits for the next SWT MouseMove,
+  since a GtkButton drops a press that comes before its enter event. `hover`
+  waits only for the cursor location, for a move onto a WebKit view.
 - A `runUntil` condition that prints a control must space its prints with
   `PrintPacing`: win32 `readAndDispatch` runs `asyncExec` runnables only on an
-  empty message queue, and a print per check keeps the queue from emptying. A
-  retry loop that stops at the first good print (`ControlPrint`) needs no
-  pacing.
+  empty message queue, and a print per check keeps the queue from emptying.
 - Every test builds its windows over `RecordingPrograms`, which records each
   launch, starts no program and returns false, so the failure notices run. A
   test that reached `SystemPrograms.DESKTOP` would start the desktop's default
@@ -61,17 +48,10 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   earlier teardown call otherwise leaves it open, and every later class in the
   JVM fails with `Not implemented [multiple displays]`.
 - No test opens a popup under a pump: a win32 popup would block.
-- `ControlPrint.of` retries a failed or all-black `Control.print` for up to 5 s
-  while dispatching events: GTK 4 fails while a redraw is queued, and win32 can
-  return black for a new shell's first print. When no print succeeds, a pixel
-  check skips and `ControlPrint.save`, which writes the print as a PNG, fails.
-- On cocoa `ControlPrint` prints a shell's children one at a time, since
-  `Shell.print` draws each later child shifted, and a table or tree with a
-  visible header through `CocoaObjc.printFrame`, since `Control.print` draws no
-  header.
-- Under a covering window (the `windows-11-arm` runner's first-run screen) a
-  win32 print can return an earlier frame. A check that needs a new state
-  prints again until it shows through `ControlPrint.until`.
+- Print a control through `ControlPrint`. `of` retries a failed or all-black
+  print for up to 5 s; when none succeeds, a pixel check skips and `save`,
+  which writes a PNG, fails. A check that needs a new state uses `until`, since
+  a win32 print under a covering window can return an earlier frame.
 - Windows 11 shows a new shell scaled and blended while its opening animation
   runs, and draws the active window's shadow below it. A screen read of a new
   shell must repeat until it shows the expected state (two matching reads are
@@ -87,13 +67,9 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
   at 200 %, where cocoa's `Image.getImageData()` blends fill edges and reads a
   `GC.copyArea` image as white.
 - A test that posts a press through `notifyListeners` and dispatches events
-  before the release drops real `MouseMove` events in a Display filter added
-  before the window opens, ahead of `EditorGestures`' filter, as
-  `EditingSurfaceTest` does: real pointer motion without `BUTTON1` ends the
-  posted drag.
-- `-Dqcaret.screenshots=<dir>` makes the surface tests write PNGs of their
-  windows; `-Dqcaret.shots=<dir>` does the same for `TabMoveGuiTest` and
-  `TabStripButtonsTest`.
+  before the release must drop real `MouseMove` events in a Display filter
+  added before the window opens, as `EditingSurfaceTest` does: real pointer
+  motion without `BUTTON1` ends the posted drag.
 - The root POM sets `GTK_IM_MODULE` from `qcaret.test.im`, by default
   `gtk-im-context-simple`. Under the ibus input method the desktop session's
   daemon holds each key until it answers, which can delay posted keys past a
@@ -101,9 +77,10 @@ Tests tagged `swt` open real windows; each host runs or skips them as in
 
 ### GTK theme
 
-The module POM sets `XDG_CONFIG_HOME` to `src/test/resources/gtk-config/adwaita`,
-so the tests take Adwaita and the dark switch runs on every Linux host. Three
-more surefire executions run single classes:
+The module POM sets `XDG_CONFIG_HOME` to
+`src/test/resources/gtk-config/adwaita`, so the tests take Adwaita and the dark
+switch runs on every Linux host. Three more surefire executions run single
+classes:
 
 | Execution | Classes | Setting |
 |---|---|---|
@@ -112,8 +89,8 @@ more surefire executions run single classes:
 | `pseudo-locale` | `PseudoLocaleSurfaceTest` | `-Duser.language=en -Duser.country=XA` |
 
 `LightOnlyThemeTest` and `PseudoLocaleSurfaceTest` skip in the default
-execution. Every execution keeps `@{qcaret.test.agent}` in its `argLine`, so
-`-Pcoverage` measures it ([Coverage](../docs/building.md#coverage)).
+execution. Every execution must keep `@{qcaret.test.agent}` in its `argLine`,
+so `-Pcoverage` measures it ([Coverage](../docs/building.md#coverage)).
 
 ### GTK 4
 
@@ -137,14 +114,12 @@ test case.
 Browser tests skip through `BrowserHosts.assumeBrowser`, which creates a
 browser with the product's factory and skips with
 `BrowserPreview.unavailable`'s reason when that fails, as on a Linux host
-without WebKitGTK 4.1. `Win32BrowserBehaviorTest` skips when `new Browser`
-throws. The Linux CI test jobs and the build image install
+without WebKitGTK 4.1. The Linux CI test jobs and the build image install
 `libwebkit2gtk-4.1-0`, so these tests run there.
 
-A real browser's load is never raced against a bound: cocoa and GTK resolve
-that race opposite ways. A window built in a test gets `UnboundDispatcher`,
-which schedules no bound, each expiry is called directly, and real loads get
-90 s.
+A test must not race a real browser's load against a bound: cocoa and GTK
+resolve that race opposite ways. Build the window over `UnboundDispatcher`,
+which schedules no bound, call each expiry directly, and give real loads 90 s.
 
 A test disposes a real browser, or its Display, only after the browser's
 first page loaded: `BrowserHosts.awaitCreated` loads an empty page, and a
@@ -156,7 +131,9 @@ before disposing the Display, as quit does.
 ## Coverage
 
 Each class sits in the package of the code it covers. Rows name what a class
-guards; the test methods hold the cases.
+guards; the test methods hold the cases. `TabsProbe`, `OpenTabsProbe` and
+`MacroPlaybackProbe` are benchmarks, described in
+[qcaret-bench](../qcaret-bench/README.md).
 
 ### Harness
 
@@ -165,175 +142,175 @@ guards; the test methods hold the cases.
 | `HangWatchdogTest` | The dump names the test and holds the calling thread's stack |
 | `TrimCacheRestoreTest` | The trim file restored after a test overwrites it |
 | `DarkPreferenceResetTest` | On GTK, a new `Display` light after the one before it preferred dark |
-| `ScreenProbeTest` | The probe's read and, on GTK 3 only, its failure under a covering shell (on win32 the probe reads through one) |
-| `PixelsTest` | `Pixels.read` sampling on a synthetic 2x image |
+| `ScreenProbeTest` | The probe's skip under a covering shell (GTK 3) and its pass otherwise |
+| `PixelsTest` | `Pixels.read` sampling at 200 % |
 
 ### Main window, menus and toolbar
 
 | Class | Covers |
 |---|---|
 | `MainWindowTest` | The requested client size and position under X11, clamping to the work area, close requests, the dispatcher after disposal |
-| `MaximizeRoundTripTest` | A window placed, maximized before `open`, then unmaximized saving its placed client size, through the running platform's `WindowPlacement`. Regression: GTK 3 under Wayland restored it larger, so each session grew the saved window. Skips where no shell maximizes (Xvfb without a window manager) |
-| `EncodingCascadeTest` | The Other encoding cascade filled `SLICE` items per UI turn, once, and stopped by a dispose or rebuild mid-fill. Regression: one fill of every charset blocked the GTK 4 UI thread at startup |
-| `ShellWindowTest` | Command states with no menu shown, one tab menu reused across tabs, a font change keeping the widgets and focus, the status fields, warning marker and log window, the binary prompt's Open as Text |
-| `ToolbarAndMenusTest` | The toolbar and View > Toolbar; edit keys in the find field (GTK 3); editor and tab menus; no repeated mnemonic in any menu; menu icons across a switch; main menus on cocoa tool windows through `CocoaMenuBehavior`; accessible names of the tab strip, views and toolbar |
-| `MarkdownPreviewSurfaceTest` | The preview switch, Split and Preview, sync scrolling each way and off, the Browser item's state and GTK 4 reason, View > Markdown View's items, Ctrl+Shift+M from the preview on GTK 3, Find from Preview with Esc focusing the pane |
-| `HeadingJumpSurfaceTest` | A `file.md#id` request opening in Split with the editor and preview at the heading |
-| `BrowserPaneTest` | The real browser: the page as built, the `file:` image policy by trust and platform, no remote request under the policy and no connection from a hint, in the body or a `srcdoc` frame (checked against loopback servers; regression: `<link rel=preconnect>` connected), link clicks canceled and forwarded on GTK 3 and win32, the pane's own `about:blank#id` scroll, and every failure and bound path running the failure action once |
-| `BrowserRetirementTest` | A preview closed before its browser's first `completed` event leaving the browser in the hidden shell until that event or the bound. Regression: a dispose while WebView2 still built its controller hung `DestroyWindow` |
-| `BrowserPreviewSurfaceTest` | The Browser renderer in a window: switching to and from Basic, Dark reloading the stylesheet, a failure leaving Basic with the reason shown, and Ctrl+Shift+M from the focused browser on GTK 3 and win32. Regression: on win32 the window's accelerators never see a key pressed in WebView2 |
-| `ContextMenusTest` | The editor menu's cascades and top items, the status bar's line-ending and encoding popups, the results and bookmarks dock menus by pointer and keyboard, items disabled on an empty table |
-| `MemoryGaugeTest` | View > Memory Indicator, the figures and tool tip, a click's freed-heap notice, fill width and color, readable text, the accessible name |
-| `MenuIconsTest` | The command-to-icon table, both inks at both sizes, the shared root element, `MenuIcons` per platform |
-| `TabMoveGuiTest` | Tab moves by menu and drag over real shells (`PointerProbe` names the drop control), a tab dragged out opening at the drop point inside the work area (not GTK 4), a dragged-out unsaved tab surviving the source window's close |
-| `LiveThemeGuiTest` | A rebuild through `Win32ThemeFollow` on every platform carrying the window's state; one tab staged per UI turn; the deferrals; tool windows reopened; resources and listeners flat over 10 switches; a modal prompt in one window holding every window's swap. Regression: tool windows reset, closed or reopened out of order |
-| `MainWindowSlotTest` | Every `MainView` method, found by reflection, forwarded by the slot, so a method added later fails until the slot forwards it; the notice queue moved once to a replacement window |
-| `KeyboardMenuTest` | `KeyboardMenu.below` on the row's bottom edge below a header, `KeyboardMenu.place` requesting a lower point on cocoa, Shift+F10 requesting one keyboard menu on GTK. Regression: GTK 4 `getBounds` leaves the header out |
-| `FocusCycleGuiTest` | Focus Next and Previous Region through editors, tab row, docks and preview in order and wrapping, also twice in one event-loop turn; `WindowFocusCycle` skipping empty, hidden and disabled regions and counting from a `PendingFocus` area. The window opens with the pointer parked, since on GTK 3 a tool tip under it takes a posted key |
-| `ViewFocusGuiTest` | A file shown in the window that is not active leaves the other window active, and the editor takes the focus when its window is activated or raised |
-| `TabStripGuiTest` | The close button, pointer and keyboard menu requests on the tab row, and drags released over the status bar or a dialog moving nothing |
-| `OpenSelectionGuiTest` | A multi-file open, checked on every UI turn: the strip's selected tab is the controller's, and the shell title matches it. Regression: the title painted `Untitled 1` beside a file's tab |
-| `TabCloseSurfaceTest` | Closing the shown tab selecting the next, else the previous. Fails when `TabStrip` acts on the `Selection` a dispose fires |
-| `DeferredDisposalTest` | A control hidden at once and disposed later; one disposed first skipped |
-| `TabStripButtonsTest` | 30 tabs in a 700 px window: the buttons and SWT's chevron hidden, the list menu, wheel stepping, New and Close at every width, the icon ink across a theme switch |
-| `DialogTextGuiTest` | An `&` escaped in `ErrorDialog`, `HistoryField` accessible names, Keyboard Shortcuts and the palette showing every cell whole on a 1100 x 700 screen |
-| `WindowDialogsGuiTest` | Which prompts are modal, which windows are reused or replaced, which are resizable, each prompt's answer, and no window once the shell is disposed |
-| `ToolWindowFitGuiTest` | A dialog taller than the work area fitted inside it; HyperSearch's remembered size kept and fitted. GTK 4 checks the size only |
-| `AlwaysOnTopWindowTest` | View > Always on Top enabled where `WindowStacking` supports it, its GTK 3 tool tip where not, and the toggle |
-| `CaretCommandsSurfaceTest` | Insert Number Sequence's range check and multi-caret insert; View > Full Screen each way with the saved bounds unchanged and a toggle during cocoa's animation |
-| `WindowStackingTest` | Each platform's reflected SWT members resolving (fails after an SWT upgrade removes one); on top each way on win32, cocoa and GTK 3 under X11; cocoa tool-window minimize leaving the owner on screen; GTK 4 and Wayland unsupported |
-| `PrintJobNamingTest` | Only cocoa's `PrintSupport` naming the job; on macOS the reflected members and the name in the print info |
-| `WindowIconsTest` | Dialogs carrying their owner's images without disposing them; on GTK under X11 `_NET_WM_ICON` (skips without `xprop` and `xwininfo`) |
-| `WindowBusyCursorTest` | The busy cursor over the shell, editors and owned shells, shells opened while busy, an unowned shell untouched, and an editor's own busy count outlasting the window's |
-| `PlatformTraitsTest` | Every value and seam class of the four `PlatformTraits` classes on any host, the running platform's class, no boolean method but the value traits, an unknown platform refused |
-| `PlatformBehaviorTest` | Each view-layer platform branch on the running platform against a value derived from `SWT.getPlatform` and `SWT_GTK4` |
-| `Win32HeaderTextTest` | Header text shortened with `...` for a narrow column, the whole text as tip, on every toolkit |
-| `Win32MenuInkTest` | `Win32MenuBehavior.ink` following the native side the Display started with, then the flushed side after `Win32MenuThemes.flush` |
-| `Win32MenuThemesTest` | Every `java.lang.foreign` name and uxtheme ordinal 136 that `Win32MenuThemes` uses resolving, and `flush` each way. Fails after a JDK or Windows change removes one |
-| `Win32ElevatedDropTest` | Every `java.lang.foreign` name `Win32ElevatedDrop` uses resolving; on win32 its SWT members, nothing registered unelevated, a failure returning false from `register` without throwing, and a registered shell taking a posted `WM_DROPFILES` until disposal restores SWT's window procedure. Fails after an SWT or JDK change removes a member |
-| `Win32BrowserBehaviorTest` | `Win32BrowserBehavior.mnemonic`'s key rule, its reflected SWT members, and Alt+F in a `Browser` posting one menu request. The menu itself is not opened: a win32 menu loop would block the test |
-| `WindowPlacementTest` | `GtkWindowPlacement.afterOpen` and `Gtk4WindowPlacement.afterOpen` maximizing; `Win32WindowPlacement.fit`, `pixels`, `restore` and `restack`; each platform's `openInPlace` |
-| `ActivationOrderTest` | Shells ordered by last activation, `raised` counting as later, never-activated last, disposed dropped |
-| `GtkX11RaiseTest` | The reflected SWT members on Linux, `WindowRaise.PLATFORM`, and on GTK 3 under X11 a later server time from each title rewrite, the title kept, and a raise activating a window behind another |
-| `Gtk3NativeNamesTest` | The reflected SWT members on Linux, `NativeNames.PLATFORM`, and on GTK 3 set names read back through `AtkNames` |
-| `LoadedToolkitTest` | GTK 3 or GTK 4 traits from the recorded GTK version, and the fallback reported only for `SWT_GTK4=1` with GTK 3 |
-| `AccessibleNameTest` | Described, grouped and renamed accessible names; `attach` and `attachKeepingRole` per platform |
-| `TabTextsTest` | `TabTexts`: the folder's and each tab's name and help with `&` as written, and on GTK 3 the ATK name and description (`AtkNames`). Regression: VoiceOver read the tab group as `x&&y.csv` |
-| `CocoaMenuBehaviorTest` | `popupLocation` moving a point down, and the `SWT.OpenDocument` listener passing a fake event's file on, without a display |
-| `CocoaAccessibleLabelsTest` | `AXShowMenu` and `AXChildren` on the editor, preview and tab frame, through `objc_msgSend` on cocoa and through the listeners on any host. Writes what SWT alone reports to `target/diagnostics/cocoa-accessible/`. Regression: the Basic preview's `AXShowMenu` opened nothing, and no walk reached a pane |
-| `CocoaPaneMenuTest` | cocoa only: repeated `AXShowMenu` on a preview beside an editor opening one menu each time, at the caret line. Regression: the preview's menu did not open |
-| `CocoaWindowMenuTest` | cocoa only, in a real window: `AXShowMenu` on the editor, preview, docks and file tabs opening one menu each call at the caret line or selected row, and on an unselected tab selecting it first. Regression: an unselected tab's action opened the selected tab's menu |
-| `CocoaTabElementsTest` | The per-tab elements through the listeners on any host: `AXChildren` and the hit test answer them, `AXTabs` keeps the child ids, and a tab's action selects it before the keyboard `MenuDetect`, leaving the focus on the folder. Regression: the action moved the focus to the editor |
-| `DocumentBehaviorSurfaceTest` | File drop and the load row, Mod+drag, dock weights, Recent and Recently Closed, a file name with `&`, encoding reopen and save charset, the tab width, reload and unfinished-copies prompts, `AppMenu.open`, and on an elevated win32 runner a posted `WM_DROPFILES` opening its file. A real drag is not simulated |
+| `MaximizeRoundTripTest` | A window placed, maximized before `open`, then unmaximized saves its placed client size. Regression: GTK 3 under Wayland restored it larger, so each session grew the saved window. Skips where no shell maximizes (Xvfb without a window manager) |
+| `EncodingCascadeTest` | The Other encoding cascade filled in slices. Regression: one fill of every charset blocked the GTK 4 UI thread at startup |
+| `ShellWindowTest` | The shell's command states, reused tab menu, font change, status fields, warning marker and read-only binary view |
+| `ToolbarAndMenusTest` | The toolbar, editor and tab menus, menu icons, tool window menus and accessible names; no repeated mnemonic in any menu |
+| `ToolbarOverflowSurfaceTest` | Hidden buttons listed under More at any width, and no cut button |
+| `MarkdownPreviewSurfaceTest` | The preview switch and modes, sync scrolling, the Browser item's reason, keys from the preview, Find from Preview |
+| `HeadingJumpSurfaceTest` | A `file.md#id` request opens in Split with the editor and preview at the heading |
+| `BrowserPaneTest` | The real browser: no `file:` or remote request from a page, links canceled and forwarded, the pane's own scroll, and each failure path running once. Loopback servers count requests. Regression: `<link rel=preconnect>` connected |
+| `BrowserRetirementTest` | A browser closed before its first `completed` event lives in the hidden shell until that event or the bound. Regression: a dispose while WebView2 still built its controller hung `DestroyWindow` |
+| `BrowserPreviewSurfaceTest` | The Browser renderer in a window: the switch to and from Basic, theme, failure fallback, keys. Regression: on win32 the window's accelerators never see a key pressed in WebView2 |
+| `ContextMenusTest` | The editor menu's cascades, the status bar's popups, and the results and bookmarks dock menus by pointer and keyboard |
+| `MemoryGaugeTest` | The memory indicator: its toggle, figures, click, fill and accessible name |
+| `MenuIconsTest` | The command-to-icon table, both inks at both sizes, `MenuIcons` per platform |
+| `TabMoveGuiTest` | Tab moves by menu and drag over real shells, and a dragged-out unsaved tab surviving the source window's close |
+| `LiveThemeGuiTest` | A rebuild through `Win32ThemeFollow` on every platform carrying the window's state, its deferrals, and flat resource counts. Regression: tool windows reset, closed or reopened out of order |
+| `MainWindowSlotTest` | Every `MainView` method, found by reflection, forwarded by the slot, so a method added later fails until the slot forwards it |
+| `KeyboardMenuTest` | Where a keyboard menu opens, and Shift+F10 requesting one menu on GTK. Regression: GTK 4 `getBounds` leaves the header out |
+| `FocusCycleGuiTest` | Focus Next and Previous Region through every region in order, also twice in one event-loop turn |
+| `ViewFocusGuiTest` | A file shown in an inactive window leaves the active window alone, and its editor takes the focus once the window activates |
+| `TabStripGuiTest` | The close button, menu requests on the tab row, and drags that move nothing |
+| `OpenSelectionGuiTest` | A multi-file open: on every UI turn the selected tab and shell title are the controller's. Regression: the title painted `Untitled 1` beside a file's tab |
+| `TabCloseSurfaceTest` | Closing the shown tab selects the next, else the previous. Fails when `TabStrip` acts on the `Selection` a dispose fires |
+| `DeferredDisposalTest` | A control hidden at once and disposed later |
+| `TabStripButtonsTest` | The tab strip's buttons, list menu and wheel stepping with 30 tabs in a 700 px window |
+| `DialogTextGuiTest` | An `&` in `ErrorDialog`, `HistoryField` names, and shortcut lists showing every cell whole |
+| `WindowDialogsGuiTest` | Which prompts are modal, which windows are reused, replaced or resizable, and each prompt's answer |
+| `ToolWindowFitGuiTest` | Dialogs fitted inside the work area; HyperSearch's remembered size |
+| `AlwaysOnTopWindowTest` | View > Always on Top per platform, and its toggle |
+| `CaretCommandsSurfaceTest` | Insert Number Sequence; View > Full Screen each way with the saved bounds unchanged |
+| `WindowStackingTest` | Each platform's reflected SWT members (fails after an SWT upgrade removes one), and always-on-top and minimize per platform |
+| `PrintJobNamingTest` | Only cocoa names the job before the dialog; on macOS the reflected members and the name in the print info |
+| `WindowIconsTest` | Dialogs carry their owner's images without disposing them; on GTK under X11 `_NET_WM_ICON` (skips without `xprop` and `xwininfo`) |
+| `WindowBusyCursorTest` | The busy cursor over the shell, its editors and owned shells, and an editor's own busy count |
+| `PlatformTraitsTest` | Every value and seam class of the four `PlatformTraits` classes on any host, and no boolean method but the value traits |
+| `PlatformBehaviorTest` | Each view-layer platform branch on the running platform |
+| `Win32HeaderTextTest` | Header text shortened with `...` for a narrow column, the whole text as tip |
+| `Win32MenuInkTest` | `Win32MenuBehavior.ink` following the native menu side before and after a flush |
+| `Win32MenuThemesTest` | Every foreign name and uxtheme ordinal 136 resolving. Fails after a JDK or Windows change removes one |
+| `Win32ElevatedDropTest` | The classic drop for an elevated window: its names resolving, registration only when elevated, a failure returning false, SWT's window procedure restored. Fails after an SWT or JDK change removes a member |
+| `Win32BrowserBehaviorTest` | Which keys from a browser open a menu, the reflected SWT members, and Alt+F posting one menu request. Do not open the menu: a win32 menu loop would block the test |
+| `WindowPlacementTest` | Each platform's `WindowPlacement`: maximizing, fitting, restoring and restacking |
+| `ActivationOrderTest` | Shells ordered by last activation |
+| `GtkX11RaiseTest` | The reflected SWT members on Linux, and on GTK 3 under X11 a raise activating a window behind another |
+| `Gtk3NativeNamesTest` | The reflected SWT members on Linux, and names read back through `AtkNames` |
+| `LoadedToolkitTest` | GTK 3 or GTK 4 traits from the recorded GTK version, and the fallback report |
+| `AccessibleNameTest` | Accessible names, descriptions and the group role |
+| `TabTextsTest` | Tab names and help with `&` as written. Regression: VoiceOver read the tab group as `x&&y.csv` |
+| `CocoaMenuBehaviorTest` | The pop-up point and the open-document listener, without a display |
+| `CocoaAccessibleLabelsTest` | `AXShowMenu` and `AXChildren` on the editor, preview and tab frame. Writes what SWT alone reports to `target/diagnostics/cocoa-accessible/`. Regression: the Basic preview's `AXShowMenu` opened nothing, and no walk reached a pane |
+| `CocoaPaneMenuTest` | cocoa only: repeated `AXShowMenu` on a preview opens one menu each time. Regression: the preview's menu did not open |
+| `CocoaWindowMenuTest` | cocoa only, in a real window: `AXShowMenu` on each view, dock and file tab opens its menu in place. Regression: an unselected tab's action opened the selected tab's menu |
+| `CocoaTabElementsTest` | The per-tab accessible elements on any host. Regression: a tab's action moved the focus to the editor |
+| `DocumentBehaviorSurfaceTest` | File drop, the load row, Mod+drag, Recent and Recently Closed, encodings, the prompts, `AppMenu.open`. A real drag is not simulated |
 | `SwtUiDispatcherTest` | A canceled timer does not run; cancel after dispose does nothing |
 | `BrowserPaneLocationTest` | `BrowserPane.same` fragment matching, including cocoa's `about:blank%23id` |
-| `LinkGesturesTest` | Link navigation followed only after a gesture within its time limit, without a browser |
-| `BrowserKeysTest` | Delete everywhere and Backspace only on macOS, F2 renaming, a modifier running nothing |
-| `DocumentEventLoopTest` | Open-document events queued in order with bad names skipped; `await`'s 200 ms quiet and 1 s limits under a fake clock |
+| `LinkGesturesTest` | A navigation is followed once after a gesture within its time limit and dropped otherwise; with the win32 rule every top-frame one is followed. Without a browser |
+| `BrowserKeysTest` | The Workspace Browser's keys: Delete everywhere, Backspace only on macOS, F2 |
+| `DocumentEventLoopTest` | Open-document events collected in order, and `await`'s limits under a fake clock |
 | `PdfPrinterTest` | The GTK 4 PDF dialog's proposed name and the print job name |
-| `ChecksumSurfaceTest` | The Tools menu's cascades, Generate and Verify Checksums, and lines added to the empty field keeping its monospace font and a readable color. Regression: cocoa `Text.append` on an empty field drew Helvetica in black |
+| `ChecksumSurfaceTest` | The Tools menu's cascades, Generate and Verify Checksums. Regression: cocoa `Text.append` on an empty field drew Helvetica in black |
 
 ### Editor
 
 | Class | Covers |
 |---|---|
-| `EditorSurfaceTest` | Key edits, undo, redo and Save checked in the model and file; word wrap on a 200,000-line file with no long UI stall; the unsaved prompt; `Control.print` during `textChanging`; secondary caret and gutter pixels |
-| `EditingSurfaceTest` | Multiple carets by key and Mod+click; block selection by Alt drag and its autoscroll; IME composition through `IME` events; Go to Line; Keyboard Shortcuts filter; occurrence commands; the primary caret's pixels in both themes. Every mouse event is posted and real pointer motion is filtered |
-| `MouseSelectionSurfaceTest` | Posted drags and Shift selection keeping their anchor in the controller and widget. Regression: without the skip in `EditorPane.fromWidget` upward drags end with the wrong anchor |
-| `SplitAndFindTest` | Typing in a split, the arrangement switch, unsplit; find bar matches in both views and their pixels in both themes; Esc order; Focus Other View |
-| `SyntaxPaneTest` | Token colors and bold, a number's color under a find match, the syntax cascades and recent-first order, Plain Text clearing styles |
-| `FoldingSurfaceTest` | Fold marker clicks against the projection, carets over a collapsed region, folds per split view, Enter after an opener |
-| `ProductivitySurfaceTest` | Palette commands, word completion, bracket, occurrence and bookmark pixels |
-| `FontFamilyTest` | Family scan, fallback, gutter measurement, zoom, the log window following, and the Preferences family and color-scheme controls. Two-family cases skip on a host with fewer |
-| `ControlBoxSurfaceTest` | Control chars drawn as boxes in a real editor: columns, row height, outline pixels, find color, clicks, typing ESC, copy and the GTK selection clipboard, and the comparison view |
-| `ShownContentTest` | `ShownContent`'s copy key putting the original chars in plain text, RTF and HTML, and the GTK selection clipboard. Regression: `StyledText` builds every format from `getLine`, so both held U+FFFC |
+| `EditorSurfaceTest` | Key edits, undo and Save through the model; word wrap on a 200,000-line file with no long UI stall; the unsaved prompt; `Control.print` during `textChanging` |
+| `EditingSurfaceTest` | Multiple carets, block selection and its autoscroll, IME composition through `IME` events, Go to Line, occurrence commands, the primary caret's pixels |
+| `MouseSelectionSurfaceTest` | Drags and Shift selection keep their anchor. Regression: without the skip in `EditorPane.fromWidget` upward drags end with the wrong anchor |
+| `SplitAndFindTest` | Typing in a split, and find bar matches in both views |
+| `SyntaxPaneTest` | Token colors, also under a find match, and the syntax menu |
+| `FoldingSurfaceTest` | Fold marker clicks, carets over a collapsed region, folds per split view, Enter after an opener |
+| `ProductivitySurfaceTest` | The command palette, word completion, and bracket, occurrence and bookmark pixels |
+| `FontFamilyTest` | The family scan, fallback, gutter measurement and the Preferences controls. Two-family cases skip on a host with fewer |
+| `ControlBoxSurfaceTest` | Control chars drawn as boxes in the editor and the comparison view: columns, colors, clicks, typing, copy |
+| `ShownContentTest` | `ShownContent`'s copies hold the original chars in every format. Regression: `StyledText` builds every format from `getLine`, so they held U+FFFC |
 | `BoxDriftSurfaceTest` | Text after a row of boxes within 1 px of its column, also at 150 %. Regression: a whole-point box width moved the following text on win32 at 150 % |
-| `ControlBoxesTest` | Style splitting around boxed runs, box widths at 150 %, 125 % and fractional advances, box contrast of 3:1 on every scheme, without a display |
-| `EditorLayoutGridTest` | The measured path for an off-grid row; equal regular and bold advances in every family on the Linux host |
+| `ControlBoxesTest` | Style splitting, box widths at fractional scales, and box contrast of 3:1 on every scheme, without a display |
+| `EditorLayoutGridTest` | Rows off the font's grid mapped by measured positions |
 | `EditorTabKeysTest` | Tab and Shift+Tab indenting a selection with focus kept, Ctrl+Tab leaving the editor; GTK 3 and win32 |
 | `CaretInkTest` | The caret image color for both palettes |
 | `SwtKeysTest` | A `Control+S` key read off macOS: Ctrl+S runs it and its accelerator holds Ctrl, without a display. Regression: `SWT.MOD4` is 0 off macOS, so the binding never matched and its accelerator was the bare key |
-| `EditorAdditionsSurfaceTest` | The right margin line through scroll, zoom, wrap, theme and split; Document Statistics; the date format chooser |
-| `EditorAidsSurfaceTest` | Indent guides, modified-line marks, the mark-limit tooltip, many selections on one row, whitespace arrows, carets painted only on visible rows |
+| `EditorAdditionsSurfaceTest` | The right margin line, Document Statistics and the date format chooser |
+| `EditorAidsSurfaceTest` | Indent guides, modified-line marks and their limit tooltip, whitespace arrows, carets painted only on visible rows |
 | `PaintWaitSurfaceTest` | A paint wait's task running after a paint, or after the timeout for a hidden control |
 | `RedrawHoldSurfaceTest` | A held pane leaving the widget caret until release, which moves it to the model's caret |
 | `FormatErrorMarkSurfaceTest` | The Pretty Print error underline and overview row, cleared by an edit |
-| `EditorColorsSurfaceTest` | Editor color schemes applied live, mixed with either theme, native controls left alone. Regression: `EditorPane.setPalette` compared each color with the widget getter, which reads the theme default when no color is set, so the Light background was never set and GTK 4 drew the editor dark after a switch to the Dark theme |
+| `EditorColorsSurfaceTest` | Editor color schemes applied live, mixed with either theme. Regression: `EditorPane.setPalette` compared colors with the widget getter, so the Light background was never set and GTK 4 drew the editor dark after a switch to the Dark theme |
 
 ### Docks and dialogs
 
 | Class | Covers |
 |---|---|
-| `SearchSurfaceTest` | Tree searches into the dock, opening matches, control chars in rows, the overview strip's marks, scrolling and theme, and the find bar's history list |
-| `SearchDialogHistoryTest` | HyperSearch's three history fields: list, keys, width, Enter and Esc acting on the list before the dialog, no shared mnemonic |
-| `PopupSelectionTest` | A `HistoryField` list's highlighted row in `PopupSelection.BACKGROUND` on dark and native on light, from screen pixels |
-| `ResultRowsTest` | Row paths through expansion, expansion kept by set id, groups collapsed when a search ends |
+| `SearchSurfaceTest` | HyperSearch into the dock, the overview strip and slider, and the find bar's history |
+| `SearchDialogHistoryTest` | HyperSearch's three history fields: Enter and Esc act on the list before the dialog. Regression: a native cocoa list kept the process alive after a quit |
+| `PopupSelectionTest` | A `HistoryField` list's highlighted row on dark and light, from screen pixels |
+| `ResultRowsTest` | Row paths and expansion kept by set id |
 | `ResultsDockSurfaceTest` | Row data requested after the model emptied loading nothing. Regression: GTK 4 requested a row while the window closed and the dock threw `IndexOutOfBoundsException` |
-| `ReplaceSurfaceTest` | The replace preview, control-char boxes in its diff, unchecking, Apply, the report and restoring a run |
-| `BookmarksSurfaceTest` | Bookmark bar and flag pixels, the gutter tooltip, the comment prompt, the Bookmarks list and its actions |
-| `TableFitTest` | `TableFit.shares`, `room` and `order` with SWT's rounding at 125 to 175 %. Regression: the dark win32 Bookmarks header clipped at 150 % |
-| `TableFitSurfaceTest` | A table narrowed and widened across the header-minimum switch: column total and scroll bar. Regression: widening left scroll bars under fitting columns on win32 at 150 % |
-| `DockFitSurfaceTest` | Bookmarks and Outline header controls, summary and columns inside the dock at any width. Regression: at 150 % the summaries clipped |
-| `PseudoLocaleSurfaceTest` | Every window, menu and dialog in `en-XA`: `PseudoTexts` reports text outside the bundle, lost accents, and controls, columns or headings narrower than their text. Data exemptions name their reason. `-Dqcaret.pseudo.shots=<dir>` saves each dialog |
-| `DockShotsTest` | With `-Dqcaret.screenshots`, the three docks after each start and a live switch; on win32 the dark table background |
-| `WorkspaceSurfaceTest` | The browser's icon row at default and narrow widths, rows, reveal, Quick Open and its empty list |
-| `WorkspaceRelistSurfaceTest` | Refresh and activation keeping the selected and top rows. Regression: rebuilding the rows cleared the selection on cocoa and win32 and scrolled win32 to the top |
+| `ReplaceSurfaceTest` | The replace preview, Apply, the report and restoring a run |
+| `BookmarksSurfaceTest` | Bookmark marks and tooltip, the comment prompt, the Bookmarks list and its actions |
+| `TableFitTest` | `TableFit`'s column shares with SWT's rounding at 125 to 175 %. Regression: the dark win32 Bookmarks header clipped at 150 % |
+| `TableFitSurfaceTest` | A table narrowed and widened. Regression: widening left scroll bars under fitting columns on win32 at 150 % |
+| `DockFitSurfaceTest` | Bookmarks and Outline controls and columns inside the dock at any width. Regression: at 150 % the summaries clipped |
+| `PseudoLocaleSurfaceTest` | Every window, menu and dialog in `en-XA`: no text outside the bundle and none narrower than its control. A data exemption must name its reason |
+| `DockShotsTest` | The three docks after each start and a live switch; on win32 the dark table background |
+| `WorkspaceSurfaceTest` | The browser's icon row, rows and reveal; Quick Open |
+| `WorkspaceRelistSurfaceTest` | Refresh and activation keep the selected and top rows. Regression: rebuilding the rows cleared the selection on cocoa and win32 |
 | `WorkspaceBrowseSurfaceTest` | Path, Parent, Workspace, filter, Hidden, Favorites and column sorting |
 | `WorkspaceFilesSurfaceTest` | Row file operations, F2 rename following an open document, Delete's prompt. Regression: `reveal` refilled a renamed folder empty, so it showed no expand arrow |
-| `WorkspaceMultiSelectTest` | Shift and Ctrl clicks through XTest, the row menu, Open, Copy Path, Delete and drag on several rows |
-| `WorkspaceDockLayoutTest` | Directory expansion with the loading row, every control and column inside the dock, row tool tips, and a drag to the editor and tab strip by an XTest gesture from `python3` (GTK only; skips without `python3` and libXtst). Clicks and drags go through XTest because a GTK 3 `Display.post` press can overtake the pointer's motion event |
-| `WorkspaceInkTest` | GTK only: the browser icons' ink matching the toolbar's across theme switches and hide and show. Regression: the icons stayed dark-inked on a dark window |
+| `WorkspaceMultiSelectTest` | Commands, the row menu and drags on several rows |
+| `WorkspaceDockLayoutTest` | Directory expansion, controls inside the dock, row tool tips, and a file drag by XTest from `python3` (GTK only; skips without `python3` and libXtst). Use XTest here: a GTK 3 `Display.post` press can overtake the pointer's motion event |
+| `WorkspaceInkTest` | GTK only: the browser icons' ink. Regression: the icons stayed dark-inked on a dark window |
 | `TipDialogSurfaceTest` | Tip of the Day's controls; an open modal dialog counting as a prompt |
-| `AboutFitTest` | About fitting its content after a live switch each way. Regression: About opened too small after a switch to Dark on GTK |
+| `AboutFitTest` | About fits its content after a live switch. Regression: it opened too small after a switch to Dark on GTK |
 | `GoToSymbolSurfaceTest` | Go to Symbol's field, rows and Enter |
-| `CompareSurfaceTest` | The change prompt, Compare navigation and scroll following, dark recolor, Reload |
-| `PreferencesSurfaceTest` | Field validation, Restore Defaults, the Shortcuts tab's checks, distinct mnemonics per page, Clear History and its failure, the size remembered, the View tab and the default workspace field. Regression: Alt+A toggled Auto-close instead of Apply |
-| `KeyCaptureSurfaceTest` | No menu accelerator firing while the Preferences key field has focus, restored after. Regression: on macOS the menu bar took Cmd+S and File > Save ran |
+| `CompareSurfaceTest` | The change prompt, Compare navigation and scroll following, Reload |
+| `PreferencesSurfaceTest` | Field validation, Restore Defaults, the Shortcuts tab's checks, distinct mnemonics per page, Clear History. Regression: Alt+A toggled Auto-close instead of Apply |
+| `KeyCaptureSurfaceTest` | No menu accelerator fires while the Preferences key field has focus. Regression: on macOS the menu bar took Cmd+S and File > Save ran |
 | `WheelZoomTest` | The wheel scrolling plain and zooming with `SWT.MOD1`; Reset Zoom |
-| `ViewDefaultsSurfaceTest` | `ui.workspaceBrowser`, `ui.wordWrap` and `ui.lineNumbers` applied at attach with the View menu checks to match |
+| `ViewDefaultsSurfaceTest` | The `ui.*` view defaults applied at attach |
 | `FilePollSurfaceTest` | `file.pollSeconds` reloading a clean buffer changed through a hard link, which no Linux directory watch reports |
-| `RecoverySurfaceTest` | The recovery dialog; the skipped files of a restore named in a notice; a restored split with its top line and fold. Regression: the skipped-files message opened as a modal dialog under the recovery dialog and blocked every window |
-| `RestoredPreviewImageTest` | A restored Markdown tab behind the active tab, with Browser saved and its data folder unusable, showing its image once selected |
+| `RecoverySurfaceTest` | The recovery dialog and a restored session. Regression: the skipped-files message opened as a modal dialog under the recovery dialog and blocked every window |
+| `RestoredPreviewImageTest` | A restored Markdown tab shows its image where Browser cannot run |
 | `NativeDialogsTest` | The class name `EventLoopWatchdog.NATIVE_DIALOGS` holds |
-| `ModalShellsTest` | `ModalShells.owner`, the waits for a modal shell, a native dialog and a disposed window, `ModalStackingCheck.violation`, and a slot's change prompt opening after another window's modal closes. Ownership and visibility only: Xvfb has no window manager to stack windows |
-| `GuideTabWindowTest` | User Guide with Browser chosen shows the guide in the tab's Basic pane and creates no `Browser`; User Guide in Browser launches the guide copy through the window's `RecordingPrograms` and names it in a notice |
-| `PrintOutputTest` | Printing to a PDF read back with PDFBox: pages, header, lines, wrap, range, selection, copies, Cancel, token colors and control chars. Uses only GTK's Print to File or a Windows printer named PDF, and skips when neither exists |
-| `PrintBoxTest` | A boxed control char printed to a PDF as a thin rule around a label on white with 3:1 contrast. Skips where no printer writes a file; on failure writes to `target/diagnostics/print-box/` |
-| `MarkdownPrintOutputTest` | Print Rendered Markdown to a PDF: block order, header and Page N of M, a table header repeated on each page, Cancel, plain tabs disabled. Printers and skip as in `PrintOutputTest` |
+| `ModalShellsTest` | `ModalShells`' owner and waits, `ModalStackingCheck.violation`, and a prompt waiting for another window's modal. Ownership and visibility only: Xvfb has no window manager to stack windows |
+| `GuideTabWindowTest` | The user guide tab creates no `Browser`, also with Browser chosen |
+| `PrintOutputTest` | Printing to a PDF read back with PDFBox: pages, wrap, range, selection, copies, Cancel, colors. Uses only GTK's Print to File or a Windows printer named PDF, and skips when neither exists |
+| `PrintBoxTest` | A boxed control char prints as a thin rule around a readable label. Skips where no printer writes a file; on failure writes to `target/diagnostics/print-box/` |
+| `MarkdownPrintOutputTest` | Print Rendered Markdown to a PDF: block order, page headers, repeated table headers, Cancel. Printers and skip as in `PrintOutputTest` |
 | `PrintMeasurerTest` | Measuring with `TextLayout` on a `Printer` from a `qcaret-print-` worker; skips without a printer, as on the macOS runners |
 
 ### Markdown preview
 
 | Class | Covers |
 |---|---|
-| `MarkdownPaneTest` | Element styles, control chars, theme recolor, clicks, sliced table measurement, images decoded off the UI thread, minimal re-render keeping the top line, styling only lines in view. Regression: images decoded before layout stayed 1 px wide |
-| `MarkdownPaneBlocksTest` | Block spacing and padding, wrapped code lines, matches across wrapped cells, a far table laid out on demand and after a resize |
-| `MarkdownPaneTableTest` | Cell wrapping at any width, the too-wide notice, padding, copy, navigation below a wrapped table, links in wrapped cells, rows kept through a re-render |
-| `MarkdownPaneZoomTest` | Zoom scaling fonts and padding, disposing replaced fonts, relaying out tables with the top line kept |
-| `MarkdownToolbarSurfaceTest` | The Markdown actions button and menu, the renderer items and status field, Browser unavailable with its reason |
-| `MarkdownZoomSurfaceTest` | Zoom acting on the focused pane, the find bar keeping the target, Ctrl+wheel, a later preview taking the zoom |
-| `OutlineSurfaceTest` | The Outline dock following tabs, caret and edits, navigation, theme, sliced fill, placement |
-| `PreviewLinkDialogTest` | The web link prompt; the network file prompt with its title and bidirectional controls written out; local links not prompting |
-| `ToolbarOverflowSurfaceTest` | Hidden buttons listed under More at any width, no cut button, the menu running and mirroring button state |
+| `MarkdownPaneTest` | Element styles, clicks, sliced table measurement, images decoded off the UI thread, minimal re-render. Regression: images decoded before layout stayed 1 px wide |
+| `MarkdownPaneBlocksTest` | Block spacing, wrapped code lines, a far table laid out on demand |
+| `MarkdownPaneTableTest` | Cell wrapping at any width, the too-wide notice, Copy and navigation in a wrapped table |
+| `MarkdownPaneZoomTest` | Zoom: scaled fonts, disposed old fonts, tables laid out again |
+| `MarkdownToolbarSurfaceTest` | The Markdown actions button and menu, and the renderer choice |
+| `MarkdownZoomSurfaceTest` | Zoom acts on the focused pane; Ctrl+wheel on the pane under it |
+| `OutlineSurfaceTest` | The Outline dock following tabs, caret and edits, navigation, sliced fill |
+| `PreviewLinkDialogTest` | The web link prompt and the network file prompt, with bidirectional controls written out; Cancel opens nothing and local links do not prompt |
 
 ### Hex view
 
 | Class | Covers |
 |---|---|
-| `HexSurfaceTest` | The tab's hex pane in each mode, caret and status sync, the binary prompt, Go to Offset, hex find, theme and settings reaching the pane, the View and File items |
-| `HexViewerKeysTest` | A Hex Viewer's main menus through `CocoaMenuBehavior` acting on the viewer, posted keys on GTK 3 and win32, Esc in its find field |
+| `HexSurfaceTest` | The tab's hex pane in each mode, never beside the Markdown preview; the binary prompt; Go to Offset and find |
+| `HexViewerKeysTest` | A Hex Viewer's keys and main menus act on the viewer |
 | `HexViewerWidthTest` | The find row and status inside the pane at the viewer's minimum width. Regression: they were clipped at the native minimum on win32 and cocoa |
-| `HexCanvasSurfaceTest` | Clicks, drags, keys, find-field keys by host window, horizontal scroll to the offset column, painted colors, column alignment, the keyboard menu. Also runs at `-Dswt.autoScale=150` |
-| `HexPaintTimeTest` | With `-Dqcaret.hex.paint=<file>`, the time of 300 off-screen paints of 60 full rows |
+| `HexCanvasSurfaceTest` | Clicks, drags, keys, horizontal scroll, colors and column alignment. Also runs at `-Dswt.autoScale=150` |
+| `HexPaintTimeTest` | With `-Dqcaret.hex.paint=<file>`, writes paint times; asserts none |
 
 ### Macros
 
 | Class | Covers |
 |---|---|
-| `MacroGuiTest` | The Macros menu, recording, saved macro keys (GTK only), Run Multiple Times, Save and Manage Macros, palette rows, and a long run painting progress with one status update per hold release |
+| `MacroGuiTest` | The Macros menu and dialogs, recording, saved macro keys, and a long run painting its progress |
 | `StatusPaintTest` | win32: a status update painting the bar before it returns |
-| `StatusFramesTest` | win32: every frame of the status bar during macro progress showing either the old or the new state. Regression: with `StatusPaintTest` passing, a frame showed cut text |
-| `StatusUpdatesTest` | Status requests coalesced into one posted update, and held until a hold's release |
+| `StatusFramesTest` | win32: no status bar frame mixes old and new text. Regression: with `StatusPaintTest` passing, a frame showed cut text |
+| `StatusUpdatesTest` | Status requests share one posted update, held until a hold's release |
 
 ### Theme
 
@@ -342,29 +319,29 @@ show the window or list.
 
 | Class | Covers |
 |---|---|
-| `ThemeAndDialogsTest` | The View menu switch, re-inked icons, no restart, the About logo, text windows over modal dialogs; `CocoaChrome` through `CocoaThemeFollow.showOnWindows` on any platform; the settings poll applying a change once |
-| `TabColorsGuiTest` | Tab strip pixels through switches with focus in and out, contrast 4.5:1; on GTK the status bar and logo; on win32 the chrome colors. Skips on GTK 4. `ScreenProbe.parkPointer` moves the pointer off first, since a tool tip can cover the first tab |
-| `LightOnlyThemeTest` | On a missing GTK theme: the dark palette with light chrome, dark ink and the light logo |
-| `ToolIconsTest` | A browser icon alone on a flat tool bar, Tab reaching each tool bar, a palette ink |
-| `LinkContrastTest` | `SwtThemeService.readable` adjusting an unreadable link and keeping a readable one |
-| `DialogColorsTest` | Native dialog colors off win32, the win32 colors per control class under dark, and the `HINT` painted in empty single-line fields at 4.5:1 |
-| `CocoaChromeTest` | `CocoaChrome`'s sweep with `SWT.Skin` held, as cocoa holds it while a menu tracks: fields created during and after menus, a stale field at `SWT.Show`, `Combo` colors, on cocoa a table's rows through a side change. Regression: the header covered the first row |
-| `CocoaComboListTest` | cocoa only: a read-only `Combo` pinned against `CocoaChrome`'s side showing title and menu items at 4.5:1 each way, except the highlighted row, whose colors macOS draws. Regression: items were unreadable under a dark pin |
-| `DialogGridLinesTest` | `DialogColors.gridLines`: native lines outside a dark dialog; on win32 dark rules and header dividers from the screen (fails if SWT stops honoring the header line key); `Win32GridLines` rule placement. Regression: rules at multiples of the item height drifted into the text at 150 % |
-| `DialogTabsTest` | Each platform's `DialogTabs` class and folder, `CocoaDialogTabs` Ctrl+PageDown and Ctrl+PageUp traversal, and on win32 the same keys and mnemonics on both folders (written to `target/diagnostics/dialog-tabs/keys.txt`) |
-| `CaretPlacementTest` | A caret after a combining mark placed where the precomposed char's caret is, and the cocoa placement on every toolkit. Regression: SWT cocoa drew it one char right |
-| `ChromeColorsTest` | `ChromeColors` from the win32 traits on any platform: dark colors and native restore, text fields and editable combos holding text and empty, hints, read-only combos, checked items, selected rows at 4.5:1, a window waiting for its rebuild, and the cocoa and GTK classes changing nothing |
-| `Win32DarkBrowserTest` | win32: the Workspace Browser's tree and fields following each switch, its hint at 4.5:1. Regression: a field built dark holding text stayed dark after Dark -> Light |
-| `Win32DarkInkTest` | win32: toolbar and browser icons standing out under dark, after a switch and under light. Writes the window and readings to `target/diagnostics/win32-dark/` |
-| `Win32DarkDialogsTest` | win32: every control class, About and each Preferences page on the dark body; disabled buttons below and enabled above text contrast. Regression: disabled buttons read as enabled under dark. Writes each dialog to `target/diagnostics/win32-dialogs/` |
-| `Win32ListBoxTest` | win32: every member `Win32ListBox` reflects on resolves in this SWT |
-| `Win32FieldThemeTest` | win32: `Win32FieldTheme.clear` and `dark` on fields, combos, buttons and check boxes, and `follow` on a `List` both ways, with every member they use resolving |
-| `Win32FindFieldTest` | win32: the find field in a light-built window behind modal Preferences dark under dark and in the system color under light. Regression: SWT left the dark field theme on a field colored under dark |
-| `Win32FindRowTest` | win32: the find row's button, check box and field dark behind modal Preferences after a switch, light after the switch back. Regression: light faces, boxes and borders in a light-built window under dark |
-| `LiveSwitchTest` | A switch with Preferences and Keyboard Shortcuts open; on win32 Preferences replaced with its state, and every open window's page, tables, scroll tracks, fields and title bars turning dark and back. Regression: they kept their creation side until a close, rebuild or restart |
-| `Win32DisabledButtonTest` | `Win32DisabledButton.label` dropping each mnemonic marker and keeping a doubled `&` |
-| `Win32TitleBarsTest` | win32: `Win32TitleBars.set` turning an open shell's title bar dark and back, and `Shell.setDarkThemePreferred` alone without the frame redraw |
-| `Win32ComboLeverProbe` | A probe, not a test: skipped unless `-Dqcaret.a2probe=true` on win32; applies each candidate fix for the dark combo list and appends a reading per fix to `qcaret.a2probe.out`, saving the list to `target/diagnostics/a2probe/`. Asserts nothing |
+| `ThemeAndDialogsTest` | The View menu switch, re-inked icons, the About logo, text windows over modal dialogs, `CocoaChrome` on any platform |
+| `TabColorsGuiTest` | Tab strip and status bar pixels through switches, at 4.5:1 contrast. Skips on GTK 4. Park the pointer with `ScreenProbe.parkPointer` first: a tool tip can cover the first tab |
+| `LightOnlyThemeTest` | On a missing GTK theme: the dark palette with light chrome |
+| `ToolIconsTest` | A browser icon's tool bar, its tab stop and ink |
+| `LinkContrastTest` | `SwtThemeService.readable` adjusting only an unreadable link |
+| `DialogColorsTest` | Dialog colors per control class on win32, native elsewhere, and the hint in empty fields |
+| `CocoaChromeTest` | `CocoaChrome` coloring controls created while a menu tracks. Regression: the header covered a table's first row |
+| `CocoaComboListTest` | cocoa only: a read-only `Combo` readable against `CocoaChrome`'s side. Regression: items were unreadable under a dark pin |
+| `DialogGridLinesTest` | `DialogColors.gridLines` per platform; fails if SWT stops honoring the header line key. Regression: rules at multiples of the item height drifted into the text at 150 % |
+| `DialogTabsTest` | Each platform's `DialogTabs` folder and its keys |
+| `CaretPlacementTest` | A caret after a combining mark sits where the precomposed char's caret is. Regression: SWT cocoa drew it one char right |
+| `ChromeColorsTest` | `ChromeColors` from the win32 traits on any platform: dark colors, native restore and readable rows |
+| `Win32DarkBrowserTest` | win32: the Workspace Browser follows each switch. Regression: a field built dark holding text stayed dark after Dark -> Light |
+| `Win32DarkInkTest` | win32: toolbar and browser icons stand out on either side. Writes to `target/diagnostics/win32-dark/` |
+| `Win32DarkDialogsTest` | win32: every control class, About and Preferences readable on the dark body. Regression: disabled buttons read as enabled under dark. Writes to `target/diagnostics/win32-dialogs/` |
+| `Win32ListBoxTest` | win32: every member `Win32ListBox` reflects on resolves |
+| `Win32FieldThemeTest` | win32: `Win32FieldTheme` each way, with every member it uses resolving |
+| `Win32FindFieldTest` | win32: the find field behind modal Preferences follows the theme. Regression: SWT left the dark field theme on a field colored under dark |
+| `Win32FindRowTest` | win32: the find row behind modal Preferences follows the theme. Regression: light faces, boxes and borders in a light-built window under dark |
+| `LiveSwitchTest` | A switch with Preferences and Keyboard Shortcuts open; on win32 every open window follows. Regression: they kept their creation side until a close, rebuild or restart |
+| `Win32DisabledButtonTest` | `Win32DisabledButton.label` drops mnemonic markers and keeps a doubled `&` |
+| `Win32TitleBarsTest` | win32: `Win32TitleBars.set` turns an open shell's title bar dark and back |
+| `Win32ComboLeverProbe` | A probe, not a test: with `-Dqcaret.a2probe=true` on win32, tries each candidate fix for the dark combo list and writes a reading per fix. Asserts nothing |
 
 Run the probe with:
 
@@ -374,58 +351,34 @@ Run the probe with:
 
 ### Resources
 
-`ResourceLeakTest` tracks `DeviceData` over two warm-up rounds and four rounds
-that exercise the tabs, menus, themes, zoom, docks and dialogs. Live counts per
-type must return to the warm-ups', and the theme and zoom steps must replace the
-primary caret image. System cursors are excluded: GTK SWT disposes its cached
-cursors with the Display on each theme switch.
+`ResourceLeakTest` tracks `DeviceData` over repeated rounds of the tabs, menus,
+themes, zoom, docks and dialogs. Live counts per type must return to the
+warm-up's. System cursors are excluded: GTK SWT disposes its cached cursors
+with the Display on each theme switch.
 
 ### Screenshots
 
-`GuideScreenshotsTest`, `MarkdownGuideShotsTest`, `HexShotsTest` and
-`MacroShotsTest` run only with `-Dqcaret.guide.shots=<dir>`
-(`tools/screenshots.sh`) and write the user guide's images from generated mock
-files; `HexShotsTest` and `MacroShotsTest` also write light and dark pairs to
-`-Dqcaret.rm.out=<dir>`. `MacroShotsTest` opens the Macros menu with a posted
-Alt+M and runs on GTK 3 only. `MarkdownGuideShotsTest` fails when the Browser
-renderer cannot run. `EditorSchemeShotsTest` writes `editor-colors.png` to the
-guide folder, and with `-Dqcaret.scheme.shots=<dir>` one PNG per editor color
-scheme.
+Each property names a folder for PNGs. Without it the tests that read it write
+none.
 
-These cases skip on cocoa:
+| Property | Writes |
+|---|---|
+| `qcaret.guide.shots` | The user guide's images, from generated mock files (`tools/screenshots.sh`): `GuideScreenshotsTest`, `MarkdownGuideShotsTest`, `HexShotsTest`, `MacroShotsTest`, `EditorSchemeShotsTest` |
+| `qcaret.scheme.shots` | One image per editor color scheme |
+| `qcaret.rm.out` | A feature's windows in light and dark; `ChromeShotsTest`, `SelectionCommandsShotsTest` and `TipShotsTest` do nothing else. `EditorAdditionsShotsTest` and `EditorAidsShotsTest` also time page scrolls, `MarkdownPreviewShotsTest` a render's apply and `OutlineShotsTest` a tree's fill |
+| `qcaret.screenshots` | The windows of the surface tests |
+| `qcaret.shots` | The windows of `TabMoveGuiTest` and `TabStripButtonsTest` |
+| `qcaret.pseudo.shots` | Each dialog in the pseudo locale |
 
-- `GuideScreenshotsTest` after its last dialog, `MarkdownGuideShotsTest`,
-  `TabStripButtonsTest.screenshotsWithTheMenuOpen` and the
-  `screenshotsWhenAsked` cases of `WorkspaceFilesSurfaceTest` and
-  `WorkspaceMultiSelectTest` open a menu. AppKit tracks an open menu inside
-  `readAndDispatch`, so `EventLoop.runUntil` checks neither its condition nor
-  its bound until the menu closes, and `HangWatchdog` halts the JVM.
-- `EditorSchemeShotsTest.listShot`: cocoa's `Combo.setListVisible` does not
-  open the list.
+`MacroShotsTest` opens the Macros menu with a posted Alt+M and runs on GTK 3
+only. `MarkdownGuideShotsTest` fails when the Browser renderer cannot run.
 
-All but `MacroShotsTest` poll `ShotStates.highlighted` before capturing an
-editor: a fixed delay can capture a file before its grammar loads.
+A case that opens a menu must skip on cocoa: AppKit tracks an open menu inside
+`readAndDispatch`, so `EventLoop.runUntil` checks neither its condition nor its
+bound until the menu closes, and `HangWatchdog` halts the JVM.
 
-With `-Dqcaret.rm.out=<dir>`, `EditorAdditionsShotsTest`,
-`EditorAidsShotsTest`, `SelectionCommandsShotsTest`, `TipShotsTest`,
-`ChromeShotsTest`, `MarkdownPreviewShotsTest` and `OutlineShotsTest` write their
-feature's windows in light and dark. The first two also time page scrolls on a
-1,000,000-line file with the feature shown and hidden,
-`MarkdownPreviewShotsTest` the UI-thread apply of 100 KiB and 1 MiB documents,
-and `OutlineShotsTest` the fill of a 10,000-heading tree.
-`MemoryGaugeTest`, `CaretCommandsSurfaceTest`, `FormatErrorMarkSurfaceTest`,
-`ChecksumSurfaceTest` and `MarkdownPrintOutputTest` write their windows or
-pages there too, and `BrowserPreviewSurfaceTest` writes `browser-light.png`
-and `browser-dark.png`.
-
-With `-Dqcaret.screenshots=<dir>` these tests also save PNGs of their windows:
-`EditingSurfaceTest`, `FoldingSurfaceTest`, `ProductivitySurfaceTest`,
-`BookmarksSurfaceTest`, `ControlBoxSurfaceTest`, `DockShotsTest`,
-`WorkspaceSurfaceTest`, `WorkspaceBrowseSurfaceTest`,
-`WorkspaceFilesSurfaceTest`, `WorkspaceMultiSelectTest`, `SearchSurfaceTest`,
-`SearchDialogHistoryTest`, `EditorColorsSurfaceTest`, `GoToSymbolSurfaceTest`,
-`CompareSurfaceTest`, `ReplaceSurfaceTest`, `RecoverySurfaceTest`,
-`PreferencesSurfaceTest` and `DocumentBehaviorSurfaceTest`.
+Poll `ShotStates.highlighted` before capturing an editor: a fixed delay can
+capture a file before its grammar loads.
 
 ## IBus test
 
@@ -433,10 +386,6 @@ With `-Dqcaret.screenshots=<dir>` these tests also save PNGs of their windows:
 path. `IBusSession` starts `Xvfb`, `ibus-daemon` under `dbus-run-session` and
 the `IBusDriver` JVM, each with an environment built from nothing and a private
 `HOME`, `XDG_*` and display, so key events cannot reach a desktop session.
-`GIO_USE_VFS=local` keeps the daemon from activating `gvfsd`, whose mount in the
-private `XDG_RUNTIME_DIR` outlives the session and blocks the temp directory's
-deletion. GLib double-forks what the daemon spawns, so `close` finds those
-processes by a mark in `/proc/<pid>/environ`.
 `IBusDriver` opens a real `MainWindow`, sends X key events with `xdotool key`
 (XTEST) and writes `target/diagnostics/ibus/results.txt` with each check's
 result and its `ImeComposition` and `KeyDown` trace, next to each process's

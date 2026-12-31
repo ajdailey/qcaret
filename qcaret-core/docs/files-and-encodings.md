@@ -14,7 +14,7 @@ Every path from outside the process goes through `SafePaths`.
 | `settingsDirectory` | Absolute, normalized, created with POSIX `rwx------` where supported, resolved to its real path, must be a directory that `FolderTrust.refusal` accepts under parents that `FolderTrust.ancestorRefusal` accepts (`ParentFolderException` otherwise), or one named to `acceptUntrusted` or under it ([Settings folder trust](#settings-folder-trust)) |
 | `parentRefusal` | The parent check alone, for a settings folder that need not exist yet |
 | `child` | A fixed name matching `[A-Za-z0-9._-]+`, resolved inside the directory |
-| `holdLock`, `releaseLock` | Name and forget a lock file the process holds, compared by real path and file key, so a hard link matches; `userFile` and `SafeSave.save` refuse it under any name |
+| `holdLock`, `releaseLock` | Name and forget a lock file the process holds, compared by real path and file key; `userFile` and `SafeSave.save` refuse it under any name, hard links included. Windows has no file key, so a hard link is not recognized there |
 
 A regular file is required because a FIFO blocks the reader and a device never
 ends. `DocumentFiles.estimate` and `load` open through `OsTraits.regularOpen`,
@@ -72,7 +72,7 @@ links: a document save writes the file the user opened.
 
 | System | Folder accepted | Parent folder accepted | Link accepted |
 |---|---|---|---|
-| Linux, macOS (`PosixFolderTrust`) | Owner is `user.name`; no `OTHERS_WRITE`; no `GROUP_WRITE` unless the group is named `user.name` | Owner is `user.name` or uid 0; group write when the group is named `user.name`; otherwise group or other write only with the sticky bit and the next entry owned by `user.name` or uid 0 (`unix:mode`) | Owner is `user.name`; above the settings folder, also uid 0 |
+| Linux, macOS (`PosixFolderTrust`) | Owner is `user.name`; no `OTHERS_WRITE`; no `GROUP_WRITE` unless the group is named `user.name` | Owner is `user.name` or uid 0; group write when the group is named `user.name`; otherwise group or other write only with the sticky bit and the next entry missing or owned by `user.name` or uid 0 (`unix:mode`) | Owner is `user.name`; above the settings folder, also uid 0 |
 | Windows (`WindowsFolderTrust`) | Owner and each allow entry holding a right in `AclTrust.WRITE` that is not inherit-only name the user or a `AclTrust.profileAccounts` account (the owner and writers of `USERPROFILE`: `SYSTEM`, `Administrators`); a file store without ACLs is accepted | Owner and each applicable allow entry holding `DELETE_CHILD`, `WRITE_ACL` or `WRITE_OWNER` (`WindowsFolderTrust.RENAME`), and each holding `DELETE` on the next entry, name those accounts or `NT SERVICE\TrustedInstaller`. `AclTrust.WRITE` would refuse every drive root, where Authenticated Users may create folders. | Owner as for a folder; above the settings folder, also `TrustedInstaller` |
 
 A group named like the user is the per-user private group that Ubuntu and other
@@ -142,7 +142,9 @@ a worker.
 
 1. A target that exists with a `FileStamp` (size, modified time, file key)
    other than `baseline` fails with `ExternalModificationException`; nothing is
-   written. A missing target is written.
+   written. A missing target is written. With a null `baseline` (Save As to
+   another path, a copy, an export) an existing target is replaced without this
+   check.
 2. A symbolic link is resolved, so the link stays a link.
 3. A target that exists and fails `Files.isWritable` fails with
    `AccessDeniedException`; nothing is written. On Windows that is the DOS
@@ -157,10 +159,10 @@ a worker.
    differs from the one the temporary file took from the directory is written
    through a temporary file in a `privateDirectory` instead, given the target's
    ACL before the content, so no account the directory grants opens it first.
-   On Windows the target's inherited ACL entries become explicit. `SafeSave`
-   checks the token on each write to the temporary file, so a `ContentWriter`
-   need not; a cancel before the move leaves the target unchanged and deletes
-   the temporary file.
+   Inherited entries of such a target become explicit. `SafeSave` checks the
+   token on each write to the temporary file, so a `ContentWriter` need not; a
+   cancel before the move leaves the target unchanged and deletes the temporary
+   file.
 5. The target is written in place (truncate, write, force) when it has more
    than one hard link (Linux and macOS: `unix:nlink`; Windows has no link
    count, so a save there replaces a hard-linked file and splits the link),
@@ -174,9 +176,9 @@ a worker.
 
 ## Binary detection
 
-`BinaryDetector` calls a file binary when its first 64 KiB hold a NUL byte
-(unless the encoding is UTF-16 or UTF-32) or more than 10% C0 controls other
-than tab, LF, FF and CR.
+`BinaryDetector` calls a file binary when its first 64 KiB hold a NUL byte or
+more than 10% C0 controls other than tab, LF, FF and CR. A UTF-16 or UTF-32
+file is never binary.
 
 ## Checksums
 
@@ -200,10 +202,8 @@ testing](../../qcaret-dist/TESTING.md).
 `TextEncoding` replaces any charset named `windows-1252` with `Windows1252`, as
 `Charsets.forName` and `Charsets.available`, the only charset lookups (an
 ArchUnit rule; `Flock` excepted), do for that name and each alias.
-`Windows1252` decodes the five bytes the JDK leaves undefined (0x81, 0x8D, 0x8F,
-0x90, 0x9D) as the C1 code point of the same value, as the WHATWG Encoding
-Standard does, and encodes them back, so every byte decodes to one char, a load
-round-trips and search finds them.
+`Windows1252` decodes the five bytes the JDK leaves undefined as the C1 code
+point of the same value and encodes them back, so every byte round-trips.
 
 `Encoders.writable` reports whether a charset has an encoder; a decode-only
 charset such as `x-JISAutoDetect` has none, and `Charset.newEncoder` throws for
@@ -215,8 +215,7 @@ lists the same choices from the file's first 64 KiB alone, for a caller that
 tries each over the file (`DocumentFiles.load`):
 
 1. BOM: UTF-8, UTF-32 LE/BE, UTF-16 LE/BE.
-2. UTF-16 without BOM: at least 30% zero bytes at one parity and under 5% at
-   the other in the first 64 KiB.
+2. UTF-16 without BOM, by its zero bytes in the first 64 KiB.
 3. Declared: an XML declaration, an HTML `meta charset` or a coding line
    (`coding:` or `coding=` in the first two lines, within the first 1 KiB),
    else a modeline's charset when the caller passes the file's tail (see
@@ -283,7 +282,7 @@ file variables (the `-*- -*-` line, on line 2 after a `#!` line, and a
 Javadoc lists the options. vim's values replace Emacs's, and only a recognized
 option makes a modeline count. `Modelines.codingLine` is the coding line rule
 of [detection](#encodings); `TextModelines.read` (`core.document`) parses a
-document's text from its two ends, at most 64 KiB of the first lines.
+document's text from its two ends, at most 64 Ki chars of the first lines.
 
 ## Line endings
 
@@ -335,7 +334,7 @@ take another system's answers from `OsTraits.of(name)`.
 |---|---|---|---|---|
 | `fileNamesIgnoreCase` | `NameFilter.PLATFORM_IGNORES_CASE` | true | true | false |
 | `fileLock` | `ProcessLock`, `Flock.Constants` | `CHANNEL` | `FLOCK_MACOS` | `FLOCK_LINUX`; `FLOCK_LINUX_ARM64` where `os.arch` is `aarch64` or `arm64` |
-| `deviceNames` | `SafePaths`, `ChecksumCheck.file`, `LinkTarget`, `LinkHops`, `EditorConfig` | `WindowsDeviceNames`: refuses device paths, a new name ending in a dot or space, a UNC entry off the list's share; `onNetwork` for a UNC path off the folder's share | `MacDeviceNames`: refuses nothing; `onNetwork` as on Linux, ignoring case and a leading `/System/Volumes/Data` | `FileNames`: refuses nothing; `onNetwork` for `/net` itself and `/net/<host>` of another host than the folder's |
+| `deviceNames` | `SafePaths`, `ChecksumCheck.file`, `LinkTarget`, `LinkHops`, `LocalFiles`, `EditorConfig`, `DirectoryListing`, `FileIndex` | `WindowsDeviceNames`: refuses device paths, a new name ending in a dot or space, a UNC entry off the list's share; `onNetwork` for a UNC path off the folder's share | `MacDeviceNames`: refuses nothing; `onNetwork` as on Linux, ignoring case and a leading `/System/Volumes/Data` | `FileNames`: refuses nothing; `onNetwork` for `/net` itself and `/net/<host>` of another host than the folder's |
 | `userSettings` | `SettingsLocation` per-user mode | `%APPDATA%\QCaret` | `~/Library/Application Support/QCaret` | `$XDG_CONFIG_HOME/qcaret`, else `~/.config/qcaret` |
 | `launcherDirectory` | `SettingsLocation` portable marker beside `bin/qcaret` | null | null | `<qcaret.home>/bin` |
 | `fileConfinement` | `PlatformSetup` | `WindowsFileConfinement`: WebView2's data in `<settings>\cache\webview2`, granted to the user ([below](#browser-data-folder)) | `MacFileConfinement`: nothing moves | `LinuxFileConfinement`: in explicit and portable mode, `user.home` in the settings directory |
@@ -345,7 +344,7 @@ take another system's answers from `OsTraits.of(name)`.
 | `hidden` | `HiddenFiles` | the entry's own DOS hidden attribute, not a junction's or link's target's | `Files.isHidden` | `Files.isHidden` |
 | `runsInsteadOfOpening` | `WorkspaceController` Open in Default Application | `RunnableTypes.windows` with `PATHEXT` | `RunnableTypes.mac`, or the execute bit | the execute bit |
 | `watchServiceByDefault` | `ExternalChanges`, for the `FileMonitor` it creates | true | false: the JDK 21 `WatchService` scans each directory every 2 s | true |
-| `regularOpen` | `DocumentFiles`, `LocalFiles`; `openNoFollow` for `SettingsLinks.open`; `openNoFollowHeld` for `EndpointCheck`; `openAppend` for `LogFileHandler` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace); `openNoFollow` refuses a link, then opens with `NOFOLLOW_LINKS`, which the JDK refuses for a link swapped in; `openNoFollowHeld` adds `NOSHARE_DELETE`; `openAppend` creates the file and refuses a link | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>`; `openNoFollow` adds `O_NOFOLLOW`, and `openNoFollowHeld` is the same open; `openAppend` creates a missing file `rw-------`, then opens with `O_WRONLY`, `O_APPEND` and `O_NOFOLLOW` | as macOS, through `/proc/self/fd/<n>` |
+| `regularOpen` | `DocumentFiles`, `LocalFiles`; `openNoFollow` for `SettingsLinks.open` and `EditorConfig`; `openNoFollowHeld` for `EndpointCheck`; `openAppend` for `LogFileHandler` | `WindowsRegularOpen`: a plain open, then the type (no FIFO in the file namespace); `openNoFollow` refuses a link, then opens with `NOFOLLOW_LINKS`, which the JDK refuses for a link swapped in; `openNoFollowHeld` adds `NOSHARE_DELETE`; `openAppend` creates the file and refuses a link | `PosixRegularOpen`: `open` with `O_NONBLOCK`, the type read through `/dev/fd/<n>`; `openNoFollow` adds `O_NOFOLLOW`, and `openNoFollowHeld` is the same open; `openAppend` creates a missing file `rw-------`, then opens with `O_WRONLY`, `O_APPEND` and `O_NOFOLLOW` | as macOS, through `/proc/self/fd/<n>` |
 
 `PosixRegularOpen` links libc `open` and `close` through `java.lang.foreign` by
 reflection, once per process. The open returns at once for a FIFO; a regular

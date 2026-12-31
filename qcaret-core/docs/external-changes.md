@@ -25,8 +25,8 @@ size with the same stamp; the digest decides instead. Without a file key
 (Windows), a file replaced with the same size and modification time under a
 settled baseline reads `UNCHANGED`.
 
-`read` digests in 1 MiB blocks and repeats while the stamp changes during the
-read, at most three times.
+`read` digests in 1 MiB blocks and reads again while the stamp changes during
+the read, at most three reads in all.
 
 ## FileMonitor
 

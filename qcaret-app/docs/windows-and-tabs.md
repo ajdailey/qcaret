@@ -11,20 +11,16 @@ of [qcaret-app](../README.md).
 and `RecoveryController`. It is confined to the UI thread, except `isQuitting`
 and `addFinishListener`. Each window is an `ApplicationController` over its own
 `MainView`, created through `WindowSet.Factory`, implemented in the launcher.
-`ApplicationController`'s other constructor makes a set of its own.
 Window close and quit run in `QuitSequence` and tab moves in `TabTransfer`,
 behind the `WindowSet` methods named below.
 
-`ApplicationController` runs one window's commands and owns its
-`DocumentController`, `HelpController`, `FindController`, `SearchController`,
-`ReplaceController`, `WorkspaceController`, `ThemeController`,
-`CompareController`, `PrintController`, `PreferencesController`,
-`StatisticsController`, `NavigationHistory` and `RecentFiles`, among others. It
-is confined to the UI thread; settings writes run on `qcaret-lifecycle-`
-workers. Edit
-commands from the menu go to the selected editor's `EditorController`. Once the
-window stops, `execute` does nothing. `WindowCommands` holds a window's command
-line opens, tab moves out, Window menu list and placement record.
+`ApplicationController` runs one window's commands and owns the window's
+controllers, `DocumentController` among them; the `ThemeController` is the
+window set's. It is confined to the UI thread; settings writes run on
+`qcaret-lifecycle-` workers. Edit commands from the menu go to the selected
+editor's `EditorController`. Once the window stops, `execute` does nothing.
+`WindowCommands` holds a window's command line opens, tab moves out, Window
+menu list and placement record.
 
 - Settings: `WindowSet` hears a change first and updates the keymap and the
   theme once; then each window's `apply` updates its own controllers and view.
@@ -53,10 +49,9 @@ options; `+<line>`, the heading and `-r` also apply to a file already open,
 
 While the session restores, a request (`-n` and `--diff` included) waits in
 `WindowSet`, unbounded, and opens in arrival order after the restore and the
-command line's files. Each file then reads on its own worker, so tab order
-across requests follows open completion. A quit drops the launches still
-grouping, held or waiting with one WARN each, though each client got `OK`; so
-does a launch reaching the UI thread after the quit began.
+command line's files. A quit drops the launches still grouping, held or waiting
+with one WARN each, though each client got `OK`; so does a launch reaching the
+UI thread after the quit began.
 
 ## One buffer per file
 
@@ -82,8 +77,7 @@ restore it waits for the restore's end. Otherwise `QuitPrompts` runs:
    is asked about again. A save that writes no file (a failure, a canceled
    chooser, a declined replace prompt, Reload or Cancel at the save conflict
    prompt) stops the quit with that tab selected: the windows stay open, and
-   documents already saved stay saved. Compare leaves that prompt open, and the
-   quit waits for its next answer. A document closed before its save ends
+   documents already saved stay saved. A document closed before its save ends
    counts as saved.
 3. Waits for every running Save a Copy As, in any window or of a closed tab,
    then reads the documents again. A failed copy stops the quit. After
@@ -112,8 +106,8 @@ stops every window, records the normal bounds and maximized state of the window
 activated last and hides the windows. Then on a `qcaret-lifecycle-` worker it
 saves the settings and the session, finishes recovery, runs the quit listeners,
 closes `Workers`, runs the finish listeners and posts the disposals. With
-`rememberWindow` false (`-m`, a `--window-*` option, or a run beside a primary
-or without the session) no window records its placement.
+`rememberWindow` false (`-m`, a `--window-*` option, a run beside a primary, or
+the session lock held elsewhere) no window records its placement.
 
 ## Tab commands
 
@@ -126,17 +120,13 @@ or without the session) no window records its placement.
   at Cancel. Next and Previous Tab wrap around.
 - Open Containing Folder checks the folder on a worker and shows a notice when
   it is gone; it creates nothing.
-- `EditorInput.menuFromView` keeps the selections when a right click lands in a
-  non-empty one, ends included, and otherwise leaves one caret at the click.
 
 ## Tab close
 
 Closing the shown tab shows the tab after it, else the one before
 (`TabUse.successor`). With `tabs.closeShowsLastUsed` on it shows the open tab
-shown most recently instead. `TabUse` keeps each window's use order: a tab
-moves to its front when it is shown, and leaves it when it closes or moves
-out. A tab moved out leaves its source window
-showing the next tab by the same rule.
+shown most recently instead. A tab moved out leaves its source window showing
+the next tab by the same rule.
 
 `TabStrip` (`qcaret-ui-swt`) ignores the folder's `Selection` while it disposes
 an item, and the controller selects the next tab after the dispose; otherwise
@@ -145,9 +135,9 @@ last) activates first and wins.
 
 Close All, Close Others and Close to the Left or Right close the shown tab last
 while it is clean (`TabUse.nextToClose`), and show the kept tab before closing
-it, so no other tab is shown and laid out on the way. A dirty tab keeps its
-place, so the unsaved prompts come in tab order, each showing its tab. Cancel
-stops the run; a clean shown tab not yet closed stays open.
+it. A dirty tab keeps its place, so the unsaved prompts come in tab order, each
+showing its tab. Cancel stops the run; a clean shown tab not yet closed stays
+open.
 
 ## Last tab
 
@@ -176,30 +166,23 @@ session.
 or a new one; nothing is read again. `EditorController`, `DisplayProjection`,
 `SelectionModel`, `Bookmarks` and `SyntaxHighlighter` stay and get new views,
 so undo history, dirty state, carets, folds, bookmarks, grammar, encoding, line
-endings and the read-only flag go with them. Scroll is read from the old view
-(`EditorView.topRow`) and set on the new one on the next UI turn
-(`scrollToRow`). The buffer id goes with the document, so its recovery file and
-written revision stand.
+endings and the read-only flag go with them. The buffer id goes with the
+document, so its recovery file and written revision stand.
 
-The source's `OpenDocument` ends as closed, so a prompt or a late grammar
-detection holding it drops out, and the target builds its own around the same
-objects: the editors' callbacks, clipboard and overview are connected again,
-and the file watch moves to the target's `ExternalChanges`. An open completion
-list closes, and a word lookup's result arriving after the move is dropped. The
-two entries share one `OpenFile`, the document's file link: paths, the save
-baseline, the forced charset, the watch, the missing and round-trip state and
-the running save and reload. A late result of the source's entry compares its
-token and `closed` before it writes there, so a canceled save's writer ending
-after the move leaves the target's state alone. `discard` and `moveTo` take the
-entry out through one `detach`.
+The source's `OpenDocument` ends as closed, and the target builds its own
+around the same objects; the file watch moves to the target's
+`ExternalChanges`. The two entries share one `OpenFile`, the document's file
+link: paths, the save baseline, the forced charset, the watch, the missing and
+round-trip state and the running save and reload. A late result of the source's
+entry compares its token and `closed` before it writes there, so a canceled
+save's writer ending after the move leaves the target's state alone.
 
 The move is refused with a notice while any `OpenFile.Work` is in flight on the
-tab's file (save, Save a Copy As, reload, change prompt, workspace rename) or
-its conversion runs: each delivers to the source's window, and a rename's pause
-of the file check holds only there. It is also refused when the target holds
-the same file. Nothing moves while quitting. A move that takes the last tab
-follows [Last tab](#last-tab). `addMoveListener` runs once per move;
-`SessionController.changed` is one listener.
+tab's file (save, Save a Copy As, reload, change prompt, workspace rename), or
+its conversion or its reopening in another encoding runs: each delivers to the
+source's window, and a rename's pause of the file check holds only there. It is
+also refused when the target holds the same file. Nothing moves while quitting.
+A move that takes the last tab follows [Last tab](#last-tab).
 
 A running line transform (sort, duplicate removal, trim) or `ReplaceRun` does
 not hold the move back. Both deliver through objects that move: the transform

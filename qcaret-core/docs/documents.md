@@ -6,18 +6,15 @@ Text storage (`core.buffer`), the document model and its file loads and saves
 
 ## Text storage
 
-`RopeStorage` holds the text: an AVL tree whose nodes each hold one immutable
-`String` leaf of at most 2 Ki chars plus the length and line breaks of the
-subtree. An edit rebuilds the leaves it touches and copies the path to them.
-`snapshot()` returns the current root as an immutable `TextSnapshot` in O(1),
-for reading on a worker. `TextStorage` (mutable) and `TextSnapshot` read
+`RopeStorage` holds the text: a balanced tree of immutable `String` leaves of
+at most 2 Ki chars. `snapshot()` returns the current text as an immutable
+`TextSnapshot` in O(1), for reading on a worker. `TextStorage` (mutable)
+and `TextSnapshot` read
 through `TextContent`: `CharSequence`, `lineCount`, `lineAt`, `offsetOfLine`,
 `lineLength`, `line`, `readChunks`, `lineView` and `cursor`.
 
 Line breaks are LF, CR LF and CR; lines are zero-based. A CR LF pair split
-across two leaves is one break: each node counts a trailing CR as a break, and
-joining a node that ends with CR to one that starts with LF subtracts one
-(`LineBreaks`).
+across two leaves is one break.
 
 | Read | Use | Cost |
 |---|---|---|
@@ -117,11 +114,9 @@ their `CancellationToken` per block.
 
 ### Load estimate and reservation
 
-- `estimate` reads the size and the first 64 KiB and returns a `LoadCost`. A
-  char costs 1 byte when the sample is ASCII and 2 otherwise; a UTF-16 or
-  UTF-32 BOM divides the char count by 2 or 4. The peak is the text plus the
-  load's buffers (at most 5 MiB); the retained cost is the text plus undo
-  headroom of the same size, at most `UndoLimits.maxBytes` (64 MiB by default).
+- `estimate` reads the size and the first 64 KiB and returns a `LoadCost`: the
+  peak while loading, and the retained cost, the text plus undo headroom of the
+  same size, at most `UndoLimits.maxBytes` (64 MiB by default).
   `reserveBytes()` is the larger of the two.
 - `LoadReservation.reserve` holds `reserveBytes()` from the `MemoryBudget`.
   `setProgress` passes the file bytes read at each `charge`, on the loading
@@ -146,13 +141,11 @@ without a forced charset. A file of 0 bytes with neither a forced nor a
 configured charset takes `LoadOptions.emptyCharset` when set (reason `EMPTY`),
 else detection.
 
-Each candidate takes one `LoadPass`: 1 MiB blocks are digested, decoded
-strictly into a `DocumentBuilder` (rope leaves and line-ending counts) and the
-chars encoded back against the same bytes. A candidate that fails ends its pass
-at the failing byte and the next starts over, so a file in its first candidate
-is read once and a windows-1252 file twice. The last candidate's failure is
-`TextCodingException` with the byte offset. The windows-1252 fallback never
-fails ([Encodings](files-and-encodings.md#encodings)).
+Each candidate takes one `LoadPass`, which decodes the file strictly and ends
+at the first byte the candidate cannot decode; the next starts over. The last
+candidate's failure is `TextCodingException` with the byte offset. The
+windows-1252 fallback never fails
+([Encodings](files-and-encodings.md#encodings)).
 
 - One channel serves every pass, so a file replaced by a rename during the load
   stays the file opened. The digest and text come from the same pass; a write
@@ -162,32 +155,18 @@ fails ([Encodings](files-and-encodings.md#encodings)).
   encoder never round-trips.
 - `LoadedFile.baseline` holds the stamp read before the bytes and the SHA-256
   of the bytes read.
-- `x-JISAutoDetect` reads the file as one block, charged to the reservation: it
-  decodes split input differently.
 
 ### Reload
 
 `reload` compares a file with an open document's text without holding the
-file's text and returns a `ReloadedFile`. It reads as a load does, into a
-`TextSink` instead of a `DocumentBuilder`.
+file's text and returns a `ReloadedFile`, whose `Replacement` is the one span
+between the common prefix and suffix, null for equal texts. It reads the file
+twice when the texts differ; a second pass that reads other bytes than the
+first is an `IOException`.
 
-1. The first pass (`TextDifference.Prefix`) finds the common prefix, the char
-   count and the line endings; equal texts end there.
-2. The second (`TextDifference.Span`) compares each later char with the current
-   text's char at the same distance from the end. A run of equal chars is only
-   counted and joins the span when a later char differs, so the run left at the
-   end is the common suffix, and the rope builder holds only the span.
-
-A second-pass digest or char count that differs from the first is an
-`IOException`: the two passes must describe one file. `roundTrips` comes from
-the first pass, as for a load.
-
-`LoadReservation.reload` charges the buffers, the inserted text twice (a
-`String` and the rope's leaves) and the removed text once (the undo step's
-`String`), the heap `Document.apply` reaches, and the caller holds it until the
-span is applied. Charges draw on the budget only past the document's undo
-headroom. A larger span fails with `LoadTooLargeException`: two copies of a
-text at the limit do not fit the heap.
+`LoadReservation.reload` charges the heap `Document.apply` reaches, and the
+caller holds it until the span is applied. Charges draw on the budget only past
+the document's undo headroom. A larger span fails with `LoadTooLargeException`.
 
 ### Save
 
@@ -287,7 +266,6 @@ selection's first line.
 | Laid out | The top level and every element content except mixed content (non-whitespace text or CDATA beside anything), text-only content, and elements under `xml:space="preserve"` (`xml:space="default"` resets it); such content stays verbatim to its end tag | Every container |
 | Pretty Print | One item per line, one indent per open element; an element holding only whitespace becomes `<a></a>` | One member or element per line, `": "` after a name, `{}` and `[]` kept on one line |
 | Minify | Removes the gaps Pretty Print would replace | Removes every gap; keeps block comments and refuses a `//` comment |
-| Depth | Two iterative passes | One iterative pass with a byte stack |
 
 `XmlCheck` parses through `SecureXml.checkWellFormed` ([XML
 parsers](grammars.md#xml-parsers)): an internal DTD subset is read, nothing
@@ -297,7 +275,7 @@ outside the text is.
 single quotes, unquoted names, `NaN` and `Infinity` are errors in both modes.
 
 The run checks its `CancellationToken` on every parser read and every 4,096
-output steps.
+output steps. Only the heap limits the nesting depth.
 
 ### Caret paths
 
@@ -309,5 +287,4 @@ error before the caret; malformed text at or after the caret does not count.
 | Form | `/a/b[2]/c`, `/a/@name` | `$.a[1].b`, `$['key']` |
 | Index | From 1, only where a sibling has the same name, counting siblings after the caret | From 0 |
 | Names | Prefixes as written | A name outside `[A-Za-z_$][A-Za-z0-9_$]*` goes in `['...']`, with `'`, backslash and control characters escaped |
-| Read | `XmlCheck` over the whole text, as a fragment when it holds more than one root; then `XmlLayout.items`, which splits malformed text up to the first construct that does not end | `JsonLayout.scan`, which hands each token to `JsonPath` and stops at the caret |
 
