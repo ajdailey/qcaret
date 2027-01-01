@@ -262,7 +262,7 @@ final class MarkdownHtmlWriter {
     try {
       byte[] bytes = files.read(target.path());
       if (embeddedBytes + bytes.length > EMBED_BYTES
-          || !export && !pictures.take(mediaType(target.path()), bytes)) {
+          || !export && !pictures.take(target.path(), bytes)) {
         return null;
       }
       embeddedBytes += bytes.length;

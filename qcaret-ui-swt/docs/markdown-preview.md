@@ -285,6 +285,8 @@ only through `Pictures`:
   frame, unlinks a TIFF's further pages, and makes a file of an animated WebP's
   first frame or an ICO's largest picture. SWT reads WebP on Linux alone, through
   gdk-pixbuf's loader where one is installed.
+- A file is refused when a picture in an ICO is larger than its directory entry
+  says, or an animated WebP's first frame passes the canvas.
 - A JPEG of more than 20 scans is refused, since a decode goes over all pixels
   for each. Counting them looks once at the coded data, beside the 1 MiB.
 - `MarkdownImages` shows at most a quarter of the budget in one pane.

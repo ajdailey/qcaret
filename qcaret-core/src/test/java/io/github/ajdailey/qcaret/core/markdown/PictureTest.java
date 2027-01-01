@@ -81,8 +81,12 @@ class PictureTest {
     more[28] = 1;
     size(1 << 23, 2, Picture.MAX_INTERLACED * Picture.BYTES, Picture.read(most));
     assertNull(Picture.read(more));
-    assertArrayEquals(most, Picture.read(icon(most)).bytes());
-    assertNull(Picture.read(icon(more)), "inside an icon");
+    byte[] icon = icon(more);
+    icon[6] = 0;
+    assertNull(Picture.read(icon), "inside an icon");
+    icon = icon(most);
+    icon[6] = 0;
+    assertArrayEquals(most, Picture.read(icon).bytes());
   }
 
   /** An icon of one picture. */
@@ -201,6 +205,64 @@ class PictureTest {
     assertNull(
         Picture.read(bytes(start + header + "02 00 00 00 02 00 00 01 00 00 " + frame)),
         "a frame past the file");
+  }
+
+  /** Regression: a picture larger than its frame or entry passed the limit of a page. */
+  @Test
+  void aPictureLargerThanTheFileClaimsIsRefused() {
+    String start = "'RIFF' 00 00 00 00 'WEBP' 'VP8X' 0A 00 00 00 02 00 00 00 03 00 00 03 00 00 ";
+    String length = "'ANMF' 14 00 00 00 ";
+    String rest = " 64 00 00 00 'mock'";
+    assertNotNull(
+        Picture.read(bytes(start + length + "01 00 00 01 00 00 01 00 00 01 00 00" + rest)));
+    for (String frame :
+        List.of(
+            "01 00 00 01 00 00 02 00 00 01 00 00",
+            "01 00 00 01 00 00 01 00 00 02 00 00",
+            "00 00 00 00 00 00 04 00 00 00 00 00",
+            "FF FF FF 00 00 00 00 00 00 00 00 00")) {
+      assertNull(Picture.read(bytes(start + length + frame + rest)), frame);
+    }
+
+    // The entry says 16 x 16.
+    assertNotNull(Picture.read(icon(png("00 00 00 10", "08", "00 00 00 00"))));
+    assertNull(Picture.read(icon(png("00 00 00 11", "08", "00 00 00 00"))));
+    byte[] large = icon(png("00 00 01 00", "08", "00 00 00 00"));
+    assertNull(Picture.read(large));
+    large[6] = 0;
+    assertNotNull(Picture.read(large));
+    // Some tools write a side of 512 as 0 too.
+    large = icon(png("00 00 02 00", "08", "00 00 00 00"));
+    large[6] = 0;
+    assertEquals(1024, Picture.read(large).canvas());
+    large = icon(png("7F FF FF FF", "08", "00 00 00 00"));
+    large[6] = 0;
+    assertNull(Picture.read(large));
+    String bitmap = " 01 00 18 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ";
+    assertNotNull(
+        Picture.read(icon(bytes("28 00 00 00 10 00 00 00 20 00 00 00" + bitmap + "00 00 00 00"))));
+    assertNull(
+        Picture.read(icon(bytes("28 00 00 00 11 00 00 00 20 00 00 00" + bitmap + "00 00 00 00"))));
+    assertNull(
+        Picture.read(icon(bytes("28 00 00 00 10 00 00 00 22 00 00 00" + bitmap + "00 00 00 00"))));
+  }
+
+  /** A browser chooses among all pictures of an icon, not only the largest one. */
+  @Test
+  void everyPictureOfAnIcoCounts() {
+    String bitmap = "28 00 00 00 20 00 00 00 40 00 00 00 01 00 18 00 00 00 00 00 ";
+    String rest = "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ";
+    String entry = " 00 00 01 00 18 00 28 00 00 00 26 00 00 00 ";
+    String start = "00 00 01 00 02 00 20 20" + entry;
+    assertEquals(2048, Picture.read(bytes(start + "20 20" + entry + bitmap + rest)).canvas());
+    assertNull(Picture.read(bytes(start + "10 20" + entry + bitmap + rest)), "the smaller entry");
+    String last = " 00 00 01 00 18 00 28 00 00 00 16 04 00 00 ";
+    String many = ("20 20" + last).repeat(65);
+    assertNull(Picture.read(bytes("00 00 01 00 41 00 " + many + bitmap + rest)), "65 pictures");
+    assertEquals(
+        64 * 1024,
+        Picture.read(bytes("00 00 01 00 40 00 " + many + bitmap + rest)).canvas(),
+        "64 pictures");
   }
 
   @Test
