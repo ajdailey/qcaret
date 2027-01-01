@@ -71,6 +71,29 @@ class PictureTest {
     assertNull(Picture.read(last), "the last chunk past the file");
   }
 
+  /** Regression: an interlaced PNG of 4.6 MB took 29 s to decode. */
+  @Test
+  void anInterlacedPngHasALimitOfItsOwn() {
+    byte[] most = png("00 80 00 00", "08", "00 00 00 00");
+    byte[] more = png("00 80 00 01", "08", "00 00 00 00");
+    assertNotNull(Picture.read(more), "not interlaced");
+    most[28] = 1;
+    more[28] = 1;
+    size(1 << 23, 2, Picture.MAX_INTERLACED * Picture.BYTES, Picture.read(most));
+    assertNull(Picture.read(more));
+    assertArrayEquals(most, Picture.read(icon(most)).bytes());
+    assertNull(Picture.read(icon(more)), "inside an icon");
+  }
+
+  /** An icon of one picture. */
+  private static byte[] icon(byte[] png) {
+    byte[] start = bytes("00 00 01 00 01 00 10 10 00 00 01 00 18 00 00 00 00 00 16 00 00 00");
+    byte[] icon = Arrays.copyOf(start, start.length + png.length);
+    icon[14] = (byte) png.length;
+    System.arraycopy(png, 0, icon, start.length, png.length);
+    return icon;
+  }
+
   @Test
   void aJpegGivesItsOneFrameHeader() {
     String table = "FF C4 00 03 00 ";
@@ -205,12 +228,8 @@ class PictureTest {
     assertArrayEquals(
         bytes("00 00 01 00 01 00 " + large + "16 00 00 00 " + image + rest), picture.bytes());
     byte[] png = png("00 00 00 03", "08", "00 00 00 00");
-    byte[] icon =
-        Arrays.copyOf(bytes("00 00 01 00 01 00 " + small + "16 00 00 00"), 22 + png.length);
-    icon[14] = (byte) png.length;
-    System.arraycopy(png, 0, icon, 22, png.length);
-    assertArrayEquals(png, Picture.read(icon).bytes());
-    size(3, 2, 60, Picture.read(icon));
+    assertArrayEquals(png, Picture.read(icon(png)).bytes());
+    size(3, 2, 60, Picture.read(icon(png)));
     assertNull(Picture.read(bytes("00 00 01 00 00 00")), "no picture");
   }
 
