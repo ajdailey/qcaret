@@ -219,6 +219,7 @@ permission skip where the user writes every file.
 | `SyntaxControllerTest` | Grammar detection, the manual choice across reload and session, the recent list, user grammars, comment commands |
 | `MarkdownPreviewTest` | `MarkdownPreview` on real workers: when it renders, stale results dropped, scroll sync, link clicks, the Browser renderer's fallback. Regressions: a link to a file on another computer, also through a symbolic link, opened unasked; a hung image held a CPU pool thread at each edit |
 | `MarkdownFindTest` | Find, Replace and HyperSearch on a Markdown tab in Split and Preview |
+| `PagePicturesTest` | The pixels of one Browser preview page, and a gigantic picture left out of it but not of an export |
 | `MarkdownHtmlWriterTest`, `MarkdownPageTest`, `InertTagsTest`, `SameFrameLinksTest` | The Browser and export HTML, its content security policy, and `<meta`, `<link` and `<iframe` disarmed in the body. Regressions: each TOC copied the heading list; an image naming `/dev/zero` or a FIFO filled the heap or blocked the render |
 | `MarkdownExportTest` | File > Export as HTML: the page, images, one that does not answer, refusals |
 | `MarkdownCommandsTest`, `MarkdownOpenModeTest` | View > Markdown View, Cycle Markdown View, Sync Scrolling; `markdown.openMode` and a picked mode kept |

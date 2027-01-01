@@ -765,7 +765,7 @@ class MarkdownPreviewTest {
    */
   @Test
   void aHungImageHoldsNoPoolThreadAndShowsOnceItsDriveAnswers(@TempDir Path temp) throws Exception {
-    Files.write(temp.resolve("x.png"), new byte[] {1, 2, 3});
+    Files.write(temp.resolve("x.png"), MockPng.of(1, 1));
     HeldReads held = new HeldReads();
     answers.setBeforeRead(held);
     tab.browser = true;

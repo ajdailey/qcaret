@@ -5,16 +5,18 @@ import java.util.Set;
 
 /**
  * An image file's size from its own header, read before the toolkit decodes it: a file of some
- * kilobytes can unpack to gigabytes. Reads PNG, JPEG, GIF, BMP, TIFF and a still WebP; anything
+ * kilobytes can unpack to gigabytes. Reads PNG, JPEG, GIF, BMP, TIFF, WebP and ICO; anything
  * unusual is refused.
  *
- * @param bytes the file to decode; only the first frame of a GIF or page of a TIFF
+ * @param bytes the file to decode: only the first frame of a GIF or WebP, page of a TIFF or the
+ *     largest picture of an ICO
  * @param width the width in pixels
  * @param height the height in pixels
  * @param cost the heap SWT's decode takes at its peak, in bytes
+ * @param canvas the pixels a program that shows the whole file unpacks at a time
  */
 @SuppressWarnings("ArrayRecordComponent")
-public record Picture(byte[] bytes, int width, int height, long cost) {
+public record Picture(byte[] bytes, int width, int height, long cost, long canvas) {
   /** The most pixels decoded: a decode cannot be canceled, and this bounds its time. */
   static final long MAX_PIXELS = 1L << 27;
 
@@ -37,6 +39,15 @@ public record Picture(byte[] bytes, int width, int height, long cost) {
 
   /** More tags than any photo has. */
   private static final int MAX_TAGS = 200;
+
+  /**
+   * More scans than encoders write, which is about 10: a decode goes over all pixels for each, even
+   * one of a few bytes. With {@link #MAX_PIXELS} it bounds the time.
+   */
+  static final int MAX_SCANS = 20;
+
+  /** More pictures than any icon has. */
+  private static final int MAX_ICONS = 64;
 
   /** The bits per pixel of a BMP. */
   private static final Set<Integer> DEPTHS = Set.of(1, 4, 8, 16, 24, 32);
@@ -104,7 +115,8 @@ public record Picture(byte[] bytes, int width, int height, long cost) {
           || width * height > MAX_PIXELS) {
         return null;
       }
-      return new Picture(bytes, (int) width, (int) height, width * height * perPixel);
+      return new Picture(
+          bytes, (int) width, (int) height, width * height * perPixel, width * height);
     }
 
     Picture picture() {
@@ -120,6 +132,9 @@ public record Picture(byte[] bytes, int width, int height, long cost) {
       if (starts(0, "II") || starts(0, "MM")) {
         little = u8(0) == 'I';
         return u16(2) == 42 ? tiff() : null;
+      }
+      if (u16(0) == 0 && u16(2) == 1) {
+        return ico();
       }
       little = false;
       return u16(0) == 0xFFD8 ? jpeg() : png();
@@ -146,14 +161,18 @@ public record Picture(byte[] bytes, int width, int height, long cost) {
           : of(file, u32(16), u32(20), u8(24) == 16 ? DEEP_BYTES : BYTES);
     }
 
-    /** The one frame header before the first scan. */
+    /** The one frame header before the first scan, of a baseline or progressive file. */
     private Picture jpeg() {
       Picture found = null;
+      int components = 0;
+      boolean progressive = false;
       long at = 2;
       while (true) {
         int marker = u16(at);
         if (marker == 0xFFDA) {
-          return found;
+          // A baseline file with every component in its first scan has no other one.
+          boolean single = !progressive && u8(at + 4) == components;
+          return found == null || single || fewScans(at) ? found : null;
         }
         if (marker == 0xFFFF) {
           // A fill byte.
@@ -166,8 +185,11 @@ public record Picture(byte[] bytes, int width, int height, long cost) {
         boolean frame =
             marker <= 0xFFCF && marker != 0xFFC4 && marker != 0xFFC8 && marker != 0xFFCC;
         if (frame) {
-          int components = u8(at + 9);
-          if (found != null || components != 1 && components != 3 && components != 4) {
+          components = u8(at + 9);
+          progressive = marker == 0xFFC2;
+          if (found != null
+              || marker > 0xFFC2
+              || components != 1 && components != 3 && components != 4) {
             return null;
           }
           int perPixel = JPEG_BYTES + COMPONENT_BYTES * components;
@@ -178,6 +200,23 @@ public record Picture(byte[] bytes, int width, int height, long cost) {
         }
         at += 2 + u16(at + 2);
       }
+    }
+
+    /**
+     * Reports whether the scans from the first one on are few. Looks once at each byte of the coded
+     * data, which the count of looks cannot hold for a photo.
+     */
+    private boolean fewScans(long first) {
+      int count = 0;
+      for (int i = (int) first; i < file.length - 1; i++) {
+        if (file[i] == (byte) 0xFF && file[i + 1] == (byte) 0xDA) {
+          count++;
+          if (count > MAX_SCANS) {
+            return false;
+          }
+        }
+      }
+      return true;
     }
 
     /** The file up to its first image, as SWT decodes every one. */
@@ -305,21 +344,97 @@ public record Picture(byte[] bytes, int width, int height, long cost) {
       return refused ? -1 : largest;
     }
 
-    /** A still one: every frame of an animation would be decoded. */
+    /** A still one, or the first frame of an animation as a still one. */
     private Picture webp() {
       if (!starts(8, "WEBPVP8")) {
         return null;
       }
       int kind = u8(15);
       if (kind == 'X') {
-        boolean animated = (u8(20) & 2) != 0;
-        return animated ? null : of(file, 1 + (u32(24) & 0xFFFFFF), 1 + (u32(26) >> 8), BYTES);
+        if (u32(16) != 10) {
+          return null;
+        }
+        Picture canvas = of(file, 1 + (u32(24) & 0xFFFFFF), 1 + (u32(26) >> 8), BYTES);
+        return canvas != null && (u8(20) & 2) != 0 ? frame(canvas) : canvas;
       }
       if (kind == 'L') {
         long bits = u32(21);
         return of(file, 1 + (bits & 0x3FFF), 1 + (bits >> 14 & 0x3FFF), BYTES);
       }
       return kind == ' ' ? of(file, u16(26) & 0x3FFF, u16(28) & 0x3FFF, BYTES) : null;
+    }
+
+    /** The first ANMF chunk of an animation: its data after a header for its own size. */
+    private Picture frame(Picture canvas) {
+      long at = 12;
+      while (!starts(at, "ANMF")) {
+        long size = u32(at + 4);
+        at += 8 + size + (size & 1);
+      }
+      long end = at + 8 + u32(at + 4);
+      int from = (int) at + 24;
+      if (end > file.length || end < from) {
+        return null;
+      }
+      byte[] still = new byte[30 + (int) end - from];
+      System.arraycopy(file, 0, still, 0, 30);
+      size(still, 4, still.length - 8);
+      // Alpha stays, the animation goes.
+      still[20] = (byte) (u8(20) & 0x10);
+      System.arraycopy(file, (int) at + 14, still, 24, 6);
+      System.arraycopy(file, from, still, 30, (int) end - from);
+      Picture first = of(still, 1 + (u32(at + 14) & 0xFFFFFF), 1 + (u32(at + 16) >> 8), BYTES);
+      return first == null
+          ? null
+          : new Picture(still, first.width, first.height, first.cost, canvas.canvas);
+    }
+
+    /** The largest picture of the directory that lies in the file, alone. */
+    private Picture ico() {
+      int count = Math.min(u16(4), MAX_ICONS);
+      long best = -1;
+      int largest = 0;
+      for (int i = 0; i < count; i++) {
+        long entry = 6 + 16L * i;
+        // A side of 256 is written as 0.
+        int pixels = ((u8(entry) + 255) % 256 + 1) * ((u8(entry + 1) + 255) % 256 + 1);
+        if (pixels > largest && u32(entry + 12) + u32(entry + 8) <= file.length) {
+          largest = pixels;
+          best = entry;
+        }
+      }
+      if (best < 0) {
+        return null;
+      }
+      int from = (int) u32(best + 12);
+      int length = (int) u32(best + 8);
+      if (u8(from) == PNG[0]) {
+        Reader png = new Reader(Arrays.copyOfRange(file, from, from + length));
+        png.looks = looks;
+        png.little = false;
+        return png.png();
+      }
+      if (u32(from) != 40
+          || !DEPTHS.contains(u16(from + 14))
+          || u32(from + 16) != 0
+          || u32(from + 32) > 256) {
+        return null;
+      }
+      byte[] single = new byte[22 + length];
+      System.arraycopy(file, 0, single, 0, 4);
+      single[4] = 1;
+      System.arraycopy(file, (int) best, single, 6, 12);
+      size(single, 18, 22);
+      System.arraycopy(file, from, single, 22, length);
+      // The height counts the mask too.
+      return of(single, u32(from + 4), u32(from + 8) / 2, BYTES);
+    }
+
+    /** Writes a size, lowest byte first. */
+    private static void size(byte[] to, int at, int value) {
+      for (int i = 0; i < 4; i++) {
+        to[at + i] = (byte) (value >> 8 * i);
+      }
     }
   }
 }

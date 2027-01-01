@@ -12,6 +12,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.List;
 import java.util.zip.CRC32;
 import java.util.zip.DeflaterOutputStream;
@@ -19,6 +20,7 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.PaletteData;
+import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.widgets.Display;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -86,6 +88,35 @@ class PicturesTest {
             },
             Pictures.ON));
     assertEquals(0, memory.reserved().get());
+  }
+
+  /**
+   * The first of two frames, and the larger of two icons; SWT reads no WebP on Windows or macOS.
+   */
+  @Test
+  void anAnimationAndAnIconShowTheirFirstAndLargestPicture() {
+    byte[] webp =
+        Base64.getDecoder()
+            .decode(
+                "UklGRoQAAABXRUJQVlA4WAoAAAACAAAABwAABQAAQU5JTQYAAAAAAAAAAABBTk1G"
+                    + "KAAAAAAAAAAAAAcAAAUAAGQAAAJWUDhMDwAAAC8HQAEABxD9j/4HIqL/AQBBTk1G"
+                    + "KAAAAAAAAAAAAAcAAAUAAGQAAABWUDhMDwAAAC8HQAEAB9D/iP4HIqL/AQA=");
+    ImageData data = Pictures.load(webp, memory, Pictures.OWN, Pictures.ON);
+    if (data != null) {
+      assertEquals(8, data.width);
+      assertEquals(new RGB(255, 0, 0), data.palette.getRGB(data.getPixel(1, 1)));
+    }
+    byte[] icon =
+        Base64.getDecoder()
+            .decode(
+                "AAABAAIAEBAAAAAAIABWAAAAJgAAABgYAAAAACAAYQAAAHwAAACJUE5HDQoaCgAA"
+                    + "AA1JSERSAAAAEAAAABAIBgAAAB/z/2EAAAAdSURBVHicY+Q6IfefgQLARInmUQNG"
+                    + "DRg1YDAZAAAaiAIPPBQOSAAAAABJRU5ErkJggolQTkcNChoKAAAADUlIRFIAAAAY"
+                    + "AAAAGAgGAAAA4Hc9+AAAAChJREFUeJxj5Doh95+BhoCJloaPWjBqwagFoxaMWjBq"
+                    + "wagFoxZQDwAAc94CH2uv+Z8AAAAASUVORK5CYII=");
+    data = Pictures.load(icon, memory, Pictures.OWN, Pictures.ON);
+    assertNotNull(data);
+    assertEquals(24, data.width);
   }
 
   /** SWT unpacks what the header says, whatever follows. */

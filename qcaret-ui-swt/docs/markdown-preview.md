@@ -63,6 +63,10 @@ change, so the pane's UI-thread work is the `setText` call.
 - JavaScript is off, and the page's content security policy, `default-src
   'none'; style-src 'unsafe-inline'; img-src data:`, loads nothing else. Local
   images arrive embedded as `data:` URIs.
+- On cocoa, SWT's WebKit unpacks images in QCaret's own process. An image file is
+  embedded only when `Picture` reads its size, up to 268 megapixels a page
+  (`PagePictures` in qcaret-app). An SVG is not checked, nor is a `data:` image in
+  the document's own HTML.
 - `setText` must pass `trusted` false: with true, SWT on GTK and cocoa loads
   the page with a `file:///` base, which lets it read local files.
 - `MarkdownPage.page` renames each `<meta`, `<link` and `<iframe` tag in the
@@ -269,7 +273,7 @@ A file of some kilobytes can unpack to gigabytes. Decode a file of the user's
 only through `Pictures`:
 
 - Core `Picture` reads the size from the file's header (PNG, JPEG, GIF, BMP,
-  TIFF, still WebP) and looks at no more than 1 MiB of it, whatever it claims. A
+  TIFF, WebP, ICO) and looks at no more than 1 MiB of it, whatever it claims. A
   file it cannot read or finds unusual shows as a placeholder, also one of more
   than 134 megapixels or whose header claims more data than the file has, which
   SWT would allocate.
@@ -277,8 +281,12 @@ only through `Pictures`:
   `MemoryBudget`, behind `PictureMemory`, while it runs; a picture the budget
   cannot hold shows as a placeholder. `Picture` holds the bytes per pixel, measured with SWT 3.136:
   measure them again on an SWT upgrade.
-- `Picture` cuts a GIF after its first frame and unlinks a TIFF's further pages,
-  since SWT decodes all of them.
+- The toolkit gets one picture of a file: `Picture` cuts a GIF after its first
+  frame, unlinks a TIFF's further pages, and makes a file of an animated WebP's
+  first frame or an ICO's largest picture. SWT reads WebP on Linux alone, through
+  gdk-pixbuf's loader where one is installed.
+- A JPEG of more than 20 scans is refused, since a decode goes over all pixels
+  for each. Counting them looks once at the coded data, beside the 1 MiB.
 - `MarkdownImages` shows at most a quarter of the budget in one pane.
 - `Pictures.fit` keeps both sides to 32,767 pixels, since cairo takes no longer
   one. An image the toolkit still refuses shows as a placeholder (`PaneImages`).
