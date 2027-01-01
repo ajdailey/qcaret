@@ -354,8 +354,11 @@ final class OpenTurns {
     } else {
       turn.patience.unanswered();
       goOnWithout(turn);
-      turn.late.late();
-      pump();
+      try {
+        turn.late.late();
+      } finally {
+        pump();
+      }
     }
   }
 

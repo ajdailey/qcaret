@@ -329,7 +329,7 @@ public final class MarkdownPrinting {
                     public int[] of(int width, int height) {
                       return size.x < width && size.y < height
                           ? new int[] {size.x, size.y}
-                          : new int[] {width, height};
+                          : Pictures.fit(width, height);
                     }
                   },
                   Pictures.ON);

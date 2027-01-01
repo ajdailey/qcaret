@@ -202,4 +202,72 @@ class ImageReadsTest {
     assertEquals(List.of("ended"), walks.get(0).events);
     assertEquals(1, allHungReads());
   }
+
+  /** Regression: a pane that failed on an image kept its folder busy, and no later walk ended. */
+  @Test
+  void aWalkThatThrowsFreesItsFolderAndGoesOn() throws Exception {
+    final List<String> events = new ArrayList<String>();
+    ImageReads.Walk throwing =
+        new ImageReads.Walk() {
+          private void fail(String event) {
+            events.add(event);
+            throw new ArrayIndexOutOfBoundsException(event);
+          }
+
+          @Override
+          public void read(int index) {
+            if (index == 1) {
+              held.run();
+            }
+          }
+
+          @Override
+          public void landed(int index) {
+            fail("landed " + index);
+          }
+
+          @Override
+          public void skipped(int index) {
+            fail("skipped " + index);
+          }
+
+          @Override
+          public void ended() {
+            fail("ended");
+          }
+
+          @Override
+          public void answered() {
+            fail("answered");
+          }
+        };
+    List<Path> files =
+        List.of(
+            LOCAL.resolve("a.png"),
+            HUNG.resolve("b.png"),
+            HUNG.resolve("c.png"),
+            LOCAL.resolve("d.png"));
+    reads.start(files, new CancellationToken(), throwing);
+    Recorder parked = new Recorder(LOCAL.resolve("a.png"));
+    parked.await("ended");
+    awaitHeld();
+    ui.runLongTimers();
+    Recorder later = new Recorder(LOCAL.resolve("d.png"), HUNG.resolve("b.png"));
+    later.await("ended");
+    held.release();
+    later.await("answered");
+    assertTrue(
+        ui.runUntil(
+            new BooleanSupplier() {
+              @Override
+              public boolean getAsBoolean() {
+                return events.contains("answered");
+              }
+            },
+            Harness.BOUND),
+        events.toString());
+    assertEquals(
+        List.of("landed 0", "skipped 1", "skipped 2", "landed 3", "ended", "answered"), events);
+    assertEquals(0, turns.waiting());
+  }
 }

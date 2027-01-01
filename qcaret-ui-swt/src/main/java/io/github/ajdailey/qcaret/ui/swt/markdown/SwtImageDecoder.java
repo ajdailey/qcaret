@@ -13,9 +13,6 @@ import org.eclipse.swt.graphics.ImageData;
  * pane's width; then no wider than the pane. Touches no widget, so it runs on a worker.
  */
 final class SwtImageDecoder implements MarkdownImageDecoder {
-  /** No side is longer: an image of one pixel by thousands scales to any height. */
-  private static final int MAX_SIDE = 1 << 20;
-
   private final int maxWidth;
   private volatile String thread;
 
@@ -61,7 +58,7 @@ final class SwtImageDecoder implements MarkdownImageDecoder {
    * @param height the image's height
    * @param request the requested size
    * @param maxWidth the pane's width
-   * @return width and height, each at least 1
+   * @return width and height, as {@link Pictures#fit} gives them
    */
   static int[] size(int width, int height, MarkdownImageRequest request, int maxWidth) {
     long w = width;
@@ -80,7 +77,7 @@ final class SwtImageDecoder implements MarkdownImageDecoder {
       h = h * maxWidth / w;
       w = maxWidth;
     }
-    return new int[] {(int) Math.clamp(w, 1, MAX_SIDE), (int) Math.clamp(h, 1, MAX_SIDE)};
+    return Pictures.fit(w, h);
   }
 
   /** Returns the name of the thread that decoded last, or null before a decode; for tests. */
