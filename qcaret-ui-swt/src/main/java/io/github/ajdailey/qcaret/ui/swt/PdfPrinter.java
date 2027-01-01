@@ -1,11 +1,7 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
-import io.github.ajdailey.qcaret.app.i18n.UiText;
-import org.eclipse.swt.SWT;
 import org.eclipse.swt.printing.Printer;
 import org.eclipse.swt.printing.PrinterData;
-import org.eclipse.swt.widgets.FileDialog;
-import org.eclipse.swt.widgets.Shell;
 
 /**
  * File > Print where {@code PrintDialog} does not open: a save dialog names a PDF file, and GTK's
@@ -16,22 +12,6 @@ final class PdfPrinter {
   static final String FILE_BACKEND = "GtkPrintBackendFile";
 
   private PdfPrinter() {}
-
-  /**
-   * Asks for the PDF file with a save dialog proposing {@link #fileName}.
-   *
-   * @param shell the dialog's parent
-   * @param document the document's name
-   * @return the path, or null when canceled
-   */
-  static String choose(Shell shell, String document) {
-    FileDialog dialog = new FileDialog(shell, SWT.SAVE);
-    dialog.setText(UiText.PRINT_TO_PDF.text());
-    dialog.setOverwrite(true);
-    dialog.setFilterExtensions(new String[] {"*.pdf"});
-    dialog.setFileName(fileName(document));
-    return NativeDialogs.open(dialog);
-  }
 
   /**
    * Returns the PDF file name for a document: its name with the last extension replaced by {@code

@@ -33,6 +33,7 @@ import io.github.ajdailey.qcaret.core.document.Document;
 import io.github.ajdailey.qcaret.core.document.LoadOptions;
 import io.github.ajdailey.qcaret.core.search.ReplaceBackups;
 import io.github.ajdailey.qcaret.core.search.TextMatcher;
+import io.github.ajdailey.qcaret.core.text.BidiControls;
 import io.github.ajdailey.qcaret.core.text.Charsets;
 import io.github.ajdailey.qcaret.core.text.LineEnding;
 import io.github.ajdailey.qcaret.core.text.LogText;
@@ -122,6 +123,10 @@ public final class ApplicationController {
         }
       };
   private boolean quitting;
+
+  /** The kind of this window's dialog whose folder is being looked at, or null. */
+  private StartFolders.Kind asking;
+
   private final UnreachableFiles unreachable;
 
   /**
@@ -1318,6 +1323,16 @@ public final class ApplicationController {
   }
 
   /**
+   * Shows what the start script said, such as a skipped options file; the script has already
+   * printed it.
+   *
+   * @param text the sentence, which can hold any path
+   */
+  public void noticeStartScript(String text) {
+    queueNotice(BidiControls.visible(LogText.oneLine(text)));
+  }
+
+  /**
    * Sets {@code ui.theme} and applies the palette. When native controls show the theme only from
    * the next start, says so.
    *
@@ -1396,6 +1411,7 @@ public final class ApplicationController {
     Path folder = set.dialogFolders().start(kind, own, shown == null ? null : shown.getParent());
     final Document selected = documents.activeDocument();
     view.setActive();
+    boolean again = asking == kind;
     boolean asked =
         set.startFolder()
             .ask(
@@ -1404,10 +1420,12 @@ public final class ApplicationController {
                 new Consumer<Path>() {
                   @Override
                   public void accept(Path start) {
+                    asking = null;
                     view.setIdle();
                     boolean left =
                         kind == StartFolders.Kind.SAVE && documents.activeDocument() != selected;
                     if (quitting || left || covered.getAsBoolean()) {
+                      tellDropped(kind, notice);
                       dropped.run();
                     } else {
                       open.accept(start);
@@ -1423,9 +1441,27 @@ public final class ApplicationController {
                     }
                   }
                 });
-    if (!asked) {
-      view.setIdle();
-      dropped.run();
+    if (asked) {
+      asking = kind;
+      return;
+    }
+    view.setIdle();
+    if (!again) {
+      tellDropped(kind, notice);
+    }
+    dropped.run();
+  }
+
+  /** Says that a dialog did not open; not when the one asked for twice still comes. */
+  private void tellDropped(StartFolders.Kind kind, Consumer<String> notice) {
+    if (!isQuitting()) {
+      UiText text =
+          switch (kind) {
+            case OPEN -> UiText.NOTICE_OPEN_DROPPED;
+            case SAVE -> UiText.NOTICE_SAVE_DROPPED;
+            case FOLDER -> UiText.NOTICE_FOLDER_DROPPED;
+          };
+      notice.accept(text.text());
     }
   }
 

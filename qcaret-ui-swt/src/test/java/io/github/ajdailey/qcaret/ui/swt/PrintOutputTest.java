@@ -36,6 +36,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -58,8 +59,10 @@ import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StyleRange;
 import org.eclipse.swt.printing.Printer;
 import org.eclipse.swt.printing.PrinterData;
+import org.eclipse.swt.widgets.Dialog;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.FileDialog;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -83,6 +86,7 @@ class PrintOutputTest {
   private MainWindow window;
   private ApplicationController controller;
   private Path pdf;
+  private final List<String> pdfDialogs = new ArrayList<String>();
   private final AtomicReference<Throwable> failure = new AtomicReference<Throwable>();
 
   @BeforeEach
@@ -511,10 +515,12 @@ class PrintOutputTest {
   }
 
   private void choosePdf(final String file) {
-    window.setPdfChooser(
-        new Supplier<String>() {
+    NativeDialogs.setChooser(
+        display,
+        new NativeDialogs.Chooser() {
           @Override
-          public String get() {
+          public String choose(Dialog dialog) {
+            pdfDialogs.add(((FileDialog) dialog).getFilterPath());
             return file;
           }
         });
@@ -540,6 +546,15 @@ class PrintOutputTest {
     openFile(numbered(3));
     choosePdf(null);
     controller.execute(CommandId.PRINT);
+    await(
+        new BooleanSupplier() {
+          @Override
+          public boolean getAsBoolean() {
+            return !pdfDialogs.isEmpty();
+          }
+        },
+        "the PDF dialog");
+    assertEquals(List.of(temp.toRealPath().toString()), pdfDialogs, "looked at before");
     assertFalse(window.printBar().shown());
     assertFalse(Files.exists(pdf));
   }

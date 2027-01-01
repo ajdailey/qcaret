@@ -25,7 +25,8 @@ public interface StartFolders {
    * @param kind what the dialog asks for
    * @param covered reports whether another dialog has opened since the call, and with it that the
    *     user went on: this one then does not open
-   * @param notice shows a line in the window that asks; called before {@code open}
+   * @param notice shows a line in the window that asks; called before {@code open} or {@code
+   *     dropped}
    * @param open opens the dialog in the folder given
    * @param dropped runs instead when no dialog opens: another one waits or shows, the tab was left
    *     or the window closes

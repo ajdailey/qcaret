@@ -1,5 +1,6 @@
 package io.github.ajdailey.qcaret.ui.swt;
 
+import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.StartFolders;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -105,7 +106,22 @@ final class FileChoosers {
    * @param name the proposed name
    * @param chosen receives the file, or null for a cancel and when no dialog opened
    */
-  void saveTarget(Path directory, final String name, final Consumer<Path> chosen) {
+  void saveTarget(Path directory, String name, Consumer<Path> chosen) {
+    target(directory, name, false, chosen);
+  }
+
+  /**
+   * Asks for a PDF file to print to.
+   *
+   * @param name the proposed name
+   * @param chosen receives the file, or null for a cancel and when no dialog opened
+   */
+  void pdfTarget(String name, Consumer<Path> chosen) {
+    target(null, name, true, chosen);
+  }
+
+  private void target(
+      Path directory, final String name, final boolean pdf, final Consumer<Path> chosen) {
     folders.ask(
         directory,
         StartFolders.Kind.SAVE,
@@ -114,7 +130,7 @@ final class FileChoosers {
         new Consumer<Path>() {
           @Override
           public void accept(Path start) {
-            chosen.accept(shell.isDisposed() ? null : openSave(start, name));
+            chosen.accept(shell.isDisposed() ? null : openSave(start, name, pdf));
           }
         },
         new Runnable() {
@@ -125,8 +141,12 @@ final class FileChoosers {
         });
   }
 
-  private Path openSave(Path start, String name) {
+  private Path openSave(Path start, String name, boolean pdf) {
     FileDialog dialog = new FileDialog(shell, SWT.SAVE);
+    if (pdf) {
+      dialog.setText(UiText.PRINT_TO_PDF.text());
+      dialog.setFilterExtensions(new String[] {"*.pdf"});
+    }
     dialog.setOverwrite(true);
     dialog.setFileName(name);
     if (start != null) {
@@ -188,8 +208,10 @@ final class FileChoosers {
         new Consumer<String>() {
           @Override
           public void accept(String text) {
-            line.accept(text);
-            shown = line.equals(notice) ? null : line;
+            if (!parent.isDisposed()) {
+              line.accept(text);
+              shown = line.equals(notice) ? null : line;
+            }
           }
         },
         new Consumer<Path>() {

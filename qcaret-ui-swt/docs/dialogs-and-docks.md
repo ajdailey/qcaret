@@ -138,7 +138,7 @@ can answer for the folder itself from memory after its share died:
 |---|---|
 | The folder answers | The dialog opens in it, or in the home folder when it is gone |
 | No answer within 1 s, or an earlier look still hangs | The dialog opens in the home folder, with `NOTICE_FOLDER_SILENT` in the window that asks: the status bar, or the line above the buttons of HyperSearch and Preferences (`MessageLine`) |
-| Another file dialog waits, another dialog has opened since (`ModalShells.opened`), the window closes, or the tab a Save As was asked for is not selected any more | No dialog; a save target counts as canceled, so a quit that asked for it stops |
+| Another file dialog waits, another dialog has opened since (`ModalShells.opened`), the window closes, or the tab a Save As was asked for is not selected any more | No dialog, and a notice where the silent folder's shows (`NOTICE_OPEN_DROPPED`, `NOTICE_SAVE_DROPPED`, `NOTICE_FOLDER_DROPPED`), except for a second request of the same kind while the first still comes; a save target counts as canceled, so a quit that asked for it stops |
 | macOS: the folder the system remembers does not answer within 1 s | It is forgotten first (core `DialogMemory`), which can take another 1 s, as macOS goes there whatever start folder a dialog is given |
 
 A dialog that showed before the request does not count: HyperSearch is modal, and
@@ -154,11 +154,8 @@ The start folder is the first there is of (`DialogFolders`):
 5. the home folder.
 
 A dialog always gets one: without it, Windows goes to a folder it remembers,
-which nothing has looked at. Two dialogs are not covered:
-
-- SWT's `DirectoryDialog` only suggests its start folder on Windows, so a folder
-  chooser can still go to the remembered one.
-- The PDF dialog of Print (GTK 4) names no folder.
+which nothing has looked at. SWT's `DirectoryDialog` only suggests its start
+folder on Windows, so a folder chooser can still go to the remembered one.
 
 ## Recovery dialog
 

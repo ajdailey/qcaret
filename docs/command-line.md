@@ -100,7 +100,8 @@ to Java after their own (`--enable-native-access=ALL-UNNAMED
 - A later option wins, so on Linux the per-user file wins over the install
   folder's.
 - On Linux, QCaret does not use the per-user file when another account can change
-  it or a folder above it. It says so on standard error and starts without it.
+  it or a folder above it. It starts without the file, and says so on standard
+  error and once in the status bar.
 - No launcher reads the file from the current folder.
 - `qcaret.cmd`, `java -jar` and the macOS app read no options file. QCaret
   0.1.0's `qcaret.l4j.ini` is not read; move its options to `qcaret.vmoptions`.

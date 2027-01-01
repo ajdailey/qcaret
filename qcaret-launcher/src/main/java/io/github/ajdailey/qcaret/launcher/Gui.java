@@ -119,6 +119,7 @@ final class Gui {
   private final PreviewFailures previews = new PreviewFailures();
   private ExitNotice exitNotice;
   private String message;
+  private String scriptNotice;
   private boolean browserData = true;
   private LaunchDocuments documentEvents = LaunchDocuments.PLATFORM;
 
@@ -177,6 +178,17 @@ final class Gui {
     this.server = server;
     this.beside = beside;
     this.programs = programs;
+  }
+
+  /**
+   * Sets what the start script said, which the first window shows once.
+   *
+   * @param text the sentence, or null for none
+   * @return this
+   */
+  Gui withScriptNotice(String text) {
+    scriptNotice = text;
+    return this;
   }
 
   /**
@@ -474,6 +486,9 @@ final class Gui {
     controller.startSession(sessions, session, restore, start);
     if (message != null) {
       controller.noticeUnopenedNames(message);
+    }
+    if (scriptNotice != null) {
+      controller.noticeStartScript(scriptNotice);
     }
     CmdStreams.closeAfterWindow();
     window.showStatusNow();

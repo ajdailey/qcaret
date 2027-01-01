@@ -50,6 +50,9 @@ import org.slf4j.LoggerFactory;
  * no file discards them.
  */
 public final class Launcher {
+  /** What {@code bin/qcaret} says about this start, for the first window; unset for nothing. */
+  static final String NOTICE_PROPERTY = "qcaret.notice";
+
   static final int EXIT_USAGE = 1;
   static final int EXIT_SWT = 3;
   static final int EXIT_UI_FAILURE = 4;
@@ -198,6 +201,7 @@ public final class Launcher {
               beside,
               SystemPrograms.DESKTOP)
           .withMessage(message)
+          .withScriptNotice(System.getProperty(NOTICE_PROPERTY))
           .withBrowserData(browserData)
           .run();
     } catch (IOException e) {

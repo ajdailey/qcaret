@@ -93,7 +93,10 @@ an option such as `-javaagent` runs code before `SettingsFolderCheck` does. The
 file and every folder and link on the way must pass the rules of
 `PosixFolderTrust`: change both together. The script then reads the resolved
 path, so a link swapped after the check has no effect. A refused file is skipped
-with a line on stderr. The file in the installation folder is not checked,
+with a line on stderr, and the script hands the same line to the program as
+`-Dqcaret.notice=<line>`, after the files' options; the first window shows it once
+(`Launcher.NOTICE_PROPERTY`). An environment variable would reach every program
+QCaret starts. The file in the installation folder is not checked,
 because who can write it can replace the program.
 
 The options are passed to `JNI_CreateJavaVM` or `exec` only after the whole of
