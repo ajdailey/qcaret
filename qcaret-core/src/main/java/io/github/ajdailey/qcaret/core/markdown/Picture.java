@@ -383,7 +383,10 @@ public record Picture(byte[] bytes, int width, int height, long cost, long canva
       }
       long end = at + 8 + u32(at + 4);
       int from = (int) at + 24;
-      if (end > file.length || end < from) {
+      // Half the left and top edge, and the sides less one.
+      long right = 2 * (u32(at + 8) & 0xFFFFFF) + 1 + (u32(at + 14) & 0xFFFFFF);
+      long bottom = 2 * (u32(at + 11) & 0xFFFFFF) + 1 + (u32(at + 16) >> 8);
+      if (end > file.length || end < from || right > canvas.width || bottom > canvas.height) {
         return null;
       }
       byte[] still = new byte[30 + (int) end - from];
@@ -394,21 +397,39 @@ public record Picture(byte[] bytes, int width, int height, long cost, long canva
       System.arraycopy(file, (int) at + 14, still, 24, 6);
       System.arraycopy(file, from, still, 30, (int) end - from);
       Picture first = of(still, 1 + (u32(at + 14) & 0xFFFFFF), 1 + (u32(at + 16) >> 8), BYTES);
-      return first == null
-          ? null
-          : new Picture(still, first.width, first.height, first.cost, canvas.canvas);
+      return in(first, canvas.canvas);
     }
 
-    /** The largest picture of the directory that lies in the file, alone. */
+    private static Picture in(Picture picture, long canvas) {
+      return picture == null
+          ? null
+          : new Picture(picture.bytes, picture.width, picture.height, picture.cost, canvas);
+    }
+
+    /**
+     * The largest picture of the directory that lies in the file, alone. A browser can choose any,
+     * so none may be larger than its entry says, and the canvas is the sum of all.
+     */
     private Picture ico() {
-      int count = Math.min(u16(4), MAX_ICONS);
+      int count = u16(4);
+      if (count > MAX_ICONS) {
+        return null;
+      }
       long best = -1;
-      int largest = 0;
+      long largest = 0;
+      long canvas = 0;
       for (int i = 0; i < count; i++) {
         long entry = 6 + 16L * i;
-        // A side of 256 is written as 0.
-        int pixels = ((u8(entry) + 255) % 256 + 1) * ((u8(entry + 1) + 255) % 256 + 1);
-        if (pixels > largest && u32(entry + 12) + u32(entry + 8) <= file.length) {
+        long at = u32(entry + 12);
+        if (at >= file.length) {
+          continue;
+        }
+        long pixels = pixels(at, u8(entry), u8(entry + 1));
+        if (pixels < 0) {
+          return null;
+        }
+        canvas += pixels;
+        if (pixels > largest && at + u32(entry + 8) <= file.length) {
           largest = pixels;
           best = entry;
         }
@@ -422,12 +443,9 @@ public record Picture(byte[] bytes, int width, int height, long cost, long canva
         Reader png = new Reader(Arrays.copyOfRange(file, from, from + length));
         png.looks = looks;
         png.little = false;
-        return png.png();
+        return in(png.png(), canvas);
       }
-      if (u32(from) != 40
-          || !DEPTHS.contains(u16(from + 14))
-          || u32(from + 16) != 0
-          || u32(from + 32) > 256) {
+      if (!DEPTHS.contains(u16(from + 14)) || u32(from + 16) != 0 || u32(from + 32) > 256) {
         return null;
       }
       byte[] single = new byte[22 + length];
@@ -436,8 +454,30 @@ public record Picture(byte[] bytes, int width, int height, long cost, long canva
       System.arraycopy(file, (int) best, single, 6, 12);
       size(single, 18, 22);
       System.arraycopy(file, from, single, 22, length);
-      // The height counts the mask too.
-      return of(single, u32(from + 4), u32(from + 8) / 2, BYTES);
+      return in(of(single, u32(from + 4), u32(from + 8) / 2, BYTES), canvas);
+    }
+
+    /**
+     * Returns the pixels of an icon's PNG or bitmap, or -1 when it is unusual or larger than its
+     * entry says: 0 there is 256, or more in the files of some tools.
+     */
+    private long pixels(long at, int width, int height) {
+      boolean png = u8(at) == PNG[0];
+      if (png ? !starts(at + 12, "IHDR") : u32(at) != 40) {
+        return -1;
+      }
+      little = !png;
+      long wide = u32(at + (png ? 16 : 4));
+      // A bitmap's height counts the mask too.
+      long high = png ? u32(at + 20) : u32(at + 8) / 2;
+      little = true;
+      boolean refused =
+          width != 0 && wide > width
+              || height != 0 && high > height
+              || wide > MAX_PIXELS
+              || high > MAX_PIXELS
+              || wide * high > MAX_PIXELS;
+      return refused ? -1 : wide * high;
     }
 
     /** Writes a size, lowest byte first. */

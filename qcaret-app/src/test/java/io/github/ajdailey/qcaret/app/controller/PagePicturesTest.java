@@ -15,18 +15,27 @@ import org.junit.jupiter.api.io.TempDir;
 
 /** The images a Browser preview page leaves out. */
 class PagePicturesTest {
-  private static final String PNG = "image/png";
-
   @Test
   void aPageHoldsItsPixelsAndNoPictureThatCannotBeRead() {
     PagePictures pictures = new PagePictures();
     byte[] half = MockPng.of(1 << 13, 1 << 14);
-    assertTrue(pictures.take(PNG, half));
-    assertFalse(pictures.take(PNG, MockPng.of(1 << 14, 1 << 14)), "one picture's limit");
-    assertFalse(pictures.take(PNG, new byte[] {1, 2, 3}));
-    assertTrue(pictures.take(PNG, half));
-    assertFalse(pictures.take(PNG, MockPng.of(1, 1)), "the page's limit");
-    assertTrue(pictures.take("image/svg+xml", "<svg/>".getBytes(StandardCharsets.UTF_8)));
+    assertTrue(pictures.take(Path.of("half.png"), half));
+    assertFalse(
+        pictures.take(Path.of("big.png"), MockPng.of(1 << 14, 1 << 14)), "one picture's limit");
+    assertFalse(pictures.take(Path.of("damaged.png"), new byte[] {1, 2, 3}));
+    assertTrue(pictures.take(Path.of("half.png"), half));
+    assertFalse(pictures.take(Path.of("small.png"), MockPng.of(1, 1)), "the page's limit");
+    assertTrue(pictures.take(Path.of("a.svg"), "<svg/>".getBytes(StandardCharsets.UTF_8)));
+  }
+
+  /** Regression: thousands of references to a refused file kept a core busy for minutes. */
+  @Test
+  void aRefusedFileIsCheckedOnce() {
+    PagePictures pictures = new PagePictures();
+    Path file = Path.of("a.png");
+    assertFalse(pictures.take(file, new byte[] {1, 2, 3}));
+    assertFalse(pictures.take(file, MockPng.of(1, 1)), "not read again");
+    assertTrue(pictures.take(Path.of("b.png"), MockPng.of(1, 1)));
   }
 
   /** Regression: the browser control, in QCaret's process on macOS, unpacked any picture. */
