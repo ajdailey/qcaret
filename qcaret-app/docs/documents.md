@@ -480,7 +480,7 @@ char but a line break as `ControlChars.visibleKeepingBreaks` text, such as
 |---|---|
 | Heading | `id` is the GitLab anchor from `MarkdownTree.anchor` |
 | Other block, first on a later source line | `id="qcaret-line-<line>"`; `MarkdownHtml.idAt` maps a source line to the id for scrolling |
-| Local image | `data:` URI when its type is known, `EmbeddedImages` read it (at most 16 MiB, not `network`) and the document's embedded total stays within 64 MiB; else its alt text |
+| Local image | `data:` URI when its type is known, `EmbeddedImages` read it (at most 16 MiB, not `network`) and the document's embedded total stays within 64 MiB; for the preview also `PagePictures` takes it (size readable, 268 megapixels a page; an export opens in a browser of its own); else its alt text |
 | Remote image | A link with its alt text |
 | Link to a local file | Preview: a `qcaret-file:` URL with the fragment kept (`MarkdownLinks.previewFileUrl`, [Browser pane](../../qcaret-ui-swt/docs/markdown-preview.md#browser-pane)); export: as written |
 

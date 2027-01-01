@@ -62,7 +62,8 @@ import org.commonmark.renderer.html.HtmlWriter;
  *       headings, empty once the TOCs would pass {@link MarkdownTree#TOC_ENTRY_LIMIT}.
  *   <li>A local image of a known type up to {@link MarkdownImages#MAX_FILE_BYTES} is embedded as a
  *       {@code data:} URI while the embedded total stays within {@link #EMBED_BYTES}; a remote
- *       image is a link with its alt text; any other image is its alt text.
+ *       image is a link with its alt text; any other image is its alt text, for the preview also
+ *       one {@link PagePictures} leaves out.
  *   <li>For the preview, a link to a local file carries {@link MarkdownLinks#previewFileUrl}; for
  *       export, links stay as written. A link whose URL the sanitizer refuses has no {@code href}.
  * </ul>
@@ -78,6 +79,7 @@ final class MarkdownHtmlWriter {
   private final Path folder;
   private final boolean export;
   private final MarkdownImageFiles files;
+  private final PagePictures pictures = new PagePictures();
   private final CancellationToken cancel;
   private final Map<Node, int[]> tokens = new IdentityHashMap<Node, int[]>();
   private final Map<Node, String> sources = new IdentityHashMap<Node, String>();
@@ -259,7 +261,8 @@ final class MarkdownHtmlWriter {
     }
     try {
       byte[] bytes = files.read(target.path());
-      if (embeddedBytes + bytes.length > EMBED_BYTES) {
+      if (embeddedBytes + bytes.length > EMBED_BYTES
+          || !export && !pictures.take(mediaType(target.path()), bytes)) {
         return null;
       }
       embeddedBytes += bytes.length;

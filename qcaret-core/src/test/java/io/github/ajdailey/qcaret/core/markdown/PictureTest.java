@@ -76,7 +76,7 @@ class PictureTest {
     String table = "FF C4 00 03 00 ";
     String frame = "FF C0 00 0B 08 00 02 00 03 01 00 00 00 ";
     String color = "FF C2 00 11 08 00 02 00 03 03 01 11 00 02 11 00 03 11 00 ";
-    String end = "FF DA 00 00";
+    String end = "FF DA 00 08 01 01 00 00 00 00";
     size(3, 2, 6 * 7, Picture.read(bytes("FF D8 " + table + "FF " + frame + end)));
     size(3, 2, 6 * 13, Picture.read(bytes("FF D8 " + color + end)));
     assertNull(Picture.read(bytes("FF D8 " + frame + color + end)), "two frames");
@@ -84,6 +84,23 @@ class PictureTest {
     assertNull(
         Picture.read(bytes("FF D8 FF C0 00 0B 08 00 02 00 03 0A 00 00 00 " + end)),
         "10 components");
+  }
+
+  /** Regression: 218 KB with 4,000 scans took 42 s to decode. */
+  @Test
+  void aJpegOfManyScansIsRefused() {
+    String progressive = "FF D8 FF C2 00 11 08 00 02 00 03 03 01 11 00 02 11 00 03 11 00 ";
+    String parts = "FF D8 FF C0 00 11 08 00 02 00 03 03 01 11 00 02 11 00 03 11 00 ";
+    String scan = "FF DA 00 08 01 01 00 00 00 00 12 34 ";
+    for (String start : new String[] {progressive, parts}) {
+      assertNotNull(Picture.read(bytes(start + scan.repeat(Picture.MAX_SCANS) + "FF D9")));
+      assertNull(Picture.read(bytes(start + scan.repeat(Picture.MAX_SCANS + 1) + "FF D9")));
+    }
+    // All components in the first scan of a baseline file: a decoder reads no other one.
+    String whole = "FF DA 00 0C 03 01 00 02 00 03 00 00 3F 00 ";
+    assertNotNull(Picture.read(bytes(parts + whole.repeat(Picture.MAX_SCANS + 1))));
+    assertNull(
+        Picture.read(bytes(parts.replace("FF C0", "FF CA") + scan)), "an arithmetic coded one");
   }
 
   /** An animation would unpack every frame, and only the first shows. */
@@ -136,12 +153,65 @@ class PictureTest {
   }
 
   @Test
-  void onlyAStillWebpIsRead() {
+  void aWebpIsItsFirstFrame() {
     String start = "'RIFF' 00 00 00 00 'WEBP' ";
-    String canvas = " 00 00 00 02 00 00 01 00 00";
-    size(3, 2, 60, Picture.read(bytes(start + "'VP8X' 0A 00 00 00 10" + canvas)));
-    assertNull(Picture.read(bytes(start + "'VP8X' 0A 00 00 00 02" + canvas)), "animated");
+    String header = "'VP8X' 0A 00 00 00 ";
+    size(3, 2, 60, Picture.read(bytes(start + header + "10 00 00 00 02 00 00 01 00 00")));
     size(3, 2, 60, Picture.read(bytes(start + "'VP8L' 00 00 00 00 2F 02 40 00 00")));
+    String frame = "'ANMF' 14 00 00 00 00 00 00 00 00 00 01 00 00 00 00 00 64 00 00 00 ";
+    Picture first =
+        Picture.read(
+            bytes(
+                start
+                    + header
+                    + "12 00 00 00 02 00 00 01 00 00 'ANIM' 02 00 00 00 00 00 "
+                    + frame
+                    + "'mock' "
+                    + frame
+                    + "'more'"));
+    size(2, 1, 20, first);
+    assertEquals(6, first.canvas());
+    assertArrayEquals(
+        bytes("'RIFF' 1A 00 00 00 'WEBP' " + header + "10 00 00 00 01 00 00 00 00 00 'mock'"),
+        first.bytes());
+    assertNull(Picture.read(bytes(start + header + "02 00 00 00 02 00 00 01 00 00")), "no frame");
+    assertNull(
+        Picture.read(bytes(start + header + "02 00 00 00 02 00 00 01 00 00 " + frame)),
+        "a frame past the file");
+  }
+
+  @Test
+  void anIcoIsItsLargestPictureInTheFile() {
+    String image = "28 00 00 00 20 00 00 00 40 00 00 00 01 00 18 00 00 00 00 00 ";
+    String rest = "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 ";
+    String small = "10 10 00 00 01 00 18 00 28 00 00 00 ";
+    String large = "20 20 00 00 01 00 18 00 28 00 00 00 ";
+    String outside = "00 00 00 00 01 00 18 00 28 00 00 7F ";
+    byte[] file =
+        bytes(
+            "00 00 01 00 03 00 "
+                + small
+                + "36 00 00 00 "
+                + large
+                + "5E 00 00 00 "
+                + outside
+                + "36 00 00 00 "
+                + image.replace("20 00 00 00 40", "10 00 00 00 20")
+                + rest
+                + image
+                + rest);
+    Picture picture = Picture.read(file);
+    size(32, 32, 1024 * Picture.BYTES, picture);
+    assertArrayEquals(
+        bytes("00 00 01 00 01 00 " + large + "16 00 00 00 " + image + rest), picture.bytes());
+    byte[] png = png("00 00 00 03", "08", "00 00 00 00");
+    byte[] icon =
+        Arrays.copyOf(bytes("00 00 01 00 01 00 " + small + "16 00 00 00"), 22 + png.length);
+    icon[14] = (byte) png.length;
+    System.arraycopy(png, 0, icon, 22, png.length);
+    assertArrayEquals(png, Picture.read(icon).bytes());
+    size(3, 2, 60, Picture.read(icon));
+    assertNull(Picture.read(bytes("00 00 01 00 00 00")), "no picture");
   }
 
   /** Regression: 65,535 tags that share 15 MiB of values took 20 minutes to read. */

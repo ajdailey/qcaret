@@ -1330,6 +1330,8 @@ name in the status bar. The choice applies to every window.
     document's.
 - An image that is not a regular file, such as a device or a pipe, does not
   load either.
+- An image of more than 134 megapixels, or one that would take the document's
+  images past 268 megapixels, does not load in the Browser preview.
 - In place of an image that does not load, the Browser preview shows the alt
   text, and the Basic preview the alt text and path or a box with the file name.
 - A paragraph, heading or table cell with more than 1,000 `[` and `{`
