@@ -414,9 +414,9 @@ class StartFolderSurfaceTest {
     awaitOpened(HomeFolder.find().toString());
   }
 
-  /** Regression: a save moved where the next open started. */
+  /** An open dialog uses the last save's folder only while no open dialog has had one. */
   @Test
-  void aSaveStartsInTheLastSavesFolderAndLeavesTheOpenFolder() {
+  void aSaveStartsInTheLastSavesFolderAndSoDoesTheFirstOpen() {
     choose(temp.resolve("a.txt").toString());
     saveUntitled(null);
     until(
@@ -431,6 +431,6 @@ class StartFolderSurfaceTest {
     saveUntitled(null);
     awaitOpened(temp.toString());
     openFiles();
-    awaitOpened(HomeFolder.find().toString());
+    awaitOpened(temp.toString());
   }
 }
