@@ -15,6 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CancellationException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -111,6 +113,65 @@ class WorkspaceWalkTest {
     assertEquals(
         List.of("A.txt", "b.txt", "src/Main.java", "src/deep/Leaf.java", "src/main.link"),
         paths(index));
+  }
+
+  private static void junction(Path junction, Path target) throws Exception {
+    Process process =
+        new ProcessBuilder("cmd", "/c", "mklink", "/J", junction.toString(), target.toString())
+            .inheritIO()
+            .start();
+    assertEquals(0, process.waitFor());
+  }
+
+  /** Regression: a junction that leads back up repeated the folder up to the index's limit. */
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void aJunctionIsWalkedUnlessItLeadsBack() throws Exception {
+    Path root = tree();
+    Path src = root.resolve("src");
+    Path other = Files.createDirectory(root.resolve("other"));
+    Path outside = Files.createDirectory(root.resolveSibling("outside"));
+    Files.writeString(outside.resolve("Out.txt"), "");
+    List<Path> junctions =
+        List.of(
+            src.resolve("up"),
+            src.resolve("self"),
+            src.resolve("to-other"),
+            other.resolve("to-src"),
+            other.resolve("to-outside"));
+    try {
+      junction(junctions.get(0), root);
+      junction(junctions.get(1), src);
+      junction(junctions.get(2), other);
+      junction(junctions.get(3), src);
+      junction(junctions.get(4), outside);
+      FileIndex index =
+          FileIndex.build(
+              root, RULES, FileIndex.MAX_FILES, new MemoryBudget(1L << 30, 60), token());
+      assertEquals(FileIndex.Cut.NONE, index.cut());
+      assertEquals(
+          List.of(
+              "A.txt",
+              "b.txt",
+              "other/to-outside/Out.txt",
+              "other/to-src/Main.java",
+              "other/to-src/deep/Leaf.java",
+              "src/Main.java",
+              "src/deep/Leaf.java",
+              "src/to-other/to-outside/Out.txt"),
+          sorted(paths(index)));
+    } finally {
+      for (Path junction : junctions) {
+        // Deletes the junction, not the folder.
+        Files.deleteIfExists(junction);
+      }
+    }
+  }
+
+  private static List<String> sorted(List<String> paths) {
+    List<String> sorted = new ArrayList<String>(paths);
+    sorted.sort(null);
+    return sorted;
   }
 
   private static CancellationToken token() {

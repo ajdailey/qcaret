@@ -166,7 +166,9 @@ above.
 
 `FileIndex.build` walks a folder for Quick Open into paths relative to the
 root, joined with `/`. It follows no link to a directory, so a link cycle is
-never entered. It lists links to files, and leaves out a link to another
+never entered. A Windows junction is entered, except one that leads back to a
+folder the walk is inside, also through another junction (`JunctionTrail`);
+`FileSearch.run` does the same. It lists links to files, and leaves out a link to another
 computer, found with `LinkHops.follow` and not read. Each path reserves 64 bytes plus 2 per
 char from the `MemoryBudget`; the walk stops at its file limit (`MAX_FILES`,
 200,000) or at a refused reservation and reports which (`Cut`). A cancel throws

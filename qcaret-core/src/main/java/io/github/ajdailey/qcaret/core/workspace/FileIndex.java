@@ -5,6 +5,7 @@ import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.WorkerThread;
 import io.github.ajdailey.qcaret.core.io.LinkHops;
 import io.github.ajdailey.qcaret.core.util.os.DeviceNames;
+import io.github.ajdailey.qcaret.core.util.os.JunctionTrail;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.nio.file.FileVisitOption;
@@ -99,6 +100,7 @@ public final class FileIndex {
     final List<String> found = new ArrayList<String>();
     final long[] reserved = new long[1];
     final Cut[] cut = {Cut.NONE};
+    final JunctionTrail trail = new JunctionTrail();
     boolean done = false;
     try {
       Files.walkFileTree(
@@ -109,7 +111,7 @@ public final class FileIndex {
             @Override
             public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
               token.check();
-              return dir.equals(root) || !rules.skips(dir, true)
+              return dir.equals(root) || (!rules.skips(dir, true) && trail.enters(dir, attrs))
                   ? FileVisitResult.CONTINUE
                   : FileVisitResult.SKIP_SUBTREE;
             }

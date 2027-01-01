@@ -11,6 +11,7 @@ import io.github.ajdailey.qcaret.core.io.HiddenFiles;
 import io.github.ajdailey.qcaret.core.text.EncodingDetection;
 import io.github.ajdailey.qcaret.core.text.EncodingDetector;
 import io.github.ajdailey.qcaret.core.text.TextEncoding;
+import io.github.ajdailey.qcaret.core.util.os.JunctionTrail;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
 import java.io.IOException;
 import java.io.InputStream;
@@ -170,6 +171,7 @@ public final class FileSearch {
     final Semaphore readers = new Semaphore(READERS);
     final AtomicInteger accepted = new AtomicInteger();
     final AtomicInteger done = new AtomicInteger();
+    final JunctionTrail trail = new JunctionTrail();
     try {
       Files.walkFileTree(
           root,
@@ -185,7 +187,8 @@ public final class FileSearch {
               Path name = dir.getFileName();
               if (name == null
                   || !options.filter().acceptsDirectory(name)
-                  || (!options.filter().hidden() && HiddenFiles.hidden(dir))) {
+                  || (!options.filter().hidden() && HiddenFiles.hidden(dir))
+                  || !trail.enters(dir, attrs)) {
                 return FileVisitResult.SKIP_SUBTREE;
               }
               return FileVisitResult.CONTINUE;

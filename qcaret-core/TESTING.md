@@ -78,6 +78,7 @@ read-only file skip where the user writes read-only files.
 | `LocalFilesTest` | Links to a local file followed; another computer, a link loop, a device and a read over its limit refused |
 | `LinkHopsTest` | Where each hop leads, and each system's spellings of a network path; on Windows a target without a drive |
 | `ReparsePointsTest` | Links and, on Windows, junctions leading away; an entry below one not; a reparse point in its own place taken as the file |
+| `JunctionTrailTest` | A junction that leads back up not entered, two that lead to each other entered once, one to another folder entered each time |
 | `FileConfinementTest` | Linux and macOS leaving `BrowserData` alone; on Windows, the user's entry, the contents deleted first, and nothing deleted under a DENY entry for the user or behind a junction |
 | `ForegroundRightsTest` | Each system's `ForegroundRights` class; on Windows, user32 `AllowSetForegroundWindow` linking |
 | `DialogMemoryTest`, `MacDialogMemoryTest` | Each system's `DialogMemory` class; on macOS, the CoreFoundation calls linking and nothing remembered after `forget` |
@@ -154,7 +155,7 @@ read-only file skip where the user writes read-only files.
 | `FailedReplaceTest` | A failed in-place replace keeps a backup that restores (regression: the backup was deleted with the file cut); the `ulimit -f` cases need `bash` and the `unix` view |
 | `LineDiffTest` | Seeded edits against a dynamic-programming longest common subsequence; hunks; the edit bound |
 | `NetworkLinkListingTest` | A link to another computer listed with its target unread (regression: its target was read) and left out of `FileIndex`; a folder reached through a network link |
-| `WorkspaceWalkTest` | Listing order, hidden and excluded entries, a link cycle, the index's charge, limit, refusal and cancel |
+| `WorkspaceWalkTest` | Listing order, hidden and excluded entries, a link cycle, on Windows junctions that lead back up, the index's charge, limit, refusal and cancel |
 | `ListingOptionsTest` | `NameFilter` globs and case, `HomeFolder`, hidden entries, sorting |
 | `FileOperationsTest` | Create, rename including case-only, a tree delete, a link deleted without its target, a failing delete, `FileIndex.withChange` |
 

@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.core.search;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.core.concurrent.CancellationToken;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
@@ -24,6 +25,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -150,6 +153,46 @@ class FileSearchTest {
     assertEquals(FileStamp.read(temp.resolve("a.txt")), a.stamp());
     assertArrayEquals(FileSearch.digest(Files.readAllBytes(temp.resolve("a.txt"))), a.digest());
     assertEquals(0, budget.reserved());
+  }
+
+  private static void junction(Path junction, Path target) throws Exception {
+    Process process =
+        new ProcessBuilder("cmd", "/c", "mklink", "/J", junction.toString(), target.toString())
+            .inheritIO()
+            .start();
+    assertEquals(0, process.waitFor());
+  }
+
+  /** Regression: a junction that leads back up repeated every match until the limit or a cancel. */
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void aJunctionIsSearchedUnlessItLeadsBack() throws Exception {
+    Path up = temp.resolve("sub").resolve("up");
+    Path deep = temp.resolve("sub").resolve("to-deep");
+    try {
+      junction(up, temp);
+      junction(deep, temp.resolve("sub").resolve("deep"));
+      write("sub/deep/d.txt", "needle\n");
+      Collected sink = run(true, FileFilter.of("*.txt", "", "", false), null);
+      assertEquals(
+          List.of("a.txt", "sub/deep/d.txt", "sub/to-deep/d.txt"),
+          new ArrayList<String>(sink.found.keySet()));
+    } finally {
+      // Deletes the junctions, not the folders.
+      Files.deleteIfExists(up);
+      Files.deleteIfExists(deep);
+    }
+  }
+
+  @Test
+  void aLinkIsNotFollowedSoACircleEnds() throws IOException {
+    try {
+      Files.createSymbolicLink(temp.resolve("sub").resolve("up"), temp);
+    } catch (IOException | UnsupportedOperationException e) {
+      assumeTrue(false, "no symbolic links here");
+    }
+    Collected sink = run(true, FileFilter.of("*.txt", "", "", false), null);
+    assertEquals(List.of("a.txt"), new ArrayList<String>(sink.found.keySet()));
   }
 
   @Test
