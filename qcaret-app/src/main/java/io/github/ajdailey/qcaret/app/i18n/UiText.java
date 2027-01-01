@@ -1836,8 +1836,10 @@ public enum UiText {
   CHANGE_MISSING,
   /** External change prompt title. */
   CHANGE_TITLE,
-  /** External change prompt. */
+  /** External change prompt for a document with unsaved changes. */
   CHANGE_MESSAGE,
+  /** External change prompt for a document without unsaved changes. */
+  CHANGE_CLEAN_MESSAGE,
   /** Save conflict prompt. */
   CHANGE_SAVE_MESSAGE,
   /** Button label. */

@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.app.controller;
 
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.ChangeChoice;
+import io.github.ajdailey.qcaret.app.view.ChangeQuestion;
 import io.github.ajdailey.qcaret.app.view.MainView;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.core.buffer.TextSnapshot;
@@ -545,7 +546,7 @@ final class SaveAndReload {
   private void askConflict(final OpenDocument d, final SaveEnd end) {
     view.askExternalChange(
         d.name(),
-        true,
+        ChangeQuestion.SAVE,
         new Consumer<ChangeChoice>() {
           @Override
           public void accept(ChangeChoice choice) {

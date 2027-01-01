@@ -92,6 +92,7 @@ final class PreferenceKeys {
   static final String NEW_ENCODING = "editor.newEncoding";
   static final String MEMORY_INDICATOR = "ui.memoryIndicator";
   static final String WORKSPACE_DEFAULT = "workspace.default";
+  static final String OPEN_DIRECTORY = "open.directory";
   static final String SAVE_DIRECTORY = "save.directory";
   static final String SEQUENCE_START = "ui.numberSequence.start";
   static final String SEQUENCE_STEP = "ui.numberSequence.step";
@@ -186,6 +187,7 @@ final class PreferenceKeys {
     putList(keys, HISTORY_MASK, s.masks());
     putList(keys, HISTORY_REPLACE, s.replacements());
     putList(keys, FAVORITES, s.favorites());
+    keys.put(OPEN_DIRECTORY, s.openDirectory());
     keys.put(SAVE_DIRECTORY, s.saveDirectory());
     if (!s.recentGrammars().isEmpty()) {
       keys.put(RECENT_GRAMMARS, String.join(";", s.recentGrammars()));
@@ -388,12 +390,13 @@ final class PreferenceKeys {
    *
    * @param key a key
    * @return true for {@code search.history.directory.N}, {@code workspace.favorite.N}, {@code
-   *     workspace.default} and {@code save.directory}
+   *     workspace.default}, {@code open.directory} and {@code save.directory}
    */
   static boolean holdsPath(String key) {
     return key.startsWith(HISTORY_DIRECTORY)
         || key.startsWith(FAVORITES)
         || key.equals(WORKSPACE_DEFAULT)
+        || key.equals(OPEN_DIRECTORY)
         || key.equals(SAVE_DIRECTORY);
   }
 
@@ -501,6 +504,7 @@ final class PreferenceKeys {
         view(p, file),
         flag(p, MEMORY_INDICATOR, false, file),
         sequence(p, file),
+        folder(p, OPEN_DIRECTORY, "", file),
         folder(p, SAVE_DIRECTORY, "", file));
   }
 

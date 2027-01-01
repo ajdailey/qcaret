@@ -8,6 +8,7 @@ import io.github.ajdailey.qcaret.app.view.BinaryChoice;
 import io.github.ajdailey.qcaret.app.view.BookmarksInput;
 import io.github.ajdailey.qcaret.app.view.BusyCounter;
 import io.github.ajdailey.qcaret.app.view.ChangeChoice;
+import io.github.ajdailey.qcaret.app.view.ChangeQuestion;
 import io.github.ajdailey.qcaret.app.view.ChecksumDisplay;
 import io.github.ajdailey.qcaret.app.view.ChecksumInput;
 import io.github.ajdailey.qcaret.app.view.Comparison;
@@ -839,14 +840,15 @@ public final class MainWindowSlot implements MainView {
   }
 
   @Override
-  public void askExternalChange(String name, boolean saving, Consumer<ChangeChoice> answer) {
+  public void askExternalChange(
+      String name, ChangeQuestion question, Consumer<ChangeChoice> answer) {
     ModalShells.whenClear(
         ui,
         current,
         new Runnable() {
           @Override
           public void run() {
-            view.askExternalChange(name, saving, answer);
+            view.askExternalChange(name, question, answer);
           }
         });
   }

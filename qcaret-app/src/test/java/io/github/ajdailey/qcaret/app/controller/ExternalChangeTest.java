@@ -394,7 +394,14 @@ class ExternalChangeTest {
     write("a.txt", "two\n");
     checkUntilPrompts(1);
     assertEquals("one\n", document.text().toString());
+    assertEquals("clean a.txt", view.changePrompts.get(0));
     view.changeAnswer.accept(ChangeChoice.KEEP);
+    assertFalse(document.isDirty());
+    documents.save();
+    checkUntilPrompts(2);
+    assertEquals("save a.txt", view.changePrompts.get(1));
+    assertEquals("two\n", Files.readString(file));
+    view.changeAnswer.accept(ChangeChoice.CANCEL);
   }
 
   @Test

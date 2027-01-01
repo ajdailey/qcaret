@@ -2,6 +2,7 @@ package io.github.ajdailey.qcaret.app.controller;
 
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.ChangeChoice;
+import io.github.ajdailey.qcaret.app.view.ChangeQuestion;
 import io.github.ajdailey.qcaret.app.view.MainView;
 import io.github.ajdailey.qcaret.app.view.UiDispatcher;
 import io.github.ajdailey.qcaret.core.buffer.TextSnapshot;
@@ -200,7 +201,7 @@ final class FileReload {
     view.documentStateChanged();
   }
 
-  /** Asks about a change of a dirty document's file; one prompt per document at a time. */
+  /** Asks about a change of a document's file; one prompt per document at a time. */
   private void askChange(final OpenDocument d) {
     if (d.file.changePrompt) {
       return;
@@ -208,7 +209,7 @@ final class FileReload {
     d.file.changePrompt = true;
     view.askExternalChange(
         d.name(),
-        false,
+        d.document.isDirty() ? ChangeQuestion.EDITED : ChangeQuestion.CLEAN,
         new Consumer<ChangeChoice>() {
           @Override
           public void accept(ChangeChoice choice) {

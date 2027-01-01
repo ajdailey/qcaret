@@ -21,7 +21,8 @@ public interface StartFolders {
    * does not answer too, after a notice. Call on the UI thread.
    *
    * @param folder the dialog's own folder, or null for the last one of its kind, the shown file's,
-   *     the last one files were opened from or the home folder, in this order
+   *     the last one files were opened from, the last one of a save or the home folder, in this
+   *     order
    * @param kind what the dialog asks for
    * @param covered reports whether another dialog has opened since the call, and with it that the
    *     user went on: this one then does not open

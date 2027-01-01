@@ -5,6 +5,7 @@ import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.ChangeChoice;
+import io.github.ajdailey.qcaret.app.view.ChangeQuestion;
 import io.github.ajdailey.qcaret.app.view.ClipboardService;
 import io.github.ajdailey.qcaret.app.view.Comparison;
 import io.github.ajdailey.qcaret.app.view.DialogSize;
@@ -446,12 +447,12 @@ final class WindowDialogs {
     }
   }
 
-  void askExternalChange(String name, boolean saving, Consumer<ChangeChoice> answer) {
+  void askExternalChange(String name, ChangeQuestion question, Consumer<ChangeChoice> answer) {
     if (shell.isDisposed()) {
-      answer.accept(saving ? ChangeChoice.CANCEL : ChangeChoice.KEEP);
+      answer.accept(question == ChangeQuestion.SAVE ? ChangeChoice.CANCEL : ChangeChoice.KEEP);
       return;
     }
-    changeDialog = new ChangeDialog(shell, name, saving, answer);
+    changeDialog = new ChangeDialog(shell, name, question, answer);
     WindowViews.holdWhile(changeDialog.shell(), WindowViews.WHILE_OPEN);
     changeDialog.open();
   }

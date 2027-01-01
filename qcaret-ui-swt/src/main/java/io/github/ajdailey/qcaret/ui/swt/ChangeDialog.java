@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.ui.swt;
 import io.github.ajdailey.qcaret.app.i18n.Mnemonics;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.ChangeChoice;
+import io.github.ajdailey.qcaret.app.view.ChangeQuestion;
 import java.util.function.Consumer;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.GridData;
@@ -24,16 +25,18 @@ final class ChangeDialog {
   private final Consumer<ChangeChoice> answer;
   private boolean answered;
 
-  ChangeDialog(Shell parent, String name, boolean saving, Consumer<ChangeChoice> answer) {
+  ChangeDialog(Shell parent, String name, ChangeQuestion question, Consumer<ChangeChoice> answer) {
+    boolean saving = question == ChangeQuestion.SAVE;
+    UiText message =
+        switch (question) {
+          case CLEAN -> UiText.CHANGE_CLEAN_MESSAGE;
+          case EDITED -> UiText.CHANGE_MESSAGE;
+          case SAVE -> UiText.CHANGE_SAVE_MESSAGE;
+        };
     this.answer = answer;
     shell = Dialogs.shell(parent, UiText.CHANGE_TITLE.text(), SWT.DIALOG_TRIM);
     String escaped = Mnemonics.literal(name);
-    Label label =
-        Dialogs.label(
-            shell,
-            saving
-                ? UiText.CHANGE_SAVE_MESSAGE.format(escaped)
-                : UiText.CHANGE_MESSAGE.format(escaped));
+    Label label = Dialogs.label(shell, message.format(escaped));
     ((GridData) label.getLayoutData()).widthHint = 420;
     Composite row = Dialogs.buttonRow(shell, 1);
     Button first;

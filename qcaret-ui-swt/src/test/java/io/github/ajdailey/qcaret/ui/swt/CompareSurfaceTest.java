@@ -13,10 +13,12 @@ import io.github.ajdailey.qcaret.app.config.Preferences;
 import io.github.ajdailey.qcaret.app.config.SettingsLocation;
 import io.github.ajdailey.qcaret.app.config.SettingsMode;
 import io.github.ajdailey.qcaret.app.controller.ApplicationController;
+import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.Rgb;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.ChangeChoice;
+import io.github.ajdailey.qcaret.app.view.ChangeQuestion;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.core.concurrent.MemoryBudget;
 import io.github.ajdailey.qcaret.core.concurrent.Workers;
@@ -25,17 +27,21 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.Rectangle;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Event;
+import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -178,6 +184,37 @@ class CompareSurfaceTest {
         "comparison window");
     drain();
     return window.diffWindows().get(0);
+  }
+
+  /** Regression: a document without unsaved changes was said to have them. */
+  @Test
+  void thePromptNamesUnsavedChangesOnlyWhereThereAreSome() {
+    for (ChangeQuestion question : ChangeQuestion.values()) {
+      window.askExternalChange(
+          "mock.txt",
+          question,
+          new Consumer<ChangeChoice>() {
+            @Override
+            public void accept(ChangeChoice choice) {
+              // The text only.
+            }
+          });
+      Shell shell = window.changeDialog().shell();
+      UiText expected =
+          switch (question) {
+            case CLEAN -> UiText.CHANGE_CLEAN_MESSAGE;
+            case EDITED -> UiText.CHANGE_MESSAGE;
+            case SAVE -> UiText.CHANGE_SAVE_MESSAGE;
+          };
+      List<String> labels = new ArrayList<String>();
+      for (Control control : shell.getChildren()) {
+        if (control instanceof Label label) {
+          labels.add(label.getText());
+        }
+      }
+      assertTrue(labels.contains(expected.format("mock.txt")), labels.toString());
+      shell.dispose();
+    }
   }
 
   @Test

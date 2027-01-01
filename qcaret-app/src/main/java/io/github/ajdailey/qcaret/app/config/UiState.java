@@ -30,6 +30,8 @@ import java.util.Map;
  * @param view {@code ui.wordWrap} and the other display toggles a window starts from
  * @param memoryIndicator {@code ui.memoryIndicator}: the windows show the memory indicator
  * @param numberSequence {@code ui.numberSequence.*}: the values Insert Number Sequence used last
+ * @param openDirectory {@code open.directory}: where the last dialog for files to read ended, empty
+ *     for none
  * @param saveDirectory {@code save.directory}: where the last save or export dialog ended, empty
  *     for none
  */
@@ -50,6 +52,7 @@ public record UiState(
     ViewDefaults view,
     boolean memoryIndicator,
     NumberSequence numberSequence,
+    String openDirectory,
     String saveDirectory) {
   /** Entries per search history. */
   public static final int MAX_HISTORY = 20;
@@ -82,6 +85,7 @@ public record UiState(
           ViewDefaults.DEFAULTS,
           false,
           NumberSequence.DEFAULTS,
+          "",
           "");
 
   /**
@@ -119,6 +123,9 @@ public record UiState(
     }
     if (numberSequence == null) {
       throw new IllegalArgumentException("numberSequence is required");
+    }
+    if (!Options.validFolder(openDirectory)) {
+      throw new IllegalArgumentException("openDirectory is not a folder's text");
     }
     if (!Options.validFolder(saveDirectory)) {
       throw new IllegalArgumentException("saveDirectory is not a folder's text");
@@ -170,6 +177,7 @@ public record UiState(
         view,
         memoryIndicator,
         numberSequence,
+        openDirectory,
         saveDirectory);
   }
 
@@ -200,6 +208,7 @@ public record UiState(
         view,
         memoryIndicator,
         numberSequence,
+        openDirectory,
         saveDirectory);
   }
 
@@ -227,6 +236,7 @@ public record UiState(
         view,
         memoryIndicator,
         numberSequence,
+        openDirectory,
         saveDirectory);
   }
 
@@ -263,6 +273,7 @@ public record UiState(
         view,
         memoryIndicator,
         numberSequence,
+        openDirectory,
         saveDirectory);
   }
 
@@ -290,6 +301,7 @@ public record UiState(
         view,
         memoryIndicator,
         numberSequence,
+        openDirectory,
         saveDirectory);
   }
 
@@ -327,6 +339,7 @@ public record UiState(
         view,
         memoryIndicator,
         numberSequence,
+        openDirectory,
         saveDirectory);
   }
 
@@ -354,6 +367,7 @@ public record UiState(
         view,
         memoryIndicator,
         numberSequence,
+        openDirectory,
         saveDirectory);
   }
 
@@ -381,6 +395,7 @@ public record UiState(
         view,
         memoryIndicator,
         numberSequence,
+        openDirectory,
         saveDirectory);
   }
 
@@ -408,6 +423,7 @@ public record UiState(
         view,
         memoryIndicator,
         numberSequence,
+        openDirectory,
         saveDirectory);
   }
 
@@ -435,6 +451,7 @@ public record UiState(
         view,
         memoryIndicator,
         numberSequence,
+        openDirectory,
         saveDirectory);
   }
 
@@ -462,6 +479,7 @@ public record UiState(
         view,
         memoryIndicator,
         numberSequence,
+        openDirectory,
         saveDirectory);
   }
 
@@ -489,6 +507,7 @@ public record UiState(
         value,
         memoryIndicator,
         numberSequence,
+        openDirectory,
         saveDirectory);
   }
 
@@ -516,6 +535,7 @@ public record UiState(
         view,
         value,
         numberSequence,
+        openDirectory,
         saveDirectory);
   }
 
@@ -542,6 +562,35 @@ public record UiState(
         favorites,
         view,
         memoryIndicator,
+        value,
+        openDirectory,
+        saveDirectory);
+  }
+
+  /**
+   * Returns a copy with another folder for dialogs for files to read.
+   *
+   * @param value the folder, empty for none
+   * @return the copy
+   */
+  public UiState withOpenDirectory(String value) {
+    return new UiState(
+        search,
+        texts,
+        directories,
+        masks,
+        replacements,
+        recentGrammars,
+        dialogs,
+        toolbar,
+        rightMargin,
+        lastDateFormat,
+        indentGuides,
+        lineChanges,
+        favorites,
+        view,
+        memoryIndicator,
+        numberSequence,
         value,
         saveDirectory);
   }
@@ -570,6 +619,7 @@ public record UiState(
         view,
         memoryIndicator,
         numberSequence,
+        openDirectory,
         value);
   }
 }
