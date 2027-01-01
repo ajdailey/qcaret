@@ -404,6 +404,32 @@ class ExternalChangeTest {
     view.changeAnswer.accept(ChangeChoice.CANCEL);
   }
 
+  /** Regression: a save compared size and time only and overwrote the other program's text. */
+  @Test
+  void keepMineMakesTheSaveAskWhenBothWritesHaveOneTime() throws Exception {
+    Path file = write("a.txt", "one\n");
+    Document document = open(file);
+    documents.setAutoReloadClean(false);
+    FileTime time = Files.getLastModifiedTime(file);
+    write("a.txt", "two\n");
+    Files.setLastModifiedTime(file, time);
+    checkUntilPrompts(1);
+    assertEquals("one\n", document.text().toString());
+    assertEquals("clean a.txt", view.changePrompts.get(0));
+    view.changeAnswer.accept(ChangeChoice.KEEP);
+    assertFalse(document.isDirty());
+    documents.save();
+    checkUntilPrompts(2);
+    assertEquals("save a.txt", view.changePrompts.get(1));
+    assertEquals("two\n", Files.readString(file));
+    view.changeAnswer.accept(ChangeChoice.OVERWRITE);
+    idle();
+    assertEquals("one\n", Files.readString(file));
+    documents.save();
+    idle();
+    assertEquals(2, view.changePrompts.size(), "the overwrite ends the conflict");
+  }
+
   @Test
   void aDirtyDocumentAsksAndKeepMineMakesTheSaveAsk() throws Exception {
     Path file = write("a.txt", "one\n");

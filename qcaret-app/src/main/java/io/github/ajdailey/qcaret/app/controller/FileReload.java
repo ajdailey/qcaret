@@ -132,7 +132,7 @@ final class FileReload {
           d.file.reloadCheck = result.current();
           reload(d);
         } else {
-          changes.accept(d.file.watch, result.current());
+          keepText(d, result.current());
           askChange(d);
         }
       }
@@ -201,6 +201,12 @@ final class FileReload {
     view.documentStateChanged();
   }
 
+  /** Ends the reports of a change the buffer has not taken; the next save asks about it. */
+  private void keepText(OpenDocument d, FileBaseline changed) {
+    d.file.differs = true;
+    changes.accept(d.file.watch, changed);
+  }
+
   /** Asks about a change of a document's file; one prompt per document at a time. */
   private void askChange(final OpenDocument d) {
     if (d.file.changePrompt) {
@@ -223,7 +229,7 @@ final class FileReload {
               case RELOAD -> reload(d);
               case COMPARE -> compareWithDisk(d);
               default -> {
-                // Kept: the watch has the file's baseline, the save keeps the old one.
+                // Kept: the watch has the file's baseline, and the next save asks.
               }
             }
           }
@@ -360,12 +366,12 @@ final class FileReload {
         markMissing(d);
       } else if (error != null) {
         if (checked != null) {
-          changes.accept(d.file.watch, checked);
+          keepText(d, checked);
         }
         view.queueNotice(UiText.RELOAD_FAILED.format(d.name(), LogText.message(error)));
       } else if (!token.isCanceled()) {
         if (checked != null) {
-          changes.accept(d.file.watch, checked);
+          keepText(d, checked);
         }
         view.queueNotice(UiText.RELOAD_TOO_LARGE.format(d.name()));
       }
@@ -378,7 +384,7 @@ final class FileReload {
         if (checked == null) {
           askReload(d);
         } else {
-          changes.accept(d.file.watch, checked);
+          keepText(d, checked);
           askChange(d);
         }
         return;

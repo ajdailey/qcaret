@@ -526,7 +526,7 @@ final class SaveAndReload {
     }
     reloads.resumeWatch(d);
     if (error instanceof ExternalModificationException conflict) {
-      if (conflict.current().equals(d.file.baseline)) {
+      if (!d.file.differs && conflict.current().equals(d.file.baseline)) {
         // The file holds what a canceled save of this document wrote in place.
         write(d, named, d.file.path, d.file.expected(), end);
       } else {

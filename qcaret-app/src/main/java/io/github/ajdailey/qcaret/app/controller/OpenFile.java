@@ -18,8 +18,8 @@ import java.util.function.Consumer;
  *
  * <p>Two baselines exist. {@link #baseline} is what a save expects to find on disk. {@code
  * watch.baseline()} is the last state a check saw, and differs after Keep Mine: the watch takes the
- * file the user declined so it stops reporting, while {@link #baseline} stays, so a save still
- * finds the conflict.
+ * file the user declined so it stops reporting, while {@link #baseline} stays and {@link #differs}
+ * is set, so a save still finds the conflict.
  *
  * <p>Confined to the UI thread.
  */
@@ -32,6 +32,12 @@ final class OpenFile {
 
   /** What a save expects to find on disk; null for a file not yet on disk. */
   FileStamp baseline;
+
+  /**
+   * A check found other bytes that the buffer has not taken. A save then asks even when the file's
+   * stamp equals {@link #baseline}: two writes within one clock tick can have one stamp.
+   */
+  boolean differs;
 
   /** The charset the user chose, or null when it is detected. */
   Charset forced;
@@ -94,9 +100,12 @@ final class OpenFile {
     return given == null ? path : given;
   }
 
-  /** Returns the baseline a save passes: {@link FileStamp#ABSENT} for a file not yet on disk. */
+  /**
+   * Returns the baseline a save passes: {@link FileStamp#ABSENT}, which no file's stamp equals, for
+   * a file not yet on disk or one that {@link #differs}.
+   */
   FileStamp expected() {
-    return baseline == null ? FileStamp.ABSENT : baseline;
+    return baseline == null || differs ? FileStamp.ABSENT : baseline;
   }
 
   /** A save's worker is about to reach the target; null once it returned. */
@@ -110,6 +119,7 @@ final class OpenFile {
   void current(Path real, FileStamp stamp) {
     path = real;
     baseline = stamp;
+    differs = false;
     missing = false;
     cleanAtMissing = null;
   }
