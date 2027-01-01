@@ -20,6 +20,12 @@ public record Picture(byte[] bytes, int width, int height, long cost, long canva
   /** The most pixels decoded: a decode cannot be canceled, and this bounds its time. */
   static final long MAX_PIXELS = 1L << 27;
 
+  /**
+   * As above for an interlaced PNG, which SWT's own decoder on Windows and macOS takes pixel by
+   * pixel: at most 3.3 s measured on two processors.
+   */
+  static final long MAX_INTERLACED = 1L << 24;
+
   /** The most bytes looked at in one file, whatever it claims; a photo's header takes some 100. */
   static final int MAX_LOOKS = 1 << 20;
 
@@ -59,7 +65,8 @@ public record Picture(byte[] bytes, int width, int height, long cost, long canva
    *
    * @param file the file's content
    * @return the picture, or null for another format, a damaged or unusual header, a block that
-   *     claims to be longer than the file and more than {@link #MAX_PIXELS} pixels
+   *     claims to be longer than the file and more than {@link #MAX_PIXELS} pixels, or {@link
+   *     #MAX_INTERLACED} in an interlaced PNG
    */
   public static Picture read(byte[] file) {
     try {
@@ -156,9 +163,12 @@ public record Picture(byte[] bytes, int width, int height, long cost, long canva
         ended = starts(at + 4, "IEND");
         at += 12 + u32(at);
       }
-      return at > file.length
-          ? null
-          : of(file, u32(16), u32(20), u8(24) == 16 ? DEEP_BYTES : BYTES);
+      if (at > file.length) {
+        return null;
+      }
+      Picture found = of(file, u32(16), u32(20), u8(24) == 16 ? DEEP_BYTES : BYTES);
+      boolean slow = found != null && u8(28) != 0 && found.canvas > MAX_INTERLACED;
+      return slow ? null : found;
     }
 
     /** The one frame header before the first scan, of a baseline or progressive file. */
