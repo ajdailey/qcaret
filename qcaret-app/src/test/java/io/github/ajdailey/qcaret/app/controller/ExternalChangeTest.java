@@ -1224,9 +1224,9 @@ class ExternalChangeTest {
     assertArrayEquals(changed, Files.readAllBytes(file));
   }
 
-  /** A buffer's recorded base is the watch's: after Keep Mine, the file the user declined. */
+  /** A buffer's recorded base stays what its text started from, so a save asks after a restart. */
   @Test
-  void keepMineRecordsTheDeclinedFileAsTheBuffersBase() throws Exception {
+  void keepMineKeepsTheBuffersBase() throws Exception {
     write("a.txt", "one\n");
     open(temp.resolve("a.txt"));
     documents.activeEditor().type("mine ");
@@ -1235,9 +1235,40 @@ class ExternalChangeTest {
     checkUntilPrompts(1);
     view.changeAnswer.accept(ChangeChoice.KEEP);
     checkAndSettle();
-    FileBaseline kept = documents.dirtyBuffers().get(0).base();
-    assertFalse(opened.stamp().equals(kept.stamp()));
-    assertEquals(Files.size(temp.resolve("a.txt")), kept.stamp().size());
+    assertEquals(opened, documents.dirtyBuffers().get(0).base());
+    write("a.txt", "theirs again, longer\n");
+    checkUntilPrompts(2);
+    view.changeAnswer.accept(ChangeChoice.KEEP);
+    checkAndSettle();
+    assertEquals(opened, documents.dirtyBuffers().get(0).base(), "after a second change");
+    documents.save();
+    checkUntilPrompts(3);
+    assertEquals("save a.txt", view.changePrompts.get(2));
+    view.changeAnswer.accept(ChangeChoice.OVERWRITE);
+    idle();
+    documents.activeEditor().type("x");
+    FileBaseline saved = documents.dirtyBuffers().get(0).base();
+    assertEquals(Files.size(temp.resolve("a.txt")), saved.stamp().size());
+  }
+
+  /** Regression: until the next check a save trusted a size and time both writes can share. */
+  @Test
+  void aCanceledReloadOfAChangedFileMakesTheSaveAsk() throws Exception {
+    Gate gate = gated();
+    Path file = write("a.txt", "one\n");
+    open(file);
+    FileTime time = Files.getLastModifiedTime(file);
+    gate.armed.set(true);
+    write("a.txt", "two\n");
+    Files.setLastModifiedTime(file, time);
+    documents.checkFiles();
+    awaitHeld(gate);
+    documents.cancelSave();
+    gate.released.countDown();
+    documents.save();
+    awaitPrompts(1);
+    assertEquals("save a.txt", view.changePrompts.get(0));
+    assertEquals("two\n", Files.readString(file));
   }
 
   @Test

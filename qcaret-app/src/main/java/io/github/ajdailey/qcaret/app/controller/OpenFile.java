@@ -39,6 +39,9 @@ final class OpenFile {
    */
   boolean differs;
 
+  /** What the buffer last matched, while the file {@link #differs}; null when no file existed. */
+  private FileBaseline matched;
+
   /** The charset the user chose, or null when it is detected. */
   Charset forced;
 
@@ -108,6 +111,34 @@ final class OpenFile {
     return baseline == null || differs ? FileStamp.ABSENT : baseline;
   }
 
+  /** Records that the file holds other bytes; called before the watch takes them as baseline. */
+  void differsNow() {
+    if (!differs) {
+      differs = true;
+      matched = watch == null ? null : watch.baseline();
+    }
+  }
+
+  /** Records that the file holds again what the buffer last matched. */
+  void matchesAgain(FileBaseline now) {
+    if (differs && matched != null && matched.digest().equals(now.digest())) {
+      differs = false;
+      matched = null;
+      baseline = now.stamp();
+    }
+  }
+
+  /**
+   * Returns the file's state the buffer's text started from, which recovery records: after a
+   * restart a file that holds anything else makes the save ask. Null when no file existed.
+   */
+  FileBaseline base() {
+    if (differs) {
+      return matched;
+    }
+    return watch == null ? null : watch.baseline();
+  }
+
   /** A save's worker is about to reach the target; null once it returned. */
   void accessing(CancellationToken token) {
     if (saveAccess != null) {
@@ -120,6 +151,7 @@ final class OpenFile {
     path = real;
     baseline = stamp;
     differs = false;
+    matched = null;
     missing = false;
     cleanAtMissing = null;
   }

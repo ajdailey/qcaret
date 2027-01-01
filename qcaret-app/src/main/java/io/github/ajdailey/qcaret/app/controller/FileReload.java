@@ -118,6 +118,7 @@ final class FileReload {
         if (old != null && old.stamp().equals(d.file.baseline)) {
           d.file.baseline = result.current().stamp();
         }
+        d.file.matchesAgain(result.current());
         changes.accept(d.file.watch, result.current());
         if (d.file.missing) {
           clearMissing(d);
@@ -203,7 +204,7 @@ final class FileReload {
 
   /** Ends the reports of a change the buffer has not taken; the next save asks about it. */
   private void keepText(OpenDocument d, FileBaseline changed) {
-    d.file.differs = true;
+    d.file.differsNow();
     changes.accept(d.file.watch, changed);
   }
 
@@ -331,6 +332,9 @@ final class FileReload {
     if (d.file.reloading != null) {
       d.file.reloading.cancel();
       d.file.reloading = null;
+      if (d.file.reloadCheck != null) {
+        d.file.differsNow();
+      }
       d.file.reloadCheck = null;
       d.file.reloadAttempts = 0;
       resumeWatch(d);
@@ -395,6 +399,9 @@ final class FileReload {
         return;
       }
       d.file.reloadAttempts = 0;
+      if (checked != null) {
+        d.file.differsNow();
+      }
       resumeWatch(d);
       view.queueNotice(UiText.RELOAD_EDITED.format(d.name()));
       return;

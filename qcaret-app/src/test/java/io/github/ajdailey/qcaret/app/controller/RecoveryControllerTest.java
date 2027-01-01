@@ -605,6 +605,41 @@ class RecoveryControllerTest {
     assertEquals("alpha\n", Files.readString(a));
   }
 
+  /**
+   * Regression: the recovered buffer took the declined file as its base and the save asked nothing.
+   */
+  @Test
+  void aSaveAsksAfterARestartWhenTheUserKeptTheTextBefore() throws Exception {
+    Path a = file("a.txt", "alpha\n");
+    final Harness first = start(false);
+    first.open(a);
+    edit(first, "mock ");
+    Files.writeString(a, "other text\n");
+    first.application.documents().checkFiles();
+    first.await(prompted(first, "a.txt"), "the change");
+    first.view.changeAnswer.accept(ChangeChoice.KEEP);
+    edit(first, "more ");
+    end(first);
+    final Harness second = start(false);
+    second.await(offered(second), "the dialog");
+    second.view.recovery.restore(new int[] {0});
+    second.await(rowsLeft(second, 0), "restored");
+    second.awaitIdle("restore");
+    second.application.documents().save();
+    second.await(prompted(second, "save a.txt"), "the save conflict");
+    assertTrue(second.application.documents().activeDocument().isDirty());
+    assertEquals("other text\n", Files.readString(a));
+  }
+
+  private static BooleanSupplier prompted(final Harness harness, final String prompt) {
+    return new BooleanSupplier() {
+      @Override
+      public boolean getAsBoolean() {
+        return harness.view.changePrompts.contains(prompt);
+      }
+    };
+  }
+
   private static BooleanSupplier offered(final Harness harness) {
     return new BooleanSupplier() {
       @Override

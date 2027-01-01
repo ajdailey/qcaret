@@ -348,7 +348,7 @@ final class DocumentSessions {
                 d.document.snapshot(),
                 file,
                 d.untitled,
-                d.file.watch == null ? null : d.file.watch.baseline(),
+                d.file.base(),
                 d.manualGrammar ? d.grammar : "",
                 SessionText.selections(d.editor.selections().selections())));
       }

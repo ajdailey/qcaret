@@ -77,10 +77,11 @@ afterwards, and undo returns to the text before, dirty.
 
 - One prompt per document at a time. A newer change while it is open becomes
   the change the answer acts on.
-- Keep Mine takes the file's new baseline for the checks (`watch.baseline()`,
-  which recovery records as a buffer's base) but keeps the save baseline
-  (`OpenFile.baseline`) and sets `OpenFile.differs`, so the next save asks even
-  when both writes have one size and time. Closing the prompt keeps.
+- Keep Mine takes the file's new baseline for the checks (`watch.baseline()`)
+  but keeps the save baseline (`OpenFile.baseline`) and sets
+  `OpenFile.differs`, so the next save asks even when both writes have one size
+  and time. Recovery records `OpenFile.base()`, what the buffer last matched, so
+  the save asks after a restart too. Closing the prompt keeps.
 - The save conflict prompt replaces the save's notice: Overwrite writes without
   the baseline check, Reload and Compare act as in the change prompt, and
   Cancel leaves the document dirty.
