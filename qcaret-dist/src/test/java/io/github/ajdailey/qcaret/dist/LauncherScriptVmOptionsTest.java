@@ -168,8 +168,10 @@ class LauncherScriptVmOptionsTest {
       for (String shell : shells()) {
         Result result = launch(shell, Map.of("XDG_CONFIG_HOME", base.toString()));
         List<String> lines = new ArrayList<>();
-        lines.add(skipped(base.resolve("qcaret"), "other accounts can write " + open.toRealPath()));
-        lines.addAll(expected("unset"));
+        String line =
+            skipped(base.resolve("qcaret"), "other accounts can write " + open.toRealPath());
+        lines.add(line);
+        lines.addAll(expected("unset", "-Dqcaret.notice=" + line));
         assertEquals(lines, result.output, shell);
       }
     }
@@ -186,11 +188,39 @@ class LauncherScriptVmOptionsTest {
   void aLinkThatEndsInItselfIsNotFollowedForEver() throws Exception {
     Files.createSymbolicLink(config.resolve("qcaret.vmoptions"), Path.of("qcaret.vmoptions"));
     List<String> lines = new ArrayList<>();
-    lines.add(skipped(config, "it has too many links"));
-    lines.addAll(expected("unset"));
+    String line = skipped(config, "it has too many links");
+    lines.add(line);
+    lines.addAll(expected("unset", "-Dqcaret.notice=" + line));
     for (String shell : shells()) {
       Result result = launch(shell, Map.of("XDG_CONFIG_HOME", config.getParent().toString()));
       assertEquals(lines, result.output, shell);
+    }
+  }
+
+  /** The first window shows the sentence, so it reaches Java as one argument. */
+  @Test
+  void theNoticeKeepsEveryCharOfThePath() throws Exception {
+    Path odd = Files.createDirectory(temp.resolve("it's \"a\" \\n %s $HOME `id` ;x\ny"));
+    Path folder = Files.createDirectory(odd.resolve("qcaret"));
+    Files.writeString(folder.resolve("qcaret.vmoptions"), "-Xmx4g\n");
+    mode(odd, "rwxr-xr-x");
+    mode(folder, "rwxrwxrwx");
+    Files.writeString(home.resolve("qcaret.vmoptions"), "-Dqcaret.notice=mock\n");
+    for (String shell : shells()) {
+      Result result =
+          launch(shell, Map.of("XDG_CONFIG_HOME", odd.toString(), "vm_notice", "inherited"));
+      assertEquals(0, result.status, shell);
+      String output = String.join("\n", result.output);
+      String line = skipped(folder, "other accounts can write " + folder.toRealPath());
+      assertTrue(output.startsWith(line + "\nLC_ALL="), shell + output);
+      assertTrue(
+          output.contains(
+              "\narg -Dqcaret.notice=mock\narg -Dqcaret.notice=" + line + "\narg -jar\n"),
+          shell + output);
+      assertEquals(
+          expected("unset", "-Dqcaret.notice=mock"),
+          launch(shell, Map.of("vm_notice", "inherited")).output,
+          shell);
     }
   }
 
@@ -200,8 +230,9 @@ class LauncherScriptVmOptionsTest {
 
   private void assertSkipped(Path writable) throws Exception {
     List<String> lines = new ArrayList<>();
-    lines.add(skipped(config, "other accounts can write " + writable.toRealPath()));
-    lines.addAll(expected("unset"));
+    String line = skipped(config, "other accounts can write " + writable.toRealPath());
+    lines.add(line);
+    lines.addAll(expected("unset", "-Dqcaret.notice=" + line));
     for (String shell : shells()) {
       Result result = launch(shell, Map.of("XDG_CONFIG_HOME", config.getParent().toString()));
       assertEquals(0, result.status, shell);

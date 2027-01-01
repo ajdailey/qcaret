@@ -98,7 +98,9 @@ Do not set `PrinterData.fileName` for the sheet: SWT passes it as
 
 SWT's `PrintDialog.open` throws `UnsatisfiedLinkError`
 (`GTK3.gtk_dialog_run`) on GTK 4, so `Gtk4PrintSupport.choose` uses
-`PdfPrinter`: a `FileDialog` titled Print to PDF names the file, proposing the
+`FileChoosers.pdfTarget`: a `FileDialog` titled Print to PDF names the file,
+after its start folder answered ([File and folder
+dialogs](dialogs-and-docks.md#file-and-folder-dialogs)), proposing the
 document's name with its last extension replaced by `.pdf`
 (`PdfPrinter.fileName`), and `PdfPrinter.printer` returns GTK's Print to File
 printer (driver `GtkPrintBackendFile`) set to write it. The job prints every
@@ -107,4 +109,4 @@ the selection. A print system without a Print to File printer shows the
 no-printer notice.
 
 Under Xvfb on GTK 4 the save dialog opens no X window, so `PrintOutputTest`
-replaces it through `MainWindow.setPdfChooser`.
+replaces it through `NativeDialogs.setChooser`.

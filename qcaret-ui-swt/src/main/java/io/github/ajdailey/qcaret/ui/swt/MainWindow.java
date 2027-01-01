@@ -195,7 +195,6 @@ public final class MainWindow implements MainView {
   private final Composite statusBar;
   private ProgressRow printBar;
   private Supplier<PrinterData> printerChooser;
-  private Supplier<String> pdfChooser;
   private final Label position;
   private final Label selection;
   private final Label encoding;
@@ -1294,57 +1293,71 @@ public final class MainWindow implements MainView {
   }
 
   @Override
-  public void choosePrinter(String document, Consumer<PrintTarget> chosen) {
+  public void choosePrinter(final String document, final Consumer<PrintTarget> chosen) {
     if (shell.isDisposed()) {
       return;
     }
-    PrinterData data;
-    Printer printer;
     try {
       if (PrintSupport.PLATFORM.noPrinter()) {
         showNotice(UiText.PRINT_NO_PRINTER.text());
-        return;
-      }
-      if (printerChooser != null) {
-        data = printerChooser.get();
+      } else if (printerChooser != null) {
+        printTo(printerChooser.get(), chosen);
       } else {
         EditorPane pane = activeEditor();
-        data =
-            PrintSupport.PLATFORM.choose(
-                shell,
-                PdfPrinter.jobName(document),
-                pane != null && pane.hasSelection(),
-                NativeDialogs::open,
-                new Supplier<PrinterData>() {
-                  @Override
-                  public PrinterData get() {
-                    String file =
-                        pdfChooser != null ? pdfChooser.get() : PdfPrinter.choose(shell, document);
-                    return file == null ? null : PdfPrinter.printer(file);
-                  }
-                });
+        PrintSupport.PLATFORM.choose(
+            shell,
+            PdfPrinter.jobName(document),
+            pane != null && pane.hasSelection(),
+            NativeDialogs::open,
+            new Consumer<Consumer<PrinterData>>() {
+              @Override
+              public void accept(final Consumer<PrinterData> printer) {
+                choosers.pdfTarget(
+                    PdfPrinter.fileName(document),
+                    new Consumer<Path>() {
+                      @Override
+                      public void accept(Path file) {
+                        printer.accept(file == null ? null : PdfPrinter.printer(file.toString()));
+                      }
+                    });
+              }
+            },
+            new Consumer<PrinterData>() {
+              @Override
+              public void accept(PrinterData data) {
+                printTo(data, chosen);
+              }
+            });
       }
-      if (data == null) {
-        return;
-      }
+    } catch (SWTError | SWTException | IllegalArgumentException e) {
+      noPrinter(e);
+    }
+  }
+
+  /** Opens a chosen printer; null for a cancel. */
+  private void printTo(PrinterData data, Consumer<PrintTarget> chosen) {
+    if (data == null || shell.isDisposed()) {
+      return;
+    }
+    Printer printer;
+    try {
       printer = new Printer(data);
     } catch (SWTError | SWTException | IllegalArgumentException e) {
-      LOG.warn("The printer did not open", e);
-      showNotice(UiText.PRINT_NO_PRINTER.text());
+      noPrinter(e);
       return;
     }
     String family = font.getFontData()[0].getName();
     chosen.accept(new PrintJob(printer, data, family, shell.getDisplay()));
   }
 
+  private void noPrinter(Throwable e) {
+    LOG.warn("The printer did not open", e);
+    showNotice(UiText.PRINT_NO_PRINTER.text());
+  }
+
   /** Replaces the print dialog; the supplier returns what the dialog would. */
   void setPrinterChooser(Supplier<PrinterData> chooser) {
     printerChooser = chooser;
-  }
-
-  /** Replaces the PDF save dialog where {@code PrintDialog} does not open. */
-  void setPdfChooser(Supplier<String> chooser) {
-    pdfChooser = chooser;
   }
 
   @Override

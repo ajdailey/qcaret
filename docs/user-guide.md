@@ -1116,12 +1116,14 @@ On Windows, `My Documents`, `Application Data` and the other compatibility
 links in your profile cannot be listed, and show only with **Hidden** checked.
 
 A symbolic link to another computer (a Windows network share, or a path under
-`/net` on Linux and macOS) shows as a folder, even when it names a file. Listing
-the folder that holds the link does not connect to that computer; expanding the
-link does. If the link names a file or cannot be reached, it then shows one row
-with the reason. To open a file it names, use **File > Open...**. Quick Open
-does not list files behind such a link, and a restored session leaves the link
-collapsed.
+`/net` on Linux and macOS) shows as a folder, even when it names a file:
+
+- Listing the folder that holds the link does not connect to that computer.
+- Expanding the link connects to it. If the link names a file or cannot be
+  reached, it then shows one row with the reason.
+- To open a file the link names, use **File > Open...**.
+- Quick Open does not list files behind the link.
+- A restored session leaves the link collapsed.
 
 The excluded folders (`.git`, `.svn`, `.hg`, `target`, `node_modules` and
 `build`) stay out of the browser, Quick Open and folder searches.
@@ -1322,12 +1324,14 @@ name in the status bar. The choice applies to every window.
 | Basic | QCaret's own view: headings, emphasis, lists and task lists, quotes, alerts, footnotes, tables fitted to the preview's width, code blocks with syntax colors, and local PNG, JPEG, GIF, BMP and TIFF images. An SVG, an image that does not decode and one too large for QCaret's memory show as a box with the file name, a remote image as its alt text and address |
 | Browser | A web page in the system's browser control, styled like GitLab, with HTML in the document shown as written. JavaScript is off; local images are embedded, and a remote image shows as a link |
 
-- An image on another computer does not load: on Windows, a `\\server\share`
-  path on a share other than the document's; on Linux and macOS, a path under
-  `/net/<host>` for another host than the document's. An image that is not a
-  regular file, such as a device or a pipe, does not load either. The Browser
-  preview shows the alt text instead, the Basic preview the alt text and path or
-  a box with the file name.
+- An image on another computer does not load:
+  - Windows: a `\\server\share` path on a share other than the document's.
+  - Linux and macOS: a path under `/net/<host>` for another host than the
+    document's.
+- An image that is not a regular file, such as a device or a pipe, does not
+  load either.
+- In place of an image that does not load, the Browser preview shows the alt
+  text, and the Basic preview the alt text and path or a box with the file name.
 - A paragraph, heading or table cell with more than 1,000 `[` and `{`
   characters, or many thousands of `*`, `_` and `~` characters, shows as
   written, without links or formatting.
@@ -1351,12 +1355,17 @@ Click a link in the preview:
   the Browser preview.
 - A local file, as a path relative to the document or a `file:` address, opens
   in QCaret; with `#heading`, at that heading.
-- A file on another computer, as described for images above, opens after the
-  **Open Network File** prompt, which shows the full path. A symbolic link that
-  leads to another computer shows the same prompt, with the path on that
-  computer. The Browser preview also asks for a file on the document's own
-  share or `/net` host. Opening the file connects to that computer with your
-  sign-in. **Cancel** is the default for `Enter` and `Esc`.
+- A file on another computer opens after the **Open Network File** prompt,
+  which shows the full path. **Cancel** is the default for `Enter` and `Esc`.
+  Opening the file connects to that computer with your sign-in. The prompt
+  shows for:
+  - Windows: a `\\server\share` path on a share other than the document's.
+  - Linux and macOS: a path under `/net/<host>` for another host than the
+    document's.
+  - A symbolic link that leads to another computer, with the path on that
+    computer.
+  - The Browser preview only: also a file on the document's own share or `/net`
+    host.
 - On Windows, a link to a device name such as `CON` does nothing.
 - An `http`, `https`, `mailto` or `ftp` address opens in the system browser
   after a prompt that shows the full address. **Cancel** is the default for
@@ -2062,15 +2071,7 @@ QCaret runs.
 ### Fix a settings folder that QCaret refuses
 
 QCaret expects a settings folder that your account owns and no other account
-can write to. On Linux and macOS, a group named like your account counts as
-yours: Ubuntu and other systems give each account such a group, and folders
-you create there are writable by it. QCaret trusts the group by its name and
-does not check who belongs to it. On Linux and macOS, the check reads the
-folder's owner and permission bits, not its access control lists (ACLs), so it
-can miss an account that an ACL lets write to the folder. To see them, run
-`getfacl <folder>` on Linux or `ls -led <folder>` on macOS.
-
-When the check refuses the folder:
+can write to. When the check refuses the folder:
 
 - The per-user folder: QCaret does not start, and prints `qcaret: <reason>`
   naming the account that owns the folder or who can write to it. Started
@@ -2079,18 +2080,37 @@ When the check refuses the folder:
 - A portable copy's folder or a `--settings` folder: QCaret starts and logs a
   warning with the same reason.
 
+To fix the folder, find the reason in the table and start QCaret again:
+
+| Reason | Linux and macOS | Windows |
+|---|---|---|
+| Another account can write to the folder (`<who> can write <folder>`) | Run `chmod go-w <folder>` | Open the folder's **Properties > Security** and remove write permission for every account other than yours, `SYSTEM` and `Administrators` |
+| Another account owns the folder (`<folder> belongs to another account, <account>`) | Use a folder of your own: start QCaret with `--settings <folder>` | Use a folder of your own: start QCaret with `--settings <folder>` |
+
+On Linux and macOS, the check has two limits:
+
+- A group named like your account counts as yours: Ubuntu and other systems
+  give each account such a group, and folders you create there are writable by
+  it. QCaret trusts the group by its name and does not check who belongs to it.
+- The check reads the folder's owner and permission bits, not its access
+  control lists (ACLs), so it can miss an account that an ACL lets write to the
+  folder. To see them, run `getfacl <folder>` on Linux or `ls -led <folder>` on
+  macOS.
+
 QCaret also checks the folders above the settings folder. When another account
 can rename or replace one of them, QCaret starts with any kind of settings
-folder and logs a warning naming that folder and the account. A folder passes
-when your account or the administrator (root on Linux and macOS; `SYSTEM`,
-`Administrators` or `TrustedInstaller` on Windows) owns it and no other account
-can rename what it holds. A shared folder with the sticky bit set, such as
-`/tmp`, also passes when your account or the administrator owns that folder and
-the next one on the path. A link passes when your account or the administrator
-owns it. The warning names only the first folder that fails, counting from the
-top, so fixing it can bring up a warning for the next one. To clear the warning, have the folder's owner remove
-write permission for other accounts, or move the settings folder to a folder of
-your own.
+folder and logs a warning naming that folder and the account.
+
+- A folder passes when your account or the administrator (root on Linux and
+  macOS; `SYSTEM`, `Administrators` or `TrustedInstaller` on Windows) owns it
+  and no other account can rename what it holds. A shared folder with the
+  sticky bit set, such as `/tmp`, also passes when your account or the
+  administrator owns that folder and the next one on the path.
+- A link passes when your account or the administrator owns it.
+- The warning names only the first folder that fails, counting from the top, so
+  fixing it can bring up a warning for the next one.
+- To clear the warning, have the folder's owner remove write permission for
+  other accounts, or move the settings folder to a folder of your own.
 
 QCaret also checks the folders inside the settings folder, such as `macros`,
 `themes`, `grammars` and `recovery`. When another account owns one or can write
@@ -2098,14 +2118,6 @@ to it, QCaret writes nothing there, reads no macros, themes or grammars from
 it, and logs a warning or shows a message naming the reason. The folders inside
 a settings folder that QCaret uses with a warning, about the folder itself or a
 folder above it, have no such check.
-
-To fix the folder:
-
-- Linux and macOS: run `chmod go-w <folder>`. If another account owns the
-  folder, use a folder of your own instead.
-- Windows: open the folder's **Properties > Security** and remove write
-  permission for every account other than yours, `SYSTEM` and
-  `Administrators`.
 
 A file in the settings folder can be a symbolic link, such as a `qcaret.conf`
 kept in a dotfiles folder. QCaret reads and saves through the link only when
@@ -2256,7 +2268,7 @@ or crash file if there is one.
 | Windows setup | Open **Settings > Apps > Installed apps**, find **QCaret** (all users) or **QCaret (current user)**, and choose **Uninstall**. Each entry removes only its own install |
 | Package repository or downloaded package | Debian and Ubuntu: `sudo apt remove qcaret`. Fedora and RHEL: `sudo dnf remove qcaret` |
 | macOS disk image or zip | Delete `QCaret.app` from Applications, and the `/usr/local/bin/qcaret` link if you made one |
-| Homebrew | `brew uninstall --cask qcaret` (or `qcaret@beta`). `brew uninstall --zap --cask qcaret` also deletes the settings |
+| Homebrew | `brew uninstall --cask qcaret` (or `qcaret@beta`). To delete the settings folder too, run `brew uninstall --zap --cask qcaret` instead |
 | Portable copy | If you ran `register-associations.cmd` or `bin/install-desktop-entry`, first run `register-associations /u` or `bin/install-desktop-entry --uninstall` in the folder. Then delete the folder, which also deletes the settings in it |
 
 Uninstalling keeps the per-user settings folder. To delete your settings, delete

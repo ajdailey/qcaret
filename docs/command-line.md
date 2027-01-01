@@ -14,11 +14,28 @@ java -jar qcaret.jar [options] [[+<line>[:<column>]] file]...
 | Exit status | Meaning |
 |---|---|
 | `0` | Normal exit, `-h` or `-v`, or the files went to the running QCaret |
-| `1` | Command-line error: unknown option, bad value, `-n` with `-m`, `+<line>` without a file, a `--settings` path that cannot be a folder, a per-user settings folder that another account owns or can write to; or the window or log could not be set up, with `qcaret: <reason>` on standard error. A refused per-user settings folder is also shown in a message when QCaret was not started from a terminal or was started through `qcaret.cmd`, unless the `CI` environment variable is set |
+| `1` | QCaret did not start because of the command line, the settings folder, the window, the log or a missing file ([Exit status 1](#exit-status-1)) |
 | `2` | Java older than 21, an unsupported platform, not started from `qcaret.jar`, or the macOS main-thread restart failed |
 | `3` | The display could not start, for example without the GTK libraries, or QCaret's native libraries could not be prepared. On Windows and Linux desktops, a message also names the folder for the libraries |
 | `4` | QCaret closed after an internal error. Unsaved text is kept for the recovery list, and the error is written to a crash file in `logs` ([After an internal error](user-guide.md#after-an-internal-error)) |
 | `5` | Linux with glibc older than 2.34. QCaret prints `QCaret needs glibc 2.34 or later (Ubuntu 22.04, Debian 12, RHEL 9 or newer). This system has glibc <version>.` on standard error, and shows it in a dialog from the first of `zenity`, `kdialog` and `xmessage` installed |
+
+### Exit status 1
+
+For every cause except the last, QCaret prints `qcaret: <reason>` on standard
+error.
+
+| Cause | Action |
+|---|---|
+| Command-line error: an unknown option, a bad value, `-n` with `-m`, or `+<line>` without a file | Correct the command. `qcaret --help` lists the options |
+| The `--settings` path cannot be a folder, for example because it names a file | Give the path of a folder |
+| Another account owns the per-user settings folder or can write to it | [Fix the settings folder](user-guide.md#fix-a-settings-folder-that-qcaret-refuses) |
+| The window or the log could not be set up | Correct what the reason names, then start QCaret again |
+| Windows: `qcaret.exe` was copied out of its folder. It shows a message that it cannot find Java or `qcaret.jar` | Run it from the QCaret folder, or from a shortcut to it |
+
+For a refused per-user settings folder, QCaret also shows the reason in a
+message when it was not started from a terminal or was started through
+`qcaret.cmd`, unless the `CI` environment variable is set.
 
 ## Windows launchers
 
@@ -83,7 +100,8 @@ to Java after their own (`--enable-native-access=ALL-UNNAMED
 - A later option wins, so on Linux the per-user file wins over the install
   folder's.
 - On Linux, QCaret does not use the per-user file when another account can change
-  it or a folder above it. It says so on standard error and starts without it.
+  it or a folder above it. It starts without the file, and says so on standard
+  error and once in the status bar.
 - No launcher reads the file from the current folder.
 - `qcaret.cmd`, `java -jar` and the macOS app read no options file. QCaret
   0.1.0's `qcaret.l4j.ini` is not read; move its options to `qcaret.vmoptions`.

@@ -1592,6 +1592,12 @@ public enum UiText {
   NOTICE_FOLDER_MISSING,
   /** Notice when a dialog's start folder does not answer; takes the folder. */
   NOTICE_FOLDER_SILENT,
+  /** Notice: a dialog to open files did not open, as the user went on meanwhile. */
+  NOTICE_OPEN_DROPPED,
+  /** As above for a save dialog. */
+  NOTICE_SAVE_DROPPED,
+  /** As above for a folder dialog. */
+  NOTICE_FOLDER_DROPPED,
   /** HyperSearch scope. */
   SCOPE_CURRENT_DOCUMENT,
   /** HyperSearch scope. */

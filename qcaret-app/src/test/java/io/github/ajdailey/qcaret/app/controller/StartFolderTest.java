@@ -154,6 +154,10 @@ class StartFolderTest {
     ask(temp, StartFolders.Kind.OPEN);
     ask(temp.resolve("other"), StartFolders.Kind.OPEN);
     assertEquals(1, dropped);
+    assertEquals(List.of(), notices, "the first one still comes");
+    ask(temp, StartFolders.Kind.SAVE);
+    assertEquals(2, dropped);
+    assertEquals(List.of(UiText.NOTICE_SAVE_DROPPED.text()), notices);
     awaitOpened(1);
     ask(null, StartFolders.Kind.OPEN);
     awaitOpened(2);
@@ -161,7 +165,7 @@ class StartFolderTest {
   }
 
   @Test
-  void aDialogOpenedMeanwhileDropsThisOneWithoutANotice() throws Exception {
+  void aDialogOpenedMeanwhileDropsThisOneWithANotice() throws Exception {
     hang();
     ask(temp, StartFolders.Kind.OPEN);
     covered = true;
@@ -174,7 +178,7 @@ class StartFolderTest {
         },
         "the dialog dropped");
     assertEquals(List.of(), opened);
-    assertEquals(List.of(), notices);
+    assertEquals(List.of(UiText.NOTICE_OPEN_DROPPED.text()), notices);
     covered = false;
     ask(null, StartFolders.Kind.OPEN);
     awaitOpened(1);
@@ -196,6 +200,7 @@ class StartFolderTest {
         },
         "the dialog dropped");
     assertEquals(List.of(), opened);
+    assertEquals(UiText.NOTICE_SAVE_DROPPED.text(), notices.get(notices.size() - 1));
     assertEquals(0, harness.view.active.get());
   }
 

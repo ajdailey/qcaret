@@ -29,7 +29,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -220,5 +223,44 @@ class StartWithFilesGuiTest {
     assertEquals(2, sessionTabs().size());
     assertSame(a, sessionTabs().get(0));
     assertSame(b, sessionTabs().get(1));
+  }
+
+  /** Looks for a label with a text under a control. */
+  private static boolean shows(Composite parent, String text) {
+    for (Control child : parent.getChildren()) {
+      boolean found =
+          child instanceof Label label
+              ? text.equals(label.getText())
+              : child instanceof Composite composite && shows(composite, text);
+      if (found) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  @Test
+  void theFirstWindowShowsWhatTheStartScriptSaid() {
+    final String said = "QCaret does not use /mock/qcaret.vmoptions: mock.";
+    Script script =
+        new Script(1) {
+          @Override
+          public void opened(
+              final MainWindow window, ApplicationController controller, Workers workers) {
+            assertTrue(
+                UiLoop.runUntil(
+                    window.shell().getDisplay(),
+                    new BooleanSupplier() {
+                      @Override
+                      public boolean getAsBoolean() {
+                        return shows(window.shell(), said);
+                      }
+                    },
+                    BOUND),
+                "the notice");
+            super.opened(window, controller, workers);
+          }
+        };
+    assertEquals(0, gui(request(a), script).withScriptNotice(said).run());
   }
 }

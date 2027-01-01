@@ -167,6 +167,9 @@ certificate (team `66629G7K4U`):
   verdict and stapling the ticket.
 - A failed or timed-out wait resumes on the same submission, up to three
   times; after that the build fails.
+- A failure before Apple returns a submission ID fails the build at once. A
+  rejection by Apple fails it after the same three tries, which start 30 seconds
+  apart.
 - `dist.xml` notarizes in two rounds: both `QCaret.app` bundles, then both
   disk images.
 

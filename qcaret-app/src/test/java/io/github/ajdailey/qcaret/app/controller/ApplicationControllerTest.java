@@ -129,6 +129,15 @@ class ApplicationControllerTest {
   }
 
   @Test
+  void theStartScriptsSentenceShowsAsOneLineWithItsHiddenCharsVisible() {
+    controller(true).noticeStartScript("QCaret does not use /mock\n\u202Etxt: mock.");
+    assertEquals(1, view.notices.size());
+    String shown = view.notices.get(0);
+    assertTrue(shown.startsWith("QCaret does not use /mock"), shown);
+    assertFalse(shown.contains("\n") || shown.contains("\u202E"), shown);
+  }
+
+  @Test
   void quitSavesTheWindowPlacementThenDisposes() throws Exception {
     final ApplicationController controller = controller(true);
     final CountDownLatch finished = new CountDownLatch(1);
