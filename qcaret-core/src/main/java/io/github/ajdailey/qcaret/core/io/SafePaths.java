@@ -3,10 +3,10 @@ package io.github.ajdailey.qcaret.core.io;
 import io.github.ajdailey.qcaret.core.util.os.DeviceNames;
 import io.github.ajdailey.qcaret.core.util.os.FolderTrust;
 import io.github.ajdailey.qcaret.core.util.os.OsTraits;
+import io.github.ajdailey.qcaret.core.util.os.ReparsePoints;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
-import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
@@ -203,8 +203,9 @@ public final class SafePaths {
     Path from = base.toAbsolutePath().normalize();
     Path at = from.toRealPath();
     for (Path name : from.relativize(path.toAbsolutePath().normalize())) {
-      at = at.resolve(name);
-      if (!at.toRealPath().equals(at.toRealPath(LinkOption.NOFOLLOW_LINKS))) {
+      Path entry = at.resolve(name);
+      at = entry.toRealPath();
+      if (ReparsePoints.leadsAway(entry)) {
         return true;
       }
     }

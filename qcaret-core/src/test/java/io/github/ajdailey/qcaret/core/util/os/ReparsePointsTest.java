@@ -6,11 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.ajdailey.qcaret.core.io.RealFolders;
+import io.github.ajdailey.qcaret.core.io.SafePaths;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.FileTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -81,6 +80,16 @@ class ReparsePointsTest {
     assertTrue(ReparsePoints.leadsAway(junction));
     assertFalse(ReparsePoints.leadsAway(target));
     assertFalse(RealFolders.isFolder(junction));
+    Path logs =
+        Files.createDirectory(Files.createDirectory(sensitive.resolve("a")).resolve("logs"));
+    Path upper = Files.createDirectory(sensitive.resolve("A"));
+    Path beside = upper.resolve("logs");
+    junction(beside, logs);
+    assertTrue(ReparsePoints.leadsAway(beside), "the folders differ in case only");
+    assertFalse(ReparsePoints.leadsAway(logs));
+    assertTrue(SafePaths.passesLink(sensitive, junction));
+    assertTrue(SafePaths.passesLink(sensitive, beside));
+    assertFalse(SafePaths.passesLink(sensitive, logs));
   }
 
   @Test
@@ -92,75 +101,21 @@ class ReparsePointsTest {
     assertTrue(ReparsePoints.leadsAway(link));
   }
 
-  /** Attributes as the JDK gives them on Windows for a reparse point that is no symbolic link. */
-  private static final class Reparse implements BasicFileAttributes {
-    private final boolean directory;
-
-    Reparse(boolean directory) {
-      this.directory = directory;
-    }
-
-    @Override
-    public boolean isDirectory() {
-      return directory;
-    }
-
-    @Override
-    public boolean isOther() {
-      return true;
-    }
-
-    @Override
-    public boolean isRegularFile() {
-      return false;
-    }
-
-    @Override
-    public boolean isSymbolicLink() {
-      return false;
-    }
-
-    @Override
-    public long size() {
-      return 0;
-    }
-
-    @Override
-    public Object fileKey() {
-      return null;
-    }
-
-    @Override
-    public FileTime lastModifiedTime() {
-      return FileTime.fromMillis(0);
-    }
-
-    @Override
-    public FileTime lastAccessTime() {
-      return FileTime.fromMillis(0);
-    }
-
-    @Override
-    public FileTime creationTime() {
-      return FileTime.fromMillis(0);
-    }
-  }
-
   @Test
   void aReparsePointInItsOwnPlaceIsTheFileAndOneThatLeadsAwayIsNot() throws Exception {
-    assertTrue(WindowsRegularOpen.inPlace(file, new Reparse(false)));
-    assertFalse(WindowsRegularOpen.inPlace(folder, new Reparse(true)));
+    assertTrue(WindowsRegularOpen.inPlace(file, new ReparseAttributes(false)));
+    assertFalse(WindowsRegularOpen.inPlace(folder, new ReparseAttributes(true)));
     Path link = temp.resolve("link.txt");
     link(link, file);
-    assertFalse(WindowsRegularOpen.inPlace(link, new Reparse(false)));
+    assertFalse(WindowsRegularOpen.inPlace(link, new ReparseAttributes(false)));
   }
 
   /** On POSIX the same attributes are a FIFO's or a device's. */
   @Test
   void onlyOnWindowsDoesAnEntryThatIsOtherCountAsAFile() {
-    assertTrue(WindowsRegularOpen.INSTANCE.isRegular(file, new Reparse(false)));
+    assertTrue(WindowsRegularOpen.INSTANCE.isRegular(file, new ReparseAttributes(false)));
     RegularOpen posix = new PosixRegularOpen(PosixRegularOpen.Constants.LINUX, "no.such.package.");
-    assertFalse(posix.isRegular(file, new Reparse(false)));
+    assertFalse(posix.isRegular(file, new ReparseAttributes(false)));
   }
 
   @Test
