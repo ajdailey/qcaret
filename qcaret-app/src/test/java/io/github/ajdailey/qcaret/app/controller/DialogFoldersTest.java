@@ -3,6 +3,7 @@ package io.github.ajdailey.qcaret.app.controller;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import io.github.ajdailey.qcaret.app.config.UiState;
 import io.github.ajdailey.qcaret.app.view.StartFolders.Kind;
 import java.nio.file.Path;
 import org.junit.jupiter.api.AfterEach;
@@ -53,5 +54,43 @@ class DialogFoldersTest {
     assertEquals(
         saved.toString(),
         harness.application.windowSet().settings().current().state().saveDirectory());
+  }
+
+  /** Another run: the settings of this one, without what it holds in memory. */
+  private DialogFolders restarted() {
+    return new DialogFolders(harness.application.windowSet().settings());
+  }
+
+  /**
+   * Regression: after a restart a dialog without a folder of its own started in the home folder.
+   */
+  @Test
+  void theLastOpenFolderIsKeptOverARestart() {
+    Path opened = temp.resolve("opened");
+    Path shown = temp.resolve("shown");
+    folders.chose(Kind.OPEN, opened);
+    DialogFolders next = restarted();
+    for (Kind kind : Kind.values()) {
+      assertEquals(opened, next.start(kind, null, null), kind.toString());
+    }
+    assertEquals(shown, next.start(Kind.SAVE, null, shown));
+    assertEquals(shown, next.start(Kind.FOLDER, null, shown));
+  }
+
+  @Test
+  void withoutAnOpenFolderTheSaveFolderIsTaken() {
+    Path saved = temp.resolve("saved");
+    folders.chose(Kind.SAVE, saved);
+    assertEquals(saved, restarted().start(Kind.OPEN, null, null));
+    assertEquals(saved, restarted().start(Kind.FOLDER, null, null));
+    assertEquals(temp, restarted().start(Kind.OPEN, null, temp));
+  }
+
+  @Test
+  void clearHistoryKeepsBothFolders() {
+    folders.chose(Kind.OPEN, temp.resolve("opened"));
+    folders.chose(Kind.SAVE, temp.resolve("saved"));
+    UiState state = harness.application.windowSet().settings().current().state();
+    assertEquals(state, state.withoutHistory());
   }
 }

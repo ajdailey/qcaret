@@ -1905,9 +1905,10 @@ until **OK** or **Apply**.
 
 **Clear History** removes the saved search texts, replacements, folders and
 masks, the searches kept in the session, and the session copies that QCaret
-keeps [after an internal error](#after-an-internal-error). When another QCaret
-window owns the session, its saved searches stay and a notice says so: close
-that window, then click **Clear History** again.
+keeps [after an internal error](#after-an-internal-error). It keeps the folders
+that the file dialogs start in. When another QCaret window owns the session, its
+saved searches stay and a notice says so: close that window, then click
+**Clear History** again.
 
 When `qcaret.conf` cannot be read, Preferences keeps the running settings and a
 notice says so. The next save first copies the file to `qcaret.conf.invalid`.

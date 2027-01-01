@@ -17,6 +17,7 @@ import io.github.ajdailey.qcaret.app.theme.FontFiles;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.ChangeChoice;
+import io.github.ajdailey.qcaret.app.view.ChangeQuestion;
 import io.github.ajdailey.qcaret.app.view.ResultsInput;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import io.github.ajdailey.qcaret.app.view.WorkspaceNode;
@@ -452,7 +453,7 @@ class ResourceLeakTest {
     diff.shell().dispose();
     window.askExternalChange(
         "mock.txt",
-        cycles % 2 == 0,
+        ChangeQuestion.values()[cycles % 3],
         new Consumer<ChangeChoice>() {
           @Override
           public void accept(ChangeChoice choice) {

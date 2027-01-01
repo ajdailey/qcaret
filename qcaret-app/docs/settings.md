@@ -65,7 +65,7 @@ one on a network drive that does not answer would stop both. A path that reaches
 the installation through a link outside it stays absolute.
 
 The `qcaret.conf` keys are `search.history.directory.N`, `workspace.favorite.N`,
-`workspace.default` and `save.directory`;
+`workspace.default`, `open.directory` and `save.directory`;
 the session keys are in [Session file](sessions-and-recovery.md#session-file).
 `Preferences` and `Session` hold resolved absolute paths. `ConfigStore.load`
 rewrites the file when `InstallPaths.write` changes a stored path key: an
@@ -246,6 +246,7 @@ listed at the end of Help > Keyboard Shortcuts while no filter is set.
 | `syntax.recent` | The last five grammars chosen, ids separated by `;` | none | View > Syntax |
 | `dialog.<name>.width`, `.height` | A resizable dialog's or tool window's last size, fitted to the monitor's work area when it opens | none | Closing the dialog |
 | `workspace.favorite.N` | The workspace browser's favorite folders in the order added, 20 at most | none | The browser's Favorites menu |
+| `open.directory` | The folder a dialog for files to read starts in when no file is shown ([start folder order](../../qcaret-ui-swt/docs/dialogs-and-docks.md)); read as `save.directory` is | none | Choosing a file in an open dialog |
 | `save.directory` | The folder a save dialog starts in for a tab without a file ([saved paths](#saved-paths)); over 4,096 chars or with a control char reads as none | none | Choosing a file in a save dialog |
 | `tabs.closeShowsLastUsed` | `true`, `false`: closing the shown tab shows the open tab used most recently; off, the tab after it, else the one before | `false` | Tools > Preferences, Files |
 | `workspace.default` | A folder, empty for none: the workspace folder of a window not restored from the session ([Window display defaults](sessions-and-recovery.md#window-display-defaults)); over 4,096 chars or with a control char reads as none | empty | Tools > Preferences, Search and Workspace |

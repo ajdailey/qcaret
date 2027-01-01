@@ -12,6 +12,7 @@ import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.BinaryChoice;
 import io.github.ajdailey.qcaret.app.view.BookmarksInput;
 import io.github.ajdailey.qcaret.app.view.ChangeChoice;
+import io.github.ajdailey.qcaret.app.view.ChangeQuestion;
 import io.github.ajdailey.qcaret.app.view.ChecksumDisplay;
 import io.github.ajdailey.qcaret.app.view.ChecksumInput;
 import io.github.ajdailey.qcaret.app.view.Comparison;
@@ -1296,9 +1297,16 @@ final class FakeView implements MainView {
   }
 
   @Override
-  public void askExternalChange(String name, boolean saving, Consumer<ChangeChoice> answer) {
+  public void askExternalChange(
+      String name, ChangeQuestion question, Consumer<ChangeChoice> answer) {
     ui.checkUiThread();
-    changePrompts.add((saving ? "save " : "") + name);
+    String prefix =
+        switch (question) {
+          case CLEAN -> "clean ";
+          case EDITED -> "";
+          case SAVE -> "save ";
+        };
+    changePrompts.add(prefix + name);
     changeAnswer = answer;
   }
 

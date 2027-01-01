@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.view.ChangeChoice;
+import io.github.ajdailey.qcaret.app.view.ChangeQuestion;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -215,7 +216,7 @@ class ModalShellsTest {
     final List<ChangeChoice> answers = new ArrayList<ChangeChoice>();
     slot.askExternalChange(
         "mock.txt",
-        false,
+        ChangeQuestion.EDITED,
         new Consumer<ChangeChoice>() {
           @Override
           public void accept(ChangeChoice choice) {

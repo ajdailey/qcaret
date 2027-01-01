@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.ajdailey.qcaret.app.config.Preferences;
 import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.view.StartFolders;
 import io.github.ajdailey.qcaret.core.util.os.DialogMemory;
@@ -215,6 +216,20 @@ class StartFolderTest {
     awaitOpened(1);
     assertEquals(List.of(HomeFolder.find()), opened);
     assertEquals(List.of(silent(last)), notices);
+  }
+
+  /** Regression: the first dialog after a start took the home folder without a notice. */
+  @Test
+  void theOpenFolderOfAnEarlierRunThatDoesNotAnswerGivesTheNotice() throws Exception {
+    Settings settings = harness.application.windowSet().settings();
+    Preferences loaded = settings.current();
+    settings.set(
+        loaded.withState(loaded.state().withOpenDirectory(temp.resolve("last").toString())));
+    hang();
+    ask(null, StartFolders.Kind.SAVE);
+    awaitOpened(1);
+    assertEquals(List.of(HomeFolder.find()), opened);
+    assertEquals(List.of(silent(temp.resolve("last"))), notices);
   }
 
   private void awaitCount(final AtomicInteger counter, final int count)

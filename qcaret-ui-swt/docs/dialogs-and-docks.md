@@ -148,9 +148,10 @@ The start folder is the first there is of (`DialogFolders`):
 
 1. the dialog's own: the document's folder, the workspace folder, the text of a
    folder field;
-2. the last one of its kind: open, save (`save.directory`) or folder;
+2. the last one of its kind: open (`open.directory`), save (`save.directory`) or
+   folder, which lasts for the run;
 3. the shown file's;
-4. the last one files were opened from in this run;
+4. `open.directory`, then `save.directory`;
 5. the home folder.
 
 A dialog always gets one: without it, Windows goes to a folder it remembers,
@@ -316,7 +317,8 @@ pane](editor.md#control-chars)); copy puts the original chars on the clipboard.
 
 ## Change prompt and comparison
 
-`ChangeDialog` asks about a file another program changed: Keep Mine, Reload and
+`ChangeDialog` asks about a file another program changed, in the words of its
+`ChangeQuestion` (with or without unsaved changes): Keep Mine, Reload and
 Compare, or, for a save that found the change, Overwrite, Reload, Compare and
 Cancel. It is modeless, so the comparison window it opens takes input; Compare
 leaves it open, and closing it answers Keep Mine, or Cancel for a save.

@@ -19,6 +19,7 @@ import io.github.ajdailey.qcaret.app.i18n.UiText;
 import io.github.ajdailey.qcaret.app.theme.Palette;
 import io.github.ajdailey.qcaret.app.theme.ThemeMode;
 import io.github.ajdailey.qcaret.app.view.ChangeChoice;
+import io.github.ajdailey.qcaret.app.view.ChangeQuestion;
 import io.github.ajdailey.qcaret.app.view.QuickOpenInput;
 import io.github.ajdailey.qcaret.app.view.QuickOpenRow;
 import io.github.ajdailey.qcaret.app.view.WindowGeometry;
@@ -288,8 +289,8 @@ class WindowDialogsGuiTest {
           }
         };
     closed.askFileName("Rename", "Name", "first.txt", 5, record::accept);
-    closed.askExternalChange("first.txt", true, record::accept);
-    closed.askExternalChange("first.txt", false, record::accept);
+    closed.askExternalChange("first.txt", ChangeQuestion.SAVE, record::accept);
+    closed.askExternalChange("first.txt", ChangeQuestion.CLEAN, record::accept);
     Runnable dismiss =
         closed.askUnfinishedCopies(
             List.of("copy.txt"),
