@@ -17,6 +17,9 @@ final class Pictures {
   /** The heap a scaled copy takes per pixel; assumed, above the 5 of a color with alpha. */
   private static final int SCALED_BYTES = 8;
 
+  /** The longest side of an image cairo draws; a longer one fails on the UI thread. */
+  private static final int MAX_SIDE = 32767;
+
   /** The size a decoded picture is scaled to. */
   interface Scale {
     /**
@@ -86,6 +89,23 @@ final class Pictures {
     } finally {
       memory.release(cost);
     }
+  }
+
+  /**
+   * Shrinks a size in its proportions to sides the toolkit draws.
+   *
+   * @param width the width
+   * @param height the height
+   * @return width and height, each from 1 to {@value #MAX_SIDE}
+   */
+  static int[] fit(long width, long height) {
+    long longest = Math.max(width, height);
+    if (longest <= MAX_SIDE) {
+      return new int[] {(int) Math.max(1, width), (int) Math.max(1, height)};
+    }
+    return new int[] {
+      (int) Math.max(1, width * MAX_SIDE / longest), (int) Math.max(1, height * MAX_SIDE / longest)
+    };
   }
 
   private static long area(int[] size) {

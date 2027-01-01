@@ -280,6 +280,8 @@ only through `Pictures`:
 - `Picture` cuts a GIF after its first frame and unlinks a TIFF's further pages,
   since SWT decodes all of them.
 - `MarkdownImages` shows at most a quarter of the budget in one pane.
+- `Pictures.fit` keeps both sides to 32,767 pixels, since cairo takes no longer
+  one. An image the toolkit still refuses shows as a placeholder (`PaneImages`).
 
 ## Outline
 

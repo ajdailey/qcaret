@@ -10,6 +10,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Reads the images of Markdown previews one after another through {@link FileAnswers}, past one
@@ -44,6 +46,8 @@ final class ImageReads {
     /** A skipped image can be read now; does not run after a cancel. */
     void answered();
   }
+
+  private static final Logger LOG = LoggerFactory.getLogger(ImageReads.class);
 
   private final FileAnswers answers;
 
@@ -109,7 +113,7 @@ final class ImageReads {
         read(index, folder);
         return;
       }
-      walk.ended();
+      tell(walk::ended);
       if (skipped.isEmpty() || token.isCanceled()) {
         return;
       }
@@ -120,7 +124,7 @@ final class ImageReads {
       }
       if (late.size() < MAX_LATE && !late.containsAll(skipped)) {
         // A folder answered while the walk went on.
-        walk.answered();
+        tell(walk::answered);
         return;
       }
       skipping.removeIf(Running::canceled);
@@ -131,9 +135,15 @@ final class ImageReads {
       return token.isCanceled();
     }
 
-    private void skip(int index) {
+    private void skip(final int index) {
       skipped.add(folder(files.get(index)));
-      walk.skipped(index);
+      tell(
+          new Runnable() {
+            @Override
+            public void run() {
+              walk.skipped(index);
+            }
+          });
     }
 
     private void read(final int index, final Path folder) {
@@ -157,7 +167,13 @@ final class ImageReads {
                 return;
               }
               if (!token.isCanceled()) {
-                walk.landed(index);
+                tell(
+                    new Runnable() {
+                      @Override
+                      public void run() {
+                        walk.landed(index);
+                      }
+                    });
               }
               next(folder, index);
             }
@@ -186,13 +202,33 @@ final class ImageReads {
     }
   }
 
+  /**
+   * Tells a walk. An exception is logged and ends here, and an error goes to the event loop on a
+   * later turn: the folder, which other walks wait for, is freed in every case.
+   */
+  private void tell(Runnable event) {
+    try {
+      event.run();
+    } catch (Exception e) {
+      LOG.error("An image's outcome was not taken", e);
+    } catch (final Error e) {
+      answers.later(
+          new Runnable() {
+            @Override
+            public void run() {
+              throw e;
+            }
+          });
+    }
+  }
+
   /** Tells the walks that skipped an image that a folder answers or that reads are tried again. */
   private void retry() {
     List<Running> walks = new ArrayList<Running>(skipping);
     skipping.clear();
     for (Running running : walks) {
       if (!running.canceled()) {
-        running.walk.answered();
+        tell(running.walk::answered);
       }
     }
   }

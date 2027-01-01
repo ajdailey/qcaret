@@ -5,16 +5,21 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.ajdailey.qcaret.app.view.DecodedImage;
+import io.github.ajdailey.qcaret.app.view.MarkdownImageRequest;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.zip.CRC32;
 import java.util.zip.DeflaterOutputStream;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.graphics.ImageData;
 import org.eclipse.swt.graphics.ImageLoader;
 import org.eclipse.swt.graphics.PaletteData;
+import org.eclipse.swt.widgets.Display;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -150,5 +155,43 @@ class PicturesTest {
     assertNotNull(data);
     assertEquals(1, data.width);
     assertEquals(0, memory.reserved().get());
+  }
+
+  private static MarkdownImageRequest request(int width) {
+    return new MarkdownImageRequest(0, Path.of("mock.png"), "", width, 0, 0);
+  }
+
+  /** Regression: cairo takes no side over 32,767 pixels, and the pane failed on the image. */
+  @Test
+  void noPictureIsLongerThanTheToolkitDraws() throws Exception {
+    MockMemory room = new MockMemory(1L << 30);
+    SwtImageDecoder decoder = new SwtImageDecoder(800);
+    byte[][] files = {png(1, 40000, 1, 40000), png(1, 50, 1, 50)};
+    int[] widths = {0, 800};
+    for (int i = 0; i < files.length; i++) {
+      DecodedImage image = decoder.decode(files[i], request(widths[i]), room, Pictures.ON);
+      assertNotNull(image);
+      assertTrue(image.height() <= 32767, image.height() + " pixels high");
+      assertTrue(image.width() >= 1);
+    }
+    DecodedImage stretched = decoder.decode(files[1], request(800), room, Pictures.ON);
+    assertEquals(655, stretched.width(), "the proportions stay");
+  }
+
+  @Test
+  void anImageTheToolkitRefusesShowsAsAPlaceholder() {
+    Display display = new Display();
+    try {
+      PaneImages images = new PaneImages(display);
+      MarkdownImageRequest request = request(0);
+      images.reset(List.of(request));
+      assertTrue(images.accept(request, new SwtDecodedImage(null)));
+      assertTrue(images.failed(0));
+      assertNull(images.image(0));
+      assertEquals(0, images.live());
+      images.dispose();
+    } finally {
+      display.dispose();
+    }
   }
 }

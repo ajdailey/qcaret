@@ -54,6 +54,11 @@ final class FileAnswers {
     turns.whenRoom(task);
   }
 
+  /** Runs a task on a later UI turn. */
+  void later(Runnable task) {
+    ui.asyncExec(task);
+  }
+
   void setBeforeRead(Runnable hook) {
     beforeRead = hook;
   }

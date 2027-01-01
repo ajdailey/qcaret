@@ -7,9 +7,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.eclipse.swt.SWTError;
 import org.eclipse.swt.graphics.Device;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.Point;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The local images of the content a pane shows, by the rendered offset of each one's placeholder
@@ -18,6 +21,8 @@ import org.eclipse.swt.graphics.Point;
  * on the UI thread.
  */
 final class PaneImages {
+  private static final Logger LOG = LoggerFactory.getLogger(PaneImages.class);
+
   /** The space an image of unknown size reserves until it decodes. */
   static final int PENDING = 32;
 
@@ -49,7 +54,7 @@ final class PaneImages {
   }
 
   /**
-   * Takes a decoded image.
+   * Takes a decoded image; one the toolkit refuses counts as not decoded.
    *
    * @param request the request it answers
    * @param image the image, or null when it did not decode
@@ -65,9 +70,14 @@ final class PaneImages {
       disposed++;
     }
     if (image instanceof SwtDecodedImage decoded) {
-      images.put(request.offset(), new Image(device, decoded.data()));
-      created++;
-      failed.remove(request.offset());
+      try {
+        images.put(request.offset(), new Image(device, decoded.data()));
+        created++;
+        failed.remove(request.offset());
+      } catch (Exception | SWTError e) {
+        LOG.warn("An image does not show", e);
+        failed.add(request.offset());
+      }
     } else {
       failed.add(request.offset());
     }
