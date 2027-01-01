@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.ajdailey.qcaret.core.io.RealFolders;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -60,6 +61,35 @@ class ReparsePointsTest {
     assertTrue(ReparsePoints.leadsAway(link));
     assertTrue(ReparsePoints.leadsAway(same), "the same name in another folder");
     assertFalse(ReparsePoints.leadsAway(link.resolve("a.txt")));
+  }
+
+  /**
+   * Regression: Windows paths compare without case, so the junction counted as in its own place.
+   */
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void aJunctionToASiblingThatDiffersInCaseOnlyLeadsAway() throws Exception {
+    Path sensitive = Files.createDirectory(temp.resolve("sensitive"));
+    Process process =
+        new ProcessBuilder("fsutil", "file", "setCaseSensitiveInfo", sensitive.toString(), "enable")
+            .inheritIO()
+            .start();
+    assumeTrue(process.waitFor() == 0, "case-sensitive folders are off here");
+    Path target = Files.createDirectory(sensitive.resolve("mock"));
+    Path junction = sensitive.resolve("MOCK");
+    junction(junction, target);
+    assertTrue(ReparsePoints.leadsAway(junction));
+    assertFalse(ReparsePoints.leadsAway(target));
+    assertFalse(RealFolders.isFolder(junction));
+  }
+
+  @Test
+  void aLinkToASiblingThatDiffersInCaseOnlyLeadsAway() throws Exception {
+    Path target = Files.createDirectory(temp.resolve("mock"));
+    Path link = temp.resolve("MOCK");
+    assumeTrue(Files.notExists(link), "names here ignore case");
+    link(link, target);
+    assertTrue(ReparsePoints.leadsAway(link));
   }
 
   /** Attributes as the JDK gives them on Windows for a reparse point that is no symbolic link. */
