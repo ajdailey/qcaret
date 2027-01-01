@@ -80,15 +80,15 @@ qcaret-<version>-windows-x86_64-setup.exe /S /MACHINE /DESKTOP
 Silent setup and the silent uninstaller show no UAC prompt. They exit with a
 status and write the reason to standard error:
 
-| Exit | Cause |
-|---|---|
-| 0 | Success |
-| 2 | The folder is refused, including an all-users folder outside Program Files or an existing all-users install outside it |
-| 3 | Current user only: Windows gives the account no `%LOCALAPPDATA%` |
-| 5 | `/MACHINE`, or the uninstaller of an all-users install, from a caller that is not elevated |
-| 6 | The folder holds characters outside the code page |
-| 7 | QCaret runs from the folder; nothing changed |
-| 8 | Another program holds open a file that setup or the uninstaller would change; nothing changed |
+| Exit | Cause | Action |
+|---|---|---|
+| 0 | Success | None |
+| 2 | The folder is refused, including an all-users folder outside Program Files or an existing all-users install outside it | Choose another folder with `/D=<folder>`. An all-users install needs a folder under Program Files: first uninstall one that is outside it |
+| 3 | Current user only: Windows gives the account no `%LOCALAPPDATA%` | Run setup from the account's own sign-in, or use `/MACHINE` or `/PORTABLE` |
+| 5 | `/MACHINE`, or the uninstaller of an all-users install, from a caller that is not elevated | Run the command from an administrator command prompt. Setup can also install with `/USER` |
+| 6 | The folder holds characters outside the code page | Use `/MACHINE`, or `/D=<folder>` with a folder without those characters |
+| 7 | QCaret runs from the folder; nothing changed | Close QCaret and run the command again |
+| 8 | Another program holds open a file that setup or the uninstaller would change; nothing changed | Close the program that has the file open, and run the command again. The message on standard error names the file |
 
 `uninstall.exe` returns 5, 7 or 8 only when run as
 `"<folder>\uninstall.exe" /S _?=<folder>`. Run that way, it leaves
@@ -132,5 +132,7 @@ before `0.2.0`.
   `QCaret.app/Contents/Resources/bin/qcaret`, a script that runs the app.
 - The two casks conflict; uninstall one before installing the other.
 - To remove QCaret together with its settings, run
-  `brew uninstall --zap --cask qcaret` (or `qcaret@beta`). Without `--zap`, the
-  settings stay.
+  `brew uninstall --zap --cask qcaret` (or `qcaret@beta`). `--zap` moves the
+  settings folder `~/Library/Application Support/QCaret`, with any unsaved text
+  in it, and the files macOS keeps for QCaret (cache, preferences and saved
+  window state) to the Trash. Without `--zap`, they stay.
